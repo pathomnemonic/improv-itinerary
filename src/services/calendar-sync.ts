@@ -1,0 +1,736 @@
+// Calendar sync: the living version of the calendar file import.
+// A traveler attaches a calendar feed (the secret ICS link Google
+// Calendar, Apple Calendar, and Outlook all publish) to their account
+// or to one trip. Each refresh fetches the feed, parses it with the
+// existing ICS parser (src/parse/ics.ts), dedupes by ICS UID, and diffs
+// against the last accepted state. Nothing lands silently: events that
+// belong to a trip arrive as a change review proposal (core/change-
+// review.ts, rendered by ui/change-review.ts) and reach the trip only
+// when the traveler applies it, the same contract as every other plan
+// change in the app. Events outside every trip wait in an inbox the
+// traveler can place or ignore.
+//
+// Self containment, so a second app can lift this module wholesale:
+// the only imports are the ICS parser and its apply path, the change
+// review builder, core types and time helpers, the store interface,
+// and the feed fetcher seam. Persistence goes through the small
+// CalendarSyncKv seam below; this app's adapter stores the records in
+// the store's 'settings' collection, which is device local and never
+// account synced (a feed URL is a secret link, and the Settings page
+// already promises app settings stay on the device).
+//
+// State discipline: a feed's stored event state advances only when a
+// proposal is accepted or dismissed, never at refresh time. A refresh
+// therefore re-derives the same proposal until the traveler answers
+// it, and a dismissed change is remembered by fingerprint so it is
+// not offered again until the event changes once more.
+
+import type { Store } from './store';
+import type { Repo } from './repo';
+import type { Trip } from '../core/types';
+import { newId } from '../core/types';
+import { dateLabel, minutesToLabel } from '../core/time';
+import { parseIcs, type IcsEvent } from '../parse/ics';
+import { applyCalendarEvents, icsEventNotes } from '../parse/apply-ics';
+import { dayForDate } from '../parse/apply';
+import {
+  buildCalendarSyncChangeReview,
+  type ChangeReview,
+  type ChangeReviewEntry,
+} from '../core/change-review';
+import {
+  isPlausibleFeedUrl,
+  normalizeFeedUrl,
+  type FeedFetcher,
+} from './calendar-feed-fetch';
+
+// ---------- records (stored through the KV seam) ----------
+
+export interface CalendarFeedRecord {
+  id: string;
+  rec: 'calfeed';
+  label: string;
+  url: string;
+  // The trip this feed is attached to, or null for an account feed:
+  // an account feed's events attach to whichever trip's dates they
+  // fall inside, and to the inbox when they fall inside none.
+  tripId: string | null;
+  createdAtISO: string;
+  lastSyncAtISO: string | null;
+  lastError: string | null;
+  lastSummary: string | null;
+}
+
+export type FeedEventStatus = 'in-trip' | 'inbox' | 'dismissed';
+
+export interface StoredFeedEvent {
+  uid: string;
+  fingerprint: string;
+  event: IcsEvent;
+  status: FeedEventStatus;
+  // The trip item this event became, once placed. Null until then.
+  itemId: string | null;
+  tripId: string | null;
+}
+
+export interface CalendarFeedStateRecord {
+  id: string;
+  rec: 'calfeed-state';
+  feedId: string;
+  events: Record<string, StoredFeedEvent>;
+}
+
+export interface CalendarSyncProposalRecord {
+  id: string;
+  rec: 'calsync-proposal';
+  feedId: string;
+  feedLabel: string;
+  tripId: string;
+  createdAtISO: string;
+  added: IcsEvent[];
+  changed: { event: IcsEvent; itemId: string }[];
+  removed: { uid: string; itemId: string; title: string }[];
+  review: ChangeReview;
+}
+
+export interface InboxEntry {
+  feedId: string;
+  feedLabel: string;
+  stored: StoredFeedEvent;
+}
+
+// ---------- the persistence seam ----------
+
+export interface CalendarSyncKv {
+  get<T extends { id: string }>(id: string): Promise<T | null>;
+  put<T extends { id: string }>(record: T): Promise<void>;
+  all<T extends { id: string }>(): Promise<T[]>;
+  remove(id: string): Promise<void>;
+}
+
+// This app's adapter: the store's 'settings' collection, which holds
+// arbitrary id keyed records and never leaves the device.
+export function calendarSyncKvFromStore(store: Store): CalendarSyncKv {
+  return {
+    get: (id) => store.get('settings', id),
+    put: (record) => store.put('settings', record),
+    all: () => store.all('settings'),
+    remove: (id) => store.remove('settings', id),
+  };
+}
+
+// ---------- pure pieces ----------
+
+// A stable fingerprint of everything about an event a traveler would
+// call a change: title, place, description, and its full placement.
+// FNV-1a over the JSON of those fields; collision risk is accepted
+// (a collision reads as "unchanged", never as a wrong write).
+export function fingerprintIcsEvent(event: IcsEvent): string {
+  const parts = JSON.stringify([
+    event.summary,
+    event.location,
+    event.description,
+    event.dateIso,
+    event.endDateIso,
+    event.startMin,
+    event.endMin,
+    event.timeKind,
+    event.tzid,
+  ]);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < parts.length; i++) {
+    hash ^= parts.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16);
+}
+
+// One entry per ICS UID. A feed that prints the same UID twice (a
+// series master plus an override is the usual shape) resolves to the
+// last printing, the parser's own reading order.
+export function dedupeIcsEvents(events: IcsEvent[]): IcsEvent[] {
+  const byUid = new Map<string, IcsEvent>();
+  for (const event of events) byUid.set(event.uid, event);
+  return [...byUid.values()];
+}
+
+export interface FeedDiff {
+  added: IcsEvent[];
+  changed: { event: IcsEvent; stored: StoredFeedEvent }[];
+  removed: StoredFeedEvent[];
+  unchanged: number;
+}
+
+// The diff between the last accepted state and a fresh reading.
+// Dismissed entries take part fully: a dismissed event whose
+// fingerprint changed is a change like any other (the caller's
+// planning decides what a change to a dismissed event means).
+export function diffFeedEvents(
+  state: Record<string, StoredFeedEvent>,
+  next: IcsEvent[],
+): FeedDiff {
+  const diff: FeedDiff = { added: [], changed: [], removed: [], unchanged: 0 };
+  const seen = new Set<string>();
+  for (const event of dedupeIcsEvents(next)) {
+    seen.add(event.uid);
+    const stored = state[event.uid];
+    if (!stored) {
+      diff.added.push(event);
+    } else if (stored.fingerprint !== fingerprintIcsEvent(event)) {
+      diff.changed.push({ event, stored });
+    } else {
+      diff.unchanged += 1;
+    }
+  }
+  for (const stored of Object.values(state)) {
+    if (!seen.has(stored.uid)) diff.removed.push(stored);
+  }
+  return diff;
+}
+
+// Which trip an event belongs to: the feed's own trip when attached,
+// otherwise the first trip whose dates contain the event's start.
+export function tripForFeedEvent(
+  feed: CalendarFeedRecord,
+  event: IcsEvent,
+  trips: Trip[],
+): Trip | null {
+  if (feed.tripId !== null) {
+    return trips.find((t) => t.id === feed.tripId) ?? null;
+  }
+  return (
+    trips.find((t) => t.startDate <= event.dateIso && event.dateIso <= t.endDate) ??
+    null
+  );
+}
+
+function eventWhenLine(event: IcsEvent): string {
+  if (event.startMin === null) {
+    return (
+      dateLabel(event.dateIso) +
+      (event.endDateIso > event.dateIso ? ' to ' + dateLabel(event.endDateIso) : '') +
+      ', all day'
+    );
+  }
+  return (
+    dateLabel(event.dateIso) +
+    ', ' +
+    minutesToLabel(event.startMin) +
+    (event.endMin !== null && event.endMin !== event.startMin
+      ? ' to ' + minutesToLabel(event.endMin)
+      : '')
+  );
+}
+
+function entryFor(event: IcsEvent, verb: string): ChangeReviewEntry {
+  return {
+    itemId: null,
+    title: event.summary,
+    line: event.summary + ' — ' + verb + ', ' + eventWhenLine(event) + '.',
+  };
+}
+
+// ---------- the service ----------
+
+export interface CalendarSyncDeps {
+  kv: CalendarSyncKv;
+  fetcher: FeedFetcher;
+  now?: () => Date;
+}
+
+const FEED_PREFIX = 'calfeed-';
+const STATE_PREFIX = 'calfeed-state-';
+const PROPOSAL_PREFIX = 'calsync-proposal-';
+
+export class CalendarSyncService {
+  private kv: CalendarSyncKv;
+  private fetcher: FeedFetcher;
+  private now: () => Date;
+  /** Refreshes currently running, by feed: a second caller for a
+   *  feed whose refresh is already in flight joins that run instead
+   *  of starting a competing one. Two runs over the same pre
+   *  proposal state would each file the same changes as their own
+   *  proposal (the frozen trips guard only sees proposals written
+   *  before a run started), so concurrent runs must never both
+   *  compute a diff. */
+  private readonly refreshInFlight = new Map<
+    string,
+    Promise<{ summary: string; proposalsCreated: number }>
+  >();
+
+  constructor(deps: CalendarSyncDeps) {
+    this.kv = deps.kv;
+    this.fetcher = deps.fetcher;
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  // ----- feeds -----
+
+  async listFeeds(): Promise<CalendarFeedRecord[]> {
+    const all = await this.kv.all<CalendarFeedRecord>();
+    return all
+      .filter((r) => r.rec === 'calfeed')
+      .sort((a, b) => a.createdAtISO.localeCompare(b.createdAtISO));
+  }
+
+  async addFeed(input: {
+    label: string;
+    url: string;
+    tripId: string | null;
+  }): Promise<CalendarFeedRecord> {
+    const url = normalizeFeedUrl(input.url);
+    if (!isPlausibleFeedUrl(url)) {
+      throw new Error('That does not look like a calendar feed link.');
+    }
+    const feed: CalendarFeedRecord = {
+      id: FEED_PREFIX + newId('feed'),
+      rec: 'calfeed',
+      label: input.label.trim() || 'Calendar feed',
+      url,
+      tripId: input.tripId,
+      createdAtISO: this.now().toISOString(),
+      lastSyncAtISO: null,
+      lastError: null,
+      lastSummary: null,
+    };
+    await this.kv.put(feed);
+    return feed;
+  }
+
+  async removeFeed(feedId: string): Promise<void> {
+    await this.kv.remove(feedId);
+    await this.kv.remove(STATE_PREFIX + feedId);
+    for (const proposal of await this.listProposals()) {
+      if (proposal.feedId === feedId) await this.kv.remove(proposal.id);
+    }
+  }
+
+  // ----- state -----
+
+  private async loadState(feedId: string): Promise<CalendarFeedStateRecord> {
+    const found = await this.kv.get<CalendarFeedStateRecord>(STATE_PREFIX + feedId);
+    return found ?? { id: STATE_PREFIX + feedId, rec: 'calfeed-state', feedId, events: {} };
+  }
+
+  private async saveState(state: CalendarFeedStateRecord): Promise<void> {
+    await this.kv.put(state);
+  }
+
+  // ----- proposals and inbox -----
+
+  async listProposals(tripId?: string): Promise<CalendarSyncProposalRecord[]> {
+    const all = await this.kv.all<CalendarSyncProposalRecord>();
+    return all
+      .filter((r) => r.rec === 'calsync-proposal')
+      .filter((r) => tripId === undefined || r.tripId === tripId)
+      .sort((a, b) => a.createdAtISO.localeCompare(b.createdAtISO));
+  }
+
+  async listInbox(): Promise<InboxEntry[]> {
+    const feeds = await this.listFeeds();
+    const labelById = new Map(feeds.map((f) => [f.id, f.label]));
+    const entries: InboxEntry[] = [];
+    for (const feed of feeds) {
+      const state = await this.loadState(feed.id);
+      for (const stored of Object.values(state.events)) {
+        if (stored.status === 'inbox') {
+          entries.push({ feedId: feed.id, feedLabel: labelById.get(feed.id) ?? feed.label, stored });
+        }
+      }
+    }
+    return entries.sort((a, b) =>
+      a.stored.event.dateIso.localeCompare(b.stored.event.dateIso),
+    );
+  }
+
+  // ----- refresh -----
+
+  async refreshAll(trips: Trip[]): Promise<void> {
+    for (const feed of await this.listFeeds()) {
+      await this.refreshFeed(feed.id, trips);
+    }
+  }
+
+  // Fetches, parses, diffs, and files the outcome: trip changes become
+  // one proposal per (feed, trip); events outside every trip update
+  // the inbox. Returns a one line summary, also stored on the feed.
+  // A fetch or parse failure is recorded on the feed, never thrown:
+  // a background refresh on app open must not break startup.
+  // Concurrent calls for the same feed coalesce onto the run already
+  // in flight (see refreshInFlight): a background refreshAll and a
+  // manual refresh can overlap, and both callers get the one run's
+  // outcome rather than two competing diffs.
+  async refreshFeed(
+    feedId: string,
+    trips: Trip[],
+  ): Promise<{ summary: string; proposalsCreated: number }> {
+    const inFlight = this.refreshInFlight.get(feedId);
+    if (inFlight) return inFlight;
+    const run = this.doRefreshFeed(feedId, trips);
+    this.refreshInFlight.set(feedId, run);
+    try {
+      return await run;
+    } finally {
+      if (this.refreshInFlight.get(feedId) === run) {
+        this.refreshInFlight.delete(feedId);
+      }
+    }
+  }
+
+  private async doRefreshFeed(
+    feedId: string,
+    trips: Trip[],
+  ): Promise<{ summary: string; proposalsCreated: number }> {
+    const feed = await this.kv.get<CalendarFeedRecord>(feedId);
+    if (!feed) return { summary: 'That calendar feed is gone.', proposalsCreated: 0 };
+    let text: string;
+    try {
+      text = await this.fetcher(feed.url);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'The calendar feed could not be read.';
+      await this.kv.put({ ...feed, lastError: message });
+      return { summary: message, proposalsCreated: 0 };
+    }
+    const parsed = parseIcs(text);
+    const state = await this.loadState(feedId);
+    const diff = diffFeedEvents(state.events, parsed.events);
+
+    // A pending proposal for a (feed, trip) freezes that trip's slice
+    // of the state: the diff was computed against the pre proposal
+    // state, so a second proposal would offer the same changes twice.
+    const pending = await this.listProposals();
+    const frozenTrips = new Set(
+      pending.filter((p) => p.feedId === feedId).map((p) => p.tripId),
+    );
+
+    const byTrip = new Map<
+      string,
+      { added: IcsEvent[]; changed: { event: IcsEvent; itemId: string }[]; removed: { uid: string; itemId: string; title: string }[] }
+    >();
+    const bucketFor = (tripId: string) => {
+      let bucket = byTrip.get(tripId);
+      if (!bucket) {
+        bucket = { added: [], changed: [], removed: [] };
+        byTrip.set(tripId, bucket);
+      }
+      return bucket;
+    };
+    let inboxChanged = false;
+    const waitingTrips = new Set<string>();
+
+    for (const event of diff.added) {
+      const trip = tripForFeedEvent(feed, event, trips);
+      if (!trip) {
+        state.events[event.uid] = {
+          uid: event.uid,
+          fingerprint: fingerprintIcsEvent(event),
+          event,
+          status: 'inbox',
+          itemId: null,
+          tripId: null,
+        };
+        inboxChanged = true;
+      } else if (frozenTrips.has(trip.id)) {
+        waitingTrips.add(trip.id);
+      } else {
+        bucketFor(trip.id).added.push(event);
+      }
+    }
+    for (const { event, stored } of diff.changed) {
+      if (stored.status === 'inbox') {
+        // Not on any plan yet: the inbox copy simply follows the feed.
+        state.events[event.uid] = { ...stored, fingerprint: fingerprintIcsEvent(event), event };
+        inboxChanged = true;
+        continue;
+      }
+      if (stored.status === 'dismissed') {
+        // Dismissed once, changed since: a fresh offer, planned like
+        // an addition (or the inbox, when it belongs to no trip).
+        const trip = tripForFeedEvent(feed, event, trips);
+        if (!trip) {
+          state.events[event.uid] = {
+            uid: event.uid,
+            fingerprint: fingerprintIcsEvent(event),
+            event,
+            status: 'inbox',
+            itemId: null,
+            tripId: null,
+          };
+          inboxChanged = true;
+        } else if (frozenTrips.has(trip.id)) {
+          waitingTrips.add(trip.id);
+        } else {
+          bucketFor(trip.id).added.push(event);
+        }
+        continue;
+      }
+      // In trip: a change proposal against the placed item.
+      const tripId = stored.tripId;
+      if (tripId === null || stored.itemId === null) continue;
+      if (frozenTrips.has(tripId)) {
+        waitingTrips.add(tripId);
+        continue;
+      }
+      bucketFor(tripId).changed.push({ event, itemId: stored.itemId });
+    }
+    for (const stored of diff.removed) {
+      if (stored.status !== 'in-trip') {
+        // Never on a plan: leaving the feed just leaves the records.
+        delete state.events[stored.uid];
+        inboxChanged = true;
+        continue;
+      }
+      const tripId = stored.tripId;
+      if (tripId === null || stored.itemId === null) {
+        delete state.events[stored.uid];
+        continue;
+      }
+      if (frozenTrips.has(tripId)) {
+        waitingTrips.add(tripId);
+        continue;
+      }
+      bucketFor(tripId).removed.push({
+        uid: stored.uid,
+        itemId: stored.itemId,
+        title: stored.event.summary,
+      });
+    }
+
+    let proposalsCreated = 0;
+    for (const [tripId, bucket] of byTrip) {
+      if (bucket.added.length + bucket.changed.length + bucket.removed.length === 0) continue;
+      const proposal: CalendarSyncProposalRecord = {
+        id: PROPOSAL_PREFIX + newId('prop'),
+        rec: 'calsync-proposal',
+        feedId,
+        feedLabel: feed.label,
+        tripId,
+        createdAtISO: this.now().toISOString(),
+        added: bucket.added,
+        changed: bucket.changed,
+        removed: bucket.removed,
+        review: buildCalendarSyncChangeReview({
+          feedLabel: feed.label,
+          added: bucket.added.map((e) => entryFor(e, 'new on the feed')),
+          changed: bucket.changed.map((c) => entryFor(c.event, 'changed on the feed')),
+          removed: bucket.removed.map((r) => ({
+            itemId: r.itemId,
+            title: r.title,
+            line: r.title + ' — removed from the feed.',
+          })),
+        }),
+      };
+      await this.kv.put(proposal);
+      proposalsCreated += 1;
+    }
+
+    await this.saveState(state);
+    const parts: string[] = [];
+    if (proposalsCreated > 0) {
+      parts.push(
+        proposalsCreated === 1
+          ? '1 change review is waiting.'
+          : proposalsCreated + ' change reviews are waiting.',
+      );
+    }
+    if (waitingTrips.size > 0) parts.push('A review is already waiting for the rest.');
+    if (inboxChanged) parts.push('The calendar inbox was updated.');
+    if (parts.length === 0) parts.push('Up to date: nothing new on the feed.');
+    const summary = parts.join(' ');
+    await this.kv.put({
+      ...feed,
+      lastSyncAtISO: this.now().toISOString(),
+      lastError: null,
+      lastSummary: summary,
+    });
+    return { summary, proposalsCreated };
+  }
+
+  // ----- answering a proposal -----
+
+  // Applies the proposal through the same paths the file import uses:
+  // additions through applyCalendarEvents, changes onto the placed
+  // item, removals as a drop. Then advances the feed state so the
+  // same changes are never offered twice.
+  async acceptProposal(
+    proposalId: string,
+    repo: Repo,
+    createdBy: string,
+  ): Promise<void> {
+    const proposal = await this.kv.get<CalendarSyncProposalRecord>(proposalId);
+    if (!proposal) return;
+    const trip = await repo.getTrip(proposal.tripId);
+    if (!trip) {
+      await this.kv.remove(proposalId);
+      return;
+    }
+    const state = await this.loadState(proposal.feedId);
+
+    if (proposal.added.length > 0) {
+      const result = await applyCalendarEvents(repo, trip, proposal.added, createdBy);
+      const placed = [...result.items];
+      const claimed = new Set<string>();
+      const claim = (event: IcsEvent) => {
+        const match =
+          placed.find(
+            (it) =>
+              !claimed.has(it.id) &&
+              it.title === event.summary &&
+              it.startMin === event.startMin,
+          ) ?? null;
+        if (match) claimed.add(match.id);
+        return match;
+      };
+      for (const event of proposal.added) {
+        let item = claim(event);
+        if (!item) {
+          // A skipped duplicate: the event is already on the trip;
+          // adopt the existing item so later changes find it.
+          const days = await repo.listDays(trip.id);
+          const dateByDayId = new Map(days.map((d) => [d.id, d.date]));
+          const items = await repo.listTripItems(trip.id);
+          item =
+            items.find(
+              (it) =>
+                !claimed.has(it.id) &&
+                it.kind !== 'booking' &&
+                it.status !== 'dropped' &&
+                dateByDayId.get(it.dayId) === event.dateIso &&
+                it.title.trim().toLowerCase() === event.summary.trim().toLowerCase() &&
+                it.startMin === event.startMin,
+            ) ?? null;
+          if (item) claimed.add(item.id);
+        }
+        state.events[event.uid] = {
+          uid: event.uid,
+          fingerprint: fingerprintIcsEvent(event),
+          event,
+          status: 'in-trip',
+          itemId: item?.id ?? null,
+          tripId: trip.id,
+        };
+      }
+    }
+
+    for (const { event, itemId } of proposal.changed) {
+      const item = await repo.getItem(itemId);
+      if (!item || item.status === 'dropped') {
+        // The placed item is gone (the traveler removed it by hand):
+        // the change becomes a fresh addition, like the import's.
+        const result = await applyCalendarEvents(repo, trip, [event], createdBy);
+        state.events[event.uid] = {
+          uid: event.uid,
+          fingerprint: fingerprintIcsEvent(event),
+          event,
+          status: 'in-trip',
+          itemId: result.items[0]?.id ?? null,
+          tripId: trip.id,
+        };
+        continue;
+      }
+      const day = await dayForDate(repo, trip, event.dateIso);
+      const timed = event.startMin !== null;
+      item.dayId = day.id;
+      item.title = event.summary;
+      item.notes = icsEventNotes(event);
+      item.startMin = event.startMin;
+      item.endMin = event.endMin;
+      item.durationMin =
+        timed && event.endMin !== null && event.startMin !== null && event.endMin > event.startMin
+          ? event.endMin - event.startMin
+          : null;
+      item.kind = timed ? 'anchor' : 'bench';
+      await repo.saveItem(item);
+      await repo.logEvent(trip.id, item.id, 'moved', 'Updated from the calendar feed');
+      state.events[event.uid] = {
+        uid: event.uid,
+        fingerprint: fingerprintIcsEvent(event),
+        event,
+        status: 'in-trip',
+        itemId: item.id,
+        tripId: trip.id,
+      };
+    }
+
+    for (const removed of proposal.removed) {
+      const item = await repo.getItem(removed.itemId);
+      if (item && item.status !== 'dropped') {
+        item.status = 'dropped';
+        await repo.saveItem(item);
+        await repo.logEvent(trip.id, item.id, 'dropped', 'Removed from the calendar feed');
+      }
+      delete state.events[removed.uid];
+    }
+
+    await this.saveState(state);
+    await this.kv.remove(proposalId);
+  }
+
+  // Dismissing remembers the answer: additions and changes are stored
+  // as dismissed at their new fingerprint (not offered again until
+  // they change once more), and a dismissed removal untracks the
+  // event, leaving its item as the traveler's own.
+  async dismissProposal(proposalId: string): Promise<void> {
+    const proposal = await this.kv.get<CalendarSyncProposalRecord>(proposalId);
+    if (!proposal) return;
+    const state = await this.loadState(proposal.feedId);
+    for (const event of proposal.added) {
+      state.events[event.uid] = {
+        uid: event.uid,
+        fingerprint: fingerprintIcsEvent(event),
+        event,
+        status: 'dismissed',
+        itemId: null,
+        tripId: null,
+      };
+    }
+    for (const { event } of proposal.changed) {
+      const stored = state.events[event.uid];
+      if (stored) {
+        state.events[event.uid] = {
+          ...stored,
+          fingerprint: fingerprintIcsEvent(event),
+          event,
+          status: 'dismissed',
+        };
+      }
+    }
+    for (const removed of proposal.removed) {
+      delete state.events[removed.uid];
+    }
+    await this.saveState(state);
+    await this.kv.remove(proposalId);
+  }
+
+  // ----- the inbox -----
+
+  async placeInboxEvent(
+    feedId: string,
+    uid: string,
+    tripId: string,
+    repo: Repo,
+    createdBy: string,
+  ): Promise<void> {
+    const trip = await repo.getTrip(tripId);
+    if (!trip) return;
+    const state = await this.loadState(feedId);
+    const stored = state.events[uid];
+    if (!stored || stored.status !== 'inbox') return;
+    const result = await applyCalendarEvents(repo, trip, [stored.event], createdBy);
+    state.events[uid] = {
+      ...stored,
+      status: 'in-trip',
+      itemId: result.items[0]?.id ?? stored.itemId,
+      tripId: trip.id,
+    };
+    await this.saveState(state);
+  }
+
+  async ignoreInboxEvent(feedId: string, uid: string): Promise<void> {
+    const state = await this.loadState(feedId);
+    const stored = state.events[uid];
+    if (!stored) return;
+    state.events[uid] = { ...stored, status: 'dismissed' };
+    await this.saveState(state);
+  }
+}

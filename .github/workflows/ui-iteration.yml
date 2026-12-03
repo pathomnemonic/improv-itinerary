@@ -1,0 +1,79 @@
+name: UI iteration
+
+# The Improv UI iteration loop: every push runs the full suite (with a
+# downloadable report) and captures the seven judged screens with
+# plain Chromium, uploaded as artifacts for the panel to judge.
+# Local runs are a fallback only. See tools/capture-seven.mjs.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test-report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Full test suite (report kept either way)
+        run: |
+          set -o pipefail
+          npx vitest run 2>&1 | tee test-report.txt
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: test-report.txt
+
+  captures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the app
+        run: npm run build
+
+      - name: Build the capture seed page
+        run: npx vite build -c tools/seed/vite.seed.config.ts
+
+      - name: Assemble the serve folder
+        run: |
+          mkdir -p .ci-serve
+          cp -r dist/* .ci-serve/
+          cp dist-seed/seed.html .ci-serve/
+          cp -r dist-seed/assets .ci-serve/
+          cp tools/capture/assets/boarding-pass.png .ci-serve/
+
+      - name: Install capture tooling (Playwright)
+        run: |
+          npm --prefix tools/capture install
+          cd tools/capture && npx playwright install --with-deps chromium
+
+      - name: Capture the judged screens
+        run: node tools/capture-seven.mjs
+
+      - name: Upload captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-captures
+          path: ui-captures/

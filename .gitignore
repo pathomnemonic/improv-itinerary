@@ -1,0 +1,14 @@
+node_modules
+dist
+*.local
+.DS_Store
+genai-bundles/
+
+# Place hours enrichment resume cache (tools/enrich-place-hours.mjs)
+tools/.place-hours-cache.json
+
+# UI iteration capture outputs
+dist-seed
+.ci-serve
+ui-captures
+tools/capture/node_modules

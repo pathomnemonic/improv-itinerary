@@ -1,0 +1,11291 @@
+import type { Repo } from '../services/repo';
+import type { ParseService, ParseOutcome } from '../services/parse';
+import type { LocateService, NotifyService } from '../services/capabilities';
+import {
+  applyChangedConfirmation,
+  applyParsedBookings,
+  findChangedReimportItem,
+} from '../parse/apply';
+import { planReplanForChangedConfirmation } from '../services/apply-changed';
+import { reviewFlagsFor } from '../parse/review-flags';
+import { keptBackDiffs, reimportBookingLabel } from '../parse/reimport-diff';
+import type { ParsedBooking, ParsedTier1Booking } from '../parse/tier1';
+import { parseIcs, type IcsEvent } from '../parse/ics';
+import { applyCalendarEvents } from '../parse/apply-ics';
+import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
+import { downloadCalendar, exportTripCalendar } from '../services/calendar-export';
+import {
+  defaultStatementCurrency,
+  parseStatementCsv,
+  planStatementImport,
+  statementReviewLines,
+  tripCurrencies,
+  type StatementImportPlan,
+} from '../core/statement';
+import { applyStatementImport } from '../parse/apply-statement';
+import {
+  looksLikeItineraryDocument,
+  parseItineraryDocument,
+  type ParsedItineraryDocument,
+} from '../parse/doc-import';
+import { applyDocumentImport } from '../parse/apply-doc';
+import { parseShareTargetParams, sharedText } from '../parse/share-target';
+import { aiPromptText } from '../parse/ai-prompt';
+import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
+import { timeOfDayBand } from './today-tint';
+import {
+  canDemote,
+  dayTimesLabel,
+  deriveDaySpan,
+  deriveDayTimes,
+  gapsForDay,
+  leaveByMin,
+  nextAnchor,
+  overloadWarning,
+  timedItems,
+  visibleUnderBranch,
+} from '../core/derive';
+import {
+  flaggedBookingsNotice,
+  resolveBranch,
+  swapBranchResolution,
+  type BranchResolutionUndo,
+} from '../core/branches';
+import { firstBranchPrompt, freshUnresolvedBranch } from '../core/branch-decisions';
+import {
+  dayPivotBranch,
+  derivePivotState,
+  evaluatePivot,
+  expirePivot,
+  flipPivot,
+  initialPivotState,
+  isPivotBranch,
+  markPivotResolutionSeen,
+  pivotSides,
+  pivotUndoGate,
+  pivotWeatherWarning,
+  pivotWindow,
+  resolvePivotNow,
+  type PivotState,
+} from '../core/pivot';
+import type { HourlyForecastSnapshot } from '../core/forecast';
+import { applyPivotResolution, undoPivotResolution } from '../services/pivot';
+import {
+  pivotCardHtml,
+  pivotOptionSummaries,
+  SECOND_PIVOT_NOTE,
+  type PivotCardView,
+} from './pivot-card';
+import {
+  buildTodayHeader,
+  mount as mountTodayHeader,
+  type TodayHeaderFacts,
+} from './today-header';
+import { assertShareSafe, sanitizeTripForShare } from '../core/share';
+import {
+  addDays,
+  dateLabel,
+  dateLabelWithYear,
+  daysBetween,
+  durationWords,
+  labelToMinutes,
+  minutesToLabel,
+  nowMinutes,
+  todayIso,
+} from '../core/time';
+import type { Branch, Check, Companion, Day, EmergencyContact, Item, ShareLink, Trip, VoteChoice } from '../core/types';
+import { newId } from '../core/types';
+import {
+  OWNER_COMPANION_ID,
+  branchOptionSubjectId,
+  effectiveVotes,
+  suggestWinner,
+  talliesFor,
+} from '../core/votes';
+import { strings as s } from '../i18n/en';
+import { buildSearchIndex } from '../core/search';
+import { stayPresenceForDay, stayingAtLine, type StayPresence } from '../core/stay-days';
+import { mountSearchView } from './search';
+import { attachOverlayBehavior, type OverlayHandle } from './modal';
+import { mount as mountTodayChecks } from './today-checks';
+import { mount as mountBehindSchedule } from './behind-schedule-card';
+import { planAlerts } from '../core/alerts';
+import { dispatchAlerts } from '../services/alert-dispatch';
+import { mount as mountVault } from './vault';
+import { wireBundledModelSettings } from './bundled-model-settings';
+import { cloudParseSectionHtml } from './pro-settings';
+import {
+  markOnboardingSeen,
+  shouldShowOnboarding,
+  wireOnboarding,
+} from './onboarding';
+import {
+  diagnosticsSectionHtml,
+  feedbackSectionHtml,
+  wireProductSettings,
+  type ProductSettingsDeps,
+} from './product-settings';
+import {
+  buildGlance,
+  glanceClockFor,
+  selectGlanceTrip,
+  type Glance,
+} from '../core/glance';
+import { clearGlance, publishGlance } from '../services/widget-bridge';
+import { readGlanceHideTitles, setGlanceHideTitles } from './glance-settings';
+import { getErrorLog } from '../services/error-log';
+import type { FeedbackService } from '../services/feedback';
+import { SIGNED_OUT_PRO, type ProState } from '../services/pro';
+import { getBundledModelManager } from '../services/bundled-model-native';
+import type { VaultService } from '../services/vault';
+import { buildDayRecap, buildRecapMoney, recapInProgress, recapLine } from '../core/recap';
+import {
+  buildReadinessNext,
+  type ReadinessNext,
+  type ReadinessNextInput,
+} from '../core/readiness-next';
+import { buildWrapped, wrappedLines } from '../core/wrapped';
+import { buildTomorrowPack, packSummary } from '../core/tomorrow-pack';
+import {
+  buildFamilyEdition,
+  buildInfographicEdition,
+  exportsSummaryLines,
+  buildPrintEssentials,
+  buildSafetyBuddyEdition,
+  buildShareItinerary,
+  matchingSharePreset,
+  renderShareItineraryText,
+  sharePresetSelection,
+  SHARE_SECTIONS,
+  type SharePresetId,
+  type ShareSectionId,
+  type ShareSelection,
+} from '../core/editions';
+import { renderInfographicSvg } from '../core/infographic';
+import {
+  createEditionShareLink,
+  editionPayloadFromLink,
+  editionShareView,
+  isEditionLink,
+  type EditionKind,
+} from '../core/edition-links';
+import {
+  familyEditionGoogleDoc,
+  safetyBuddyEditionGoogleDoc,
+  type GoogleDocFile,
+} from '../core/google-doc';
+import { phrasesForPlace } from '../data/phrases';
+import { mount as mountEveningRecap } from './evening-recap';
+import { mount as mountWrapped } from './wrapped';
+import { mount as mountTomorrowPack } from './tomorrow-pack';
+import { prepareTomorrowBundle } from '../services/tomorrow-bundle';
+import { mount as mountTonightCard } from './tonight-card';
+import { mount as mountSurvival } from './survival';
+import { mount as mountEssentialsSafety } from './essentials-safety';
+import { mount as mountWhereAmI } from './where-am-i';
+import { buildNowView } from '../core/now-mode';
+import { needsCheckForItem, needsCheckForParsedBooking } from '../core/needs-check';
+import { whereAmIAnchorForItem } from '../core/where-am-i';
+import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
+import { contentForPlace, essentialsForTrip } from '../data/essentials-content';
+import { buildOfflineContract } from '../core/offline-contract';
+import { benchRankingGap, DEFAULT_BENCH_DURATION_MIN, rankBench, stayForDay, type BenchContext } from '../core/bench';
+import { placeHoursLabel } from '../core/place-hours';
+import {
+  JOURNEY_STRINGS,
+  dayZoneFor,
+  heroAccentIndex,
+  heroPhotoFor,
+  journeyTreatmentFor,
+  mount as mountJourney,
+  placePhotoFor,
+  transferModeFor,
+  tripCoverPhotoFor,
+} from './journey';
+import { mountDayView, mount as mountDayList } from './day-list';
+import { fixedBadgeHtml } from './fixed-badge';
+import { resolveVariant } from './variants';
+import {
+  branchAfterPlacement,
+  branchDeckInput,
+  branchDeckTallies,
+  branchVoteSubjectId,
+  mount as mountSwapDeck,
+} from './swap-deck';
+import {
+  canStayLonger,
+  mount as mountExpansion,
+  mountTransferDetail,
+  type ExpansionOptions,
+  type OwnPhoto,
+} from './expansion';
+import { buildPlaceViewData, mount as mountPlaceView } from './place-view';
+import { flightTimeLabel, mount as mountTicket } from './ticket';
+import {
+  BALANCE_NOT_RECORDED_LINE,
+  buildMoneyView,
+  formatCents,
+  moneySummaryCard,
+  perPersonTotals,
+  settleShare,
+  splitSharesForSplit,
+  unsettleShare,
+} from '../core/money';
+import {
+  EMPTY_FX_SETTINGS,
+  convertedLine,
+  convertedTotals,
+  currenciesInMoneyView,
+  makeFxRate,
+  normalizeCurrencyCode,
+  rateFor,
+  withHomeCurrency,
+  withRate,
+  withoutRate,
+  type FxSettings,
+} from '../core/fx';
+import {
+  buildExpenseShares,
+  expenseBalances,
+  expenseShareError,
+  expensesToCsv,
+  parseAmountToCents,
+  resolveExpenseShares,
+  settleUpPayments,
+} from '../core/expenses';
+import { buildBudgetView, type BudgetBucket, type BudgetView } from '../core/budget';
+import { convertCentsEcb, type EcbRateTable } from '../core/ecb';
+import { ensureEcbRates, fetchEcbText, type EcbFetcher, type EcbRatesResult } from '../services/ecb-rates';
+import { downloadExpensesCsv } from '../services/expense-export';
+import type { Expense, ExpenseCategory, ExpenseShareMode } from '../core/types';
+import { ENTRY_RULES } from '../data/entry-rules';
+import { mount as mountEntryCards, linkedCheckFor } from './entry-cards';
+import type { EntryCardInput } from './entry-cards';
+import {
+  entryEvents,
+  generateReadiness,
+  readinessForCountry,
+  type EntryEvent,
+} from '../core/readiness-gen';
+import { mount as mountLegCard } from './leg-card';
+import { cityForDay, evaluateJit, type JitCityNote } from '../core/jit';
+import { deviceZone, utcToLocalInZone } from '../core/tz';
+import { cityNotePinHtml, cityNotePins, type CityNotePin } from './city-note-pin';
+import {
+  reflowDay,
+  stayLongerUndoEntries,
+  undoReflow,
+  type ReflowResult,
+  type ReflowUndo,
+} from '../core/reflow';
+import { buildPlanB } from '../core/plan-b';
+import { assessBehindSchedule } from '../core/behind-schedule';
+import { assembleRecovery } from '../core/recovery';
+import {
+  DAYPART_LABEL,
+  DAYPARTS,
+  buildForkFromPicks,
+  forkOfferGroups,
+  undoForkPatches,
+} from '../core/daypart';
+import { cutOrderEntries, moveInCutOrder } from '../core/cut-order';
+import { benchOverflowLine, benchOverflowSummary, buildItinerary } from '../core/builder';
+import { lodgingBlockHtml } from './builder-lodging';
+import {
+  BUILDER_STEPS,
+  builderContinueHtml,
+  builderStepHeadingHtml,
+} from './builder-steps';
+import { browseStaysUrl } from '../data/lodging-areas';
+import {
+  PLACE_CANDIDATES,
+  DISH_SEEDS,
+  candidateForTitle,
+  candidatesForCity,
+  shortNameForTitle,
+  type DishSeed,
+} from '../data/places';
+import { DISH_RECORDS, dishesForCity } from '../data/dishes';
+import { resolveTravelMin, resolveTravelTime } from '../services/travel-time';
+import {
+  catalogCoordsForItem,
+  createDefaultTravelTimeProvider,
+} from '../services/travel-time-osrm';
+import {
+  PACING_LABELS,
+  PACINGS,
+  placeQueryFor,
+} from '../core/leaveby';
+import { readPacing, setPacing } from './pacing-settings';
+import {
+  NOTIFICATION_TOGGLE_GROUPS,
+  readSafetyState,
+  recordSafetyCheckIn,
+  writeSafetyConfig,
+} from './push-settings';
+import {
+  DEFAULT_DELIVERY_SETTINGS,
+  isUrgentPushCategory,
+} from '../core/notification-customization';
+import type { PushShareService } from '../services/push-share';
+import { renderTripSummaryCardPng } from '../services/push-share';
+import { shareBlobFile, shareText } from '../services/push-share/share';
+import { onAppUrlOpen, onNotificationRoute } from '../services/push-share/push';
+import { daySnapshotLines } from '../core/day-snapshot';
+import { safetyConfigured } from '../core/push-events';
+import { buildGhostTrail } from '../core/trails';
+import { buildLinePoster } from '../core/line-poster';
+import { buildLifeline } from '../core/lifeline';
+import { mount as mountLifeline } from './lifeline';
+import { mount as mountTrails } from './trails';
+import { buildAlbum } from '../core/album';
+import { LICENSE_LEDGER, sizedPhotoRef } from '../data/license-ledger';
+import { mount as mountAlbum } from './album';
+import { mount as mountLearn } from './learn';
+import { mount as mountHighlights } from './highlights';
+import { mount as mountPacking } from './packing';
+import { mount as mountForecastChip } from './forecast-chip';
+import { RoutedForecastProvider } from '../services/weather';
+import {
+  buildDepartureReadiness,
+  isReadinessWindow,
+  readinessSummary,
+  resolveDepartureReadiness,
+} from '../core/departure-readiness';
+import { packSizeLabel } from '../core/offline-pack';
+import {
+  countryCodeForPlace,
+  holidayContextForDay,
+} from '../core/holidays';
+import { NagerHolidayProvider } from '../services/holidays';
+import { transitLegBetween } from '../core/gtfs';
+import { gtfsFeedForCity } from '../data/gtfs-registry';
+import { GtfsFeedService } from '../services/gtfs-feed';
+import { promoteHighlight } from '../core/highlights';
+import { buildPackingItem } from '../core/packing';
+import { buildEmergencyContact, formatEmergencyContacts } from '../core/emergency-contacts';
+import { formatLocalWallClockISO, openPhoto } from '../services/photos';
+import { rankPhotoMatchSuggestions } from '../core/photo-match';
+import type { Disruption, DisruptionPlan, RefillOffer } from '../core/disruption';
+import {
+  placeRefillOffer,
+  undoRefillPlacement,
+  type RefillPlacementUndo,
+} from '../services/apply-refill';
+import {
+  planMultiDayDisruption,
+  type MultiDayDisruptionPlan,
+} from '../core/multiday-disruption';
+import {
+  applyDisruptionPlan,
+  applyMultiDayDisruptionPlan,
+  undoDisruptionPlan,
+} from '../services/apply-disruption';
+import {
+  reflowUndoFromEntry,
+  unifiedEntryForReflowUndo,
+  type UnifiedUndoEntry,
+} from '../core/undo';
+import { undoLastUnifiedFromHistory } from '../services/undo-history';
+import type { EditUndoPayload } from '../core/edit-undo';
+import {
+  buildDisruptionChangeReview,
+  buildRouteOptimizationChangeReview,
+  buildStayChangeReview,
+  buildWeatherSwapReview,
+  type ChangeReview,
+} from '../core/change-review';
+import {
+  buildDayStops,
+  haversineCostMatrix,
+  optimizeDayOrder,
+} from '../core/day-map';
+import { editChange } from '../core/edit-undo';
+import { recordEditUndo } from '../services/apply-edit-undo';
+import {
+  createDefaultDayRouteService,
+  type DayRouteService,
+} from '../services/day-route';
+import { planWeatherSwaps } from '../core/weather-swap';
+import {
+  applyWeatherSwap,
+  undoWeatherSwap,
+  type WeatherSwapUndo,
+} from '../services/apply-weather-swap';
+import { renderChangeReview } from './change-review';
+import { markChangedItem } from './changed-mark';
+import type { AccountSyncController } from '../services/account-sync';
+import type { CollaborationService } from '../services/collaboration';
+import {
+  canDeleteComment,
+  commentsForDay,
+  commentsForItem,
+  type TripComment,
+  type TripRole,
+} from '../core/collaboration';
+import {
+  activityHtml,
+  commentsHtml,
+  membersHtml,
+  presenceHtml,
+} from './collab-panel';
+import {
+  isKeepItSimpleEnabled,
+  isLowPowerEnabled,
+  mount as mountNowScreen,
+  setLowPowerEnabled,
+} from './now-screen';
+import { tonightRegistry } from '../services/tonight';
+import { mount as mountStartup } from './startup';
+import { benchItemForCandidate, primaryCity, startupFlowActive, startupNeeded, type StartupStep } from '../core/startup';
+import { dayItemForCandidate, similarPlaces } from '../core/discover';
+import { hasEnrichmentContent } from '../core/place-enrichment';
+import { PlaceEnrichmentService } from '../services/place-enrichment';
+import { mount as mountDiscover } from './discover';
+import {
+  addStartupManualBooking,
+  applyStartupPaste,
+  completeStartup,
+  ensureStartupTrip,
+  startupPasteNote,
+} from '../services/startup-flow';
+
+/**
+ * The scroll behavior for a programmatic scrollIntoView
+ * (accessibility iteration 9, confirmed finding). An explicit
+ * behavior of 'smooth' in JavaScript overrides the stylesheet's
+ * scroll-behavior, so the stylesheet's prefers-reduced-motion
+ * block (which sets scroll-behavior to auto) never reaches these
+ * calls: a traveler who asked their system for reduced motion
+ * still got a smooth animated scroll. The behavior is therefore
+ * chosen here, at the call sites, following the same matchMedia
+ * pattern ui/expansion.ts uses for its Done flash. 'auto' is the
+ * instant behavior, and it also defers to the stylesheet, whose
+ * reduced motion block already pins it to auto.
+ */
+export function preferredScrollBehavior(): ScrollBehavior {
+  const w = globalThis as { matchMedia?: (q: string) => { matches: boolean } };
+  const reduced =
+    typeof w.matchMedia === 'function' &&
+    w.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return reduced ? 'auto' : 'smooth';
+}
+
+const AUTHOR = 'local';
+
+// Expense categories and their labels (money completion): the one
+// list the expense form and the budget view both render, matching
+// core/types.ts ExpenseCategory and core/budget.ts's category order.
+const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  'lodging',
+  'food',
+  'transport',
+  'activities',
+  'shopping',
+  'other',
+];
+const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  lodging: 'Lodging',
+  food: 'Food',
+  transport: 'Transport',
+  activities: 'Activities',
+  shopping: 'Shopping',
+  other: 'Other',
+};
+const DEFAULT_LEAVE_BUFFER = 30;
+
+function esc(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function timeRange(item: Item): string {
+  if (item.startMin === null) return 'No set time';
+  if (item.endMin !== null && item.endMin !== item.startMin) {
+    return minutesToLabel(item.startMin) + ' to ' + minutesToLabel(item.endMin);
+  }
+  return minutesToLabel(item.startMin);
+}
+
+// The item Today's detail view opens on after This went wrong on the
+// Now screen: the anchor the Now screen actually displayed, carried
+// across the re render as a pending item id, wins over the ordinary
+// next derivation (derive.nextAnchor). The two derivations disagree
+// in proven cases: an untimed anchor Now fell back to is invisible
+// to nextAnchor (timed only), and a done timed item that has not yet
+// ended is picked by nextAnchor but was correctly skipped by Now.
+// When the carried item no longer exists on the day, the ordinary
+// derivation stands. Exported for the regression tests.
+export function detailItemForWentWrong(
+  pendingItemId: string | null,
+  items: readonly Item[],
+  fallback: Item | null,
+): Item | null {
+  if (pendingItemId) {
+    const pending = items.find((i) => i.id === pendingItemId);
+    if (pending) return pending;
+  }
+  return fallback;
+}
+
+// The readiness assembly renderToday uses for the evening recap.
+// The readiness derivation is about TOMORROW's day, so the branches
+// it must see are tomorrow's branches, loaded here from the repo for
+// the next day record (the same nextDay the tomorrow bundle is
+// prepared for). Today's branches, which renderToday also loads for
+// the Now mount and Today's own visibility, are a different list: a
+// branch member on tomorrow's chosen option whose branch was loaded
+// from today would look provisional and be skipped. When there is no
+// next day the trip ends, so no branch load happens at all and the
+// builder reports the trip ends case. Exported for the wiring tests:
+// the full renderToday mount is not reachable in the node test suite
+// (no DOM), so this seam is the layer the wiring is pinned at.
+export async function buildReadinessNextForTomorrow(
+  repo: Pick<Repo, 'listBranches'>,
+  input: Omit<ReadinessNextInput, 'branches'>,
+  nextDay: Day | undefined,
+): Promise<ReadinessNext> {
+  const branches = nextDay ? await repo.listBranches(nextDay.id) : [];
+  return buildReadinessNext({ ...input, branches });
+}
+
+/**
+ * The recovery block for a route whose trip (or ticket) no longer
+ * exists: a plain explanation and a way back, never a dead end.
+ * A missing trip returns to the trip list; a missing ticket on a
+ * trip that does exist returns to that trip. Exported for tests.
+ */
+export function notFoundHtml(kind: 'trip' | 'ticket', tripId?: string): string {
+  if (kind === 'ticket') {
+    return (
+      '<main><section class="card not-found"><h1>Ticket not found.</h1>' +
+      '<p class="muted">This ticket is not on the trip anymore. It may have been dropped, or the link may be out of date.</p>' +
+      '<p><a class="button" href="#/trip/' +
+      esc(tripId ?? '') +
+      '">Back to the trip</a></p></section></main>'
+    );
+  }
+  return (
+    '<main><section class="card not-found"><h1>Trip not found.</h1>' +
+    '<p class="muted">This trip is not on this device anymore. It may have been deleted, or the link may be out of date.</p>' +
+    '<p><a class="button" href="#/">Back to trips</a></p></section></main>'
+  );
+}
+
+/**
+ * The Today fallback for a trip that exists but has no days yet:
+ * what belongs here, and the one action that fills it. Days are
+ * added from the trip in Plan, so the action returns there; the
+ * trip list stays one tap behind it. Exported for tests.
+ */
+export function noDaysHtml(tripId: string): string {
+  return (
+    '<main><section class="card empty-state"><h1>No days in this trip yet.</h1>' +
+    '<p class="muted">Today shows the day you are on, with its stops and times. Days appear here once you add them in Plan.</p>' +
+    '<p><a class="button" href="#/trip/' +
+    esc(tripId) +
+    '">Back to the trip</a> <a class="button" href="#/">Back to trips</a></p></section></main>'
+  );
+}
+
+/**
+ * The line shown after an undo that skipped items: an item edited
+ * since the change was applied is left exactly as the traveler
+ * last left it, and the undo must say so, naming what it left,
+ * instead of reading as a restore that silently did nothing (or
+ * only part of its work). Null when nothing was skipped: a clean
+ * undo needs no notice. Exported for tests.
+ */
+export function undoSkipNoticeLine(
+  changeLabel: string,
+  skippedTitles: string[],
+  restoredCount: number,
+): string | null {
+  if (skippedTitles.length === 0) return null;
+  const names =
+    skippedTitles.length === 1
+      ? skippedTitles[0]
+      : skippedTitles.length === 2
+        ? skippedTitles[0] + ' and ' + skippedTitles[1]
+        : skippedTitles.slice(0, -1).join(', ') +
+          ', and ' +
+          skippedTitles[skippedTitles.length - 1];
+  const left =
+    skippedTitles.length === 1 ? ' was left as it is.' : ' were left as they are.';
+  return (
+    changeLabel +
+    (restoredCount > 0 ? ' was partly undone. ' : ' was not undone. ') +
+    names +
+    ' changed since then and' +
+    left
+  );
+}
+
+export class App {
+  private repo: Repo;
+  private parser: ParseService;
+  private locate: LocateService;
+  private notifyService: NotifyService;
+  private vault: VaultService;
+  private account: AccountSyncController | null;
+  private pushShare: PushShareService | null;
+  // The push settings card's last word (a registration result or a
+  // preference failure), shown until the next action there.
+  private pushMessage = '';
+  // Day snapshot share links created this session, by day id, so the
+  // day card can offer the link again and revoke it. The foundation
+  // row is the record; this map is only the session's handle on it.
+  private dayShareLinks = new Map<string, { id: string; token: string; path: string }>();
+  // The safety card's last word on the trip hub.
+  private safetyMessage = '';
+  /** Collaboration foundation (parity build step 1): membership,
+   *  comments, presence, invite links. Null when the build has no
+   *  account connection wired; every surface then simply omits its
+   *  collaboration sections. */
+  private collab: CollaborationService | null;
+  private feedback: FeedbackService | null;
+  private settingsMessage = '';
+  private mounts: { destroy(): void }[] = [];
+  private enrichmentService: PlaceEnrichmentService | null = null;
+  private renderSeq = 0;
+  // The glance republish coalescer: renders arrive in bursts (an
+  // edit, its re render, a sync pull's re render), and each one
+  // wants the widget payload fresh. One publish in flight at a
+  // time, with a single trailing rerun when renders overlapped it,
+  // so the last state always lands without a publish per render.
+  private glancePublishInFlight = false;
+  private glancePublishQueued = false;
+  private root: HTMLElement;
+  private parsed: ParsedBooking[] = [];
+  // The current parse's non legacy readings (trains, events): shown
+  // in the review with their flags, never offered to apply, because
+  // apply cannot store them yet. Cleared with the rest of the queue.
+  private parsedExtras: ParsedTier1Booking[] = [];
+  // Set by a parse-add whose paste had bookings kept back as changed
+  // reimports: one plain line on that trip's page saying the edited
+  // copies were kept and the new copies were not added, so the skip
+  // is never silent (and a partly applied paste says so, which is
+  // what ties a torn multi booking paste's halves together). In
+  // memory only, in the buildBenchNotice style.
+  private parseChangedNotice: { tripId: string; line: string; details: string[] } | null = null;
+  // A changed confirmation the traveler applied from the review whose
+  // new times move the rest of its day later: the disruption replan
+  // computed for it, waiting as a change review beside the parse
+  // changed notice until the traveler applies or cancels it. Session
+  // only, like the notice above.
+  private changedReplan: {
+    tripId: string;
+    dayId: string;
+    plan: DisruptionPlan;
+    review: ChangeReview;
+    target: Item;
+    dayItems: Item[];
+  } | null = null;
+  // Bookings whose changed confirmation apply is in flight, claimed
+  // synchronously at click time so a double click cannot apply the
+  // same change twice (see the parse-apply-changed action).
+  private changedApplyInFlight = new Set<ParsedBooking>();
+  // The trip the current parse results belong to. Parse results are
+  // offered only on that trip's page: showing trip A's bookings with an
+  // add button for trip B would file them into the wrong trip.
+  private parseTripId: string | null = null;
+  private parseOutcome: ParseOutcome | null = null;
+  // The source text the current parse results were read from, kept so
+  // the review step can flag what the parser is unsure of (an arrival
+  // day the text never states, for one) via parse/review-flags.
+  private parsedSourceText = '';
+  // Calendar file import offers: events parsed from an .ics file, waiting
+  // in the same review queue as pasted bookings. Parsing adds nothing to
+  // any trip; an event leaves the queue only when the traveler adds it
+  // (applyCalendarEvents) or dismisses it. Handled uids are remembered so
+  // a re-render keeps the queue honest.
+  private icsEvents: IcsEvent[] = [];
+  private icsNotes: string[] = [];
+  private icsHandled = new Set<string>();
+  // The Calendar sync card's last word (a refresh summary or an add
+  // failure), shown on the Settings card until the next action there.
+  private calSyncMessage = '';
+  // Calendar event adds in flight, by uid, claimed synchronously at
+  // click time so a double fire cannot apply the same event twice
+  // (see the ics-add action). icsHandled alone cannot close that
+  // window: it is only marked after the apply await lands, and
+  // applyCalendarEvents reads the trip's items once at its start,
+  // so two concurrent applies of one event both pass its duplicate
+  // check and both save.
+  private icsAddInFlight = new Set<string>();
+  // Bank statement import (Money view): the last picked CSV's text and
+  // the review plan built from it. Parsing and planning save nothing;
+  // only the review's Confirm action writes, through
+  // applyStatementImport. The currency is the traveler's choice for the
+  // whole file, defaulting to the trip's first currency.
+  private statementText = '';
+  private statementFileName = '';
+  private statementPlan: StatementImportPlan | null = null;
+  private statementError: string | null = null;
+  private statementTripId: string | null = null;
+  private statementCurrencyChoice: string | null = null;
+  // Document trip import (Home): an itinerary document parsed and
+  // waiting on its single review before it becomes a trip. Parsing
+  // saves nothing; only the review's Import action writes, through
+  // applyDocumentImport. The in flight flag is claimed synchronously
+  // at tap time, in the icsAddInFlight style, so a double tap cannot
+  // build the same trip twice.
+  private docImport: ParsedItineraryDocument | null = null;
+  private docImportInFlight = false;
+  // The shared text a share target arrival was already parsed for, so a
+  // re-render of the receive route does not parse the same share twice.
+  private shareParsedKey = '';
+  private anchorFormDay: string | null = null;
+  // What the traveler typed into a day's add box, kept across the re
+  // render that opening the anchor form causes, so the title they typed
+  // is still there when the form appears.
+  private addTitleDrafts = new Map<string, string>();
+  private promoteItemId: string | null = null;
+  // Drop is destructive, so its button arms before it applies: the
+  // first tap on an item's Drop sets this id and re renders the button
+  // in its armed state; only a second tap on that same item's armed
+  // button drops it. Any other action clears the arm.
+  private dropArmId: string | null = null;
+  // The Plan row whose overflow is open (iteration 9): a row's
+  // secondary actions (Move to Ideas, Remove from itinerary) live
+  // behind its More control, closed by default; this id is the one
+  // row showing them. Session only, like the drop arm above.
+  private planOverflowId: string | null = null;
+  // Bench picks whose daypart prompt the traveler answered "Not sure
+  // yet": the prompt collapses to a quiet "Add a time of day" on
+  // their card for this session. Session only, like the promote and
+  // drop states above; the pick itself is untouched.
+  private daypartSkipped = new Set<string>();
+  // Group trips: which companion new votes and splits are recorded for.
+  // The owner (OWNER_COMPANION_ID, shown as "You") is the default.
+  private voteAsCompanionId: string = OWNER_COMPANION_ID;
+  // Set by the Money view's "Add companions" action: after the Trip
+  // tab renders, scroll its companions card into view once.
+  private scrollToCompanions = false;
+  // Set by the builder's submit when picks overflowed to the bench:
+  // the summary line for the trip just built, shown once at the top of
+  // its trip view until the traveler dismisses it. In memory only; a
+  // reload simply drops it, the bench items themselves are saved.
+  private buildBenchNotice: { tripId: string; line: string } | null = null;
+  // Set by the Money view's fx-save when a typed rate was not usable
+  // (zero, negative, or non numeric): one plain line in the Exchange
+  // rates section saying the previous rate was kept (or that no rate
+  // was set). In memory only, cleared by the next fx save or clear,
+  // in the same transient notice style as buildBenchNotice above.
+  private fxRateNotice: string | null = null;
+  // The ECB rate feed seam (money completion): injected so tests can
+  // serve a fixture table; the app uses the live ECB documents.
+  private ecbFetcher: EcbFetcher;
+  // Set by an expense add whose split did not resolve (custom shares
+  // that do not add up, percents that do not make 100): one plain
+  // line in the Expenses section. In memory only, like fxRateNotice.
+  private expenseError: string | null = null;
+  // Set by a Tomorrow pack resolve that kept and flagged bookings on
+  // the losing option: the notice naming them, shown in the pack area
+  // for that trip and day until a later pack resolve replaces it.
+  // In memory only, like buildBenchNotice.
+  private packFlaggedNotice: { tripId: string; dayId: string; line: string } | null = null;
+  // Pack resolves currently in flight, by branch id: a second click
+  // on a stale pack card while the first resolve is still saving is
+  // dropped synchronously, before any await can interleave it.
+  private packResolveInFlight = new Set<string>();
+  // Running late reflows currently in flight, by day id: a second tap
+  // while the first reflow is still saving is dropped synchronously,
+  // before any await can interleave it and double log the events or
+  // double record the undo entry.
+  private runningLateInFlight = new Set<string>();
+  // The exact undo records of branch resolutions applied this session,
+  // keyed by trip, day, and branch: a resolution can be swapped only
+  // from its record (core swapBranchResolution), the same session only
+  // standard as the stay longer and disruption undos above. A branch
+  // with no record here (it may have been resolved in an earlier
+  // session, or selected in Plan, which writes the selection only and
+  // keeps no record) is not offered a swap, and the recap says no
+  // exact undo record is available instead.
+  private branchResolutionUndo = new Map<string, BranchResolutionUndo>();
+  // Weather pivot session state (core/pivot.ts), keyed by branch id:
+  // the fork's phase and front side, the forecast snapshots fetched
+  // for it this session (the settling rule compares updates across
+  // time, so they accumulate), the titles of bookings its resolution
+  // kept and flagged, and a transient notice (a refused undo's
+  // reason). Session only, like the branch undo records above: a
+  // reload derives the state from the branch record itself, and a
+  // resolution from an earlier session offers no undo, since its
+  // moment was never recorded.
+  private pivotStates = new Map<string, PivotState>();
+  private pivotSnapshots = new Map<string, HourlyForecastSnapshot[]>();
+  private pivotFlagged = new Map<string, string[]>();
+  private pivotNotices = new Map<string, string>();
+  // The last refused branch swap's reason, keyed by trip, day, and
+  // branch: a refused swap surfaces its reason in the recap prompt
+  // (and the pack notice) on the re render, instead of silently
+  // re rendering with no trace of why nothing happened.
+  private branchSwapNotice: { tripId: string; dayId: string; branchId: string; line: string } | null = null;
+  private lateMessage = '';
+  // The trip and day the running late message belongs to: it renders
+  // only on that day's Today view, never on another trip's.
+  private lateMessageTripId: string | null = null;
+  private lateMessageDayId: string | null = null;
+  // The anchor the Now screen displayed when the traveler tapped
+  // This went wrong, remembered across the re render that leaving
+  // low power causes: Today's detail view opens on exactly this
+  // item (detailItemForWentWrong), not on a fresh next derivation.
+  // Consumed by the first Today render that resolves it.
+  private wentWrongItemId: string | null = null;
+  // The last hash rendered, so an action re render on the same route
+  // keeps the traveler's scroll position instead of jumping to the top.
+  private lastHash = '';
+  // The default travel time provider is OSRM routing over OpenStreetMap
+  // data (free sources first). It only answers through the seam when
+  // both ends of a leg resolve to catalog coordinates; every other leg
+  // resolves to unknown, never a guess.
+  private travelTime = createDefaultTravelTimeProvider();
+  // The day route service (parity build step 2): OSRM routed lines
+  // and tables for the day map, cached on device by stop sequence.
+  private dayRoute: DayRouteService = createDefaultDayRouteService();
+  // The forecast provider behind the weather seam: the geography
+  // routed composite (services/weather.ts RoutedForecastProvider),
+  // which serves US days from the National Weather Service and every
+  // other day, plus any NWS failure, from Open-Meteo. One instance
+  // for the app, so its per place and date cache is shared by the
+  // Today and Plan headers. Keep it simple pauses its fetching
+  // through the provider's own isPaused check, read from the device
+  // local setting at call time.
+  private forecast = new RoutedForecastProvider(undefined, {
+    isPaused: () => isKeepItSimpleEnabled(),
+  });
+  // Public holidays by country and year (Nager.Date, free, no key):
+  // one instance so its per country and year cache is shared across
+  // the day cards of a render.
+  private holidays = new NagerHolidayProvider();
+  // GTFS transit feeds for the registry cities (services/gtfs-feed.ts):
+  // one instance so a city's feed is fetched once per session.
+  private transit = new GtfsFeedService();
+  // The last stay longer reflow applied on Today, so it can be undone
+  // exactly (undoReflow) from the same view.
+  private stayUndo: { tripId: string; dayId: string; undo: ReflowUndo; historyId?: string } | null =
+    null;
+  // The last disruption applied on Today, with its exact undo record.
+  private disruptionUndo: {
+    tripId: string;
+    dayId: string;
+    undo: ReflowUndo;
+    historyId?: string;
+  } | null = null;
+  // The change reviews of the last applied stay longer and disruption,
+  // kept beside their undo records so the applied state renders with
+  // the same summary language the proposal showed. Session only.
+  private stayAppliedReview: ChangeReview | null = null;
+  private disruptionAppliedReview: ChangeReview | null = null;
+  // Freed time refill offers from the last applied cancellation on a
+  // day, and the one placement made from them (the offers are
+  // alternatives for the one freed span, so at most one placement).
+  // Session only, scoped to their trip and day like disruptionUndo,
+  // and cleared whenever disruptionUndo is cleared.
+  private disruptionRefill: { tripId: string; dayId: string; offers: RefillOffer[] } | null =
+    null;
+  private disruptionRefillPlaced: {
+    tripId: string;
+    dayId: string;
+    itemId: string;
+    title: string;
+    startMin: number;
+    endMin: number;
+    undo: RefillPlacementUndo;
+  } | null = null;
+  // The last weather swap applied on Today, with its exact undo
+  // record and the applied state's change review, session only,
+  // scoped to its trip and day like disruptionUndo above.
+  private weatherSwapUndo: {
+    tripId: string;
+    dayId: string;
+    undo: WeatherSwapUndo;
+  } | null = null;
+  private weatherSwapAppliedReview: ChangeReview | null = null;
+  // The last undo on a day that skipped items (edited since the
+  // change was applied): one plain line naming what was left as it
+  // is, shown on that day in Today and on its Plan card until the
+  // next undo on the day replaces or clears it. In memory only, in
+  // the buildBenchNotice style.
+  private undoSkipNotice: { tripId: string; dayId: string; line: string } | null = null;
+  // The album view's private content toggle: private items and their
+  // photos stay out of the book until the traveler includes them.
+  private albumIncludePrivate = false;
+  // The exports view's Share my itinerary selections, per trip. The
+  // family preset is the pre filled default; any toggle change is kept
+  // across the re renders the controls themselves cause.
+  private shareSelections = new Map<string, ShareSelection>();
+  // The exports view's Safety buddy "Hide booking references" checkbox,
+  // per trip. Unchecked by default: the buddy edition carries references
+  // unless the traveler turns this on for that trip. Session only, like
+  // the share selections above; it feeds the on card preview, the
+  // Google Docs file, and the buddy live link payload alike.
+  private buddyStripSelections = new Map<string, boolean>();
+  // The exports view's edition share command failure notice: one plain
+  // line shown beside the edition's Create / Revoke button on the next
+  // render, naming that nothing was created or revoked and the action
+  // can be retried, or that the edition was withheld for safety. Session
+  // only, cleared by the next successful command on the same trip.
+  private editionShareNotice: { tripId: string; line: string } | null = null;
+  // Edition share creates in flight, keyed by trip id and edition
+  // kind, claimed synchronously at activation time so a double fire
+  // cannot create two live links for one edition (see the
+  // edition-share-create action).
+  private editionShareInFlight = new Set<string>();
+  // The exports view's emergency contacts card: the contact whose edit
+  // form is open, if any. Session only; the contacts themselves are in
+  // the store through the repo.
+  private editingEmergencyContactId: string | null = null;
+  // Startup flow session state (first launch, no trip yet): the current
+  // screen, the catalog picks tapped on screen 4, and how many bookings
+  // the paste path has found this session. Session only; everything
+  // real is in the store through services/startup-flow.ts.
+  private startupStep: StartupStep = 'start';
+  private startupPickedIds = new Set<string>();
+  private startupFoundCount = 0;
+  private startupPasteAttempted = false;
+  private startupNote = '';
+
+  // fix/apply-actions-double-submit: in-flight guards for apply
+  // actions that previously had none. Each is claimed synchronously
+  // on the first activation and released in finally when the apply
+  // settles, so a double tap is dropped before any await can
+  // interleave it.
+  private stayApplyInFlight = false;
+  private disruptionApplyInFlight = false;
+  private weatherSwapApplyInFlight = false;
+  // Refill adds in flight, by offer item id, in the icsAddInFlight style.
+  private refillAddInFlight = new Set<string>();
+
+  constructor(
+    root: HTMLElement,
+    repo: Repo,
+    parser: ParseService,
+    locate: LocateService,
+    notifyService: NotifyService,
+    vault: VaultService,
+    account: AccountSyncController | null = null,
+    pushShare: PushShareService | null = null,
+    collab: CollaborationService | null = null,
+    feedback: FeedbackService | null = null,
+    ecbFetcher: EcbFetcher = fetchEcbText,
+  ) {
+    this.root = root;
+    this.repo = repo;
+    this.parser = parser;
+    this.locate = locate;
+    this.notifyService = notifyService;
+    this.vault = vault;
+    this.account = account;
+    this.pushShare = pushShare;
+    this.collab = collab;
+    this.feedback = feedback;
+    this.ecbFetcher = ecbFetcher;
+  }
+
+  // The lazy place enrichment service, built on first use: its
+  // cache is the repo's device local settings records, so enriched
+  // facts persist on this device and never sync.
+  private placeEnrichment(): PlaceEnrichmentService {
+    if (!this.enrichmentService) {
+      this.enrichmentService = new PlaceEnrichmentService({
+        cache: {
+          get: (candidateId) => this.repo.getPlaceEnrichment(candidateId),
+          save: (record) => this.repo.savePlaceEnrichment(record),
+        },
+      });
+    }
+    return this.enrichmentService;
+  }
+
+  start(): void {
+    window.addEventListener('hashchange', () => void this.render());
+    void this.render();
+    // Push taps and universal links land on in app routes: a day
+    // snapshot link (/d/<token>) opens the read only snapshot view, a
+    // push data route (/trip/<id>) opens the trip. Native only; the
+    // shared client package no-ops on web, and a failure here must
+    // never break startup.
+    if (this.pushShare) {
+      const routes = {
+        '/d/': (path: string) => {
+          location.hash = '#/d/' + path.slice(3);
+        },
+        '/trip/': (path: string) => {
+          location.hash = '#' + path;
+        },
+      };
+      void onAppUrlOpen(routes).catch(() => undefined);
+      void onNotificationRoute(routes).catch(() => undefined);
+    }
+    // Calendar sync refreshes on app open, in the background: a slow
+    // or dead feed must never delay the first screen. Proposals it
+    // files are persisted, so they are waiting on the trip page and
+    // in Settings whenever the traveler gets there; the re render
+    // only saves them a trip when they are already looking.
+    void (async () => {
+      try {
+        const svc = this.repo.calendarSync();
+        if ((await svc.listFeeds()).length === 0) return;
+        const trips = await this.repo.listTrips();
+        await svc.refreshAll(trips);
+        await this.render();
+      } catch {
+        // A failed background refresh is recorded on the feed itself
+        // (lastError) and shown in Settings; startup never breaks.
+      }
+    })();
+    // The widget bridge refresh rides app open the same way: the
+    // native widgets read what this publishes, and a failure here
+    // must never delay or break the first screen.
+    this.republishGlance();
+  }
+
+  private route(): string[] {
+    return location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  }
+
+  /**
+   * Keep it simple's pauses, applied from the device local setting
+   * on every render, so every toggle path (the Now screen switch,
+   * the Today quick bar, a fresh launch with the mode left on) lands
+   * on the same state: account sync attempts pause in the syncing
+   * store, and the Tonight registry stops checking its sources.
+   * Forecast fetching pauses inside the provider itself. Idempotent:
+   * setting the same pause state again changes nothing.
+   */
+  private applyKeepItSimplePauses(): void {
+    const on = isKeepItSimpleEnabled();
+    this.account?.setSyncPaused(on);
+    tonightRegistry.setPaused(on);
+  }
+
+  async render(): Promise<void> {
+    this.renderSeq++;
+    const renderSeqAtEntry = this.renderSeq;
+    this.applyKeepItSimplePauses();
+    // Every mutation path (edits, reflows, sync pulls, trip
+    // changes) ends in a render, and the repo already reflects the
+    // change by the time render runs: republishing here keeps the
+    // home screen widgets in step with the app during a session,
+    // not only at the next launch.
+    this.republishGlance();
+    for (const m of this.mounts) m.destroy();
+    this.mounts = [];
+    const parts = this.route();
+    if (parts[0] === 'welcome') {
+      this.renderOnboarding();
+    } else if (parts.length === 0 && shouldShowOnboarding()) {
+      // First run on a fresh install: the walkthrough stands in
+      // for the (empty) home screen until it is finished or
+      // skipped. It marks itself seen, and this branch stops
+      // firing; an install with trips is never interrupted. The
+      // trip check awaits, so the entry generation is re checked
+      // after it: a newer render that started meanwhile owns the
+      // screen and this one writes nothing.
+      const trips = await this.repo.listTrips();
+      if (renderSeqAtEntry !== this.renderSeq) return;
+      if (trips.length === 0) {
+        this.renderOnboarding();
+      } else {
+        await this.renderHome();
+      }
+    } else if (parts[0] === 'glance') {
+      await this.renderGlance();
+    } else if (parts[0] === 'start') {
+      await this.renderStartup();
+    } else if (parts[0] === 'build') {
+      await this.renderBuilder();
+    } else if (parts[0] === 'settings') {
+      await this.renderSettings();
+    } else if (parts[0] === 'd' && parts[1]) {
+      await this.renderDaySnapshot(parts[1]);
+    } else if (parts[0] === 'share' && parts[1]) {
+      await this.renderShare(parts[1]);
+    } else if (parts[0] === 'share-target') {
+      await this.renderShareTarget();
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'today') {
+      await this.renderToday(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'checks') {
+      await this.renderChecks(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'vault') {
+      await this.renderVault(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wrapped') {
+      await this.renderWrapped(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'essentials') {
+      await this.renderEssentials(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'exports') {
+      await this.renderExports(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'money') {
+      await this.renderMoney(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'album') {
+      await this.renderAlbum(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'trails') {
+      await this.renderTrails(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'learn') {
+      await this.renderLearn(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'highlights') {
+      await this.renderHighlights(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'discover') {
+      await this.renderDiscover(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'packing') {
+      await this.renderPacking(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'kit') {
+      await this.renderKit(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'trip') {
+      await this.renderTripHub(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'ticket' && parts[3]) {
+      await this.renderTicket(parts[1], parts[3]);
+    } else if (parts[0] === 'trip' && parts[1]) {
+      await this.renderTrip(parts[1]);
+    } else {
+      await this.renderHome();
+    }
+    if (location.hash !== this.lastHash) {
+      this.lastHash = location.hash;
+      window.scrollTo(0, 0);
+    }
+  }
+
+  // ---------- Home ----------
+
+  // ---------- Startup flow ----------
+
+  // First launch only: when no trip exists, home is the startup flow
+  // (mockups/ui-startup.html). Screens 1 to 4 render through
+  // ui/startup.ts; screen 5 is the real Today view, which completing
+  // the flow lands on. All writes go through services/startup-flow.ts
+  // onto the real parser, catalog, and store machinery.
+  private async renderStartup(): Promise<void> {
+    const seq = this.renderSeq;
+    const trips = await this.repo.listTrips();
+    if (seq !== this.renderSeq) return;
+    if (!startupFlowActive(trips.length, this.startupStep)) {
+      await this.renderHome();
+      return;
+    }
+    const trip = trips[0] ?? null;
+    const days = trip ? await this.repo.listDays(trip.id) : [];
+    if (seq !== this.renderSeq) return;
+    const items = trip ? await this.repo.listTripItems(trip.id) : [];
+    if (seq !== this.renderSeq) return;
+    const city = trip ? primaryCity(trip.destinations, items) : null;
+    const candidates = city ? candidatesForCity(city).slice(0, 8) : [];
+    this.root.innerHTML = '<main><div id="startup-root"></div></main>';
+    const el = this.root.querySelector('#startup-root');
+    if (!el) return;
+    const go = (step: StartupStep) => {
+      this.startupStep = step;
+      void this.render();
+    };
+    const finish = async (pickIds: readonly string[]) => {
+      const current = (await this.repo.listTrips())[0];
+      if (!current) return;
+      const done = await completeStartup(this.repo, current.id, pickIds, AUTHOR);
+      this.startupStep = 'start';
+      this.startupPickedIds = new Set();
+      location.hash = '#/trip/' + done.trip.id + '/today';
+    };
+    this.mounts.push(
+      mountStartup(el as HTMLElement, {
+        step: this.startupStep,
+        trip,
+        days,
+        items,
+        city,
+        candidates,
+        pickedIds: this.startupPickedIds,
+        foundCount: this.startupFoundCount,
+        pasteAttempted: this.startupPasteAttempted,
+        note: this.startupNote,
+        onStart: () => go('add'),
+        onSignIn: () => {
+          location.hash = '#/settings';
+        },
+        onPaste: (text) => {
+          void (async () => {
+            if (!text.trim()) {
+              this.startupNote = 'Nothing pasted yet. The box is optional: skip for now works too.';
+              await this.render();
+              return;
+            }
+            const result = await applyStartupPaste(this.repo, this.parser, text, AUTHOR);
+            this.startupPasteAttempted = true;
+            this.startupFoundCount += result.applied.items.length;
+            this.startupNote = startupPasteNote(result.applied);
+            await this.render();
+          })();
+        },
+        onManual: (subtype) => {
+          void (async () => {
+            const added = await addStartupManualBooking(this.repo, { subtype }, AUTHOR);
+            // Manual adds do not touch startupFoundCount: that count is
+            // the paste card's badge, and a hand added booking is not a
+            // paste find.
+            this.startupNote = 'Added: ' + added.item.title + '. Refine its times any time in Plan.';
+            await this.render();
+          })();
+        },
+        onSeeAnchors: () => {
+          void (async () => {
+            await ensureStartupTrip(this.repo, AUTHOR);
+            go('anchors');
+          })();
+        },
+        onSkipBookings: () => {
+          void (async () => {
+            await ensureStartupTrip(this.repo, AUTHOR);
+            go('anchors');
+          })();
+        },
+        onPickPlaces: () => go('pick'),
+        onAddLater: () => {
+          void finish([]);
+        },
+        onTogglePick: (id) => {
+          if (this.startupPickedIds.has(id)) this.startupPickedIds.delete(id);
+          else this.startupPickedIds.add(id);
+          void this.render();
+        },
+        onBuildFirstDay: () => {
+          void finish([...this.startupPickedIds]);
+        },
+        onSkipPicks: () => {
+          void finish([]);
+        },
+      }),
+    );
+  }
+
+  private async renderHome(): Promise<void> {
+    const seq = this.renderSeq;
+    const trips = await this.repo.listTrips();
+    if (seq !== this.renderSeq) return;
+    // The flow owns home until it finishes, not only until a trip
+    // exists: step 2 creates the trip (paste, manual add, skip), and
+    // routing on trip count alone bounced those exits straight here,
+    // to the trip list, so steps 3 to 5 never rendered.
+    if (startupFlowActive(trips.length, this.startupStep)) {
+      await this.renderStartup();
+      return;
+    }
+    // QA and proof fixture trips never list on Home (UI phase 3):
+    // they are capture and test scaffolding sharing the store.
+    const visibleTrips = visibleTripsForHome(trips);
+    const GEAR =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+    // Real destination covers (iteration 4, item 3): a trip card
+    // shows the first ledger photo from the trip's own places under
+    // the existing bottom scrim; the color gradient remains only
+    // when the trip has no photo at all. The photo credit rides on
+    // its own card, in the photo's top corner (iteration 7, shell
+    // leg): one pooled line under the whole list left no way to
+    // tell which credit belonged to which trip.
+    const tripRowList = await Promise.all(
+      visibleTrips.map(async (t) => {
+        const display = sampleTripDisplay(t);
+        const n = heroAccentIndex(t.destinations[0] ?? t.title);
+        let items: Item[] = [];
+        try {
+          items = await this.repo.listTripItems(t.id);
+        } catch {
+          items = [];
+        }
+        const cover = tripCoverPhotoFor(t, items);
+        const creditHtml = cover
+          ? '<span class="trip-row__credit">Photo: ' + esc(cover.credit + ' · ' + cover.license) + '</span>'
+          : '';
+        return (
+          '<li class="trip-row"><a class="trip-row__link" href="#/trip/' +
+          t.id +
+          '"><span class="trip-row__cover' +
+          (cover ? ' trip-row__cover--photo' : n > 0 ? ' trip-row__cover--accent-' + n : '') +
+          '" aria-hidden="true">' +
+          (cover
+            ? '<img class="trip-row__cover-img" src="' +
+              esc(sizedPhotoRef(cover.imageRef, 960)) +
+              '" alt="" loading="lazy" />'
+            : '') +
+          '</span><span class="trip-row__body"><span class="trip-row__title">' +
+          esc(display.title) +
+          '</span>' +
+          (display.sample ? '<span class="trip-row__sample">Sample trip</span>' : '') +
+          '<span class="muted trip-row__meta">' +
+          dateLabel(t.startDate) +
+          ' to ' +
+          dateLabel(t.endDate) +
+          ' · ' +
+          esc(t.destinations.join(', ')) +
+          '</span></span>' +
+          creditHtml +
+          '<span class="trip-row__chevron" aria-hidden="true">›</span></a></li>'
+        );
+      }),
+    );
+    if (seq !== this.renderSeq) return;
+    const tripRows = tripRowList.join('');
+    this.root.innerHTML =
+      '<header class="home-head"><h1>' +
+      s.appName +
+      '</h1><a class="icon-btn" href="#/settings" aria-label="Settings" title="Settings">' +
+      GEAR +
+      '</a></header><main>' +
+      (this.docImport ? this.docImportReviewHtml(this.docImport) : '') +
+      '<section class="card"><h2>' +
+      s.trips +
+      '</h2>' +
+      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : '<p class="muted">No trips yet.</p>') +
+      // The two ways in differ, and the screen says how (iteration
+      // 7, shell leg): New trip opens a short form and starts a
+      // blank trip; the step by step path is the guided builder,
+      // which lays out days from picked cities and places. The
+      // guided path carries the primary treatment and the blank
+      // path the secondary (iteration 8, shell and review leg):
+      // the guided builder is the product's distinctive promise,
+      // so the filled style sits on it, not on the blank start.
+      '<div class="home-create"><div class="home-create__path"><button class="btn-secondary" data-action="new-trip-open">' +
+      s.newTrip +
+      '</button><span class="muted home-create__note">Just a title and dates. Starts blank.</span></div>' +
+      '<div class="home-create__path"><a class="button btn-primary" href="#/build">Build a trip step by step</a>' +
+      '<span class="muted home-create__note">Pick cities and places. Days laid out for you.</span></div>' +
+      // The third way in: the traveler already has the trip written
+      // down (their itinerary document). The document carries its
+      // own title, dates, and days, so this path asks for none of
+      // them: paste or pick the file, review once, import.
+      '<div class="home-create__path"><button class="btn-secondary" data-action="doc-import-open">Import from document</button>' +
+      '<span class="muted home-create__note">Already have the trip in a doc? Its dates and days come from the document.</span></div></div></section>' +
+      '<div class="sheet" id="trip-sheet" hidden><div class="sheet__scrim" data-sheet-close></div><div class="sheet__panel" role="dialog" aria-modal="true" aria-label="' +
+      s.newTrip +
+      '"><div class="sheet__handle" aria-hidden="true"></div><h2>' +
+      s.newTrip +
+      '</h2><form id="trip-form">' +
+      '<label>' +
+      s.tripTitle +
+      ' <input name="title" required /></label>' +
+      '<label>' +
+      s.startDate +
+      ' <input name="start" type="date" required /></label>' +
+      '<label>' +
+      s.endDate +
+      ' <input name="end" type="date" required /></label>' +
+      '<label>' +
+      s.destinations +
+      ' <input name="destinations" /></label>' +
+      '<button type="submit" class="btn-primary">' +
+      s.createTrip +
+      '</button><p id="trip-form-error" class="warn"></p></form><div class="sheet__template"><p class="muted">Or start from a template</p><p><button type="button" data-action="load-fixture">' +
+      s.loadFixture +
+      '</button></p></div><p><button type="button" class="btn-secondary" data-sheet-close>' +
+      s.cancel +
+      '</button></p></div></div>' +
+      '<div class="sheet" id="doc-import-sheet" hidden><div class="sheet__scrim" data-doc-sheet-close></div><div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Import from document"><div class="sheet__handle" aria-hidden="true"></div><h2>Import from document</h2>' +
+      '<p class="muted">Paste your itinerary document, or pick the file you exported from it. The trip title, dates, and days are read from the document itself: there is nothing to type.</p>' +
+      '<p><input type="file" id="doc-import-file" accept=".txt,.md,.html,.htm,text/plain,text/html" /></p>' +
+      '<label>Document text <textarea id="doc-import-text" rows="9" placeholder="Paste the whole itinerary document here"></textarea></label>' +
+      '<p><button type="button" class="btn-primary" id="doc-import-review">Review the import</button></p>' +
+      '<p id="doc-import-error" class="warn"></p>' +
+      '<p><button type="button" class="btn-secondary" data-doc-sheet-close>' +
+      s.cancel +
+      '</button></p></div></div></main>';
+    this.bindCommon();
+    // A cover photo that fails to load removes itself, so the card
+    // falls back to its gradient instead of a broken image.
+    this.root
+      .querySelectorAll<HTMLImageElement>('.trip-row__cover-img')
+      .forEach((img) => img.addEventListener('error', () => img.remove()));
+    const form = this.root.querySelector('#trip-form') as HTMLFormElement | null;
+    form?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      // One trip per submit: a second submit while the day saves are
+      // in flight would create a duplicate trip (the builder form's
+      // guard, applied here too).
+      const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+      if (submitBtn?.disabled) return;
+      if (submitBtn) submitBtn.disabled = true;
+      void this.createTrip(new FormData(form), form ?? undefined);
+    });
+    const sheet = this.root.querySelector('#trip-sheet') as HTMLElement | null;
+    const panel = this.root.querySelector('.sheet__panel') as HTMLElement | null;
+    const openBtn = this.root.querySelector('[data-action="new-trip-open"]') as HTMLElement | null;
+    // The sheet claims modal behavior (role dialog, aria-modal),
+    // so it keeps the shared contract (ui/modal.ts): focus moves
+    // into the panel on open, Tab cycles inside it, Escape
+    // closes, and closing returns focus to the New trip button.
+    let sheetOverlay: OverlayHandle | null = null;
+    const closeSheet = (): void => {
+      if (sheet) sheet.hidden = true;
+      sheetOverlay?.close();
+      sheetOverlay = null;
+    };
+    openBtn?.addEventListener('click', () => {
+      if (!sheet || !panel) return;
+      sheet.hidden = false;
+      sheetOverlay = attachOverlayBehavior(panel, {
+        onClose: closeSheet,
+        opener: openBtn,
+      });
+    });
+    this.root.querySelectorAll('[data-sheet-close]').forEach((el) => {
+      el.addEventListener('click', closeSheet);
+    });
+    // The document import sheet keeps the same modal contract as
+    // the trip sheet (ui/modal.ts), with its own close attribute so
+    // the two sheets never close each other.
+    const docSheet = this.root.querySelector('#doc-import-sheet') as HTMLElement | null;
+    const docPanel = docSheet?.querySelector('.sheet__panel') as HTMLElement | null;
+    const docOpenBtn = this.root.querySelector(
+      '[data-action="doc-import-open"]',
+    ) as HTMLElement | null;
+    let docSheetOverlay: OverlayHandle | null = null;
+    const closeDocSheet = (): void => {
+      if (docSheet) docSheet.hidden = true;
+      docSheetOverlay?.close();
+      docSheetOverlay = null;
+    };
+    docOpenBtn?.addEventListener('click', () => {
+      if (!docSheet || !docPanel) return;
+      docSheet.hidden = false;
+      docSheetOverlay = attachOverlayBehavior(docPanel, {
+        onClose: closeDocSheet,
+        opener: docOpenBtn,
+      });
+    });
+    this.root.querySelectorAll('[data-doc-sheet-close]').forEach((el) => {
+      el.addEventListener('click', closeDocSheet);
+    });
+    const docFile = this.root.querySelector('#doc-import-file') as HTMLInputElement | null;
+    const docText = this.root.querySelector('#doc-import-text') as HTMLTextAreaElement | null;
+    docFile?.addEventListener('change', () => {
+      const file = docFile.files?.[0];
+      if (!file) return;
+      void file.text().then((text) => {
+        // The picked file's text lands in the box, so what will be
+        // read is exactly what the traveler sees.
+        if (docText) docText.value = text;
+      });
+    });
+    const docError = this.root.querySelector('#doc-import-error') as HTMLElement | null;
+    this.root.querySelector('#doc-import-review')?.addEventListener('click', () => {
+      const text = docText?.value ?? '';
+      if (!text.trim()) {
+        if (docError) {
+          docError.textContent = 'Paste the document text, or pick its file first.';
+        }
+        return;
+      }
+      const parsed = parseItineraryDocument(text);
+      if (!parsed.startDate || !parsed.endDate) {
+        // The dates are the document's to give: with none readable
+        // there is nothing to import, and the sheet says so plainly
+        // instead of asking the traveler to type them.
+        if (docError) {
+          docError.textContent =
+            'No trip dates were found in that document, so nothing was imported. The document needs its date range or dated day headings.';
+        }
+        return;
+      }
+      this.docImport = parsed;
+      closeDocSheet();
+      void this.render();
+    });
+  }
+
+  private async createTrip(data: FormData, form?: HTMLFormElement): Promise<void> {
+    const start = String(data.get('start'));
+    const end = String(data.get('end'));
+    // A reversed range would save a trip with no days at all:
+    // daysBetween is a signed difference, so the day loop below
+    // would run zero times and land the traveler on the no days
+    // page. Refuse it plainly and save nothing; the submit button
+    // is re enabled so the dates can be corrected and retried.
+    if (daysBetween(start, end) < 0) {
+      const errorEl = form?.querySelector('#trip-form-error');
+      if (errorEl) {
+        errorEl.textContent =
+          'The end date is before the start date, so no trip was saved. Fix the dates and try again.';
+      }
+      const submitBtn = form?.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+      if (submitBtn) submitBtn.disabled = false;
+      return;
+    }
+    const trip: Trip = {
+      id: newId('trip'),
+      title: String(data.get('title')),
+      startDate: start,
+      endDate: end,
+      destinations: String(data.get('destinations') ?? '')
+        .split(',')
+        .map((d) => d.trim())
+        .filter(Boolean),
+      createdBy: AUTHOR,
+      createdAtISO: new Date().toISOString(),
+    };
+    await this.repo.saveTrip(trip);
+    const count = Math.min(daysBetween(start, end), 120);
+    for (let i = 0; i <= count; i++) {
+      await this.repo.saveDay({
+        id: newId('day'),
+        tripId: trip.id,
+        date: addDays(start, i),
+        title: '',
+        note: '',
+      });
+    }
+    location.hash = '#/trip/' + trip.id;
+  }
+
+  // The document import's one review: what the document says the
+  // trip is, what was found in it, and what could not be placed,
+  // listed plainly. Nothing here is a form: the only actions are
+  // Import and Cancel. The unparsed lines are named so the traveler
+  // knows they ride along as a note on the first day rather than
+  // vanishing.
+  private docImportReviewHtml(parsed: ParsedItineraryDocument): string {
+    const entryCount = parsed.days.reduce((n, d) => n + d.items.length, 0);
+    const notedDayCount = parsed.days.filter((d) => d.notes.length > 0).length;
+    let out =
+      '<section class="card doc-import"><h2>Import this trip?</h2>' +
+      '<p><strong>' +
+      esc(parsed.title) +
+      '</strong><br/><span class="muted">' +
+      (parsed.startDate ? dateLabel(parsed.startDate) : '') +
+      ' to ' +
+      (parsed.endDate ? dateLabel(parsed.endDate) : '') +
+      (parsed.destinations.length
+        ? ' · ' + esc(parsed.destinations.join(', '))
+        : '') +
+      '</span></p>' +
+      '<ul class="plain doc-import__found">' +
+      '<li>' +
+      parsed.days.length +
+      (parsed.days.length === 1 ? ' day' : ' days') +
+      ' with entries</li>' +
+      '<li>' +
+      entryCount +
+      (entryCount === 1 ? ' entry' : ' entries') +
+      '</li>' +
+      '<li>' +
+      parsed.bookings.length +
+      (parsed.bookings.length === 1 ? ' booking' : ' bookings') +
+      ' (flights, stays, and the like, with their references)</li>' +
+      (notedDayCount > 0
+        ? '<li>Notes carried onto ' +
+          notedDayCount +
+          (notedDayCount === 1 ? ' day' : ' days') +
+          '</li>'
+        : '') +
+      '</ul>';
+    if (parsed.notes.length > 0) {
+      out +=
+        '<ul class="plain doc-import__notes">' +
+        parsed.notes.map((n) => '<li class="muted">' + esc(n) + '</li>').join('') +
+        '</ul>';
+    }
+    if (parsed.unparsed.length > 0) {
+      out +=
+        '<h3>Not placed</h3><p class="muted">These lines did not fit any day. They are saved as a note on the first day, so nothing is lost.</p><ul class="plain doc-import__unparsed">' +
+        parsed.unparsed
+          .map(
+            (line) =>
+              '<li>' + esc(line.length > 160 ? line.slice(0, 160) + '…' : line) + '</li>',
+          )
+          .join('') +
+        '</ul>';
+    }
+    out +=
+      '<p><button class="btn-primary" data-action="doc-import-confirm">Import ' +
+      esc(parsed.title) +
+      '</button> <button class="btn-secondary" data-action="doc-import-cancel">Cancel</button></p></section>';
+    return out;
+  }
+
+  // ---------- Product layer: walkthrough and glance ----------
+
+  private renderOnboarding(): void {
+    const state = { index: 0 };
+    wireOnboarding(this.root, state, () => {
+      markOnboardingSeen();
+      if (this.route()[0] === 'welcome') {
+        location.hash = '#/';
+      } else {
+        void this.render();
+      }
+    });
+  }
+
+  /** Publish the current glance for the native widgets, or clear
+   *  it when sync is on and nobody is signed in: a signed out
+   *  session's trips are not the home screen's business, and the
+   *  payload must never linger from a previous account. Coalesced
+   *  (see the fields): renders call this freely. Best effort, per
+   *  the bridge's own contract; it never throws. */
+  private republishGlance(): void {
+    if (this.glancePublishInFlight) {
+      this.glancePublishQueued = true;
+      return;
+    }
+    this.glancePublishInFlight = true;
+    void (async () => {
+      try {
+        const account = this.account;
+        if (account && account.isEnabled() && !account.currentUser()) {
+          await clearGlance();
+        } else {
+          await publishGlance(await this.computeGlance());
+        }
+      } catch {
+        // Best effort, per the bridge's own contract.
+      }
+      this.glancePublishInFlight = false;
+      if (this.glancePublishQueued) {
+        this.glancePublishQueued = false;
+        this.republishGlance();
+      }
+    })();
+  }
+
+  /** Today's glance from the repo, in the trip's own terms: the
+   *  same computation the web glance page renders and the widget
+   *  bridge publishes for the native widgets. "Today" and the
+   *  minute of the day are read in the selected trip's zone (the
+   *  day zone derivation Today itself uses), not the device zone:
+   *  item times are stored in trip local terms, and a phone that
+   *  has not switched zones yet must not pick the wrong day. The
+   *  trip choice itself is core's selectGlanceTrip, the one
+   *  buildGlance makes, so the records loaded here are always the
+   *  records the glance describes. */
+  private async computeGlance(): Promise<Glance | null> {
+    const trips = await this.repo.listTrips();
+    const hideTitles = readGlanceHideTitles();
+    const now = new Date();
+    const loadFor = async (tripId: string): Promise<{ days: Day[]; items: Item[] }> => ({
+      days: await this.repo.listDays(tripId),
+      items: await this.repo.listTripItems(tripId),
+    });
+    // First pass in device terms finds the trip and the records
+    // its zone is derived from.
+    const deviceClock = glanceClockFor(now, null);
+    const first = selectGlanceTrip(trips, deviceClock.todayISO);
+    if (!first) return buildGlance(trips, [], [], deviceClock.todayISO, deviceClock.nowMin, { hideTitles });
+    let { days, items } = await loadFor(first.trip.id);
+    const probeDay =
+      days.find((d) => d.date === deviceClock.todayISO) ?? days[0];
+    const zone = probeDay
+      ? dayZoneFor(probeDay, items, first.trip.destinations)
+      : null;
+    const clock = glanceClockFor(now, zone);
+    // The zone's today can name a different trip at a boundary
+    // (the trip starts tomorrow at home, today where it happens):
+    // load that trip's records instead, so the glance describes
+    // the trip its own selection names.
+    const second = selectGlanceTrip(trips, clock.todayISO);
+    if (second && second.trip.id !== first.trip.id) {
+      ({ days, items } = await loadFor(second.trip.id));
+    }
+    return buildGlance(trips, days, items, clock.todayISO, clock.nowMin, { hideTitles });
+  }
+
+  private async renderGlance(): Promise<void> {
+    const glance = await this.computeGlance();
+    void publishGlance(glance);
+    const glanceLine = glance
+      ? glance.currentBlock && glance.nextBlock
+        ? 'Now: ' +
+          esc(glance.currentBlock.title) +
+          ' · Next: ' +
+          esc(glance.nextBlock.title) +
+          ' at ' +
+          esc(glance.nextBlock.timeLabel)
+        : glance.currentBlock
+          ? 'Now: ' + esc(glance.currentBlock.title)
+          : glance.nextBlock
+            ? 'Next: ' +
+              esc(glance.nextBlock.title) +
+              ' at ' +
+              esc(glance.nextBlock.timeLabel)
+            : esc(glance.statusLine) + '.'
+      : '';
+    const body = glance
+      ? '<p class="glance__trip">' +
+        esc(glance.tripTitle) +
+        '</p>' +
+        '<p class="glance__day">' +
+        esc(glance.dayLabel) +
+        '</p>' +
+        '<p class="glance__next">' +
+        glanceLine +
+        '</p>' +
+        '<p><a class="settings-link" href="#/trip/' +
+        glance.tripId +
+        '/today">Open today<span class="settings-link__arrow" aria-hidden="true">›</span></a></p>'
+      : '<p class="muted">No trip covers today yet. When one does, its next step will show here, and on the home screen widget.</p>';
+    this.root.innerHTML =
+      '<header class="settings-head"><a href="#/">' +
+      s.appName +
+      '</a><h1>Today at a glance</h1></header><main class="glance-page">' +
+      '<section class="card glance-card">' +
+      body +
+      '</section></main>';
+  }
+
+  // ---------- Settings ----------
+
+  // Account sync lives here, and nowhere else: the toggle, the sign in
+  // methods (email and password, email magic link, Google, Apple), and
+  // sign out. With the toggle off the app is local only and makes no
+  // network calls: the sign in forms are not even shown.
+  private async renderSettings(): Promise<void> {
+    const account = this.account;
+    let body: string;
+    if (!account) {
+      body = '<p class="muted">Accounts are not available in this build. Everything stays on this device.</p>';
+    } else {
+      const enabled = account.isEnabled();
+      const user = account.currentUser();
+      const parts: string[] = [];
+      parts.push(
+        '<label class="settings-toggle"><input type="checkbox" class="switch" id="sync-toggle"' +
+          (enabled ? ' checked' : '') +
+          ' /> Account sync</label>' +
+          '<p class="muted">' +
+          (enabled
+            ? 'Sync is on. Your trips, days, plans, bookings, choices, tasks, and trip activity sync to your account when you are signed in and online. Documents, photos, companions, votes, emergency contacts, and app settings never sync. They stay on this device only.'
+            : 'Sync is off. Everything stays on this device and nothing is sent anywhere.') +
+          '</p>',
+      );
+      if (enabled) {
+        if (user) {
+          parts.push(
+            '<p class="settings-signed-in">Signed in as ' +
+              esc(user.email ?? user.displayName ?? 'your account') +
+              '.</p>' +
+              '<p class="settings-actions"><button class="btn-primary" data-action="sync-now">Sync now</button> ' +
+              '<button class="btn-secondary" data-action="sign-out">Sign out</button></p>' +
+              '<p class="muted">Signing out stops sync. Your trips stay on this device.</p>',
+          );
+        } else {
+          parts.push(
+            '<form id="password-form" class="password-form"><label>Email ' +
+              '<input name="email" type="email" required /></label>' +
+              '<label>Password <input name="password" type="password" required /></label>' +
+              '<p class="settings-actions"><button type="submit" class="btn-primary">Sign in</button> ' +
+              '<button type="submit" class="btn-secondary" data-signup="1">Create account</button></p></form>' +
+              '<form id="magic-link-form" class="magic-link-form"><label>Email ' +
+              '<input name="email" type="email" required /></label>' +
+              '<button type="submit" class="btn-secondary">Email me a sign in link</button></form>' +
+              '<p class="muted">The link signs you in on this device, no password needed.</p>' +
+              '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="sign-in-google">Sign in with Google</button> ' +
+              '<button type="button" class="btn-secondary" data-action="sign-in-apple">Sign in with Apple</button></p>',
+          );
+        }
+      }
+      if (this.settingsMessage) {
+        parts.push('<p class="warn">' + esc(this.settingsMessage) + '</p>');
+      }
+      body = parts.join('');
+    }
+    // Pro state for the cloud reading section: the fleet's one
+    // question, asked fresh on each Settings render. A failed read
+    // degrades to the checking state, never to a false Pro.
+    let proState: ProState | null = null;
+    if (account) {
+      try {
+        proState = await account.myPro();
+      } catch {
+        proState = null;
+      }
+    } else {
+      proState = SIGNED_OUT_PRO;
+    }
+    const productDeps: ProductSettingsDeps = {
+      feedback: this.feedback,
+      userId: () => this.account?.currentUser()?.id ?? null,
+      errorLog: getErrorLog(),
+    };
+    const pacing = readPacing();
+    const pacingRadios = PACINGS.map(
+      (p) =>
+        '<label class="settings-toggle pacing-option"><input type="radio" class="pacing-option__radio" name="pacing" value="' +
+        p +
+        '"' +
+        (p === pacing ? ' checked' : '') +
+        ' /> ' +
+        esc(PACING_LABELS[p]) +
+        '</label>',
+    ).join('');
+    this.root.innerHTML =
+      '<header class="settings-head"><a href="#/">' +
+      s.appName +
+      '</a><h1>Settings</h1></header><main class="settings-page">' +
+      '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
+      body +
+      '</section>' +
+      '<section class="card settings-card settings-card--pacing"><h2>Travel pacing</h2>' +
+      '<p class="muted">How much breathing room leave by times build in. ' +
+      'This scales the buffer part of a leave by time; travel time and your bookings never change. ' +
+      'Stored on this device only.</p>' +
+      '<div class="pacing-options">' +
+      pacingRadios +
+      '</div>' +
+      '</section>' +
+      '<section class="card settings-card settings-card--glance"><h2>Home screen widget</h2>' +
+      '<p class="muted">The widget shows your trip, the day count, and what is next, on the home ' +
+      'screen where anyone holding the phone can see it. Plan titles are yours and can carry ' +
+      'addresses or references, so you can keep them off the widget: it will show a plain label ' +
+      'and the time instead. Stored on this device only.</p>' +
+      '<label class="settings-toggle"><input type="checkbox" id="glance-hide-titles"' +
+      (readGlanceHideTitles() ? ' checked' : '') +
+      ' /> Hide plan titles on the widget</label>' +
+      '</section>' +
+      '<section class="card settings-card settings-card--bundled-model"><div id="bundled-model-body"></div></section>' +
+      '<section class="card settings-card settings-card--cloud-parse">' +
+      cloudParseSectionHtml(proState) +
+      '</section>' +
+      '<section class="card settings-card settings-card--calendar-sync"><h2>Calendar sync</h2><div id="calendar-sync-body"><p class="muted">Loading…</p></div></section>' +
+      '<section class="card settings-card settings-card--notifications"><h2>Notifications</h2><div id="push-share-body"><p class="muted">Loading…</p></div></section>' +
+      '<section class="card settings-card settings-card--feedback">' +
+      feedbackSectionHtml(productDeps) +
+      '</section>' +
+      '<section class="card settings-card settings-card--diagnostics">' +
+      diagnosticsSectionHtml(productDeps) +
+      '</section>' +
+      '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>';
+    this.root.querySelectorAll('input[name="pacing"]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const value = (el as HTMLInputElement).value;
+        if (value === 'plenty' || value === 'balanced' || value === 'tight') {
+          setPacing(value);
+        }
+      });
+    });
+    const glanceHideTitles = this.root.querySelector(
+      '#glance-hide-titles',
+    ) as HTMLInputElement | null;
+    glanceHideTitles?.addEventListener('change', () => {
+      setGlanceHideTitles(glanceHideTitles.checked);
+      // The payload already on the home screen is rewritten in
+      // the new shape at once, not at the next publish.
+      this.republishGlance();
+    });
+    wireBundledModelSettings(this.root, getBundledModelManager());
+    await this.wireCalendarSyncSettings();
+    await this.wirePushShareSettings();
+    wireProductSettings(this.root, productDeps);
+    if (!account) return;
+    const toggle = this.root.querySelector('#sync-toggle') as HTMLInputElement | null;
+    toggle?.addEventListener('change', () => {
+      void (async () => {
+        this.settingsMessage = '';
+        try {
+          await account.setEnabled(toggle.checked);
+        } catch (e) {
+          this.settingsMessage = e instanceof Error ? e.message : 'Sync could not be changed.';
+        }
+        await this.render();
+      })();
+    });
+    const form = this.root.querySelector('#magic-link-form') as HTMLFormElement | null;
+    form?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      void (async () => {
+        const email = String(new FormData(form).get('email') ?? '');
+        try {
+          await account.signInWithMagicLink(email);
+          this.settingsMessage = 'Check your email for the sign in link.';
+        } catch (e) {
+          this.settingsMessage = e instanceof Error ? e.message : 'The sign in link could not be sent.';
+        }
+        await this.render();
+      })();
+    });
+    const passwordForm = this.root.querySelector('#password-form') as HTMLFormElement | null;
+    passwordForm?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      void (async () => {
+        const data = new FormData(passwordForm);
+        const email = String(data.get('email') ?? '');
+        const password = String(data.get('password') ?? '');
+        const submitter = (ev as SubmitEvent).submitter as HTMLElement | null;
+        const signUp = submitter?.dataset.signup === '1';
+        try {
+          if (signUp) {
+            await account.signUpWithPassword(email, password);
+            this.settingsMessage = account.currentUser()
+              ? ''
+              : 'Account created. Check your email to confirm it, then sign in.';
+          } else {
+            await account.signInWithPassword(email, password);
+            this.settingsMessage = '';
+          }
+        } catch (e) {
+          this.settingsMessage =
+            e instanceof Error ? e.message : signUp ? 'The account could not be created.' : 'Sign in failed.';
+        }
+        await this.render();
+      })();
+    });
+    const oauthButtons: Array<[string, () => Promise<void>, string]> = [
+      ['sign-in-google', () => account.signInWithGoogle(), 'Google sign in could not be started.'],
+      ['sign-in-apple', () => account.signInWithApple(), 'Apple sign in could not be started.'],
+    ];
+    for (const [action, start, fallback] of oauthButtons) {
+      this.root.querySelector('[data-action="' + action + '"]')?.addEventListener('click', () => {
+        void (async () => {
+          this.settingsMessage = '';
+          try {
+            await start();
+          } catch (e) {
+            this.settingsMessage = e instanceof Error ? e.message : fallback;
+          }
+          await this.render();
+        })();
+      });
+    }
+    this.root.querySelector('[data-action="sign-out"]')?.addEventListener('click', () => {
+      void (async () => {
+        this.settingsMessage = '';
+        try {
+          await account.signOut();
+          // The glance payload lives outside the app, on the home
+          // screen: it goes when the account does, rather than
+          // lingering until some later publish replaces it.
+          await clearGlance();
+        } catch (e) {
+          this.settingsMessage = e instanceof Error ? e.message : 'Sign out failed.';
+        }
+        await this.render();
+      })();
+    });
+    this.root.querySelector('[data-action="sync-now"]')?.addEventListener('click', () => {
+      void (async () => {
+        await account.syncNow();
+        await this.render();
+      })();
+    });
+  }
+
+  // ---------- Push notification settings ----------
+
+  // The Notifications card: per category toggles stored server side
+  // (public.notification_preferences, so the dispatcher honors them
+  // even for events already queued) and this device's registration.
+  // Without an account there is nothing to register or store, and
+  // the card says so plainly.
+  private async wirePushShareSettings(): Promise<void> {
+    const body = this.root.querySelector('#push-share-body');
+    if (!body) return;
+    const svc = this.pushShare;
+    if (!svc || !svc.available()) {
+      body.innerHTML =
+        '<p class="muted">Remote notifications are not available in this build. Everything stays on this device.</p>';
+      return;
+    }
+    const user = this.account?.currentUser() ?? null;
+    if (!user) {
+      body.innerHTML =
+        '<p class="muted">Sign in to use remote notifications. They are how the app reaches you about a disruption on your trip when you are not looking at it. Nothing is sent until you sign in and turn a category on.</p>';
+      return;
+    }
+    let prefs: Awaited<ReturnType<PushShareService['preferences']>> = null;
+    try {
+      prefs = await svc.preferences();
+    } catch {
+      prefs = null;
+    }
+    if (!prefs) {
+      body.innerHTML = '<p class="warn">Notification settings could not be loaded.</p>';
+      return;
+    }
+    // Customization layer (Dec 3, 2026): delivery modes, quiet hours
+    // and digest settings, and per trip mutes. Each load falls back
+    // to the pre customization default on failure, so the card still
+    // renders its toggles exactly as before.
+    let modes: Awaited<ReturnType<PushShareService['deliveryModes']>> = null;
+    try {
+      modes = await svc.deliveryModes();
+    } catch {
+      modes = null;
+    }
+    let delivery: Awaited<ReturnType<PushShareService['deliverySettings']>> = null;
+    try {
+      delivery = await svc.deliverySettings();
+    } catch {
+      delivery = null;
+    }
+    const settings = delivery ?? DEFAULT_DELIVERY_SETTINGS;
+    let mutes: Awaited<ReturnType<PushShareService['tripMutes']>> = null;
+    try {
+      mutes = await svc.tripMutes();
+    } catch {
+      mutes = null;
+    }
+    const trips = await this.repo.listTrips().catch(() => []);
+    const groups = NOTIFICATION_TOGGLE_GROUPS.map((group) => {
+      const enabled = group.categories.every((c) => prefs[c]);
+      return (
+        '<label class="settings-toggle"><input type="checkbox" class="switch push-toggle" data-group="' +
+        group.id +
+        '"' +
+        (enabled ? ' checked' : '') +
+        ' /> ' +
+        esc(group.label) +
+        '</label><p class="muted">' +
+        esc(group.note) +
+        '</p>'
+      );
+    }).join('');
+    // How each group arrives: right away, or held for the daily
+    // digest. The safety group gets no choice: urgent categories
+    // always arrive right away, digest or quiet hours regardless.
+    const modeRows = NOTIFICATION_TOGGLE_GROUPS.map((group) => {
+      if (group.categories.every((c) => isUrgentPushCategory(c))) {
+        return (
+          '<p class="muted">' +
+          esc(group.label) +
+          ' always arrive right away. Safety alerts are never held or batched.</p>'
+        );
+      }
+      const mode = modes?.[group.categories[0]] ?? 'instant';
+      return (
+        '<p><label>How ' +
+        esc(group.label.toLowerCase()) +
+        ' arrive <select class="push-mode" data-group="' +
+        group.id +
+        '"><option value="instant"' +
+        (mode === 'instant' ? ' selected' : '') +
+        '>Right away</option><option value="digest"' +
+        (mode === 'digest' ? ' selected' : '') +
+        '>In the daily digest</option></select></label></p>'
+      );
+    }).join('');
+    const quietBlock =
+      '<label class="settings-toggle"><input type="checkbox" class="switch" id="push-quiet-enabled"' +
+      (settings.quietHoursEnabled ? ' checked' : '') +
+      ' /> Quiet hours</label>' +
+      '<p><label>From <input type="time" id="push-quiet-start" value="' +
+      esc(settings.quietStart ?? '22:00') +
+      '" /></label> <label>to <input type="time" id="push-quiet-end" value="' +
+      esc(settings.quietEnd ?? '07:00') +
+      '" /></label></p>' +
+      '<p class="muted">During quiet hours, notifications are held until the window ends. Safety alerts always come through right away.</p>' +
+      '<p><label>Daily digest time <input type="time" id="push-digest-time" value="' +
+      esc(settings.digestTime) +
+      '" /></label></p>' +
+      '<p class="muted">The digest time only matters for categories set to the daily digest above.</p>';
+    const muteBlock =
+      trips.length === 0
+        ? ''
+        : '<p class="muted">Mute a trip to silence its remote notifications without changing the toggles above.</p>' +
+          trips
+            .map((t) => {
+              const muted = (mutes ?? []).some(
+                (m) => m.tripId === t.id && m.category === 'all',
+              );
+              return (
+                '<label class="settings-toggle"><input type="checkbox" class="switch push-mute" data-trip="' +
+                esc(t.id) +
+                '"' +
+                (muted ? ' checked' : '') +
+                ' /> Mute: ' +
+                esc(t.title) +
+                '</label>'
+              );
+            })
+            .join('');
+    body.innerHTML =
+      groups +
+      modeRows +
+      quietBlock +
+      muteBlock +
+      '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="push-register">Enable notifications on this device</button></p>' +
+      '<p class="muted">Notifications carry no booking details on the lock screen. The detail waits inside the app.</p>' +
+      (this.pushMessage ? '<p class="warn">' + esc(this.pushMessage) + '</p>' : '');
+    body.querySelectorAll('.push-toggle').forEach((el) => {
+      el.addEventListener('change', () => {
+        void (async () => {
+          const group = NOTIFICATION_TOGGLE_GROUPS.find(
+            (g) => g.id === (el as HTMLElement).dataset.group,
+          );
+          if (!group) return;
+          this.pushMessage = '';
+          try {
+            for (const category of group.categories) {
+              await svc.setPreference(category, (el as HTMLInputElement).checked);
+            }
+          } catch (e) {
+            this.pushMessage =
+              e instanceof Error ? e.message : 'The setting could not be saved.';
+          }
+          await this.render();
+        })();
+      });
+    });
+    body.querySelectorAll('.push-mode').forEach((el) => {
+      el.addEventListener('change', () => {
+        void (async () => {
+          const group = NOTIFICATION_TOGGLE_GROUPS.find(
+            (g) => g.id === (el as HTMLElement).dataset.group,
+          );
+          if (!group) return;
+          this.pushMessage = '';
+          try {
+            const mode = (el as HTMLSelectElement).value === 'digest' ? 'digest' : 'instant';
+            for (const category of group.categories) {
+              await svc.setDeliveryMode(category, mode);
+            }
+          } catch (e) {
+            this.pushMessage =
+              e instanceof Error ? e.message : 'The setting could not be saved.';
+          }
+          await this.render();
+        })();
+      });
+    });
+    const saveDeliverySettings = () => {
+      void (async () => {
+        const start = body.querySelector<HTMLInputElement>('#push-quiet-start');
+        const end = body.querySelector<HTMLInputElement>('#push-quiet-end');
+        const digest = body.querySelector<HTMLInputElement>('#push-digest-time');
+        const enabled = body.querySelector<HTMLInputElement>('#push-quiet-enabled');
+        if (!start || !end || !digest || !enabled) return;
+        this.pushMessage = '';
+        try {
+          await svc.setDeliverySettings({
+            quietHoursEnabled: enabled.checked,
+            quietStart: start.value || settings.quietStart,
+            quietEnd: end.value || settings.quietEnd,
+            // The window and the digest are wall clock times on the
+            // traveler's own clock: save the device's zone with them.
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+            digestTime: digest.value || settings.digestTime,
+          });
+        } catch (e) {
+          this.pushMessage =
+            e instanceof Error ? e.message : 'The setting could not be saved.';
+        }
+        await this.render();
+      })();
+    };
+    for (const id of ['#push-quiet-enabled', '#push-quiet-start', '#push-quiet-end', '#push-digest-time']) {
+      body.querySelector(id)?.addEventListener('change', saveDeliverySettings);
+    }
+    body.querySelectorAll('.push-mute').forEach((el) => {
+      el.addEventListener('change', () => {
+        void (async () => {
+          const tripId = (el as HTMLElement).dataset.trip;
+          if (!tripId) return;
+          this.pushMessage = '';
+          try {
+            await svc.setTripMuted(tripId, (el as HTMLInputElement).checked);
+          } catch (e) {
+            this.pushMessage =
+              e instanceof Error ? e.message : 'The setting could not be saved.';
+          }
+          await this.render();
+        })();
+      });
+    });
+    body.querySelector('[data-action="push-register"]')?.addEventListener('click', () => {
+      void (async () => {
+        this.pushMessage = '';
+        try {
+          const result = await svc.registerDevice();
+          this.pushMessage = result
+            ? 'This device is registered for notifications.'
+            : 'Notifications were not enabled on this device. On the web build there is no remote push; the app keeps working as it is.';
+        } catch (e) {
+          this.pushMessage =
+            e instanceof Error ? e.message : 'Registration could not be completed.';
+        }
+        await this.render();
+      })();
+    });
+  }
+
+  // ---------- Calendar sync settings ----------
+
+  // The Calendar sync card's body: attached feeds with their last
+  // sync, the add form, the waiting change reviews, and the calendar
+  // inbox. Rendered and wired as its own unit so every action can
+  // refresh just this card's contents through a full re render.
+  private async wireCalendarSyncSettings(): Promise<void> {
+    const host = this.root.querySelector('#calendar-sync-body');
+    if (!host) return;
+    const svc = this.repo.calendarSync();
+    const [feeds, trips, inbox, proposals] = await Promise.all([
+      svc.listFeeds(),
+      this.repo.listTrips(),
+      svc.listInbox(),
+      svc.listProposals(),
+    ]);
+    const tripName = (id: string | null): string =>
+      id === null
+        ? 'Any trip the dates fall in'
+        : (trips.find((t) => t.id === id)?.title ?? 'A trip that is gone');
+    const tripOptions = (selected: string): string =>
+      '<option value="">Any trip the dates fall in</option>' +
+      trips
+        .map(
+          (t) =>
+            '<option value="' +
+            t.id +
+            '"' +
+            (t.id === selected ? ' selected' : '') +
+            '>' +
+            esc(t.title) +
+            '</option>',
+        )
+        .join('');
+    const parts: string[] = [];
+    parts.push(
+      '<p class="muted">Attach a calendar feed (the secret ICS link Google Calendar, Apple Calendar, and Outlook each publish) and the app keeps it in step: on every open it checks the feed, and anything new, changed, or removed arrives as a change review on the trip. Nothing lands on a plan without your say. Feeds stay on this device only.</p>',
+    );
+    if (feeds.length === 0) {
+      parts.push('<p class="muted">No calendar feeds attached yet.</p>');
+    } else {
+      parts.push(
+        '<ul class="plain">' +
+          feeds
+            .map((f) => {
+              const status = f.lastError
+                ? '<span class="warn">' + esc(f.lastError) + '</span>'
+                : f.lastSyncAtISO
+                  ? 'Last synced ' +
+                    esc(new Date(f.lastSyncAtISO).toLocaleString()) +
+                    (f.lastSummary ? ' — ' + esc(f.lastSummary) : '')
+                  : 'Not synced yet.';
+              return (
+                '<li><strong>' +
+                esc(f.label) +
+                '</strong> · ' +
+                esc(tripName(f.tripId)) +
+                '<br /><span class="muted">' +
+                status +
+                '</span> <button type="button" class="btn-secondary" data-calsync-refresh="' +
+                f.id +
+                '">Refresh</button> <button type="button" class="btn-tertiary" data-calsync-remove="' +
+                f.id +
+                '">Remove</button></li>'
+              );
+            })
+            .join('') +
+          '</ul>',
+      );
+    }
+    parts.push(
+      '<form id="calsync-add-form" class="calsync-add-form"><label>Name ' +
+        '<input name="label" type="text" placeholder="My calendar" /></label>' +
+        '<label>Feed link <input name="url" type="url" required placeholder="https://…/basic.ics" /></label>' +
+        '<label>Attach to <select name="tripId">' +
+        tripOptions('') +
+        '</select></label>' +
+        '<p class="settings-actions"><button type="submit" class="btn-primary">Add feed</button></p></form>',
+    );
+    if (this.calSyncMessage) {
+      parts.push('<p class="warn">' + esc(this.calSyncMessage) + '</p>');
+    }
+    if (proposals.length > 0) {
+      const byTrip = new Map<string, number>();
+      for (const p of proposals) byTrip.set(p.tripId, (byTrip.get(p.tripId) ?? 0) + 1);
+      parts.push(
+        '<p>' +
+          [...byTrip.entries()]
+            .map(
+              ([tripId, count]) =>
+                count +
+                (count === 1 ? ' change review' : ' change reviews') +
+                ' waiting on <a href="#/trip/' +
+                tripId +
+                '">' +
+                esc(trips.find((t) => t.id === tripId)?.title ?? 'a trip') +
+                '</a>',
+            )
+            .join('<br />') +
+          '</p>',
+      );
+    }
+    if (inbox.length > 0) {
+      parts.push('<h3>Calendar inbox</h3>');
+      parts.push(
+        '<p class="muted">Events that fall outside every trip. Place one on a trip, or ignore it and it will not be offered again unless it changes.</p>',
+      );
+      parts.push(
+        '<ul class="plain">' +
+          inbox
+            .map((entry) => {
+              const e = entry.stored.event;
+              const when =
+                e.startMin === null
+                  ? dateLabel(e.dateIso) + ', all day'
+                  : dateLabel(e.dateIso) + ', ' + minutesToLabel(e.startMin);
+              return (
+                '<li><strong>' +
+                esc(e.summary) +
+                '</strong>, ' +
+                esc(when) +
+                ' · from ' +
+                esc(entry.feedLabel) +
+                ' <select aria-label="Place this event on a trip" data-calsync-place-trip="' +
+                entry.feedId +
+                ':' +
+                esc(e.uid) +
+                '">' +
+                trips
+                  .map((t) => '<option value="' + t.id + '">' + esc(t.title) + '</option>')
+                  .join('') +
+                '</select> <button type="button" class="btn-secondary" data-calsync-place="' +
+                entry.feedId +
+                ':' +
+                esc(e.uid) +
+                '">Place</button> <button type="button" class="btn-tertiary" data-calsync-ignore="' +
+                entry.feedId +
+                ':' +
+                esc(e.uid) +
+                '">Ignore</button></li>'
+              );
+            })
+            .join('') +
+          '</ul>',
+      );
+    }
+    host.innerHTML = parts.join('');
+
+    const addForm = host.querySelector('#calsync-add-form') as HTMLFormElement | null;
+    addForm?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      void (async () => {
+        const data = new FormData(addForm);
+        try {
+          const feed = await svc.addFeed({
+            label: String(data.get('label') ?? ''),
+            url: String(data.get('url') ?? ''),
+            tripId: String(data.get('tripId') ?? '') || null,
+          });
+          this.calSyncMessage = '';
+          // A new feed syncs at once, so its first review or inbox
+          // entries are already waiting when the card re renders.
+          await svc.refreshFeed(feed.id, trips);
+        } catch (e) {
+          this.calSyncMessage =
+            e instanceof Error ? e.message : 'That feed could not be added.';
+        }
+        await this.render();
+      })();
+    });
+    host.querySelectorAll('[data-calsync-refresh]').forEach((el) => {
+      el.addEventListener('click', () => {
+        void (async () => {
+          this.calSyncMessage = '';
+          const feedId = (el as HTMLElement).dataset.calsyncRefresh!;
+          const result = await svc.refreshFeed(feedId, trips);
+          this.calSyncMessage = result.summary;
+          await this.render();
+        })();
+      });
+    });
+    host.querySelectorAll('[data-calsync-remove]').forEach((el) => {
+      el.addEventListener('click', () => {
+        void (async () => {
+          this.calSyncMessage = '';
+          await svc.removeFeed((el as HTMLElement).dataset.calsyncRemove!);
+          await this.render();
+        })();
+      });
+    });
+    host.querySelectorAll('[data-calsync-place]').forEach((el) => {
+      el.addEventListener('click', () => {
+        void (async () => {
+          this.calSyncMessage = '';
+          const key = (el as HTMLElement).dataset.calsyncPlace!;
+          const feedId = key.slice(0, key.indexOf(':'));
+          const uid = key.slice(key.indexOf(':') + 1);
+          const select = host.querySelector(
+            '[data-calsync-place-trip="' + CSS.escape(key) + '"]',
+          ) as HTMLSelectElement | null;
+          if (select && select.value) {
+            await svc.placeInboxEvent(feedId, uid, select.value, this.repo, AUTHOR);
+          }
+          await this.render();
+        })();
+      });
+    });
+    host.querySelectorAll('[data-calsync-ignore]').forEach((el) => {
+      el.addEventListener('click', () => {
+        void (async () => {
+          this.calSyncMessage = '';
+          const key = (el as HTMLElement).dataset.calsyncIgnore!;
+          const feedId = key.slice(0, key.indexOf(':'));
+          const uid = key.slice(key.indexOf(':') + 1);
+          await svc.ignoreInboxEvent(feedId, uid);
+          await this.render();
+        })();
+      });
+    });
+  }
+
+  // ---------- Builder flow ----------
+
+  // Four steps on one page: pick cities with nights, pick sights and
+  // dishes per city, pick where to stay per city, then buildItinerary
+  // assembles an ordinary trip. Steps 2 and 3 sections show only for
+  // cities picked in step 1. Presentation carries a clear progression
+  // (ui/builder-steps.ts): every section is labelled "Step N of 4"
+  // with its name, steps 1 to 3 carry one continuation button to the
+  // next step, and step 4's one continuation is the submit itself.
+  private async renderBuilder(): Promise<void> {
+    const cities: { city: string; country: string }[] = [];
+    for (const c of PLACE_CANDIDATES) {
+      if (!cities.some((x) => x.city === c.city)) {
+        cities.push({ city: c.city, country: c.country });
+      }
+    }
+    // The dish universe: the curated seeds plus the merged panel
+    // records, one entry per country, city, and dish.
+    const dishUniverse: DishSeed[] = [];
+    const dishSeen = new Set<string>();
+    const addDish = (d: DishSeed): void => {
+      const key = (d.country + '|' + d.city + '|' + d.dish).toLowerCase();
+      if (dishSeen.has(key)) return;
+      dishSeen.add(key);
+      dishUniverse.push(d);
+    };
+    for (const d of DISH_SEEDS) addDish(d);
+    for (const d of DISH_RECORDS) addDish(d);
+    // fix/builder-dish-identity: dishesFor maps every rendered dish
+    // to its canonical dishUniverse entry by the universe key
+    // (country|city|dish), so a checkbox value is always a valid
+    // universe index and a dish with no universe entry is never
+    // rendered with value -1.
+    const dishUniverseIndex = new Map<string, number>();
+    for (let i = 0; i < dishUniverse.length; i++) {
+      const key = (dishUniverse[i].country + '|' + dishUniverse[i].city + '|' + dishUniverse[i].dish).toLowerCase();
+      dishUniverseIndex.set(key, i);
+    }
+    const dishesFor = (city: string): { dish: DishSeed; index: number }[] => {
+      const fromRecords = dishesForCity(city);
+      const merged: { dish: DishSeed; index: number }[] = [];
+      const seen = new Set<string>();
+      for (const d of [...fromRecords, ...dishUniverse.filter((x) => x.city === city)]) {
+        const dedupeKey = (d.country + '|' + d.dish).toLowerCase();
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        const universeKey = (d.country + '|' + d.city + '|' + d.dish).toLowerCase();
+        const idx = dishUniverseIndex.get(universeKey);
+        // A dish with no universe entry is never rendered: its
+        // checkbox would carry value -1 and submission could
+        // never select it.
+        if (idx === undefined) continue;
+        merged.push({ dish: dishUniverse[idx], index: idx });
+      }
+      return merged;
+    };
+
+    const cityRows = cities
+      .map(
+        (c) =>
+          '<p class="builder-city"><label><input type="checkbox" name="city" value="' +
+          esc(c.city) +
+          '" /> ' +
+          esc(c.city) +
+          ', ' +
+          esc(c.country) +
+          '</label> <label class="muted">nights <input type="number" name="nights-' +
+          esc(c.city) +
+          '" min="1" max="30" value="2" /></label></p>',
+      )
+      .join('');
+    const pickSections = cities
+      .map((c) => {
+        const sights = candidatesForCity(c.city)
+          .map(
+            (p) =>
+              '<label class="builder-pick"><input type="checkbox" name="pick" value="' +
+              p.id +
+              '" /> ' +
+              esc(p.name) +
+              ' <span class="muted">about ' +
+              durationWords(p.estimatedDurationMin) +
+              ' · ' +
+              esc(p.idealTimeOfDay) +
+              '</span></label>',
+          )
+          .join('');
+        const dishes = dishesFor(c.city)
+          .map(
+            (entry) =>
+              '<label class="builder-pick"><input type="checkbox" name="dish" value="' +
+              entry.index +
+              '" /> ' +
+              esc(entry.dish.dish) +
+              ' <span class="muted">' +
+              esc(entry.dish.venueArchetype) +
+              '</span></label>',
+          )
+          .join('');
+        return (
+          '<fieldset class="builder-picks" data-city-picks="' +
+          esc(c.city) +
+          '" hidden><legend>' +
+          esc(c.city) +
+          ': sights and dishes</legend>' +
+          (sights || '<p class="muted">No sights in the catalog yet.</p>') +
+          (dishes || '') +
+          '</fieldset>'
+        );
+      })
+      .join('');
+
+    const lodgingSections = cities
+      .map((c) => lodgingBlockHtml(c.city, c.country))
+      .join('');
+
+    this.root.innerHTML =
+      '<header><a href="#/">' +
+      s.appName +
+      '</a><h1>Build a trip</h1></header><main>' +
+      '<form id="builder-form">' +
+      '<section class="card builder-step" id="' + BUILDER_STEPS[0].anchorId + '" tabindex="-1">' +
+      builderStepHeadingHtml(BUILDER_STEPS[0]) +
+      '<label>Trip title <input name="title" required /></label>' +
+      '<label>Start date <input name="start" type="date" required /></label>' +
+      cityRows +
+      builderContinueHtml(BUILDER_STEPS[0]) +
+      '</section>' +
+      '<section class="card builder-step" id="' + BUILDER_STEPS[1].anchorId + '" tabindex="-1">' +
+      builderStepHeadingHtml(BUILDER_STEPS[1]) +
+      '<p class="muted">Pick a city above and its sights and dishes appear here. Anything that does not fit a day lands in Ideas.</p>' +
+      pickSections +
+      builderContinueHtml(BUILDER_STEPS[1]) +
+      '</section>' +
+      '<section class="card builder-step" id="' + BUILDER_STEPS[2].anchorId + '" tabindex="-1">' +
+      builderStepHeadingHtml(BUILDER_STEPS[2]) +
+      '<p class="muted">For each city, the area that best fits a first stay, and a link out to browse lodging there. Book anywhere you like, then add the reservation to the trip once you have it.</p>' +
+      lodgingSections +
+      builderContinueHtml(BUILDER_STEPS[2]) +
+      '</section>' +
+      '<section class="card builder-step" id="' + BUILDER_STEPS[3].anchorId + '" tabindex="-1">' +
+      builderStepHeadingHtml(BUILDER_STEPS[3]) +
+      '<p id="builder-error" class="warn"></p>' +
+      '<button type="submit" class="builder-submit btn-primary">Build the trip</button></section>' +
+      '</form></main>';
+
+    const form = this.root.querySelector('#builder-form') as HTMLFormElement | null;
+    if (!form) return;
+    // Step continuations: one per step, moving to the next step's
+    // section on this same page. Presentation only; no state changes.
+    form.querySelectorAll('[data-builder-continue]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = (btn as HTMLElement).getAttribute('data-builder-target') ?? '';
+        const target = form.querySelector('#' + targetId) as HTMLElement | null;
+        if (!target) return;
+        if (typeof target.scrollIntoView === 'function') target.scrollIntoView();
+        target.focus();
+      });
+    });
+    form.querySelectorAll('input[name="city"]').forEach((box) => {
+      box.addEventListener('change', () => {
+        const city = (box as HTMLInputElement).value;
+        const section = form.querySelector('[data-city-picks="' + city + '"]') as HTMLElement | null;
+        if (section) section.hidden = !(box as HTMLInputElement).checked;
+        const lodging = form.querySelector('[data-city-lodging="' + city + '"]') as HTMLElement | null;
+        if (lodging) lodging.hidden = !(box as HTMLInputElement).checked;
+      });
+    });
+    form.querySelectorAll('[data-homebase-input]').forEach((input) => {
+      input.addEventListener('input', () => {
+        const el = input as HTMLInputElement;
+        const city = el.getAttribute('data-homebase-input') ?? '';
+        const link = form.querySelector('[data-browse-link="' + city + '"]') as HTMLAnchorElement | null;
+        if (!link) return;
+        const area = el.value.trim() || city;
+        link.href = browseStaysUrl(area, city);
+        link.textContent = 'Browse stays in ' + area;
+      });
+    });
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      // One build per submit: a second submit while the saves are in
+      // flight would create a duplicate trip.
+      const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+      if (submitBtn?.disabled) return;
+      if (submitBtn) submitBtn.disabled = true;
+      void (async () => {
+        const data = new FormData(form);
+        const chosenCities = data
+          .getAll('city')
+          .map((v) => String(v))
+          .map((city) => {
+            const found = cities.find((c) => c.city === city);
+            const nights = Number(data.get('nights-' + city) ?? 2);
+            const homeBaseArea = String(data.get('homebase-' + city) ?? '').trim();
+            return {
+              city,
+              country: found?.country ?? '',
+              nights: Number.isFinite(nights) && nights > 0 ? Math.floor(nights) : 2,
+              homeBase: homeBaseArea ? { areaName: homeBaseArea } : null,
+            };
+          });
+        const errorEl = this.root.querySelector('#builder-error');
+        if (chosenCities.length === 0) {
+          if (errorEl) errorEl.textContent = 'Pick at least one city.';
+          return;
+        }
+        const pickIds = new Set(data.getAll('pick').map((v) => String(v)));
+        const dishIdx = new Set(data.getAll('dish').map((v) => Number(v)));
+        const result = buildItinerary({
+          title: String(data.get('title') ?? 'My trip'),
+          createdBy: AUTHOR,
+          createdAtISO: new Date().toISOString(),
+          startDate: String(data.get('start')),
+          cities: chosenCities,
+          picks: PLACE_CANDIDATES.filter((p) => pickIds.has(p.id)),
+          dishes: dishUniverse.filter((_, i) => dishIdx.has(i)),
+          makeId: newId,
+        });
+        await this.repo.saveTrip(result.trip);
+        for (const day of result.days) await this.repo.saveDay(day);
+        for (const item of result.items) await this.repo.saveItem(item);
+        // Anything the build could not fit is on the bench; say so on
+        // the trip view the build lands on, instead of letting the
+        // overflow pass silently.
+        const overflowLine = benchOverflowLine(benchOverflowSummary(result));
+        this.buildBenchNotice = overflowLine
+          ? { tripId: result.trip.id, line: overflowLine }
+          : null;
+        location.hash = '#/trip/' + result.trip.id;
+      })();
+    });
+  }
+
+  // ---------- App chrome: the four tabs and their section strips ----------
+  //
+  // Navigation (clean round IA consensus, UI-SPEC.md): four bottom
+  // tabs. Today is the live day. Plan is the itinerary and builder,
+  // with the bench and Highlights and Learn the trip as its sections.
+  // Kit groups Tasks (checks, readiness, packing), Documents,
+  // Essentials, and Money. Trip holds companions and group votes,
+  // Share my itinerary and exports, Memories, and Settings. Every
+  // older route keeps working; the tabs and strips are presentation
+  // over the same routes, never a second copy of a feature.
+
+  // Small line icons beside the tab labels (Nov 28, 2026: the real
+  // app captures showed a text only bar reading as unfinished).
+  // Inline SVG in current color, so the active tab's amber carries
+  // the icon as well as the word.
+  private static readonly TAB_ICONS: Record<'today' | 'plan' | 'kit' | 'trip', string> = {
+    today:
+      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    plan:
+      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
+    kit:
+      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1.2 12.2a1.5 1.5 0 0 1-1.5 1.3H8.7a1.5 1.5 0 0 1-1.5-1.3L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+    trip:
+      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5z"/></svg>',
+  };
+
+  private tabBar(tripId: string, active: 'today' | 'plan' | 'kit' | 'trip'): string {
+    const tab = (
+      key: 'today' | 'plan' | 'kit' | 'trip',
+      href: string,
+      label: string,
+    ): string =>
+      '<a class="tab-bar__link' +
+      (active === key ? ' tab-bar__link--active' : '') +
+      '" href="' +
+      href +
+      '"' +
+      (active === key ? ' aria-current="page"' : '') +
+      '>' +
+      App.TAB_ICONS[key] +
+      label +
+      '</a>';
+    return (
+      '<div class="tab-bar-spacer" aria-hidden="true"></div>' +
+      '<nav class="tab-bar" aria-label="Trip sections">' +
+      tab('today', '#/trip/' + tripId + '/today', s.today) +
+      tab('plan', '#/trip/' + tripId, s.plan) +
+      tab('kit', '#/trip/' + tripId + '/kit', s.kit) +
+      tab('trip', '#/trip/' + tripId + '/trip', s.tripTab) +
+      '</nav>'
+    );
+  }
+
+  // The Plan tab's sections: the itinerary itself, the bench with
+  // Highlights (the Ideas home now), Learn the trip, and Discover.
+  private planStrip(tripId: string, active: 'itinerary' | 'bench' | 'learn' | 'discover'): string {
+    const item = (
+      key: 'itinerary' | 'bench' | 'learn' | 'discover',
+      href: string,
+      label: string,
+    ): string =>
+      '<a class="section-strip__link' +
+      (active === key ? ' section-strip__link--active' : '') +
+      '" href="' +
+      href +
+      '"' +
+      (active === key ? ' aria-current="page"' : '') +
+      '>' +
+      label +
+      '</a>';
+    return (
+      '<nav class="section-strip" aria-label="' +
+      s.plan +
+      '">' +
+      item('itinerary', '#/trip/' + tripId, s.plan) +
+      item('bench', '#/trip/' + tripId + '/highlights', s.benchAndHighlights) +
+      item('learn', '#/trip/' + tripId + '/learn', s.learn) +
+      item('discover', '#/trip/' + tripId + '/discover', s.discover) +
+      '</nav>'
+    );
+  }
+
+  // The Kit tab's four sections. Packing lives inside Tasks, beside
+  // the checks and readiness lists it is packed from.
+  private kitStrip(
+    tripId: string,
+    active: 'tasks' | 'documents' | 'essentials' | 'money',
+  ): string {
+    const item = (
+      key: 'tasks' | 'documents' | 'essentials' | 'money',
+      href: string,
+      label: string,
+    ): string =>
+      '<a class="section-strip__link' +
+      (active === key ? ' section-strip__link--active' : '') +
+      '" href="' +
+      href +
+      '"' +
+      (active === key ? ' aria-current="page"' : '') +
+      '>' +
+      label +
+      '</a>';
+    return (
+      '<nav class="section-strip" aria-label="' +
+      s.kit +
+      '">' +
+      item('tasks', '#/trip/' + tripId + '/checks', s.tasks) +
+      item('documents', '#/trip/' + tripId + '/vault', s.documents) +
+      item('essentials', '#/trip/' + tripId + '/essentials', s.essentials) +
+      item('money', '#/trip/' + tripId + '/money', s.money) +
+      '</nav>'
+    );
+  }
+
+  // ---------- Trip view with day cards (the Plan tab) ----------
+
+  private async renderTrip(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const allItems = await this.repo.listTripItems(tripId);
+    // Opening a trip runs the readiness generator: entry checks are
+    // created from the itinerary itself and stale ones retired.
+    const checks = await this.ensureReadiness(trip, days, allItems);
+    const pins = new Map<string, { event: EntryEvent; ready: number; total: number }>();
+    for (const event of entryEvents(days, allItems)) {
+      const count = readinessForCountry(checks, event.country);
+      pins.set(event.dayId, { event, ready: count.ready, total: count.total });
+    }
+    // City safety note pins: the first day in each city carries that
+    // city's Essentials safety notes at the top of its day card.
+    const cityPins = cityNotePins(days, allItems);
+    const cards: string[] = [];
+    for (const day of days) {
+      const pin = pins.get(day.id);
+      if (pin) cards.push(this.countryPin(trip, pin.event, pin.ready, pin.total));
+      cards.push(
+        await this.dayCard(
+          trip,
+          day,
+          stayPresenceForDay(day, days, allItems),
+          cityPins.get(day.id) ?? null,
+        ),
+      );
+    }
+    // The builder's bench overflow notice, when this trip was just
+    // built with overflow: one plain line at the top, dismissible.
+    const benchNotice =
+      this.buildBenchNotice && this.buildBenchNotice.tripId === trip.id
+        ? '<section class="card build-bench-notice import-notice"><p>' +
+          esc(this.buildBenchNotice.line) +
+          '</p><p><button class="btn-tertiary" data-action="build-bench-dismiss">Got it</button></p></section>'
+        : '';
+    const changedNotice =
+      this.parseChangedNotice && this.parseChangedNotice.tripId === trip.id
+        ? '<section class="card parse-changed-notice import-notice"><p>' +
+          esc(this.parseChangedNotice.line) +
+          '</p>' +
+          (this.parseChangedNotice.details.length
+            ? '<ul class="plain">' +
+              this.parseChangedNotice.details
+                .map((line) => '<li class="muted">' + esc(line) + '</li>')
+                .join('') +
+              '</ul>'
+            : '') +
+          '<p><button class="btn-tertiary" data-action="parse-changed-dismiss">Got it</button></p></section>'
+        : '';
+    // The replan offer for an applied changed confirmation, mounted
+    // as a change review into this placeholder after the HTML lands.
+    const changedReplanHtml =
+      this.changedReplan && this.changedReplan.tripId === trip.id
+        ? '<section class="card changed-replan"><div id="changed-replan"></div></section>'
+        : '';
+    // Calendar sync proposals waiting on this trip, each mounted as
+    // a change review into its placeholder after the HTML lands.
+    // Persisted by the sync service, so a refresh on app open leaves
+    // them here until the traveler applies or dismisses each one.
+    const calSyncProposals = await this.repo.calendarSync().listProposals(trip.id);
+    // Push producers on the events this page already computes: a
+    // waiting calendar sync proposal is a replan ready for review
+    // (notify the owner), and a configured safety schedule may have
+    // a missed check in (notify the buddy). Both run in the
+    // background; dedupe keys make every re render free, and an
+    // unsynced trip simply produces nothing.
+    if (this.pushShare) {
+      const svc = this.pushShare;
+      void (async () => {
+        for (const proposal of calSyncProposals) {
+          await svc.notifyProposalReady(trip.id, proposal.id).catch(() => undefined);
+        }
+        const safety = readSafetyState(trip.id);
+        if (safetyConfigured(safety.config)) {
+          await svc
+            .sweepMissedCheckIns({
+              tripId: trip.id,
+              config: safety.config,
+              tripDates: days.map((d) => d.date),
+              lastCheckInISO: safety.lastCheckInISO,
+              nowISO: new Date().toISOString(),
+            })
+            .catch(() => undefined);
+        }
+      })();
+    }
+    const calSyncHtml = calSyncProposals
+      .map(
+        (p) =>
+          '<section class="card calsync-review"><div id="calsync-proposal-' +
+          p.id +
+          '"></div></section>',
+      )
+      .join('');
+    // Departure readiness, in the window before the trip: the
+    // checklist is derived from the trip's own data on every render
+    // (core/departure-readiness.ts); only the hand ticks are stored.
+    // The vault read goes through a promise conversion so a vault
+    // that cannot list (a stub, a locked vault) reads as no
+    // documents instead of breaking the trip page render.
+    const vaultDocs = await Promise.resolve()
+      .then(() => this.vault.list({ tripId: trip.id }))
+      .catch(() => []);
+    let readinessHtml = '';
+    if (isReadinessWindow(trip, todayIso())) {
+      const manualDone = await this.repo.readinessManualDone(trip.id);
+      const rawReadiness = buildDepartureReadiness({
+        trip,
+        days,
+        items: allItems,
+        documents: vaultDocs,
+      });
+      const manualIds = new Set(
+        rawReadiness.filter((e) => e.state === 'manual').map((e) => e.id),
+      );
+      const readinessEntries = resolveDepartureReadiness(rawReadiness, manualDone);
+      readinessHtml =
+        '<section class="card departure-readiness"><h2>Before you go</h2>' +
+        '<p class="muted">' +
+        esc(readinessSummary(readinessEntries)) +
+        '. Items tick themselves off when the trip data proves them.</p><ul class="plain">' +
+        readinessEntries
+          .map((entry) => {
+            const mark =
+              entry.state === 'done' ? '✓ ' : entry.state === 'open' ? '○ ' : '· ';
+            const toggle = manualIds.has(entry.id)
+              ? ' <button class="btn-tertiary" data-action="readiness-toggle" data-trip="' +
+                  trip.id +
+                  '" data-entry="' +
+                  esc(entry.id) +
+                  '" data-done="' +
+                  (entry.state === 'done' ? '0' : '1') +
+                  '">' +
+                  (entry.state === 'done' ? 'Undo' : 'Mark done') +
+                  '</button>'
+                : '';
+            return (
+              '<li>' +
+              mark +
+              esc(entry.label) +
+              (entry.evidence
+                ? ' <span class="muted">' + esc(entry.evidence) + '</span>'
+                : '') +
+              toggle +
+              '</li>'
+            );
+          })
+          .join('') +
+        '</ul></section>';
+    }
+    // The trip's offline pack: status and the download/remove
+    // actions. Opening a pack is a local read (services/offline-
+    // packs.ts), so this renders with the network off too.
+    const existingPack = await this.repo
+      .offlinePacks()
+      .openPack(trip.id)
+      .catch(() => null);
+    const offlinePackHtml =
+      '<section class="card offline-pack"><h2>Offline pack</h2>' +
+      (existingPack
+        ? '<p class="muted">Downloaded ' +
+          esc(dateLabel(existingPack.builtAtISO.slice(0, 10))) +
+          ': the trip, its place details, ' +
+          existingPack.tilesStored +
+          ' of ' +
+          existingPack.tiles.length +
+          ' map tiles, about ' +
+          esc(packSizeLabel(existingPack.storedBytes)) +
+          '.</p><p><button class="btn-secondary" data-action="offline-pack-download" data-trip="' +
+          trip.id +
+          '">Download again</button> <button class="btn-tertiary" data-action="offline-pack-remove" data-trip="' +
+          trip.id +
+          '">Remove pack</button></p>'
+        : '<p class="muted">Download this trip, its place details, and the map of its area, so the plan works in full with no signal.</p>' +
+          (vaultDocs.length > 0
+            ? '<p class="muted">Documents to include:</p>' +
+              vaultDocs
+                .map(
+                  (doc) =>
+                    '<label class="offline-doc"><input type="checkbox" class="offline-doc-choice" value="' +
+                    esc(doc.id) +
+                    '" /> ' +
+                    esc(doc.name) +
+                    '</label>',
+                )
+                .join('') +
+              ''
+            : '') +
+          '<p><button class="btn-secondary" data-action="offline-pack-download" data-trip="' +
+          trip.id +
+          '">Download offline pack</button></p>') +
+      '<p class="muted">' +
+      esc('Map data © OpenStreetMap contributors.') +
+      '</p></section>';
+    // A finished trip opens to its book: the album banner leads the
+    // page, ahead of the planner cards.
+    const albumBanner =
+      trip.endDate < todayIso()
+        ? '<section class="card album-banner"><h2>' +
+          s.album +
+          '</h2><p class="muted">This trip is finished, so it opens to its album: your photos first, then the days as they happened, including which swaps won.</p>' +
+          '<p><a class="button" href="#/trip/' +
+          trip.id +
+          '/album">Open the album</a></p></section>'
+        : '';
+    // Review flags: what the parser is unsure of, listed under each
+    // booking before the traveler confirms. Information only; the
+    // confirm flow is unchanged.
+    const reviewFlags = reviewFlagsFor(
+      [...this.parsed, ...this.parsedExtras],
+      this.parsedSourceText,
+      {
+        existingItems: allItems,
+        dateByDayId: new Map(days.map((d) => [d.id, d.date])),
+      },
+    );
+    const flagsHtml = (b: ParsedTier1Booking): string => {
+      const own = reviewFlags.filter((f) => f.booking === b);
+      // Parsed versus confirmed (core/needs-check.ts, the shared
+      // derivation the item expansion and the Now gate also use):
+      // one summary line naming the high consequence fields that
+      // still need a check for this booking, labels only.
+      const needs = needsCheckForParsedBooking(b, this.parsedSourceText);
+      const needsHtml = needs.hasNeedsCheck
+        ? '<p class="muted needs-check">Needs a check: ' +
+          esc(needs.fields.map((f) => f.label).join(', ')) +
+          '.</p>'
+        : '';
+      const flagsList = own.length
+        ? '<ul class="plain">' +
+          own
+            .map(
+              (f) =>
+                '<li class="muted">' +
+                esc(f.message) +
+                // The reimport difference lines on a changed
+                // reimport flag (parse/reimport-diff.ts): the
+                // material differences, stored value to new value,
+                // plus the retention line.
+                (f.details?.length
+                  ? '<ul class="plain">' +
+                    f.details.map((line) => '<li>' + esc(line) + '</li>').join('') +
+                    '</ul>'
+                  : '') +
+                // The source excerpt, openable from the disputed
+                // field's flag: the booking's own lines of the
+                // paste, so the reading can be checked against the
+                // words it was read from.
+                (f.sourceExcerpt
+                  ? '<details class="flag-source"><summary>See the source</summary><pre>' +
+                    esc(f.sourceExcerpt) +
+                    '</pre></details>'
+                  : '') +
+                '</li>',
+            )
+            .join('') +
+          '</ul>'
+        : '';
+      return needsHtml + flagsList;
+    };
+    const parsedDateByDayId = new Map(days.map((d) => [d.id, d.date]));
+    const parsedList = this.parsed
+      .map((b, idx) => {
+        // A changed reimport (flagged already-on-trip-changed, its
+        // difference lines rendered by flagsHtml above the button)
+        // offers the explicit apply: the traveler confirms the new
+        // details into the stored booking, in place, instead of the
+        // default keep back. The flag also fires for an identity
+        // matching retime (same date, route, and flight number, new
+        // times), which the duplicate first gate in apply keeps back
+        // as a duplicate and applyChangedConfirmation cannot target:
+        // the button is offered only when a changed target actually
+        // exists, so it never renders as a dead button.
+        const changedApplyBtn =
+          reviewFlags.some(
+            (f) => f.booking === b && f.kind === 'already-on-trip-changed',
+          ) &&
+          findChangedReimportItem(b, allItems, parsedDateByDayId) !== null
+            ? '<p><button class="btn-primary" data-action="parse-apply-changed" data-trip="' +
+              trip.id +
+              '" data-index="' +
+              idx +
+              '">Apply the new times</button></p>'
+            : '';
+        if (b.kind === 'flight') {
+          return (
+            '<li>' +
+            esc(b.flightNumber) +
+            ' ' +
+            esc(b.fromCity) +
+            ' to ' +
+            esc(b.toCity) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            ', ' +
+            minutesToLabel(b.departMin) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            changedApplyBtn +
+            '</li>'
+          );
+        }
+        if (b.kind === 'train' || b.kind === 'transport') {
+          const serviceNumber = b.kind === 'train' ? b.trainNumber : b.serviceNumber;
+          const fromName = b.kind === 'train' ? b.fromStation : b.fromName;
+          const toName = b.kind === 'train' ? b.toStation : b.toName;
+          return (
+            '<li>' +
+            (serviceNumber ? esc(serviceNumber) + ' ' : '') +
+            esc(fromName) +
+            ' to ' +
+            esc(toName) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            ', ' +
+            minutesToLabel(b.departMin) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            changedApplyBtn +
+            '</li>'
+          );
+        }
+        if (b.kind === 'event') {
+          return (
+            '<li>' +
+            esc(b.title) +
+            (b.venue ? ', ' + esc(b.venue) : '') +
+            ', ' +
+            dateLabel(b.dateIso) +
+            ', ' +
+            minutesToLabel(b.startMin) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            changedApplyBtn +
+            '</li>'
+          );
+        }
+        return (
+          '<li>' +
+          esc(b.propertyName) +
+          ', ' +
+          dateLabel(b.checkInDate) +
+          ' to ' +
+          dateLabel(b.checkOutDate) +
+          ', ' +
+          b.nights +
+          ' nights' +
+          (b.reference ? ', ref ' + esc(b.reference) : '') +
+          flagsHtml(b) +
+          changedApplyBtn +
+          '</li>'
+        );
+      })
+      .join('');
+    // Extras render in the same review list with their flags.
+    // Tier 1 readings are all applicable bookings since the
+    // simulated traveler fixes (Nov 30, 2026), so this list is
+    // empty in practice; it stays as the rendering seam for any
+    // future shape apply cannot store yet.
+    const extrasList = this.parsedExtras
+      .map((b) => {
+        if (b.kind === 'train') {
+          return (
+            '<li>' +
+            esc(b.operator) +
+            (b.trainNumber ? ' ' + esc(b.trainNumber) : '') +
+            ' ' +
+            esc(b.fromStation) +
+            ' to ' +
+            esc(b.toStation) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            '</li>'
+          );
+        }
+        if (b.kind === 'event') {
+          return (
+            '<li>' +
+            esc(b.title) +
+            (b.venue ? ', ' + esc(b.venue) : '') +
+            ', ' +
+            dateLabel(b.dateIso) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            '</li>'
+          );
+        }
+        return '';
+      })
+      .join('');
+    this.root.innerHTML =
+      '<header><a href="#/">' +
+      s.appName +
+      '</a><h1>' +
+      esc(trip.title) +
+      '</h1>' +
+      (trip.destinations.length > 0
+        ? '<p class="trip-meta">' +
+          esc(trip.destinations.join(' · ')) +
+          ' — ' +
+          dateLabel(trip.startDate) +
+          ' to ' +
+          dateLabel(trip.endDate) +
+          '</p>'
+        : '') +
+      '</header><main>' +
+      this.planStrip(trip.id, 'itinerary') +
+      '<div id="trip-search"></div>' +
+      benchNotice +
+      changedNotice +
+      changedReplanHtml +
+      calSyncHtml +
+      readinessHtml +
+      offlinePackHtml +
+      albumBanner +
+      cards.join('') +
+      '<div class="plan-tools"><h2 class="plan-tools__title">Add to this trip</h2>' +
+      '<section class="card parse-review"><h2>' +
+      s.pastePrompt +
+      '</h2>' +
+      '<textarea id="paste-box" rows="7" placeholder="' +
+      s.pastePlaceholder +
+      '"></textarea>' +
+      '<p><button class="btn-secondary" data-action="parse" data-trip="' +
+      trip.id +
+      '">' +
+      s.parseButton +
+      '</button></p>' +
+      '<div id="parse-out">' +
+      (this.parseOutcome && (this.parseTripId === null || this.parseTripId === trip.id)
+        ? this.parsed.length || this.parsedExtras.length
+          ? '<ul class="plain parse-review__list">' + parsedList + extrasList + '</ul>' +
+            (this.parsed.length
+              ? '<p><button class="btn-primary" data-action="parse-add" data-trip="' + trip.id + '">' + s.addParsedButton + '</button></p>'
+              : '') +
+            '<p class="muted">' + s.cloudParseNote + '</p>'
+          : '<p class="muted">' + s.noBookingsFound + '</p><p class="muted">' + s.cloudParseNote + '</p>'
+        : '<p class="muted">' + s.nothingParsed + '</p>') +
+      '</div>' +
+      '<div class="ai-prompt"><h3>' +
+      s.aiPromptTitle +
+      '</h3><p class="muted">' +
+      s.aiPromptNote +
+      '</p><p><button class="btn-secondary" data-action="ai-prompt-copy">' +
+      s.aiPromptCopy +
+      '</button> <button class="btn-tertiary" data-action="ai-prompt-toggle">' +
+      s.aiPromptShow +
+      '</button></p>' +
+      '<p class="muted" id="ai-prompt-copied" hidden>' +
+      s.aiPromptCopied +
+      '</p>' +
+      '<pre id="ai-prompt-text" hidden>' +
+      esc(aiPromptText(trip)) +
+      '</pre></div>' +
+      this.icsOffersHtml(trip) +
+      '<p><button class="btn-secondary" data-action="export-calendar" data-trip="' +
+      trip.id +
+      '">Export this trip as a calendar file (.ics)</button></p>' +
+      '<p class="muted">The file carries a steady identity for each stop, so importing it again updates the same events instead of adding copies.</p>' +
+      '<p><button class="btn-secondary" data-action="export-expenses" data-trip="' +
+      trip.id +
+      '">Export shared expenses as CSV</button></p>' +
+      '<p class="muted">One row per person\'s share of each shared expense, with home currency amounts where an ECB rate converts them. Trips with no shared expenses export just the header row.</p>' +
+      '</section>' +
+      '<section class="card"><h2>' +
+      s.connectTitle +
+      '</h2><p class="muted">' +
+      s.connectNote +
+      '</p></section>' +
+      '</div>' +
+      '</main>' +
+      this.tabBar(trip.id, 'plan');
+    this.bindCommon();
+    // Mount the pending changed confirmation replan review, if any.
+    const changedReplanEl = this.root.querySelector('#changed-replan');
+    if (changedReplanEl && this.changedReplan && this.changedReplan.tripId === trip.id) {
+      const pending = this.changedReplan;
+      changedReplanEl.appendChild(
+        renderChangeReview(pending.review, {
+          onApply: () => {
+            void (async () => {
+              const undo = await applyDisruptionPlan(this.repo, pending.dayItems, pending.plan);
+              await this.repo
+                .undoHistory()
+                .record(
+                  unifiedEntryForReflowUndo(trip.id, 'disruption', 'Disruption change', undo),
+                );
+              this.notifyReflowApplied(trip, 'changed-' + pending.dayId + '-' + new Date().toISOString());
+              this.changedReplan = null;
+              await this.render();
+            })();
+          },
+          onCancel: () => {
+            this.changedReplan = null;
+            void this.render();
+          },
+        }),
+      );
+    }
+    // Mount the waiting calendar sync reviews, if any.
+    for (const proposal of calSyncProposals) {
+      const el = this.root.querySelector('#calsync-proposal-' + proposal.id);
+      if (!el) continue;
+      el.appendChild(
+        renderChangeReview(proposal.review, {
+          applyLabel: 'Apply to this trip',
+          cancelLabel: 'Dismiss',
+          onApply: () => {
+            void (async () => {
+              await this.repo
+                .calendarSync()
+                .acceptProposal(proposal.id, this.repo, AUTHOR);
+              await this.render();
+            })();
+          },
+          onCancel: () => {
+            void (async () => {
+              await this.repo.calendarSync().dismissProposal(proposal.id);
+              await this.render();
+            })();
+          },
+        }),
+      );
+    }
+    // One forecast chip per day header, for that day's place.
+    for (const day of days) {
+      const forecastEl = this.root.querySelector('#forecast-' + day.id);
+      if (forecastEl) {
+        this.mounts.push(
+          mountForecastChip(forecastEl as HTMLElement, {
+            provider: this.forecast,
+            place: cityForDay(day, allItems)?.city ?? null,
+            dateISO: day.date,
+          }),
+        );
+      }
+    }
+    // Holiday context per day header, filled in the background: one
+    // fetch per country and year (the provider caches), the line
+    // names the day's public holiday, and a booked place on a
+    // holiday gets a closure flag on its day card. A day with no
+    // holiday, or a country the catalog cannot place, stays blank.
+    void (async () => {
+      const byKey = new Map<string, ReturnType<NagerHolidayProvider['holidaysFor']>>();
+      for (const day of days) {
+        const lineEl = this.root.querySelector('#holiday-' + day.id);
+        const flagsEl = this.root.querySelector('#holiday-flags-' + day.id);
+        if (!lineEl || !flagsEl) continue;
+        const city = cityForDay(day, allItems)?.city ?? null;
+        const code = city ? countryCodeForPlace(city) : null;
+        if (!code) continue;
+        const year = Number(day.date.slice(0, 4));
+        const key = code + '|' + year;
+        if (!byKey.has(key)) {
+          byKey.set(key, this.holidays.holidaysFor(code, year));
+        }
+        const holidays = await byKey.get(key);
+        if (!lineEl.isConnected || !holidays) continue;
+        const context = holidayContextForDay({
+          day,
+          items: allItems.filter((i) => i.dayId === day.id),
+          holidays,
+        });
+        if (context.contextLine) {
+          lineEl.textContent = '· ' + context.contextLine;
+        }
+        if (context.closureFlags.length > 0) {
+          flagsEl.innerHTML = context.closureFlags
+            .map((flag) => '<p class="warn">' + esc(flag.line) + '</p>')
+            .join('');
+        }
+      }
+    })();
+    // Transit legs per day, filled in the background: only for a
+    // registry city with an openly published GTFS feed. Consecutive
+    // timed stops on the day that both resolve to catalog places get
+    // the feed's own leg (line name, nearest stops, headway) under
+    // the day header. No feed, or no shared route, leaves the day
+    // exactly as it was: current behavior untouched.
+    void (async () => {
+      for (const day of days) {
+        const host = this.root.querySelector('#transit-' + day.id);
+        if (!host) continue;
+        const city = cityForDay(day, allItems)?.city ?? null;
+        if (!city || gtfsFeedForCity(city) === null) continue;
+        const feed = await this.transit.feedForCity(city);
+        if (!feed || !host.isConnected) continue;
+        const stops: Array<{
+          item: (typeof allItems)[number];
+          lat: number;
+          lng: number;
+          endMin: number;
+        }> = [];
+        for (const i of allItems
+          .filter(
+            (x) =>
+              x.dayId === day.id &&
+              x.status === 'planned' &&
+              x.kind !== 'bench' &&
+              x.startMin !== null,
+          )
+          .sort((a, b) => (a.startMin as number) - (b.startMin as number))) {
+          const place = catalogPlaceForItem(i);
+          if (!place || place.lat === null || place.lng === null) continue;
+          stops.push({
+            item: i,
+            lat: place.lat,
+            lng: place.lng,
+            endMin: i.endMin ?? (i.startMin as number),
+          });
+        }
+        const lines: string[] = [];
+        for (let k = 0; k + 1 < stops.length && lines.length < 3; k++) {
+          const from = stops[k];
+          const to = stops[k + 1];
+          const leg = transitLegBetween(
+            feed,
+            { lat: from.lat, lng: from.lng },
+            { lat: to.lat, lng: to.lng },
+            from.endMin * 60,
+          );
+          if (leg) lines.push(leg.line);
+        }
+        if (lines.length > 0 && host.isConnected) {
+          host.innerHTML = lines
+            .map((line) => '<p class="transit-leg muted">' + esc(line) + '</p>')
+            .join('');
+        }
+      }
+    })();
+    const icsInput = this.root.querySelector('#ics-file') as HTMLInputElement | null;
+    icsInput?.addEventListener('change', () => {
+      const file = icsInput.files?.[0];
+      if (!file) return;
+      void file.text().then((text) => {
+        const result = parseIcs(text);
+        this.icsEvents = result.events;
+        this.icsNotes = result.notes;
+        this.icsHandled = new Set();
+        void this.render();
+      });
+    });
+    const searchEl = this.root.querySelector('#trip-search');
+    if (searchEl) {
+      const allChecks = await this.repo.listChecks(tripId);
+      this.mounts.push(
+        mountSearchView(searchEl as HTMLElement, {
+          index: buildSearchIndex(days, allItems, allChecks),
+          onSelect: (dayId) => {
+            if (dayId) {
+              document.getElementById('day-' + dayId)?.scrollIntoView({ behavior: preferredScrollBehavior() });
+            }
+          },
+        }),
+      );
+    }
+  }
+
+  // ---------- Kit tab ----------
+
+  // The Kit tab's home: the four sections it groups, each one tap
+  // away, each keeping its own view and route. Tasks carries the
+  // packing list beside the checks, so it is linked here too.
+  private async renderKit(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const section = (
+      href: string,
+      title: string,
+      line: string,
+      extra = '',
+      modifier = '',
+    ): string =>
+      '<section class="card hub-card' +
+      (modifier ? ' hub-card--' + modifier : '') +
+      '"><h2>' +
+      title +
+      '</h2><p class="muted">' +
+      line +
+      '</p><p><a class="button" href="' +
+      href +
+      '">Open ' +
+      title +
+      '</a>' +
+      extra +
+      '</p></section>';
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      trip.id +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.kit +
+      '</h1></header><main>' +
+      // No section strip on the hub itself (Nov 28, 2026): the real
+      // app captures showed it above the hub cards with Tasks
+      // prefilled, duplicating the cards and implying a selection the
+      // traveler never made. The strip renders on the section views
+      // only, where one section is genuinely current.
+      section(
+        '#/trip/' + trip.id + '/checks',
+        s.tasks,
+        'Tasks with deadlines, the entry requirements whose windows open as the trip approaches, the travel checklists the itinerary generates, and the packing list.',
+        ' <a class="hub-card__extra-link" href="#/trip/' + trip.id + '/packing">' + s.packing + '</a>',
+        'tasks',
+      ) +
+      section(
+        '#/trip/' + trip.id + '/vault',
+        s.documents,
+        'Tickets and boarding passes, kept in the app and shown in the app, with a backup plan on every booking.',
+        '',
+        'documents',
+      ) +
+      section(
+        '#/trip/' + trip.id + '/essentials',
+        s.essentials,
+        'Emergency numbers, safety and scam notes, health, and the offline survival guide for the places on this trip.',
+        '',
+        'essentials',
+      ) +
+      section(
+        '#/trip/' + trip.id + '/money',
+        s.money,
+        'Totals per currency, what is still due at properties, and splitting costs with the group.',
+        '',
+        'money',
+      ) +
+      '</main>' +
+      this.tabBar(trip.id, 'kit');
+    this.bindCommon();
+  }
+
+  // ---------- Trip tab ----------
+
+  // The Trip tab's home: the group (companions and the votes they
+  // have cast on the plan's choices), sharing (live share links and
+  // the exports view), the Memories, and Settings. Choices are still
+  // voted on inline in the Plan, where the decision lives; this is
+  // the overview of where the group stands.
+  private async renderTripHub(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const companions = await this.repo.listCompanions(tripId);
+    const companionsHtml = this.companionsCard(trip, companions);
+    const votesHtml = await this.groupVotesHtml(trip);
+    // Safety check ins (push and share build): the traveler may name
+    // one trip member as their safety buddy for push, with the times
+    // they plan to check in. The configuration is device local; the
+    // alerts themselves ride the foundation outbox, and only ever
+    // fire where this card is configured.
+    const safetyState = readSafetyState(tripId);
+    const safetyMembers = this.account
+      ? await this.account.listTripMembers(tripId).catch(() => [])
+      : [];
+    const myUserId = this.account?.currentUser()?.id ?? null;
+    const buddyOptions = safetyMembers
+      .filter((m) => m.userId !== myUserId)
+      .map(
+        (m) =>
+          '<option value="' +
+          esc(m.userId) +
+          '"' +
+          (safetyState.config.buddyUserId === m.userId ? ' selected' : '') +
+          '>' +
+          esc(m.role) +
+          ' · ' +
+          esc(m.userId.slice(0, 8)) +
+          '</option>',
+      )
+      .join('');
+    const safetyHtml =
+      '<section class="card hub-card safety-card"><h2>Safety check ins</h2>' +
+      (this.pushShare && myUserId
+        ? '<label class="settings-toggle"><input type="checkbox" class="switch" id="safety-enabled"' +
+          (safetyState.config.enabled ? ' checked' : '') +
+          ' /> Alert my safety buddy if I miss a check in</label>' +
+          '<p class="muted">Your buddy must be a trip member with an account. If you do not check in by a planned time plus the grace minutes, they get one alert per missed time. Buddies without accounts keep getting the safety buddy edition instead.</p>' +
+          '<p><label>Buddy <select id="safety-buddy"><option value="">Choose a member</option>' +
+          buddyOptions +
+          '</select></label></p>' +
+          '<p><label>Check in times (24h, comma separated) <input id="safety-due" type="text" value="' +
+          esc(safetyState.config.dueTimes.join(', ')) +
+          '" placeholder="21:00" /></label></p>' +
+          '<p><label>Grace minutes <input id="safety-grace" type="number" min="5" max="720" value="' +
+          safetyState.config.graceMin +
+          '" /></label></p>' +
+          '<p class="settings-actions"><button class="btn-primary" data-action="safety-save" data-trip="' +
+          trip.id +
+          '">Save</button> ' +
+          '<button class="btn-secondary" data-action="safety-checkin" data-trip="' +
+          trip.id +
+          '">Check in now</button> ' +
+          '<button class="btn-danger" data-action="safety-help" data-trip="' +
+          trip.id +
+          '">Ask buddy for help</button></p>' +
+          (safetyState.lastCheckInISO
+            ? '<p class="muted">Last check in: ' + esc(safetyState.lastCheckInISO) + '</p>'
+            : '') +
+          (this.safetyMessage ? '<p class="warn">' + esc(this.safetyMessage) + '</p>' : '')
+        : '<p class="muted">Safety check in alerts need an account and a synced trip, so your buddy can be reached. The safety buddy edition on the exports page works without either.</p>') +
+      '</section>';
+    // Active share links for this trip, each with its revoke button.
+    // Revoked links stay in the record (findShareLink excludes them)
+    // but are not listed again.
+    const activeShareLinks = (await this.repo.listShareLinks(tripId)).filter((l) => !l.revoked);
+    const shareLinksHtml = activeShareLinks.length
+      ? '<ul class="plain share-links">' +
+        activeShareLinks
+          .map(
+            (l) =>
+              '<li class="share-links__row"><a class="share-links__link" href="#/share/' +
+              esc(l.token) +
+              '">#/share/' +
+              esc(l.token) +
+              '</a> <button class="btn-danger share-revoke" data-action="share-revoke" data-trip="' +
+              trip.id +
+              '" data-link="' +
+              l.id +
+              '">' +
+              s.revokeShareLink +
+              '</button></li>',
+          )
+          .join('') +
+        '</ul>'
+      : '';
+    const memoryLink = (href: string, label: string): string =>
+      '<li><a href="' + href + '">' + label + '</a></li>';
+    this.root.innerHTML =
+      '<header class="trip-hub-head"><a href="#/trip/' +
+      trip.id +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.tripTab +
+      '</h1></header><main class="trip-hub">' +
+      companionsHtml +
+      votesHtml +
+      safetyHtml +
+      '<div id="hub-collab"></div>' +
+      '<section class="card share-card"><h2>' +
+      s.share +
+      '</h2><p class="muted">' +
+      s.shareNote +
+      '</p><p class="muted share-honesty">A copy you download or send cannot be revoked. Only the link can.</p><p><button class="btn-primary" data-action="share-create" data-trip="' +
+      trip.id +
+      '">' +
+      s.createShareLink +
+      '</button></p><div id="share-out" class="share-out"></div>' +
+      shareLinksHtml +
+      '<p><button class="btn-secondary" data-action="trip-card-share" data-trip="' +
+      trip.id +
+      '">Share trip summary card</button></p>' +
+      '<p><a class="button" href="#/trip/' +
+      trip.id +
+      '/exports">Share my itinerary and exports</a></p></section>' +
+      '<section class="card hub-card hub-card--memories"><h2>' +
+      s.memories +
+      '</h2><ul class="plain hub-links">' +
+      memoryLink('#/trip/' + trip.id + '/album', s.album) +
+      memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
+      memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
+      '</ul></section>' +
+      '<section class="card hub-card hub-card--settings"><h2>' +
+      s.settings +
+      '</h2><p class="hub-card__action"><a class="button" href="#/settings">Open ' +
+      s.settings +
+      '</a></p></section>' +
+      '</main>' +
+      this.tabBar(trip.id, 'trip');
+    this.bindCommon();
+    void this.mountCollabMembers(trip);
+    const voteAsEl = this.root.querySelector('#vote-as') as HTMLSelectElement | null;
+    voteAsEl?.addEventListener('change', () => {
+      this.voteAsCompanionId = voteAsEl.value;
+      void this.render();
+    });
+    if (this.scrollToCompanions) {
+      this.scrollToCompanions = false;
+      document.getElementById('companions-card')?.scrollIntoView({ behavior: preferredScrollBehavior() });
+    }
+  }
+
+  // The group votes overview for the Trip tab: every decision branch
+  // on the trip that has drawn a vote, with the tally per option and
+  // the group's current pick. Voting itself stays inline in the Plan
+  // day cards and swap decks, at the decision.
+  private async groupVotesHtml(trip: Trip): Promise<string> {
+    const days = await this.repo.listDays(trip.id);
+    const votes = effectiveVotes(await this.repo.listVotes(trip.id));
+    if (votes.length === 0) {
+      return (
+        '<section class="card hub-card group-votes"><h2>Group votes</h2>' +
+        '<p class="muted group-votes__empty">No votes yet. When companions weigh in on the choices in the plan, the tallies gather here.</p></section>'
+      );
+    }
+    const rows: string[] = [];
+    for (const day of days) {
+      const branches = await this.repo.listBranches(day.id);
+      for (const b of branches) {
+        const subjectIds = b.options.map((o) => branchOptionSubjectId(b.id, o.id));
+        const tallies = talliesFor(votes, subjectIds);
+        const cast = subjectIds.reduce((n, id) => {
+          const t = tallies.get(id);
+          return n + (t ? t.up + t.down : 0);
+        }, 0);
+        if (cast === 0) continue;
+        const winner = suggestWinner(votes, subjectIds);
+        const options = b.options
+          .map((o) => {
+            const subjectId = branchOptionSubjectId(b.id, o.id);
+            const t = tallies.get(subjectId);
+            const tallyText = t ? t.up + ' up · ' + t.down + ' down' : '0 up · 0 down';
+            const pickTag = winner === subjectId ? ' <span class="tag group-votes__pick">Group pick</span>' : '';
+            return '<li class="group-votes__option">' + esc(o.label) + ' <span class="muted group-votes__tally">' + tallyText + '</span>' + pickTag + '</li>';
+          })
+          .join('');
+        rows.push(
+          '<li class="group-votes__row"><span class="group-votes__branch"><span class="muted">' +
+            dateLabel(day.date) +
+            ' · ' +
+            s.branchLabel +
+            ': </span>' +
+            esc(b.label) +
+            '</span><ul class="plain group-votes__options">' +
+            options +
+            '</ul></li>',
+        );
+      }
+    }
+    const body = rows.length
+      ? '<ul class="plain group-votes__rows">' + rows.join('') + '</ul>'
+      : '<p class="muted">Votes so far are on Ideas for the day. Their tallies stay with those Ideas in Today and the Plan.</p>';
+    return '<section class="card hub-card group-votes"><h2>Group votes</h2>' + body + '</section>';
+  }
+
+  // The calendar file half of the import review queue: a file picker
+  // plus the events the last picked file offered, each with its own Add
+  // and Dismiss. Events the traveler has handled leave the list; when
+  // every event is handled the queue says so instead of going blank.
+  private icsOffersHtml(trip: Trip): string {
+    const pending = this.icsEvents.filter((e) => !this.icsHandled.has(e.uid));
+    let out =
+      '<div class="ics-offers"><h3>' +
+      s.icsPrompt +
+      '</h3><p class="muted">' +
+      s.icsNote +
+      '</p><p><input type="file" id="ics-file" accept=".ics,text/calendar" /></p>';
+    for (const note of this.icsNotes) {
+      out += '<p class="muted">' + esc(note) + '</p>';
+    }
+    if (this.icsEvents.length > 0 && pending.length === 0) {
+      out += '<p class="muted">' + s.icsAllHandled + '</p>';
+    }
+    if (pending.length > 0) {
+      out +=
+        '<ul class="plain">' +
+        pending
+          .map((e) => {
+            const when =
+              e.startMin === null
+                ? dateLabel(e.dateIso) +
+                  (e.endDateIso > e.dateIso
+                    ? ' to ' + dateLabel(e.endDateIso)
+                    : '') +
+                  ', all day'
+                : dateLabel(e.dateIso) +
+                  ', ' +
+                  minutesToLabel(e.startMin) +
+                  (e.endMin !== null && e.endMin !== e.startMin
+                    ? ' to ' + minutesToLabel(e.endMin)
+                    : '');
+            return (
+              '<li><strong>' +
+              esc(e.summary) +
+              '</strong>, ' +
+              esc(when) +
+              (e.location ? ' · ' + esc(e.location) : '') +
+              (e.timeNote
+                ? '<br /><span class="muted">' + esc(e.timeNote) + '</span>'
+                : '') +
+              ' <button class="btn-primary" data-action="ics-add" data-trip="' +
+              trip.id +
+              '" data-uid="' +
+              esc(e.uid) +
+              '">' +
+              s.icsAddButton +
+              '</button> <button class="btn-tertiary" data-action="ics-skip" data-uid="' +
+              esc(e.uid) +
+              '">' +
+              s.icsSkipButton +
+              '</button></li>'
+            );
+          })
+          .join('') +
+        '</ul>';
+    }
+    return out + '</div>';
+  }
+
+  // The companion this device is currently voting and splitting as: the
+  // selected companion, falling back to the owner when the selection is
+  // stale (the companion was removed) or none was made.
+  private actingCompanionId(companions: Companion[]): string {
+    if (this.voteAsCompanionId === OWNER_COMPANION_ID) return OWNER_COMPANION_ID;
+    return companions.some((c) => c.id === this.voteAsCompanionId)
+      ? this.voteAsCompanionId
+      : OWNER_COMPANION_ID;
+  }
+
+  private companionName(companions: Companion[], companionId: string): string {
+    if (companionId === OWNER_COMPANION_ID) return 'You';
+    return companions.find((c) => c.id === companionId)?.name ?? 'A companion';
+  }
+
+  // Group trips card: who is travelling, who this device acts as, and an
+  // honest note about the boundary. Companions are local records; share
+  // links stay view only, so nobody joins, votes, or splits through a
+  // link. Nothing here sends an invite.
+  private companionsCard(trip: Trip, companions: Companion[]): string {
+    const acting = this.actingCompanionId(companions);
+    const rows = companions
+      .map(
+        (c) =>
+          '<li class="companion-row"><span class="companion-row__name">' +
+          esc(c.name) +
+          '</span> <button class="btn-tertiary companion-row__remove" data-action="companion-remove" data-companion="' +
+          c.id +
+          '">Remove</button></li>',
+      )
+      .join('');
+    const options =
+      '<option value="' +
+      OWNER_COMPANION_ID +
+      '"' +
+      (acting === OWNER_COMPANION_ID ? ' selected' : '') +
+      '>You</option>' +
+      companions
+        .map(
+          (c) =>
+            '<option value="' +
+            c.id +
+            '"' +
+            (acting === c.id ? ' selected' : '') +
+            '>' +
+            esc(c.name) +
+            '</option>',
+        )
+        .join('');
+    return (
+      '<section class="card hub-card companions-card" id="companions-card"><h2>Companions</h2>' +
+      '<p class="muted">Companions are kept on this device for now: add the people travelling with you so their votes count on the choices in the plan, and costs can be split in Money. Share links stay view only, so voting and splitting happen here, not through the link. No invites are sent.</p>' +
+      (rows ? '<ul class="plain companions-list">' + rows + '</ul>' : '<p class="muted companions-card__empty">No companions yet.</p>') +
+      '<p class="companions-card__acting"><label class="vote-as">Voting and splitting as <select id="vote-as">' +
+      options +
+      '</select></label></p>' +
+      '<p class="companion-add"><input id="companion-name" placeholder="Companion name" /> ' +
+      '<button class="btn-primary" data-action="companion-add" data-trip="' +
+      trip.id +
+      '">Add companion</button></p></section>'
+    );
+  }
+
+  // The emergency contacts card on the Exports view, directly above
+  // the "Share with a trusted contact" card it feeds: this is where
+  // the traveler sets the contacts up before sharing. Contacts are
+  // kept on this device only and appear in the trusted contact
+  // edition, the configurable share when its Emergency contacts
+  // section is on, and the print backup: nowhere else.
+  private emergencyContactsCard(trip: Trip, contacts: EmergencyContact[]): string {
+    const editing = this.editingEmergencyContactId;
+    const rows = contacts
+      .map((c) => {
+        if (editing === c.id) {
+          return (
+            '<li class="emergency-contact-row emergency-contact-row--editing">' +
+            '<span class="emergency-contact-form">' +
+            '<label>Name <input id="ec-edit-name" value="' + esc(c.name) + '" /></label> ' +
+            '<label>Relationship <input id="ec-edit-relationship" value="' + esc(c.relationship) + '" /></label> ' +
+            '<label>Phone <input id="ec-edit-phone" value="' + esc(c.phone) + '" /></label> ' +
+            '<label>Email <input id="ec-edit-email" type="email" value="' + esc(c.email ?? '') + '" /></label> ' +
+            '<button class="btn-primary" data-action="emergency-contact-save" data-contact="' + c.id + '">Save</button> ' +
+            '<button class="btn-tertiary" data-action="emergency-contact-cancel">Cancel</button>' +
+            '</span></li>'
+          );
+        }
+        return (
+          '<li class="emergency-contact-row"><span class="emergency-contact-row__line">' +
+          esc(formatEmergencyContacts([c])[0]) +
+          '</span> <span class="emergency-contact-row__actions">' +
+          '<button class="btn-tertiary" data-action="emergency-contact-edit" data-contact="' + c.id + '">Edit</button> ' +
+          '<button class="btn-tertiary emergency-contact-row__remove" data-action="emergency-contact-remove" data-contact="' + c.id + '">Remove</button>' +
+          '</span></li>'
+        );
+      })
+      .join('');
+    return (
+      '<section class="card export-card export-card--contacts"><div class="export-card__head"><h2>Emergency contacts</h2>' +
+      '<p class="export-card__audience">The people your trusted contact should reach if something goes wrong. They appear in the trusted contact edition below and in your print backup, nowhere else, and they stay on this device only.</p></div>' +
+      (rows
+        ? '<ul class="plain emergency-contacts-list">' + rows + '</ul>'
+        : '<p class="muted emergency-contacts-card__empty">No emergency contacts yet. Add the people someone should call if something goes wrong on this trip.</p>') +
+      '<p class="emergency-contact-form emergency-contact-add">' +
+      '<label>Name <input id="ec-add-name" placeholder="Full name" /></label> ' +
+      '<label>Relationship <input id="ec-add-relationship" placeholder="Sister, friend…" /></label> ' +
+      '<label>Phone <input id="ec-add-phone" placeholder="+1 520 555 0142" /></label> ' +
+      '<label>Email <input id="ec-add-email" type="email" placeholder="Optional" /></label> ' +
+      '<button class="btn-primary" data-action="emergency-contact-add" data-trip="' +
+      trip.id +
+      '">Add contact</button></p></section>'
+    );
+  }
+
+  // The daypart prompt on a bench pick's Plan card (panel decision,
+  // Nov 29, 2026). One tap sets a loose Morning, Afternoon, or
+  // Evening; the pick keeps no clock time and the journey seats it
+  // in that part of its day. "Not sure yet" is the explicit skip: it
+  // collapses the prompt to a quiet "Add a time of day" for the
+  // session, and the pick stays Anytime, fully visible. A set
+  // daypart can be changed by tapping another, or cleared back to
+  // Anytime. The day is never silent: the card sits in its day's
+  // dated section, and the prompt names that date.
+  private daypartControl(item: Item, day: Day): string {
+    const current = item.daypart ?? null;
+    if (current === null && this.daypartSkipped.has(item.id)) {
+      return (
+        '<div class="daypart"><button data-action="daypart-ask" data-item="' +
+        item.id +
+        '">Add a time of day</button></div>'
+      );
+    }
+    const buttons = DAYPARTS.map(
+      (d) =>
+        '<button data-action="daypart-set" data-item="' +
+        item.id +
+        '" data-daypart="' +
+        d +
+        '"' +
+        (current === d ? ' class="chosen"' : '') +
+        '>' +
+        DAYPART_LABEL[d] +
+        '</button>',
+    ).join(' ');
+    return (
+      '<div class="daypart"><span class="muted">Time of day on ' +
+      dateLabel(day.date) +
+      ': </span>' +
+      buttons +
+      (current === null
+        ? ' <button data-action="daypart-skip" data-item="' +
+          item.id +
+          '">Not sure yet</button>'
+        : ' <button data-action="daypart-clear" data-item="' +
+          item.id +
+          '">No set time</button>') +
+      '</div>'
+    );
+  }
+
+  private async dayCard(
+    trip: Trip,
+    day: Day,
+    stayPresence: StayPresence[] = [],
+    cityPin: CityNotePin | null = null,
+  ): Promise<string> {
+    let items = await this.repo.listItems(day.id);
+    let branches = await this.repo.listBranches(day.id);
+    // The day's weather pivot (core/pivot.ts): evaluate the fork
+    // against the forecasts fetched so far, and apply a settled
+    // resolution through the ordinary branch machinery before the
+    // day renders, so the card and the day under it show the settled
+    // plan, never a half applied one. An unsettled forecast defers
+    // or expires inside the evaluation; nothing here decides on a
+    // low confidence forecast.
+    const pivotBranch0 = dayPivotBranch(branches, items);
+    let pivotView: PivotCardView | null = null;
+    if (pivotBranch0) {
+      const sides0 = pivotSides(pivotBranch0, items)!;
+      let pState = derivePivotState(
+        pivotBranch0,
+        sides0,
+        this.pivotStates.get(pivotBranch0.id) ?? null,
+      );
+      let snapshots = this.pivotSnapshots.get(pivotBranch0.id) ?? [];
+      let latestFetch: 'ok' | 'failed' | 'none' = 'none';
+      if (pivotBranch0.selectedOptionId === null && pState.phase !== 'expired') {
+        const place = cityForDay(day, items)?.city ?? null;
+        if (place) {
+          const snap = await this.forecast.hourlyPrecipFor(place, day.date);
+          if (snap) {
+            latestFetch = 'ok';
+            if (!snapshots.some((x) => x.fetchedAtISO === snap.fetchedAtISO)) {
+              snapshots = [...snapshots, snap].slice(-6);
+              this.pivotSnapshots.set(pivotBranch0.id, snapshots);
+            }
+          } else if (!isKeepItSimpleEnabled()) {
+            latestFetch = 'failed';
+          }
+        }
+      }
+      // fix/zone-frame-action-clocks: compute nowDate and nowMin in
+      // the day's place zone, keeping the device frame only as the
+      // no-zone fallback. This matches renderToday's own policy.
+      const cardInstant = new Date();
+      const cardDayZone = dayZoneFor(day, items, trip.destinations);
+      const cardPlaceLocal = cardDayZone ? utcToLocalInZone(cardDayZone, cardInstant) : null;
+      const nowDate = cardPlaceLocal ? cardPlaceLocal.dateIso : todayIso();
+      const nowMin = cardPlaceLocal ? cardPlaceLocal.minutes : nowMinutes();
+      const evaluation = evaluatePivot({
+        day,
+        branch: pivotBranch0,
+        items,
+        sides: sides0,
+        state: pState,
+        snapshots,
+        latestFetch,
+        nowDateISO: nowDate,
+        nowMin,
+        nowISO: new Date().toISOString(),
+      });
+      pState = evaluation.state;
+      if (evaluation.decision.kind === 'resolve') {
+        const events = await this.repo.listEvents(trip.id);
+        const resolution = await applyPivotResolution(this.repo, {
+          branch: pivotBranch0,
+          optionId: evaluation.decision.optionId,
+          items,
+          events,
+        });
+        pState = resolvePivotNow(
+          pState,
+          evaluation.decision.optionId,
+          'forecast',
+          new Date().toISOString(),
+          daysBetween(day.date, nowDate) * 1440 + nowMin,
+        );
+        this.branchResolutionUndo.set(
+          trip.id + '|' + day.id + '|' + pivotBranch0.id,
+          resolution.undo,
+        );
+        this.pivotFlagged.set(
+          pivotBranch0.id,
+          resolution.flaggedBookings.map((f) => f.title),
+        );
+        items = await this.repo.listItems(day.id);
+        branches = await this.repo.listBranches(day.id);
+      } else if (evaluation.decision.kind === 'expire') {
+        pState = expirePivot(pState);
+      }
+      // This render presents the card: stamp the first sight of a
+      // resolution so the undo window runs from the traveler's
+      // first chance to act, not from the resolution moment.
+      pState = markPivotResolutionSeen(
+        pState,
+        daysBetween(day.date, nowDate) * 1440 + nowMin,
+      );
+      this.pivotStates.set(pivotBranch0.id, pState);
+      const freshBranch = branches.find((b) => b.id === pivotBranch0.id) ?? pivotBranch0;
+      const freshSides = pivotSides(freshBranch, items) ?? sides0;
+      const gate = pivotUndoGate({
+        state: pState,
+        day,
+        branch: freshBranch,
+        items,
+        sides: freshSides,
+        nowDateISO: nowDate,
+        nowMin,
+      });
+      const assessment = evaluation.assessment;
+      const conditionsChanged =
+        pState.phase === 'resolved' &&
+        assessment.settled &&
+        ((assessment.recommendation === 'wet' &&
+          pState.resolvedOptionId === freshSides.dryOptionId) ||
+          (assessment.recommendation === 'dry' &&
+            pState.resolvedOptionId === freshSides.wetOptionId));
+      pivotView = {
+        branch: freshBranch,
+        sides: freshSides,
+        state: pState,
+        summaries: pivotOptionSummaries(freshBranch, items),
+        assessment,
+        window: pivotWindow(freshBranch, items, freshSides),
+        warning: pivotWeatherWarning(pState),
+        undoAvailable:
+          gate.available &&
+          this.branchResolutionUndo.has(trip.id + '|' + day.id + '|' + pivotBranch0.id),
+        undoReason: gate.available ? null : gate.reason,
+        flaggedTitles: this.pivotFlagged.get(pivotBranch0.id) ?? [],
+        conditionsChanged,
+        notice: this.pivotNotices.get(pivotBranch0.id) ?? null,
+      };
+    }
+    const selections = new Map(branches.map((b) => [b.id, b.selectedOptionId] as const));
+    const visible = visibleUnderBranch(items, selections);
+    const hiddenCount = items.length - visible.length;
+    const times = dayTimesLabel(visible);
+    const warning = overloadWarning(visible);
+    // Unified undo (core/undo.ts): when no session undo record is
+    // held for this day, the persistent history may still hold one
+    // (recorded before a reload). Its button rides the same
+    // data-action as the session one; the handler rehydrates the
+    // stored ReflowUndo from the entry's payload.
+    const sessionUndoHere =
+      this.disruptionUndo !== null &&
+      this.disruptionUndo.tripId === trip.id &&
+      this.disruptionUndo.dayId === day.id;
+    // One stack, one offer: the day's button undoes the NEWEST
+    // applicable entry for the day, whichever kind it is. A reflow
+    // entry rides the disruption-undo action as before; a hand edit
+    // entry ('edit' kind) rides the unified-undo action. Taking only
+    // the newest reflow entry would let an older reflow undo jump
+    // over a newer hand edit sitting on top of it.
+    // fix/session-undo-recency: always consult the persistent history,
+    // even when a session record stands for the day. When its entry id
+    // differs from the session record's historyId, the persistent entry
+    // is newer (a hand edit recorded after the session apply), so the
+    // persistent entry is offered instead.
+    const persistentApplicable =
+      await this.repo.undoHistory().latestApplicable(trip.id, day.id);
+    const sessionHistoryId =
+      sessionUndoHere && this.disruptionUndo ? this.disruptionUndo.historyId : undefined;
+    const persistentSupersedes =
+      sessionUndoHere &&
+      persistentApplicable !== null &&
+      persistentApplicable.entry.id !== sessionHistoryId;
+    const effectivePersistentApplicable =
+      persistentSupersedes || !sessionUndoHere ? persistentApplicable : null;
+    const persistent =
+      effectivePersistentApplicable && effectivePersistentApplicable.undo
+        ? { entry: effectivePersistentApplicable.entry, undo: effectivePersistentApplicable.undo }
+        : null;
+    const persistentUndoEntry = persistent?.entry ?? null;
+    const persistentUndoAvailable = persistent !== null;
+    const persistentEdit =
+      effectivePersistentApplicable && effectivePersistentApplicable.edit
+        ? { entry: effectivePersistentApplicable.entry, edit: effectivePersistentApplicable.edit }
+        : null;
+    // When the persistent entry supersedes the session record, the
+    // session undo button is suppressed in favour of the persistent one.
+    const showSessionUndo = sessionUndoHere && !persistentSupersedes;
+    // Group trip votes on this day's branch options, read for the
+    // tally and the group pick tag on each option card. Votes are
+    // cast in the swap deck; the Plan card itself is a choice, not a
+    // ballot (iteration 4: the Up and Down controls came out of the
+    // fork cards, the card is the control).
+    const votes = await this.repo.listVotes(trip.id);
+
+    const branchHtml = branches
+      .map((b) => {
+        // The day's weather pivot renders as the pivot card; its
+        // state was evaluated above, before the day was composed.
+        if (pivotView && b.id === pivotView.branch.id) return pivotCardHtml(pivotView);
+        const subjectIds = b.options.map((o) => branchOptionSubjectId(b.id, o.id));
+        const tallies = talliesFor(votes, subjectIds);
+        const winner = suggestWinner(votes, subjectIds);
+        const options = b.options
+          .map((o) => {
+            const subjectId = branchOptionSubjectId(b.id, o.id);
+            const tally = tallies.get(subjectId);
+            const tallyText =
+              tally && tally.up + tally.down > 0
+                ? ' <span class="muted">' + tally.up + ' up · ' + tally.down + ' down</span>'
+                : '';
+            const pickTag =
+              winner === subjectId ? ' <span class="tag">Group pick</span>' : '';
+            const foot =
+              tallyText !== '' || pickTag !== ''
+                ? '<span class="branch__option-foot">' + tallyText + pickTag + '</span>'
+                : '';
+            return (
+              '<div class="branch__option' +
+              (b.selectedOptionId === o.id ? ' chosen' : '') +
+              '"><button class="branch__option-select" data-action="branch-select" data-branch="' +
+              b.id +
+              '" data-option="' +
+              o.id +
+              '" aria-pressed="' +
+              (b.selectedOptionId === o.id ? 'true' : 'false') +
+              '"><span class="branch__option-radio" aria-hidden="true"></span>' +
+              esc(o.label) +
+              '</button>' +
+              foot +
+              '</div>'
+            );
+          })
+          .join('');
+        const undo =
+          b.origin === 'picks'
+            ? '<br/><button class="btn-secondary" data-action="fork-undo" data-branch="' +
+              b.id +
+              '">Undo: back to ordinary ideas</button>'
+            : '';
+        const plainCard =
+          '<div class="branch"><span class="muted">' +
+          s.branchLabel +
+          ': ' +
+          esc(b.label) +
+          '</span><div class="branch__options">' +
+          options +
+          '</div>' +
+          undo +
+          '</div>';
+        // A weather fork that is not the day's one pivot stays a
+        // plain choice, and the card says why (one pivot per day).
+        return isPivotBranch(b, items)
+          ? plainCard +
+              '<p class="muted pivot-card__second-note">' +
+              SECOND_PIVOT_NOTE +
+              '</p>'
+          : plainCard;
+      })
+      .join('');
+
+    const timed = visible
+      .filter((i) => i.kind !== 'bench')
+      .sort((a, b) => (a.startMin ?? 9999) - (b.startMin ?? 9999) || a.sortOrder - b.sortOrder);
+    const bench = visible.filter((i) => i.kind === 'bench');
+
+    const rowFor = (item: Item): string => {
+      const branchTag =
+        item.branchId && item.branchOptionId
+          ? ' <span class="tag">' +
+            esc(
+              branches
+                .find((b) => b.id === item.branchId)
+                ?.options.find((o) => o.id === item.branchOptionId)?.label ?? '',
+            ) +
+            '</span>'
+          : '';
+      let detail = '';
+      if (item.kind === 'booking' && item.booking) {
+        const bk = item.booking;
+        if (bk.subtype === 'flight') {
+          // Titles commonly lead with the flight number already
+          // ("ZZ214 London Heathrow to Lisbon"); repeating it as the
+          // detail's first token reads as a stutter. When the title
+          // starts with the number, the detail starts at the route.
+          const flightNumber = (bk.flightNumber ?? '').trim();
+          const titleLeadsWithNumber =
+            flightNumber !== '' &&
+            item.title.trim().toLowerCase().startsWith(flightNumber.toLowerCase());
+          detail =
+            '<div class="muted">' +
+            (titleLeadsWithNumber || flightNumber === ''
+              ? ''
+              : esc(flightNumber) + ' · ') +
+            esc(bk.fromCode ?? '') +
+            ' to ' +
+            esc(bk.toCode ?? '') +
+            (bk.departureUtc
+              ? ' · departs ' +
+                esc(flightTimeLabel(bk.departureUtc, bk.fromCode, bk.fromCity))
+              : '') +
+            '</div>';
+        } else {
+          detail =
+            '<div class="muted">' +
+            esc(bk.provider) +
+            (bk.checkInDate ? ' · ' + dateLabel(bk.checkInDate) + ' to ' + dateLabel(bk.checkOutDate ?? bk.checkInDate) : '') +
+            (bk.roomType ? ' · ' + esc(bk.roomType) : '') +
+            '</div>';
+        }
+      }
+      const benchMeta =
+        item.kind === 'bench'
+          ? '<div class="muted">' +
+            // A bench idea is a reserve idea, not a scheduled stop:
+            // the card says so on its face.
+            '<span class="bench-not-scheduled">Not scheduled yet.</span> ' +
+            (item.daypart ? DAYPART_LABEL[item.daypart] + '. ' : '') +
+            (item.durationMin !== null ? 'about ' + durationWords(item.durationMin) + '. ' : '') +
+            esc(item.conditions?.note ?? '') +
+            '</div>'
+          : '';
+      // The daypart prompt rides a planned pick's own card while it
+      // is a loose pick; a pick on a branch is an alternative now,
+      // and its card says so through the branch tag instead.
+      const daypartHtml =
+        item.kind === 'bench' && item.status === 'planned' && item.branchId === null
+          ? this.daypartControl(item, day)
+          : '';
+      const promoteForm =
+        this.promoteItemId === item.id
+          ? '<span class="promote"><input type="time" id="promote-time" /> <button class="btn-primary" data-action="promote-confirm" data-item="' +
+            item.id +
+            '">Set</button></span>'
+          : '';
+      // A bench (reserve) item is not scheduled, so its primary
+      // action is placement (Promote to anchor, the app's placement
+      // verb) and Done is not offered at all: there is nothing
+      // scheduled to mark done. Scheduled items keep Done as the
+      // primary action. Everything else a row offers (Move to
+      // Ideas, Remove from itinerary) is a secondary action and
+      // lives behind the row's one overflow control (iteration 9,
+      // set J judging: the inline pills competed with the
+      // itinerary), the same More pattern the expansion card uses.
+      // The overflow is closed by default; an armed Drop holds it
+      // open, so the Confirm removal button it armed is always the
+      // button on screen. Remove keeps its two step arm and
+      // confirm, and a booking's overflow carries the never
+      // cancels note with it, as its expansion card does.
+      const dropButton =
+        this.dropArmId === item.id
+          ? '<button class="btn-drop btn-drop--armed" data-action="item-drop-confirm" data-item="' +
+            item.id +
+            '">' +
+            s.dropConfirm +
+            '</button>'
+          : '<button class="btn-drop" data-action="item-drop" data-item="' +
+            item.id +
+            '">' +
+            s.drop +
+            '</button>';
+      const overflowButtons =
+        (canDemote(item)
+          ? '<button class="btn-secondary" data-action="item-demote" data-item="' + item.id + '">' + s.demote + '</button>'
+          : '') +
+        dropButton;
+      const overflowOpen = this.planOverflowId === item.id || this.dropArmId === item.id;
+      const actions =
+        item.status === 'planned'
+          ? '<span class="actions">' +
+            (item.kind === 'bench'
+              ? '<button class="bench-place" data-action="item-promote" data-item="' +
+                item.id +
+                '">' +
+                s.promote +
+                '</button>'
+              : '<button class="btn-secondary" data-action="item-done" data-item="' +
+                item.id +
+                '">' +
+                s.markDone +
+                '</button>') +
+            '<button class="btn-secondary" data-action="item-more" data-item="' +
+            item.id +
+            '" aria-expanded="' +
+            (overflowOpen ? 'true' : 'false') +
+            '">' +
+            s.more +
+            '</button>' +
+            (overflowOpen
+              ? '<span class="plan-row__overflow">' +
+                overflowButtons +
+                (item.kind === 'booking'
+                  ? '<span class="plan-row__remove-note">' + s.removeBookingNote + '</span>'
+                  : '') +
+                '</span>'
+              : '') +
+            promoteForm +
+            '</span>'
+          : '';
+      // While the day's pivot is unresolved, timed stops at or
+      // after the fork may shift with its resolution: they wear the
+      // may shift marker (a dotted left border) until it settles.
+      const mayShift =
+        pivotView !== null &&
+        pivotView.window !== null &&
+        (pivotView.state.phase === 'front' ||
+          pivotView.state.phase === 'alternate' ||
+          pivotView.state.phase === 'expired') &&
+        item.branchId !== pivotView.branch.id &&
+        item.startMin !== null &&
+        item.startMin >= pivotView.window.startMin;
+      return (
+        '<li class="plan-row plan-row--' +
+        item.kind +
+        (mayShift ? ' plan-row--may-shift' : '') +
+        (item.status === 'done' ? ' done' : item.status === 'dropped' ? ' dropped' : '') +
+        '"><span class="time">' +
+        timeRange(item) +
+        '</span> <span class="title">' +
+        esc(item.title) +
+        '</span>' +
+        branchTag +
+        // The one Fixed treatment (iteration 9): a scheduled item
+        // wears the shared badge beside its title; its notes, with
+        // any qualifier they lead with, follow below as plain text,
+        // as they always have. Bench rows carry no badge: they are
+        // Ideas, and their own section says so.
+        (item.kind !== 'bench' ? ' ' + fixedBadgeHtml() : '') +
+        detail +
+        benchMeta +
+        daypartHtml +
+        (item.notes ? '<div class="muted">' + esc(item.notes) + '</div>' : '') +
+        (item.costAmount !== null
+          ? '<div class="muted">' + item.costAmount + ' ' + esc(item.costCurrency ?? '') + '</div>'
+          : '') +
+        actions +
+        '</li>'
+      );
+    };
+
+    // The day's cut order: the numbered drop priority a reflow follows
+    // when the day runs late. Entries the traveler has not ranked yet
+    // sit in plain bench order and say so; Earlier and Later move an
+    // entry in the ranking, which is stored on the day itself.
+    const cutEntries = cutOrderEntries(day, visible);
+    const cutHtml =
+      cutEntries.length === 0
+        ? ''
+        : '<h3>Skip first if late</h3>' +
+          '<p class="muted">If this day runs late, these go first, in this order.</p>' +
+          '<ol class="cut-order">' +
+          cutEntries
+            .map(
+              (e, idx) =>
+                '<li><span class="cut-order__handle" aria-hidden="true">⠿</span><span class="cut-order__title">' +
+                esc(e.title) +
+                '</span>' +
+                (e.explicit ? '' : ' <span class="muted">(in the order added)</span>') +
+                ' <span class="actions">' +
+                (idx > 0
+                  ? '<button class="btn-secondary" data-action="cut-up" data-trip="' +
+                    trip.id +
+                    '" data-day="' +
+                    day.id +
+                    '" data-item="' +
+                    e.itemId +
+                    '">Earlier</button> '
+                  : '') +
+                (idx < cutEntries.length - 1
+                  ? '<button class="btn-secondary" data-action="cut-down" data-trip="' +
+                    trip.id +
+                    '" data-day="' +
+                    day.id +
+                    '" data-item="' +
+                    e.itemId +
+                    '">Later</button>'
+                  : '') +
+                '</span></li>',
+            )
+            .join('') +
+          '</ol>';
+
+    // The fork offer: two or more of the day's loose picks sharing a
+    // daypart can become alternatives, on the traveler's word only.
+    // The offer names the picks it would group, so nothing is grouped
+    // sight unseen.
+    const forkOfferHtml = forkOfferGroups(items)
+      .map(
+        (g) =>
+          '<div class="fork-offer"><p>Make these alternatives? You will pick one on the day.</p>' +
+          '<p class="muted">' +
+          DAYPART_LABEL[g.daypart] +
+          ': ' +
+          g.picks.map((p) => esc(p.title)).join(' · ') +
+          '</p>' +
+          '<p><button class="btn-secondary" data-action="fork-make" data-day="' +
+          day.id +
+          '" data-daypart="' +
+          g.daypart +
+          '">Make them alternatives</button></p></div>',
+      )
+      .join('');
+
+    const anchorForm =
+      this.anchorFormDay === day.id
+        ? '<span class="anchor-form"><input type="time" id="anchor-start" /> <input type="time" id="anchor-end" /> <button class="btn-primary" data-action="add-anchor" data-day="' +
+          day.id +
+          '">Add</button></span>'
+        : '';
+
+    // The day's place accent, the same hash the journey hero uses, so
+    // a place wears the same colors in Plan and in Today.
+    const dayPlace = cityForDay(day, items);
+    return (
+      '<section class="card day day--accent-' +
+      heroAccentIndex(dayPlace?.city ?? null) +
+      '" id="day-' +
+      day.id +
+      '"><h2>' +
+      dateLabel(day.date) +
+      (day.title ? ' · ' + esc(day.title) : '') +
+      ' <span id="forecast-' +
+      day.id +
+      '"></span> <span class="holiday-line" id="holiday-' +
+      day.id +
+      '"></span></h2><div id="holiday-flags-' +
+      day.id +
+      '"></div><div id="transit-' +
+      day.id +
+      '"></div>' +
+      '<p class="day-times">' +
+      s.dayTimes +
+      ': ' +
+      times +
+      '.' +
+      '</p>' +
+      // Day snapshot sharing (push and share build): one sanitized
+      // day behind a revocable foundation link. The snapshot carries
+      // no booking references, costs, or private items (core
+      // /day-snapshot.ts runs the editions' own sanitizer and safety
+      // scan), and the link expires in seven days.
+      (this.pushShare
+        ? '<p class="day-share"><button class="btn-secondary" data-action="day-share" data-trip="' +
+          trip.id +
+          '" data-day="' +
+          day.id +
+          '">Share this day</button>' +
+          (this.dayShareLinks.get(day.id)
+            ? ' <span class="muted day-share__path">' +
+              esc(this.dayShareLinks.get(day.id)!.path) +
+              '</span> <button class="btn-danger" data-action="day-share-revoke" data-day="' +
+              day.id +
+              '">Revoke</button>'
+            : '') +
+          '</p>'
+        : '') +
+      // Staying at lines: stays that checked in on an earlier day and
+      // still cover this one, named in one slim line each. The full
+      // booking card stays on the check in day; nothing is duplicated.
+      stayPresence
+        .filter((p) => !p.isCheckInDay)
+        .map((p) => '<p class="staying-at">' + esc(stayingAtLine(p)) + '</p>')
+        .join('') +
+      (warning ? '<p class="warn">' + esc(warning) + '</p>' : '') +
+      (cityPin ? cityNotePinHtml(cityPin, trip.id) : '') +
+      // The same exact disruption undo Today offers, on the Plan card
+      // for the day it was applied to: one shared record, one shared
+      // undo path (undoDisruptionPlan), never a second implementation.
+      // With no session record, a persistent unified history entry
+      // for the day offers the same button, backed by its stored
+      // record (see the persistentUndoEntry read above).
+      // fix/session-undo-recency: showSessionUndo replaces the old
+      // sessionUndoHere here, so a newer persistent entry wins.
+      (showSessionUndo || persistentUndoAvailable
+        ? '<p><button class="btn-secondary" data-action="disruption-undo" data-day="' +
+          day.id +
+          '">' +
+          (showSessionUndo || persistentUndoEntry?.kind === 'disruption'
+            ? 'Undo the disruption change'
+            : 'Undo the last change') +
+          '</button></p>'
+        : persistentEdit
+          ? '<p><button class="btn-secondary" data-action="unified-undo" data-day="' +
+            day.id +
+            '">' +
+            'Undo: ' +
+            esc(persistentEdit.entry.label) +
+            '</button></p>'
+          : '') +
+      // The undo skip notice for this day, when the last undo from
+      // this card left edited items as they are (see undoSkipNotice).
+      (this.undoSkipNotice &&
+      this.undoSkipNotice.tripId === trip.id &&
+      this.undoSkipNotice.dayId === day.id
+        ? '<p class="warn undo-skip-notice">' + esc(this.undoSkipNotice.line) + '</p>'
+        : '') +
+      branchHtml +
+      (hiddenCount > 0
+        ? '<p class="muted">' + hiddenCount + ' ' + s.otherBranchCount + '.</p>'
+        : '') +
+      '<h3>' +
+      s.anchors +
+      '</h3><ul class="plain">' +
+      timed.map(rowFor).join('') +
+      '</ul>' +
+      '<h3>' +
+      s.bench +
+      '</h3><ul class="plain">' +
+      bench.map(rowFor).join('') +
+      '</ul>' +
+      forkOfferHtml +
+      cutHtml +
+      '<div class="add-item"><input id="add-title-' +
+      day.id +
+      '" placeholder="' +
+      s.addItemTitle +
+      '" value="' +
+      esc(this.addTitleDrafts.get(day.id) ?? '') +
+      '" /> ' +
+      '<button class="btn-secondary" data-action="anchor-it" data-day="' +
+      day.id +
+      '">' +
+      s.anchorIt +
+      '</button> ' +
+      '<button class="btn-secondary" data-action="bench-it" data-day="' +
+      day.id +
+      '">' +
+      s.benchIt +
+      '</button> ' +
+      anchorForm +
+      '</div></section>'
+    );
+  }
+
+  // Runs the readiness generator against the stored checks and persists
+  // the outcome: creates are saved, retires are removed. Idempotent, and
+  // the generator never resurrects a done check. Returns the trip's
+  // checks as they stand afterwards.
+  private async ensureReadiness(trip: Trip, days: Day[], items: Item[]): Promise<Check[]> {
+    const existing = await this.repo.listChecks(trip.id);
+    const plan = generateReadiness(trip, days, items, existing, ENTRY_RULES, todayIso());
+    for (const check of plan.create) await this.repo.saveCheck(check);
+    const retired = new Set(plan.retire.map((c) => c.id));
+    for (const id of retired) await this.repo.removeCheck(id);
+    if (plan.create.length === 0 && retired.size === 0) return existing;
+    return [...existing.filter((c) => !retired.has(c.id)), ...plan.create];
+  }
+
+  // The pinned country review card above the first day in a new country
+  // on the Plan view. Tapping it opens that country's readiness review
+  // in Essentials.
+  private countryPin(trip: Trip, event: EntryEvent, ready: number, total: number): string {
+    return (
+      '<a class="card country-card" href="#/trip/' +
+      trip.id +
+      '/essentials"><strong>Review ' +
+      esc(event.country) +
+      ' info</strong>' +
+      (total > 0
+        ? ' <span class="muted">' + ready + ' of ' + total + ' ready</span>'
+        : '') +
+      '</a>'
+    );
+  }
+
+  // ---------- Today view ----------
+
+  /** Collaboration on the day view (parity build step 1): presence,
+   *  the day's comment thread, and the trip activity feed, mounted
+   *  into the #today-collab slot. Only a trip member with a live
+   *  collaboration session gets the section at all; a local only or
+   *  signed out traveler sees the day exactly as before. */
+  private async mountCollabDay(trip: Trip, day: Day, seq: number): Promise<void> {
+    const collab = this.collab;
+    if (!collab) return;
+    const el = this.root.querySelector('#today-collab');
+    if (!el) return;
+    const role: TripRole | null = await collab.myRole(trip.id);
+    if (seq !== this.renderSeq || !el.isConnected) return;
+    if (role === null) return;
+    const user = this.account?.currentUser() ?? null;
+    let lastComments: TripComment[] = [];
+    let lastPresence: Parameters<typeof presenceHtml>[0] = [];
+    const renderSection = async (): Promise<void> => {
+      const comments = (await collab.listComments(trip.id)).map((c) => ({
+        ...c,
+        authorLabel: user && c.authorId === user.id ? 'You' : c.authorLabel,
+      }));
+      if (seq !== this.renderSeq || !el.isConnected) return;
+      lastComments = comments;
+      const [events, undoEntries, tripItems] = await Promise.all([
+        this.repo.listEvents(trip.id),
+        this.repo.undoHistory().list(trip.id),
+        this.repo.listTripItems(trip.id),
+      ]);
+      if (seq !== this.renderSeq || !el.isConnected) return;
+      const feed = collab.activityForTrip(
+        { events, undoEntries, items: tripItems },
+        trip.id,
+        comments,
+        30,
+      );
+      el.innerHTML =
+        '<div class="collab-presence-slot">' +
+        presenceHtml(lastPresence) +
+        '</div>' +
+        commentsHtml({
+          target: 'day',
+          comments: commentsForDay(comments, day.id),
+          myUserId: user?.id ?? null,
+          myRole: role,
+        }) +
+        activityHtml(feed);
+      const form = el.querySelector('[data-collab-form="day"]');
+      form?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const body =
+          (el.querySelector('[data-collab-body]') as HTMLTextAreaElement | null)
+            ?.value ?? '';
+        void (async () => {
+          try {
+            await collab.addComment({
+              tripId: trip.id,
+              dayId: day.id,
+              itemId: null,
+              body,
+            });
+            await renderSection();
+          } catch {
+            // A refused post leaves the thread exactly as it was.
+          }
+        })();
+      });
+      el.querySelectorAll('[data-collab-delete]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = (btn as HTMLElement).dataset.collabDelete;
+          const target = lastComments.find((c) => c.id === id);
+          if (!target) return;
+          void (async () => {
+            try {
+              await collab.deleteComment(target);
+              await renderSection();
+            } catch {
+              // A refused delete likewise changes nothing.
+            }
+          })();
+        });
+      });
+    };
+    await renderSection();
+    if (user) {
+      const handle = collab.joinPresence(
+        trip.id,
+        { userId: user.id, label: user.displayName ?? 'You' },
+        (members) => {
+          lastPresence = members;
+          const slot = el.querySelector('.collab-presence-slot');
+          if (slot) slot.innerHTML = presenceHtml(members);
+        },
+      );
+      this.mounts.push({ destroy: () => handle.close() });
+    }
+  }
+
+  /** Collaboration on the trip hub (parity build step 1): the
+   *  members list with roles, and the owner's invite link tools,
+   *  mounted into the #hub-collab slot. Members only, as above. */
+  private async mountCollabMembers(trip: Trip): Promise<void> {
+    const collab = this.collab;
+    if (!collab) return;
+    const el = this.root.querySelector('#hub-collab');
+    if (!el) return;
+    const role = await collab.myRole(trip.id);
+    if (!el.isConnected) return;
+    if (role === null) return;
+    const user = this.account?.currentUser() ?? null;
+    const renderSection = async (): Promise<void> => {
+      const [members, inviteLinks] = await Promise.all([
+        collab.listMembers(trip.id),
+        role === 'owner' ? collab.listInviteLinks(trip.id) : Promise.resolve([]),
+      ]);
+      if (!el.isConnected) return;
+      const labels = new Map<string, string>(
+        members.map((m) => [
+          m.userId,
+          user && m.userId === user.id ? 'You' : 'A trip member',
+        ]),
+      );
+      el.innerHTML =
+        '<section class="card collab-card">' +
+        membersHtml({ members, memberLabels: labels, myRole: role, inviteLinks }) +
+        '</section>';
+      const form = el.querySelector('[data-collab-invite-form]');
+      form?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const select = el.querySelector(
+          '[data-collab-invite-role]',
+        ) as HTMLSelectElement | null;
+        const inviteRole = select?.value === 'editor' ? 'editor' : 'viewer';
+        void (async () => {
+          try {
+            await collab.createInviteLink(trip.id, inviteRole);
+            await renderSection();
+          } catch {
+            // A refused mint leaves the section as it was.
+          }
+        })();
+      });
+      el.querySelectorAll('[data-collab-invite-revoke]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = (btn as HTMLElement).dataset.collabInviteRevoke;
+          if (!id) return;
+          void (async () => {
+            try {
+              await collab.revokeInviteLink(id);
+              await renderSection();
+            } catch {
+              // Same: nothing changes on a refusal.
+            }
+          })();
+        });
+      });
+    };
+    await renderSection();
+  }
+
+  private async renderToday(tripId: string): Promise<void> {
+    // FIX: capture the render generation at the top of renderToday,
+    // before any await, so an overlapping render that increments
+    // renderSeq is detected before this invocation writes to the DOM.
+    const seq = this.renderSeq;
+
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      if (seq !== this.renderSeq) return;
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    if (seq !== this.renderSeq) return;
+    // Before the trip, the first day; during it, today's day; after it
+    // ends, the last day, so Today opens on the traveler's most recent
+    // day rather than rewinding to day one.
+    const pickDay = (today: string) =>
+      days.find((d) => d.date === today) ??
+      (days.length > 0 && today > days[days.length - 1].date
+        ? days[days.length - 1]
+        : days[0]);
+    // "Now" runs in the day's place zone, not the device zone: a
+    // device that has not switched zones (manual zone, auto set off,
+    // the app opened mid flight) would otherwise open the wrong day
+    // and read every progress and leave by figure hours off. The
+    // place zone is known only once a day is picked, so the pick runs
+    // twice: a provisional day in the device frame names the zone,
+    // then the day, the date, and the minute are all re read in that
+    // zone. When no zone resolves, the device frame stands.
+    const instant = new Date();
+    let day = pickDay(todayIso());
+    if (!day) {
+      if (seq !== this.renderSeq) return;
+      this.root.innerHTML = noDaysHtml(tripId);
+      return;
+    }
+    let items = await this.repo.listItems(day.id);
+    if (seq !== this.renderSeq) return;
+    const provisionalZone = dayZoneFor(day, items, trip.destinations);
+    const provisionalLocal = provisionalZone
+      ? utcToLocalInZone(provisionalZone, instant)
+      : null;
+    let today = provisionalLocal ? provisionalLocal.dateIso : todayIso();
+    const repicked = pickDay(today);
+    if (repicked && repicked.id !== day.id) {
+      day = repicked;
+      items = await this.repo.listItems(day.id);
+      if (seq !== this.renderSeq) return;
+    }
+    // FIX (fix/today-repick-zone-date): after the repick, recompute
+    // the date in the FINAL day's zone before deriving minutes. The
+    // provisional zone belonged to the provisional day; the final day
+    // may sit in a different zone (a zone boundary near midnight). The
+    // date and the minutes must both come from the same zone frame so
+    // that day.date === today, which gates the behind card, the alert
+    // dispatch, and the header state, compares dates from the same
+    // frame the minutes were read in.
+    const dayZone = dayZoneFor(day, items, trip.destinations);
+    const placeLocal = dayZone ? utcToLocalInZone(dayZone, instant) : null;
+    today = placeLocal ? placeLocal.dateIso : todayIso();
+    const now = placeLocal ? placeLocal.minutes : nowMinutes();
+    const branches = await this.repo.listBranches(day.id);
+    if (seq !== this.renderSeq) return;
+    const selections = new Map(branches.map((b) => [b.id, b.selectedOptionId] as const));
+    const visible = visibleUnderBranch(items, selections);
+    // Unified undo (core/undo.ts, services/undo-history.ts): the
+    // persistent history for this trip. Applies below record into it
+    // beside the session records; when neither session record covers
+    // this day, the newest stored entry for the day is offered in
+    // the detail view, rehydrated from its payload.
+    const undoHistory = this.repo.undoHistory();
+    const sessionUndoHere =
+      (this.stayUndo !== null &&
+        this.stayUndo.tripId === tripId &&
+        this.stayUndo.dayId === day.id) ||
+      (this.disruptionUndo !== null &&
+        this.disruptionUndo.tripId === tripId &&
+        this.disruptionUndo.dayId === day.id);
+    // The newest applicable entry for the day, whichever kind: a
+    // reflow entry is offered through undoPersistent below, a hand
+    // edit entry through undoPersistentEdit. One stack, one offer.
+    let persistentUndo: { entry: UnifiedUndoEntry; undo: ReflowUndo } | null = null;
+    let persistentEdit: { entry: UnifiedUndoEntry; edit: EditUndoPayload } | null = null;
+    // fix/session-undo-recency: always consult the persistent history.
+    // When its newest applicable entry is a DIFFERENT entry from the
+    // session record's own historyId, the persistent entry is newer
+    // (a hand edit recorded after the stay or disruption apply) and
+    // supersedes the session record, which would otherwise restore
+    // its before snapshot over the newer edit.
+    const sessionHistoryId: string | undefined =
+      this.stayUndo !== null && this.stayUndo.tripId === tripId && this.stayUndo.dayId === day.id
+        ? this.stayUndo.historyId
+        : this.disruptionUndo !== null &&
+            this.disruptionUndo.tripId === tripId &&
+            this.disruptionUndo.dayId === day.id
+          ? this.disruptionUndo.historyId
+          : undefined;
+    const applicable = await undoHistory.latestApplicable(tripId, day.id);
+    if (seq !== this.renderSeq) return;
+    const persistentSupersedes =
+      sessionUndoHere && applicable !== null && applicable.entry.id !== sessionHistoryId;
+    if (!sessionUndoHere || persistentSupersedes) {
+      if (applicable && applicable.undo) {
+        persistentUndo = { entry: applicable.entry, undo: applicable.undo };
+      } else if (applicable && applicable.edit) {
+        persistentEdit = { entry: applicable.entry, edit: applicable.edit };
+      }
+    }
+    const undoPersistent = async (): Promise<void> => {
+      const pending = persistentUndo;
+      if (!pending) return;
+      const outcome = await undoDisruptionPlan(this.repo, pending.entry.dayId, pending.undo);
+      await undoHistory.removeEntry(pending.entry.id);
+      persistentUndo = null;
+      this.setUndoSkipNotice(
+        tripId,
+        pending.entry.dayId,
+        'The change',
+        outcome,
+        await this.titlesByIdForDay(pending.entry.dayId),
+      );
+      await this.render();
+    };
+    const undoPersistentEdit = async (): Promise<void> => {
+      const pending = persistentEdit;
+      if (!pending) return;
+      await undoHistory.applyEntry(pending.entry, this.repo);
+      await undoHistory.removeEntry(pending.entry.id);
+      persistentEdit = null;
+      await this.render();
+    };
+    const next = nextAnchor(visible, now);
+    // Traveler pacing (device local setting, ui/pacing-settings.ts):
+    // scales the buffer component of every leave by derived below.
+    const pacing = readPacing();
+    // Keep it simple (device local setting, ui/now-screen.ts; the
+    // grown form of the round 1 low power toggle, round 2 item 6):
+    // while it is on, Today renders the Now screen plus the plain
+    // day list as the primary day block, instead of the full Today
+    // stack and its journey view. The critical path stays whole:
+    // Now, Show to driver, and This went wrong on the Now screen;
+    // phrase show on Essentials and the ticket route are untouched
+    // by the mode. This went wrong (and picking a stop in the list)
+    // leaves the mode and re renders: the full Today's detail view
+    // opens on that item's expansion (its id is carried in
+    // wentWrongItemId), whose Plan B block is the booking's Plan B.
+    // Turning the mode off brings the journey view back with the
+    // full stack. Manual toggle only: capabilities.ts exposes no
+    // battery state, so there is no automatic battery trigger.
+    if (isLowPowerEnabled()) {
+      const tripItems = await this.repo.listTripItems(tripId);
+      if (seq !== this.renderSeq) return;
+      const nowChecks = await this.repo.listChecks(tripId);
+      if (seq !== this.renderSeq) return;
+      // Vault metadata for Now's Show this document: the core helper
+      // resolves the active booking's document from these records.
+      // A vault read failure simply leaves Now documentless.
+      const nowDocuments = await this.vault.list({ tripId }).catch(() => []);
+      if (seq !== this.renderSeq) return;
+      this.root.innerHTML =
+        '<main><div id="today-now"></div><div id="today-simple-list"></div></main>' +
+        this.tabBar(trip.id, 'today');
+      this.bindCommon();
+      const nowEl = this.root.querySelector('#today-now');
+      if (nowEl) {
+        this.mounts.push(
+          mountNowScreen(nowEl as HTMLElement, {
+            input: {
+              trip,
+              days,
+              items: tripItems,
+              // The day's branches, so the Now derivation applies
+              // the same branch visibility Today applies above.
+              branches,
+              checks: nowChecks,
+              // The Now gate seam, wired to the shared needs check
+              // derivation (core/needs-check.ts): the same certain
+              // versus guessed assessment the paste review and the
+              // item expansion render, rebuilt from the stored
+              // booking at view time. Every field it flags is high
+              // consequence by that module's construction (only the
+              // high consequence fields are assessed at all).
+              needsCheck: (item: Item) => {
+                const needs = needsCheckForItem(item, {
+                  dayDate: days.find((d) => d.id === item.dayId)?.date ?? null,
+                });
+                return needs.fields.map((f) => ({
+                  kind: f.field,
+                  field: f.label,
+                  detail: f.message,
+                  highConsequence: true,
+                }));
+              },
+              documents: nowDocuments,
+              now: new Date(),
+              zone: dayZone,
+              // The Prepare card's leave by minute comes from the
+              // one Today header builder (ui/today-header.ts), the
+              // same builder the Today header on the full view
+              // renders, so the card and the header agree by
+              // construction: the builder's plan leave by is the
+              // all in lead derivation for the same next anchor
+              // picked above. No travel time is resolved on this
+              // path (as before), so the builder is given unknown.
+              leaveByMin: buildTodayHeader({
+                day,
+                items,
+                visibleItems: visible,
+                branches,
+                nowMin: now,
+                isToday: day.date === today,
+                travelMin: null,
+                defaultBufferMin: DEFAULT_LEAVE_BUFFER,
+                pacing,
+              }).leaveByPlan?.leaveByMin ?? null,
+            },
+            lowPowerEnabled: true,
+            onToggleLowPower: (enabled: boolean) => {
+              if (!enabled) void this.render();
+            },
+            onWentWrong: (item: Item) => {
+              this.wentWrongItemId = item.id;
+              setLowPowerEnabled(false);
+              void this.render();
+            },
+            onShowDocument: (item: Item, document) => {
+              // Two taps from Now: this tap, then the document on
+              // the ticket pass (a linked document renders there
+              // through the vault) or in the vault list (a trip
+              // level passport, visa, or insurance document).
+              location.hash = document.linked
+                ? '#/trip/' + trip.id + '/ticket/' + item.id
+                : '#/trip/' + trip.id + '/vault';
+            },
+          }),
+        );
+      }
+      // The plain list is the day's primary block in this mode: the
+      // day list itself, not the List / Journey toggle, so there is
+      // no journey rendering to fall back on while the mode is on.
+      // Picking a stop opens its detail (and its Plan B) through the
+      // same carried id the Now screen's This went wrong uses.
+      const simpleListEl = this.root.querySelector('#today-simple-list');
+      if (simpleListEl) {
+        this.mounts.push(
+          mountDayList(simpleListEl as HTMLElement, {
+            day,
+            items: visible,
+            branches,
+            destinations: trip.destinations,
+            nowMin: now,
+            onSelect: (item: Item) => {
+              this.wentWrongItemId = item.id;
+              setLowPowerEnabled(false);
+              void this.render();
+            },
+          }),
+        );
+      }
+      return;
+    }
+    // Display span of the day as drawn: every timed stop counts,
+    // including a placed bench stop (deriveDaySpan; see journey hero).
+    const times = deriveDaySpan(visible);
+
+    // FIX: check the generation before the first full-path DOM write.
+    if (seq !== this.renderSeq) return;
+
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      trip.id +
+      '">Back to ' +
+      esc(tripShortName(trip)) +
+      '</a><h1>' +
+      s.today +
+      ': ' +
+      dateLabel(day.date) +
+      ' <span id="today-forecast"></span></h1></header>' +
+      // Documents and Essentials are a permanent pinned bar on
+      // Today, not words in the scrolling header (owner addition,
+      // Nov 29, 2026): the ticket vault is the thing a traveler
+      // needs in one tap at a gate, and Essentials carries the
+      // emergency content, so both stay visible while the day
+      // scrolls under them. The header keeps only its Back link
+      // and the date line; the bar is the one place the two live.
+      // One compact segmented control at caption scale with icons
+      // (iteration 4, item 8): the same three modes, roughly half
+      // the former height. Function unchanged.
+      '<nav class="today-quickbar" aria-label="' +
+      s.documents +
+      ' · ' +
+      s.essentials +
+      '"><a class="today-quickbar__btn" href="#/trip/' +
+      trip.id +
+      '/vault">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>' +
+      s.documents +
+      '</a><a class="today-quickbar__btn" href="#/trip/' +
+      trip.id +
+      '/essentials">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M12 8v6"/><path d="M9 11h6"/></svg>' +
+      s.essentials +
+      '</a><button class="today-quickbar__btn" data-action="low-power">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/></svg>' +
+      // The button is labeled by what it does (iteration 9,
+      // leg D): one tap switches Today to the simple view (the
+      // Now screen plus the plain day list, ui/now-screen.ts).
+      // The mode keeps its name, Keep it simple, on its own
+      // screen, where its toggle and its paused list explain it;
+      // this entry point now says the action plainly instead of
+      // naming a mode a first time user has never met.
+      'Simple view' +
+      '</button></nav><main>' +
+      // The Today header (iteration 11, leg B): one compact block
+      // at the very top of the day view stating Now, Leave by, and
+      // Next (ui/today-header.ts), shared by the Journey and List
+      // forms below it. Mounted below, after the next stop and its
+      // travel time are known.
+      '<div id="today-header"></div>' +
+      // daySkin variant area: 'darkTeal' is the settled default and
+      // wears the today-shell skin; another skin registers its own id
+      // and takes over here without touching the section's contents.
+      '<section class="card' +
+      (resolveVariant('daySkin') === 'darkTeal' ? ' today-shell' : '') +
+      '"><h2>' +
+      s.nowAndNext +
+      '</h2>' +
+      '<div id="today-behind"></div>' +
+      '<div id="today-jit"></div>' +
+      '<div id="today-weather-swap"></div>' +
+      // The undo skip notice for this day, when the last undo here
+      // left edited items as they are (see undoSkipNotice).
+      (this.undoSkipNotice &&
+      this.undoSkipNotice.tripId === trip.id &&
+      this.undoSkipNotice.dayId === day.id
+        ? '<p class="warn undo-skip-notice">' + esc(this.undoSkipNotice.line) + '</p>'
+        : '') +
+      (next ? '<h3>' + s.nextDetail + '</h3>' : '') +
+      // The detail host itself is unconditional: a detail can be
+      // selected with no next anchor at all (the went wrong landing
+      // on an untimed carried item is exactly that case), and
+      // showDetail has nowhere to render without the host.
+      '<div id="today-next-detail"></div>' +
+      '<h3>' +
+      s.journeyTitle +
+      '</h3><div id="today-journey"></div>' +
+      '<h3>' +
+      s.decksTitle +
+      '</h3><div id="today-decks"></div>' +
+      (times.startMin !== null
+        ? '<p class="muted">' + s.dayTimes + ': ' + minutesToLabel(times.startMin ?? 0) + ' to ' + minutesToLabel(times.endMin ?? 0) + '</p>'
+        : '') +
+      '<p><button class="btn-secondary" data-action="running-late" data-day="' +
+      day.id +
+      '" data-trip="' +
+      trip.id +
+      '">' +
+      s.runningLate +
+      '</button></p>' +
+      (this.lateMessage && this.lateMessageTripId === trip.id && this.lateMessageDayId === day.id
+        ? '<p class="warn">' + esc(this.lateMessage) + '</p>'
+        : '') +
+      '<div id="today-collab"></div>' +
+      '<div id="today-checks"></div>' +
+      '<div id="today-recap"></div>' +
+      '<div id="today-pack"></div>' +
+      '<div id="today-tonight"></div>' +
+      '<div id="today-lifeline"></div>' +
+      '</section></main>' +
+      this.tabBar(trip.id, 'today');
+    // Time of day tint (UI phase 3, pass 2): the shell wears the
+    // band for the traveler's current hour, and the stylesheet lays
+    // its atmospheric wash over the shell.
+    const shellEl = this.root.querySelector('.today-shell');
+    if (shellEl) {
+      // A non finite clock reading yields no band: the shell then
+      // carries no data-tod attribute and no wash, rather than a
+      // night wash an unknown time never earned.
+      const band = timeOfDayBand(now);
+      if (band !== null) (shellEl as HTMLElement).dataset.tod = band;
+    }
+    this.bindCommon();
+    void this.mountCollabDay(trip, day, seq);
+    const forecastEl = this.root.querySelector('#today-forecast');
+    if (forecastEl) {
+      this.mounts.push(
+        mountForecastChip(forecastEl as HTMLElement, {
+          provider: this.forecast,
+          place: cityForDay(day, items)?.city ?? null,
+          dateISO: day.date,
+        }),
+      );
+    }
+    const allChecks = await this.repo.listChecks(tripId);
+    const tripItems = await this.repo.listTripItems(tripId);
+    // All branches across every day on this trip, so the multi day
+    // disruption preview can pass each following day's own recorded
+    // selections into the reflow instead of only the target day's.
+    const allTripBranches = (await Promise.all(days.map((d) => this.repo.listBranches(d.id)))).flat();
+    if (seq !== this.renderSeq) return;
+    const checksEl = this.root.querySelector('#today-checks');
+    if (checksEl) {
+      // The checks surface takes the trip's whole check list, not just
+      // this day's: it splits them into Before you go and Today itself
+      // (core/checks splitChecks), hides tomorrow's day checks until
+      // tomorrow, and derives cancellation deadline decisions from
+      // the checks plus the trip's items.
+      this.mounts.push(
+        mountTodayChecks(checksEl as HTMLElement, {
+          checks: allChecks,
+          items: tripItems,
+          days,
+          now: new Date().toISOString(),
+          zone: dayZone,
+          onComplete: async (checkId) => {
+            const c = allChecks.find((x) => x.id === checkId);
+            if (c) {
+              await this.repo.saveCheck({ ...c, done: true });
+              await this.render();
+            }
+          },
+          onCancelBooking: async (itemId, checkId) => {
+            const item = tripItems.find((x) => x.id === itemId);
+            if (item) {
+              await this.repo.saveItem({ ...item, status: 'dropped' });
+              await this.repo.logEvent(
+                trip.id,
+                item.id,
+                'dropped',
+                'Cancellation decision from the checks list',
+              );
+            }
+            const c = allChecks.find((x) => x.id === checkId);
+            if (c) await this.repo.saveCheck({ ...c, done: true });
+            await this.render();
+          },
+        }),
+      );
+    }
+    // Behind schedule honesty: one mount, gated to the actual
+    // today. renderToday falls back to the first day before the
+    // trip and the last day after it, and wall clock minutes on
+    // those days say nothing about being behind on them, so the
+    // card mounts only when the day shown IS today. The now
+    // instant is passed alongside nowMin so the core's own date
+    // check (core/behind-schedule.ts) also stands guard. The card
+    // renders only when the traveler is behind; its one tap enters
+    // the existing running late reflow flow for the rest of the
+    // day by clicking that flow's own button, already bound above.
+    // Assessment only: the card itself saves nothing.
+    const behindEl = this.root.querySelector('#today-behind');
+    if (behindEl && day.date === today) {
+      this.mounts.push(
+        mountBehindSchedule(behindEl as HTMLElement, {
+          day,
+          items: visible,
+          branches,
+          now: new Date(),
+          nowMin: now,
+          zone: dayZone,
+          onReflow: () => {
+            const btn = this.root.querySelector<HTMLButtonElement>(
+              'button[data-action="running-late"]',
+            );
+            btn?.click();
+          },
+        }),
+      );
+    }
+    // Alerts (core/alerts.ts, services/alert-dispatch.ts): the same
+    // behind, leave by, and cutoff risks this view computes are also
+    // planned as notifications, so they reach the traveler without
+    // Today being open. Gated to the actual today for the same reason
+    // as the behind card above: wall clock minutes on a fallback day
+    // say nothing about that day. Fire and forget: dispatch records
+    // each sent dedupeKey in the repo, so a re render never resends.
+    if (day.date === today) {
+      const alertCandidates = planAlerts({
+        day,
+        items: visible,
+        branches,
+        nowMin: now,
+        pacing,
+        zone: dayZone,
+      });
+      void dispatchAlerts(this.notifyService, this.repo, trip.id, alertCandidates).catch(
+        () => undefined,
+      );
+    }
+    // Location, when the locate service can measure it (the Capacitor
+    // service can; the plain maps link service cannot, and a locate
+    // shaped like {} in tests simply has no such method). A measured
+    // position drives two honest things below: the Today header's
+    // travel time, and location aware ranking of Today's
+    // bench suggestions. No position means both are exactly as
+    // before: the header's travel time is unknown, and bench order
+    // is untouched. Travel minutes
+    // come only from the travel time seam, keyed by the position's
+    // coordinates as the from query; the seam returning unknown stays
+    // unknown (the header states it, and
+    // ranking treats the candidate's travel as unknown).
+    interface MeasuredPosition {
+      lat: number;
+      lng: number;
+    }
+    let todayPosition: MeasuredPosition | null = null;
+    const positionFn = (
+      this.locate as { currentPosition?: unknown }
+    ).currentPosition;
+    if (typeof positionFn === 'function') {
+      try {
+        todayPosition = await (
+          positionFn as () => Promise<MeasuredPosition | null>
+        ).call(this.locate);
+      } catch {
+        todayPosition = null;
+      }
+      if (seq !== this.renderSeq) return;
+    }
+    const positionQuery = todayPosition
+      ? todayPosition.lat + ',' + todayPosition.lng
+      : null;
+    const travelFromHere = async (item: Item): Promise<number | null> =>
+      positionQuery
+        ? resolveTravelMin(this.travelTime, positionQuery, placeQueryFor(item))
+        : null;
+
+    // Direction D components: the next stop's expansion, the
+    // journey day view, and one swap deck per branch on this day.
+    // The large Next card that used to head this section is gone
+    // (iteration 6, leg A): the departure horizon above was the
+    // single surface for the departure state, and the next stop's
+    // own expansion card below carries the stop itself. The card
+    // repeated the horizon's unknown state as a full width alert
+    // and duplicated its own start wording ("Starts in 70 min ·
+    // Starts 10:30 AM", set G frame 17).
+    // The Today header (iteration 11, leg B), mounted with the
+    // day's facts from the one builder (ui/today-header.ts): Now,
+    // Leave by, and Next in one compact block, the horizon warning
+    // folded into its Next and Leave by lines. Travel minutes come
+    // only from the travel time seam, from a measured position:
+    // with no measured position, or a seam that returns unknown,
+    // the travel time is unknown and the header states it in the
+    // horizon's settled words rather than inventing a leave by
+    // time. The builder's cushion is the shared breakdown figure
+    // (the one all in lead derivation), so the header and the leg
+    // card's leave by breakdown can never disagree about it. A
+    // first builder pass with unknown travel names the header's
+    // next item, so the seam is asked about that item exactly.
+    const headerEl = this.root.querySelector('#today-header');
+    if (headerEl) {
+      const headerInput = {
+        day,
+        items,
+        visibleItems: visible,
+        branches,
+        nowMin: now,
+        isToday: day.date === today,
+        defaultBufferMin: DEFAULT_LEAVE_BUFFER,
+        pacing,
+      };
+      const headerTarget = buildTodayHeader({ ...headerInput, travelMin: null }).next
+        ?.item;
+      let headerTravelMin: number | null = null;
+      if (todayPosition && headerTarget) {
+        headerTravelMin = await travelFromHere(headerTarget);
+        if (seq !== this.renderSeq) return;
+      }
+      const headerFacts: TodayHeaderFacts = buildTodayHeader({
+        ...headerInput,
+        travelMin: headerTravelMin,
+      });
+      const headerNext = headerFacts.next?.item ?? null;
+      this.mounts.push(
+        mountTodayHeader(headerEl as HTMLElement, {
+          facts: headerFacts,
+          onAction: (action) => {
+            if (action === 'check-travel-time' && headerNext) {
+              // Open the stop's own detail, where its leave by
+              // breakdown and travel time live: the explicit action
+              // the unknown state offers.
+              this.wentWrongItemId = headerNext.id;
+              void this.render();
+            } else if (action === 'skip' && headerNext) {
+              const target = headerNext;
+              void (async () => {
+                await this.repo.saveItem({ ...target, status: 'dropped' });
+                await this.render();
+              })();
+            } else if (action === 'recalculate') {
+              void this.render();
+            }
+          },
+        }),
+      );
+    }
+    const detailEl = this.root.querySelector('#today-next-detail') as HTMLElement | null;
+
+    // Stay longer: the consequence preview for one extension, computed
+    // with reflowDay and held until the traveler applies or cancels.
+    interface StayPreview {
+      itemId: string;
+      ext: number;
+      result: ReflowResult;
+      applied: Item[];
+      undo: ReflowUndo;
+      review: ChangeReview;
+    }
+    let stayPreview: StayPreview | null = null;
+    const buildStayPreview = (item: Item, ext: number): StayPreview => {
+      // The preview clock is the real clock of the view, not the
+      // stayed item's start: anchors between the two are shifted
+      // honestly, and the reflow's started item guard reads the
+      // traveler's actual now. The day's branch selections ride
+      // along so the engine protects the fork's alternatives itself,
+      // not only through the view's filtering. The delay begins at
+      // the stayed item (shiftFromMin): extending one stop's end can
+      // only move what comes after it, so anchors earlier in the day
+      // hold their times instead of inheriting a shift nothing caused.
+      const result = reflowDay(day, visible, ext, now, {
+        branchSelections: selections,
+        shiftFromMin: item.startMin ?? undefined,
+      });
+      const newEnd =
+        item.endMin !== null ? item.endMin + ext : (item.startMin ?? 0) + ext;
+      // The reflow shifts the item itself later; staying longer instead
+      // keeps its start and extends its end. Later items keep the
+      // reflowed positions, squeezes included.
+      const applied = result.items.map((ri) =>
+        ri.id === item.id ? { ...ri, startMin: item.startMin, endMin: newEnd } : ri,
+      );
+      const entries: ReflowUndo['entries'] = stayLongerUndoEntries(visible, applied);
+      const review = buildStayChangeReview({
+        item,
+        extMin: ext,
+        newEndMin: newEnd,
+        result,
+        items: visible,
+      });
+      return {
+        itemId: item.id,
+        ext,
+        result,
+        applied,
+        undo: { dayId: day.id, delayMinutes: ext, entries },
+        review,
+      };
+    };
+    const applyStayPreview = async (preview: StayPreview): Promise<void> => {
+      // fix/apply-actions-double-submit: claim synchronously so a
+      // double tap on the Apply button cannot apply twice.
+      if (this.stayApplyInFlight) return;
+      this.stayApplyInFlight = true;
+      try {
+        // --- fix/stay-apply-revision-check ---
+        // Re-read the affected items from the repo and verify each still
+        // matches the render snapshot the preview was built from. An item
+        // changed after the render (by another flow, a sync landing, or
+        // the traveler on another surface) must not be silently
+        // overwritten by the older snapshot. On mismatch, abandon the
+        // apply and re-render so the traveler reviews a fresh preview.
+        const freshItems = await this.repo.listItems(day.id);
+        const freshById = new Map(freshItems.map((i) => [i.id, i] as const));
+        const origById = new Map(visible.map((i) => [i.id, i] as const));
+        for (const a of preview.applied) {
+          const orig = origById.get(a.id);
+          if (
+            orig &&
+            (orig.startMin !== a.startMin || orig.endMin !== a.endMin || orig.status !== a.status)
+          ) {
+            // This item would be written. Verify the repo copy still
+            // matches the snapshot the preview was built from; a repo
+            // copy deleted since the render is a mismatch too.
+            const current = freshById.get(a.id);
+            if (
+              !current ||
+              orig.startMin !== current.startMin ||
+              orig.endMin !== current.endMin ||
+              orig.status !== current.status
+            ) {
+              // Stale: abandon and re-render.
+              stayPreview = null;
+              await this.render();
+              return;
+            }
+          }
+        }
+        // Snapshot is still current; proceed with the write.
+        for (const a of preview.applied) {
+          const o = origById.get(a.id);
+          if (o && (o.startMin !== a.startMin || o.endMin !== a.endMin || o.status !== a.status)) {
+            await this.repo.saveItem(a);
+          }
+        }
+        for (const ev of preview.result.events) {
+          if (ev.itemId === preview.itemId) continue; // the item stayed, it did not move
+          await this.repo.logEvent(trip.id, ev.itemId, ev.type, ev.detail);
+        }
+        await this.repo.logEvent(
+          trip.id,
+          preview.itemId,
+          'moved',
+          'Stayed longer by ' + durationWords(preview.ext),
+        );
+        // Record into the persistent unified history too, so the undo
+        // survives a reload; the session record keeps its history id
+        // so undoing removes exactly this entry.
+        const recorded = await undoHistory.record(
+          unifiedEntryForReflowUndo(trip.id, 'reflow', 'Stay longer', preview.undo),
+        );
+        this.stayUndo = { tripId: trip.id, dayId: day.id, undo: preview.undo, historyId: recorded.id };
+        this.stayAppliedReview = preview.review;
+        stayPreview = null;
+        await this.render();
+      } finally {
+        this.stayApplyInFlight = false;
+      }
+    };
+    const undoStay = async (): Promise<void> => {
+      const pending = this.stayUndo;
+      if (!pending) return;
+      const current = await this.repo.listItems(pending.dayId);
+      const { items: restored, events } = undoReflow(current, pending.undo);
+      const curById = new Map(current.map((i) => [i.id, i] as const));
+      for (const r of restored) {
+        const c = curById.get(r.id);
+        if (c && (c.startMin !== r.startMin || c.endMin !== r.endMin || c.status !== r.status)) {
+          await this.repo.saveItem(r);
+        }
+      }
+      for (const ev of events) {
+        await this.repo.logEvent(trip.id, ev.itemId, ev.type, ev.detail);
+      }
+      if (pending.historyId) await undoHistory.removeEntry(pending.historyId);
+      this.stayUndo = null;
+      this.stayAppliedReview = null;
+      await this.render();
+    };
+    const renderStay = (host: HTMLElement, item: Item): void => {
+      host.replaceChildren();
+      const wrap = document.createElement('div');
+      wrap.className = 'stay-longer';
+      const label = document.createElement('h4');
+      label.textContent = 'Stay longer';
+      wrap.appendChild(label);
+      // An applied stay stands on this day, if one does. While it
+      // stands, the extension chooser retires (iteration 10,
+      // leg A): the set K frames showed the chips still sitting
+      // above the applied review, so the confirmation shared its
+      // card with the still open chooser. Now the applied state
+      // stands alone in its card until the traveler undoes it or
+      // the day moves on. Before any apply, and again after an
+      // undo, the chips and the preview work exactly as they did.
+      const stayAppliedHere = Boolean(
+        this.stayUndo && this.stayUndo.tripId === trip.id && this.stayUndo.dayId === day.id,
+      );
+      if (!stayAppliedHere) {
+        const chips = document.createElement('p');
+        chips.className = 'stay-longer__chips';
+        for (const ext of [30, 60, 120]) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'stay-longer__chip';
+          chip.textContent = ext === 30 ? '+30 minutes' : ext === 60 ? '+1 hour' : '+2 hours';
+          chip.addEventListener('click', () => {
+            stayPreview = buildStayPreview(item, ext);
+            renderStay(host, item);
+          });
+          chips.appendChild(chip);
+        }
+        wrap.appendChild(chips);
+      }
+      if (stayPreview && stayPreview.itemId === item.id) {
+        const preview = stayPreview;
+        const box = document.createElement('div');
+        box.className = 'stay-longer__preview';
+        box.appendChild(
+          renderChangeReview(preview.review, {
+            onApply: () => void applyStayPreview(preview),
+            onCancel: () => {
+              stayPreview = null;
+              renderStay(host, item);
+            },
+          }),
+        );
+        wrap.appendChild(box);
+      }
+      if (stayAppliedHere) {
+        // The applied state, in the same summary language the
+        // proposal used, with the exact undo it has always offered.
+        // The undo renders inside the review, in its sticky action
+        // row, so it stays reachable however tall the review is.
+        if (this.stayAppliedReview) {
+          const appliedBox = document.createElement('div');
+          appliedBox.className = 'stay-longer__applied';
+          appliedBox.appendChild(
+            renderChangeReview(this.stayAppliedReview, {
+              applied: true,
+              onUndo: () => void undoStay(),
+              undoLabel: 'Undo stay longer',
+              onSeeOnDay: (itemId) => {
+                markChangedItem(this.root, itemId);
+              },
+            }),
+          );
+          wrap.appendChild(appliedBox);
+        }
+      }
+      host.appendChild(wrap);
+    };
+
+    // Disruption reflow: a booking goes wrong (delayed, cancelled,
+    // missed) and the day rebuilds around it. The plan is computed
+    // with planDisruption and shown in the core's own plain words
+    // before anything is applied; applying writes through the repo,
+    // and the exact undo stays offered on this day's detail view.
+    let disruptionPreview: {
+      itemId: string;
+      plan: DisruptionPlan;
+      review: ChangeReview;
+      multi?: MultiDayDisruptionPlan;
+    } | null = null;
+    const applyDisruption = async (preview: {
+      itemId: string;
+      plan: DisruptionPlan;
+      review: ChangeReview;
+      multi?: MultiDayDisruptionPlan;
+    }): Promise<void> => {
+      // fix/apply-actions-double-submit: claim synchronously so a
+      // double tap on the Apply button cannot apply twice.
+      if (this.disruptionApplyInFlight) return;
+      this.disruptionApplyInFlight = true;
+      try {
+        const captureRefill = (): void => {
+          if (preview.plan.refillOffers && preview.plan.refillOffers.length > 0) {
+            this.disruptionRefill = {
+              tripId: trip.id,
+              dayId: day.id,
+              offers: preview.plan.refillOffers,
+            };
+          } else {
+            this.disruptionRefill = null;
+          }
+          this.disruptionRefillPlaced = null;
+        };
+        if (preview.multi && preview.multi.dayPlans.length > 1) {
+          // Pass 3 slice 21: the multi day apply now revision checks
+          // each day. Every day stale means nothing was written:
+          // abandon and re-render for a fresh preview, exactly like
+          // the single day stale path below.
+          const { undos, staleDays } = await applyMultiDayDisruptionPlan(
+            this.repo,
+            tripItems,
+            preview.multi,
+          );
+          if (undos.length === 0) {
+            disruptionPreview = null;
+            await this.render();
+            return;
+          }
+          let targetRecorded: { id: string } | null = null;
+          for (const entry of undos) {
+            const recorded = await undoHistory.record(
+              unifiedEntryForReflowUndo(trip.id, 'disruption', 'Disruption change', entry.undo),
+            );
+            if (entry.dayId === day.id) targetRecorded = recorded;
+          }
+          // The session undo belongs to the day on screen, and only
+          // when that day actually applied: a stale today keeps no
+          // undo here (its change never landed), where the old code
+          // borrowed the first applied day's undo for it.
+          const targetUndo = undos.find((u) => u.dayId === day.id)?.undo;
+          this.disruptionUndo = targetUndo
+            ? {
+                tripId: trip.id,
+                dayId: day.id,
+                undo: targetUndo,
+                historyId: targetRecorded?.id,
+              }
+            : null;
+          for (const dayPlan of preview.multi.dayPlans.slice(1)) {
+            if (!undos.some((u) => u.dayId === dayPlan.day.id)) continue;
+            preview.review.notes.push(
+              'This change also touched ' +
+                dateLabel(dayPlan.day.date) +
+                ', which has its own undo on that day.',
+            );
+          }
+          for (const stale of staleDays) {
+            const stalePlan = preview.multi.dayPlans.find((p) => p.day.id === stale.dayId);
+            if (!stalePlan) continue;
+            preview.review.notes.push(
+              'The change for ' +
+                dateLabel(stalePlan.day.date) +
+                ' was not applied: that day changed while you were reviewing, so it was left exactly as it stands.',
+            );
+          }
+          this.disruptionAppliedReview = preview.review;
+          captureRefill();
+          disruptionPreview = null;
+          this.notifyReflowApplied(trip, 'disruption-' + new Date().toISOString());
+          await this.render();
+          return;
+        }
+        // --- fix/stay-apply-revision-check ---
+        // Single-day disruption apply with revision check: the service
+        // re-reads the affected items and verifies they still match the
+        // render snapshot before writing. On mismatch, abandon the
+        // apply and re-render so the traveler reviews a fresh preview.
+        const result = await applyDisruptionPlan(this.repo, visible, preview.plan, {
+          revisionCheck: true,
+        });
+        if (!result.applied) {
+          disruptionPreview = null;
+          await this.render();
+          return;
+        }
+        const undo = result.undo;
+        // Record into the persistent unified history too (see the stay
+        // longer apply above).
+        const recorded = await undoHistory.record(
+          unifiedEntryForReflowUndo(trip.id, 'disruption', 'Disruption change', undo),
+        );
+        this.disruptionUndo = { tripId: trip.id, dayId: day.id, undo, historyId: recorded.id };
+        this.disruptionAppliedReview = preview.review;
+        captureRefill();
+        disruptionPreview = null;
+        this.notifyReflowApplied(trip, 'disruption-' + new Date().toISOString());
+        await this.render();
+      } finally {
+        this.disruptionApplyInFlight = false;
+      }
+    };
+    const undoDisruption = async (): Promise<void> => {
+      const pending = this.disruptionUndo;
+      if (!pending) return;
+      const outcome = await undoDisruptionPlan(this.repo, pending.dayId, pending.undo);
+      if (pending.historyId) await undoHistory.removeEntry(pending.historyId);
+      this.disruptionUndo = null;
+      this.disruptionAppliedReview = null;
+      this.disruptionRefill = null;
+      this.disruptionRefillPlaced = null;
+      this.setUndoSkipNotice(
+        pending.tripId,
+        pending.dayId,
+        'The disruption change',
+        outcome,
+        await this.titlesByIdForDay(pending.dayId),
+      );
+      await this.render();
+    };
+    const renderDisruption = (host: HTMLElement, item: Item): void => {
+      host.replaceChildren();
+      const wrap = document.createElement('div');
+      wrap.className = 'disruption';
+      const label = document.createElement('h4');
+      label.textContent = 'Something wrong with this booking?';
+      wrap.appendChild(label);
+      const row = document.createElement('p');
+      row.className = 'disruption__actions';
+      const delayMin = document.createElement('input');
+      delayMin.type = 'number';
+      delayMin.min = '0';
+      delayMin.step = '5';
+      delayMin.value = '30';
+      delayMin.className = 'disruption__delay-min';
+      delayMin.setAttribute('aria-label', 'Delay in minutes');
+      const previewWith = (disruption: Disruption): void => {
+        // The target day is planned from its branch visible items,
+        // exactly as the single day planDisruption call did before:
+        // branch hidden items must not shift, drop, block, or count
+        // toward the spill. Following days now load each day's own
+        // recorded branch selections through the branches array
+        // passed to planMultiDayDisruption, so a following day's
+        // resolved branch is planned with its selection, not as
+        // unresolved.
+        const multi = planMultiDayDisruption({
+          days,
+          items: [...tripItems.filter((i) => i.dayId !== day.id), ...visible],
+          disruption,
+          options: { atISO: new Date().toISOString(), pacing, branchSelections: selections },
+          branches: allTripBranches,
+        });
+        const plan = multi.dayPlans[0].plan;
+        const review = buildDisruptionChangeReview({ plan, target: item, items: visible });
+        if (multi.dayPlans.length > 1) {
+          review.notes.push(...multi.plainEnglish.slice(plan.plainEnglish.length));
+        }
+        disruptionPreview = {
+          itemId: item.id,
+          plan,
+          review,
+          multi,
+        };
+        renderDisruption(host, item);
+      };
+      const delayBtn = document.createElement('button');
+      delayBtn.type = 'button';
+      delayBtn.className = 'btn-secondary';
+      delayBtn.textContent = 'Report delay';
+      delayBtn.addEventListener('click', () => {
+        const minutes = Number(delayMin.value);
+        previewWith({
+          kind: 'delay',
+          itemId: item.id,
+          delayMin: Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : 0,
+        });
+      });
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn-secondary';
+      cancelBtn.textContent =
+        item.booking?.subtype === 'flight' ? 'Flight cancelled' : 'Cancelled';
+      cancelBtn.addEventListener('click', () => {
+        previewWith({ kind: 'cancel', itemId: item.id });
+      });
+      const missedBtn = document.createElement('button');
+      missedBtn.type = 'button';
+      missedBtn.className = 'btn-secondary';
+      missedBtn.textContent = 'Missed it';
+      missedBtn.addEventListener('click', () => {
+        previewWith({ kind: 'missed', itemId: item.id });
+      });
+      row.append(
+        delayBtn,
+        document.createTextNode(' '),
+        delayMin,
+        document.createTextNode(' minutes '),
+        cancelBtn,
+        document.createTextNode(' '),
+        missedBtn,
+      );
+      wrap.appendChild(row);
+      if (disruptionPreview && disruptionPreview.itemId === item.id) {
+        const preview = disruptionPreview;
+        const box = document.createElement('div');
+        box.className = 'disruption__preview';
+        box.appendChild(
+          renderChangeReview(preview.review, {
+            onApply: () => void applyDisruption(preview),
+            onCancel: () => {
+              disruptionPreview = null;
+              renderDisruption(host, item);
+            },
+          }),
+        );
+        wrap.appendChild(box);
+      }
+      host.appendChild(wrap);
+    };
+
+    // Mounts owned by the currently open detail (the expansion, its
+    // photo object URLs, its leg card). Opening another stop destroys
+    // the previous stop's mounts at once instead of letting them pile
+    // up in this.mounts until the next full render.
+    let detailMounts: Array<{ destroy(): void }> = [];
+    const trackDetailMount = (h: { destroy(): void }): void => {
+      detailMounts.push(h);
+      this.mounts.push(h);
+    };
+    const clearDetailMounts = (): void => {
+      if (detailMounts.length === 0) return;
+      const dead = new Set<{ destroy(): void }>(detailMounts);
+      for (const h of detailMounts) h.destroy();
+      this.mounts = this.mounts.filter((m) => !dead.has(m));
+      detailMounts = [];
+    };
+
+    const showDetail = (
+      item: Item,
+      opts?: { recoveryFirst?: boolean; upNext?: boolean },
+    ): void => {
+      if (!detailEl) return;
+      clearDetailMounts();
+      detailEl.replaceChildren();
+      stayPreview = null;
+      disruptionPreview = null;
+      const seqNow = this.renderSeq;
+      // The detail card's place photo, shared with the place view:
+      // the stop's own ledger photo, else the day city's.
+      const detailPhotoUrl =
+        placePhotoFor(item)?.imageRef ??
+        heroPhotoFor(cityForDay(day, items)?.city ?? null)?.imageRef ??
+        null;
+      // The traveler's first own photo for this item, once loaded:
+      // the place view prefers it over the ledger photo.
+      let ownPhotoUrl: string | null = null;
+      // fix/detail-photo-reload-urls: the destroy handle for the
+      // previous loadOwnPhotos call's blob URLs, so a reload
+      // (attach or remove) revokes the replaced set instead of
+      // accumulating live blob URLs until the detail closes.
+      let ownPhotosRevokeMount: { destroy(): void } | null = null;
+      // The item's own photos, loaded from the vault after the mount
+      // and pushed into the expansion when they arrive: the traveler's
+      // shots show first, ahead of the place photo. Object URLs are
+      // revoked when the view is destroyed.
+      // A booking's Plan B and its assembled recovery view, both
+      // built from the trip's own data; the recovery assembly reads
+      // the branch visible day, the same items the disruption flow
+      // previews over.
+      const detailPlanB =
+        item.kind === 'booking'
+          ? buildPlanB({ booking: item, days, items: tripItems, checks: allChecks })
+          : null;
+      const detailRecovery = detailPlanB
+        ? assembleRecovery({
+            booking: item,
+            day,
+            dayItems: visible,
+            checks: allChecks,
+            planB: detailPlanB,
+          })
+        : null;
+      // Per field confirmations for this item, loaded after the
+      // mount (like its own photos) and pushed into the expansion:
+      // confirming a field persists a record through the repo, then
+      // the refreshed list re renders the needs check block without
+      // that field. The holder lets the options object, built before
+      // the handle exists, reach the confirm action defined below.
+      const confirmHolder: {
+        confirm?: (it: Item, field: Parameters<NonNullable<ExpansionOptions['onConfirmField']>>[1]) => void;
+      } = {};
+      // The item's place hours line, where its title matches a
+      // catalog place carrying OpenStreetMap hours and this day is
+      // today; null in every other case, and the expansion then
+      // renders exactly as it did before hours existed.
+      const detailCandidate = candidateForTitle(
+        item.title,
+        cityForDay(day, items)?.city ?? null,
+      );
+      const detailPlaceHours = detailCandidate
+        ? placeHoursLabel(detailCandidate, day.date, new Date())
+        : null;
+      const expansionOptions: ExpansionOptions = {
+        item,
+        nextAction: true,
+        directionsUrl: placeQueryFor(item)
+          ? this.locate.directionsUrl(placeQueryFor(item) as string)
+          : null,
+        placeHours: detailPlaceHours,
+        onConfirmField: (it, field) => {
+          confirmHolder.confirm?.(it, field);
+        },
+        // The device's own zone (the runtime's Intl zone; the app
+        // has no home zone setting), so a flight's expansion can
+        // state its instants in the device zone beside the local
+        // airport zone (round 2 item 10b).
+        deviceZone: deviceZone(),
+        // The item's own gloss field, ahead of the notes fallback.
+        gloss: item.gloss ?? null,
+        // The checks linked to this item: an appointment's expansion
+        // draws its setup state from them.
+        checks: allChecks.filter((c) => c.itemId === item.id),
+        onJoin: (_it: Item, url: string) => {
+          window.open(url, '_blank');
+        },
+        dayDate: day.date,
+        // The stop's own place photo from the per place ledger
+        // first (Jerónimos shows Jerónimos), then the day city's
+        // photo from the license ledger, ahead of the fallback art:
+        // a real photo carries the detail card, and the expansion's
+        // duotone motif (buildArt in ui/expansion.ts: one motif per
+        // title category, two kind tones only) appears only where
+        // no ledger photo exists (or the photo fails to load, which
+        // the expansion already handles). The flat cartoon scene
+        // strip was retired Nov 28, 2026, and the duotone rebuild
+        // retired its clip art style everywhere fallback art
+        // appears, this detail card included.
+        photoUrl: detailPhotoUrl,
+        // Tapping the address opens the in app place view: the
+        // place photo (the traveler's own shot first, else the
+        // ledger photo), the catalog gloss and popularity where the
+        // place matches the catalog, the address, and Directions
+        // (the maps link as the action, not the primary path).
+        onOpenPlace: (it: Item) => {
+          const placeHost = document.createElement('div');
+          detailEl.appendChild(placeHost);
+          const address = it.booking?.address || '';
+          // The catalog match is scoped to the day's city, so a
+          // title can never resolve to another city's place. Only
+          // the traveler's own photo or this place's own ledger
+          // photo: never the day city's hero photo, which is a
+          // photo of the city, not of this place.
+          const candidate = candidateForTitle(it.title, cityForDay(day, items)?.city ?? null);
+          const buildData = (enrichment: Parameters<typeof buildPlaceViewData>[0]['enrichment']) =>
+            buildPlaceViewData({
+              name: it.title,
+              address,
+              gloss: it.gloss ?? null,
+              dateIso: day.date,
+              city: cityForDay(day, items)?.city ?? null,
+              photoUrl: ownPhotoUrl ?? placePhotoFor(it)?.imageRef ?? null,
+              directionsUrl: this.locate.directionsUrl(address || it.title),
+              enrichment,
+              similar: candidate ? similarPlaces(candidate) : null,
+            });
+          const placeHandle = mountPlaceView(placeHost, { data: buildData(null) });
+          trackDetailMount(placeHandle);
+          // Lazy enrichment: opening a catalog place fetches what
+          // OpenStreetMap and Wikidata offer for it, once, and the
+          // view updates in place when the record lands. A failure
+          // or an empty record leaves the view exactly as opened:
+          // absence is invisible, never a defect.
+          if (candidate) {
+            void this.placeEnrichment()
+              .enrich(candidate)
+              .then((record) => {
+                if (hasEnrichmentContent(record)) {
+                  placeHandle.update({ data: buildData(record) });
+                }
+              })
+              .catch(() => {
+                // The unenriched view stands; nothing to surface.
+              });
+          }
+        },
+        // The card's closing Done and Drop pair runs through the
+        // same status path as the Plan rows (setItemStatus writes
+        // the item and logs the event), then the day re renders.
+        onDone: (it: Item) => {
+          void (async () => {
+            await this.setItemStatus(it.id, 'done');
+            await this.render();
+          })();
+        },
+        onDrop: (it: Item) => {
+          void (async () => {
+            await this.setItemStatus(it.id, 'dropped');
+            await this.render();
+          })();
+        },
+        // A booking's expansion carries its Plan B: the fallback built
+        // from the trip's own bench, checks, and cutoffs, with the
+        // assembled recovery view ahead of its text.
+        planB: detailPlanB,
+        recovery: detailRecovery,
+        // The trip's items, so the recovery sequence inside the
+        // expansion reads its alternatives off their own records.
+        items: tripItems,
+        recoveryFirst: opts?.recoveryFirst === true,
+        mapsUrl: (it: Item) => this.locate.directionsUrl(it.booking?.address || it.title),
+        onShowTicket: (it: Item) => {
+          location.hash = '#/trip/' + trip.id + '/ticket/' + it.id;
+        },
+        onAttachPhoto: (it: Item, file: File) => {
+          void (async () => {
+            const meta = {
+              name: file.name ? file.name : undefined,
+              takenAtISO:
+                file.lastModified > 0 ? formatLocalWallClockISO(file.lastModified) : undefined,
+            };
+            // Time and location matching pre selects the likely item
+            // for this photo (a plain File carries no coordinates
+            // here, so in this flow the signal is the capture time).
+            // The attach already happens on the item whose expansion
+            // the traveler opened, which is their chosen item, so a
+            // different best suggestion is never applied silently:
+            // it is offered as a confirm or move choice, and Cancel
+            // keeps the photo on the chosen item.
+            let target = it;
+            const best = rankPhotoMatchSuggestions(meta, [day], items)[0] ?? null;
+            if (
+              best !== null &&
+              best.item.id !== it.id &&
+              typeof window !== 'undefined' &&
+              typeof window.confirm === 'function'
+            ) {
+              const move = window.confirm(
+                'This photo looks like it was taken during ' +
+                  best.item.title +
+                  ' (' +
+                  timeRange(best.item) +
+                  '). Move it there? Cancel keeps it on ' +
+                  it.title +
+                  '.',
+              );
+              if (move) target = best.item;
+            }
+            await this.repo.attachPhoto(this.vault, target.id, file, meta);
+            if (seqNow === this.renderSeq && detailEl.isConnected) {
+              await loadOwnPhotos();
+            }
+          })();
+        },
+        onRemovePhoto: (_it: Item, photoId: string) => {
+          void (async () => {
+            await this.repo.removePhoto(this.vault, photoId);
+            if (seqNow === this.renderSeq && detailEl.isConnected) {
+              await loadOwnPhotos();
+            }
+          })();
+        },
+      };
+      // fix/detail-expansion-update-merge (GPT 9): one mutable options
+      // object that each async load merges its field into before
+      // updating the expansion, so no async result can erase another.
+      let currentOptions: ExpansionOptions = { ...expansionOptions };
+      // The Up Next mount of a transfer wears the movement form,
+      // not the destination expansion (iteration 10, leg B): the
+      // classification is the Journey's own, and the form states
+      // the leg's mode, name, time, badge, and state. Every other
+      // mount, including the traveler's own tap on the same item
+      // in a day view, keeps the full expansion entire.
+      const expansionHandle =
+        opts?.upNext === true && journeyTreatmentFor(item) === 'transfer'
+          ? mountTransferDetail(detailEl, {
+              item,
+              mode: transferModeFor(item) ?? JOURNEY_STRINGS.modeFallback,
+              nowMin: now,
+            })
+          : mountExpansion(detailEl, expansionOptions);
+      trackDetailMount(expansionHandle);
+      confirmHolder.confirm = (it, field) => {
+        void (async () => {
+          await this.repo.recordFieldConfirmation({
+            tripId: trip.id,
+            itemId: it.id,
+            field,
+            confirmedBy: AUTHOR,
+          });
+          const confs = await this.repo.listFieldConfirmations(trip.id, it.id);
+          if (seqNow !== this.renderSeq || !detailEl.isConnected) return;
+          currentOptions = { ...currentOptions, fieldConfirmations: confs };
+          expansionHandle.update(currentOptions);
+        })();
+      };
+      void (async () => {
+        const confs = await this.repo.listFieldConfirmations(trip.id, item.id);
+        if (seqNow !== this.renderSeq || !detailEl.isConnected) return;
+        if (confs.length > 0) {
+          currentOptions = { ...currentOptions, fieldConfirmations: confs };
+          expansionHandle.update(currentOptions);
+        }
+      })();
+      const loadOwnPhotos = async (): Promise<void> => {
+        const records = await this.repo.listPhotosForItem(item.id);
+        if (seqNow !== this.renderSeq || !detailEl.isConnected) return;
+        const ownPhotos: OwnPhoto[] = [];
+        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          for (const record of records) {
+            try {
+              const blob = await openPhoto(this.vault, record);
+              ownPhotos.push({
+                id: record.id,
+                url: URL.createObjectURL(blob),
+                name: record.name,
+              });
+            } catch {
+              // A photo that cannot be read is skipped, never fatal.
+            }
+          }
+        }
+        if (seqNow !== this.renderSeq || !detailEl.isConnected) {
+          for (const photo of ownPhotos) URL.revokeObjectURL(photo.url);
+          return;
+        }
+        // fix/detail-photo-reload-urls: revoke the previous call's
+        // blob URLs before registering the new set, so attach and
+        // remove cycles do not accumulate live blob URLs.
+        if (ownPhotosRevokeMount) {
+          ownPhotosRevokeMount.destroy();
+          // Remove from the tracked mounts so the destroyed handle
+          // is not destroyed a second time on detail close.
+          const dead = ownPhotosRevokeMount;
+          this.mounts = this.mounts.filter((m) => m !== dead);
+          detailMounts = detailMounts.filter((m) => m !== dead);
+          ownPhotosRevokeMount = null;
+        }
+        // fix/detail-photo-reload-urls: always assign ownPhotoUrl,
+        // including null when the list is empty (the last photo was
+        // removed), so the place view never shows a stale revoked URL.
+        ownPhotoUrl = ownPhotos.length > 0 ? ownPhotos[0].url : null;
+        if (ownPhotos.length > 0) {
+          const revokeMount = {
+            destroy: () => {
+              for (const photo of ownPhotos) URL.revokeObjectURL(photo.url);
+            },
+          };
+          ownPhotosRevokeMount = revokeMount;
+          trackDetailMount(revokeMount);
+        }
+        currentOptions = { ...currentOptions, ownPhotos };
+        expansionHandle.update(currentOptions);
+      };
+      void loadOwnPhotos();
+      // Collaboration (parity build step 1): this block's comment
+      // thread, loaded like the photos and confirmations above and
+      // merged into the same options object, so an async arrival
+      // never erases another field. No collaboration session
+      // (signed out, local only, or not a member) leaves the options
+      // untouched and the expansion renders no comments block.
+      const collabSvc = this.collab;
+      if (collabSvc) {
+        const loadCollabComments = async (): Promise<void> => {
+          const role = await collabSvc.myRole(trip.id);
+          if (role === null) return;
+          const user = this.account?.currentUser() ?? null;
+          let thread = commentsForItem(
+            await collabSvc.listComments(trip.id),
+            item.id,
+          );
+          if (seqNow !== this.renderSeq || !detailEl.isConnected) return;
+          const applyThread = (): void => {
+            currentOptions = {
+              ...currentOptions,
+              comments: thread.map((c) => ({
+                id: c.id,
+                authorLabel:
+                  user && c.authorId === user.id ? 'You' : c.authorLabel,
+                body: c.body,
+                createdAtISO: c.createdAtISO,
+                canDelete: canDeleteComment(c, user?.id ?? null, role),
+              })),
+              onAddComment: (it, body) => {
+                void (async () => {
+                  try {
+                    await collabSvc.addComment({
+                      tripId: trip.id,
+                      dayId: day.id,
+                      itemId: it.id,
+                      body,
+                    });
+                    thread = commentsForItem(
+                      await collabSvc.listComments(trip.id),
+                      item.id,
+                    );
+                    if (seqNow === this.renderSeq && detailEl.isConnected) {
+                      applyThread();
+                    }
+                  } catch {
+                    // A refused post leaves the thread as it was.
+                  }
+                })();
+              },
+              onDeleteComment: (_it, commentId) => {
+                const target = thread.find((c) => c.id === commentId);
+                if (!target) return;
+                void (async () => {
+                  try {
+                    await collabSvc.deleteComment(target);
+                    thread = thread.filter((c) => c.id !== commentId);
+                    if (seqNow === this.renderSeq && detailEl.isConnected) {
+                      applyThread();
+                    }
+                  } catch {
+                    // A refused delete likewise changes nothing.
+                  }
+                })();
+              },
+            };
+            expansionHandle.update(currentOptions);
+          };
+          applyThread();
+        };
+        void loadCollabComments();
+      }
+      // A flight's expansion carries its leg card: the airport, the
+      // leave by line through the travel time seam, and the neighbours.
+      if (item.kind === 'booking' && item.booking?.subtype === 'flight') {
+        const legHost = document.createElement('div');
+        detailEl.appendChild(legHost);
+        void (async () => {
+          const timed = timedItems(visible);
+          const idx = timed.findIndex((i) => i.id === item.id);
+          const prev = idx > 0 ? timed[idx - 1] : null;
+          const travel = await resolveTravelTime(
+            this.travelTime,
+            prev ? placeQueryFor(prev) : null,
+            placeQueryFor(item),
+          );
+          const travelMin = travel.minutes;
+          if (seqNow !== this.renderSeq || !legHost.isConnected) return;
+          trackDetailMount(
+            mountLegCard(legHost, {
+              flightItem: item,
+              allItems: visible,
+              options: {
+                travelMin,
+                // The seam records no fetch time, so none is passed:
+                // the why line labels the provider and states the
+                // fetch time is not recorded, never that it is live.
+                travelSource: { providerId: travel.providerId, fetchedAtMs: travel.fetchedAtMs },
+                nowMin: now,
+                nowUtcMs: Date.now(),
+                days,
+                pacing,
+              },
+            }),
+          );
+        })();
+      }
+      // Stay longer duration chips, offered only where staying
+      // longer makes sense (canStayLonger: stays, visits, and
+      // activities; never a transport leg or a flight).
+      if (canStayLonger(item)) {
+        const stayHost = document.createElement('div');
+        detailEl.appendChild(stayHost);
+        renderStay(stayHost, item);
+      }
+      // A planned booking's expansion offers the disruption actions:
+      // report a delay, a cancellation, or a miss, preview the day in
+      // plain words, then apply.
+      if (item.kind === 'booking' && item.status === 'planned') {
+        const disruptionHost = document.createElement('div');
+        detailEl.appendChild(disruptionHost);
+        renderDisruption(disruptionHost, item);
+      }
+      // The exact undo for a disruption applied on this day stays
+      // offered in the detail view, whichever item is open.
+      // fix/session-undo-recency: when the persistent entry supersedes
+      // the session record, the persistent entry is offered instead
+      // (through persistentUndo above), not this session undo.
+      if (
+        this.disruptionUndo &&
+        this.disruptionUndo.tripId === trip.id &&
+        this.disruptionUndo.dayId === day.id &&
+        !persistentSupersedes
+      ) {
+        const undoHost = document.createElement('div');
+        // The applied state, in the same summary language the
+        // proposal used.
+        if (this.disruptionAppliedReview) {
+          const appliedBox = document.createElement('div');
+          appliedBox.className = 'disruption__applied';
+          appliedBox.appendChild(
+            renderChangeReview(this.disruptionAppliedReview, {
+              applied: true,
+              onUndo: () => void undoDisruption(),
+              undoLabel: 'Undo the disruption change',
+              onSeeOnDay: (itemId) => {
+                markChangedItem(this.root, itemId);
+              },
+            }),
+          );
+          undoHost.appendChild(appliedBox);
+        }
+        // Freed time refill: the cancellation's bench offers render
+        // under the applied review until one is placed; a placement
+        // replaces them with its own line and undo. If the traveler
+        // later undoes the cancellation itself, a placed refill stays
+        // on the plan as a normal anchor (see core/disruption.ts).
+        const refillHere =
+          this.disruptionRefill &&
+          this.disruptionRefill.tripId === trip.id &&
+          this.disruptionRefill.dayId === day.id
+            ? this.disruptionRefill
+            : null;
+        const refillPlacedHere =
+          this.disruptionRefillPlaced &&
+          this.disruptionRefillPlaced.tripId === trip.id &&
+          this.disruptionRefillPlaced.dayId === day.id
+            ? this.disruptionRefillPlaced
+            : null;
+        if (refillPlacedHere) {
+          const placedBox = document.createElement('div');
+          placedBox.className = 'disruption__refill-placed';
+          const placedLine = document.createElement('p');
+          placedLine.textContent =
+            refillPlacedHere.title +
+            ' is on the plan at ' +
+            minutesToLabel(refillPlacedHere.startMin) +
+            ' to ' +
+            minutesToLabel(refillPlacedHere.endMin) +
+            '.';
+          placedBox.appendChild(placedLine);
+          const undoPlacementBtn = document.createElement('button');
+          undoPlacementBtn.type = 'button';
+          undoPlacementBtn.className = 'btn-secondary';
+          undoPlacementBtn.textContent = 'Undo placement';
+          undoPlacementBtn.addEventListener('click', () => {
+            void (async () => {
+              await undoRefillPlacement(this.repo, refillPlacedHere.undo);
+              this.disruptionRefillPlaced = null;
+              await this.render();
+            })();
+          });
+          const bp = document.createElement('p');
+          bp.appendChild(undoPlacementBtn);
+          placedBox.appendChild(bp);
+          undoHost.appendChild(placedBox);
+        } else if (refillHere && refillHere.offers.length > 0) {
+          const offersBox = document.createElement('div');
+          offersBox.className = 'disruption__refill';
+          for (const offer of refillHere.offers) {
+            const line = document.createElement('p');
+            line.textContent =
+              offer.title +
+              ' from the bench fits the open time, ' +
+              minutesToLabel(offer.startMin) +
+              ' to ' +
+              minutesToLabel(offer.endMin) +
+              '. ';
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.className = 'btn-secondary';
+            addBtn.textContent = 'Add ' + offer.title + ' to the open time';
+            addBtn.addEventListener('click', () => {
+              // fix/apply-actions-double-submit: claim the offer's
+              // item id synchronously so a double tap cannot place
+              // the same refill twice. placeRefillOffer creates a
+              // fresh item per call, so without this guard a double
+              // tap double places.
+              if (this.refillAddInFlight.has(offer.itemId)) return;
+              this.refillAddInFlight.add(offer.itemId);
+              void (async () => {
+                try {
+                  const placed = await placeRefillOffer(this.repo, trip.id, offer);
+                  if (placed) {
+                    this.disruptionRefillPlaced = {
+                      tripId: trip.id,
+                      dayId: day.id,
+                      itemId: placed.item.id,
+                      title: placed.item.title,
+                      startMin: placed.item.startMin ?? offer.startMin,
+                      endMin: placed.item.endMin ?? offer.endMin,
+                      undo: placed.undo,
+                    };
+                  }
+                  await this.render();
+                } finally {
+                  this.refillAddInFlight.delete(offer.itemId);
+                }
+              })();
+            });
+            line.appendChild(addBtn);
+            offersBox.appendChild(line);
+          }
+          undoHost.appendChild(offersBox);
+        }
+        // The disruption undo itself renders inside the applied
+        // review above, in its sticky action row.
+        detailEl.appendChild(undoHost);
+      } else if (persistentUndo && persistentUndo.entry.dayId === day.id) {
+        // No session undo record (the app was reloaded since the
+        // change), but the persistent unified history holds one for
+        // this day: offer its undo, backed by the stored record.
+        const undoHost = document.createElement('div');
+        const undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.className = 'btn-secondary';
+        undoBtn.textContent =
+          persistentUndo.entry.kind === 'disruption'
+            ? 'Undo the disruption change'
+            : 'Undo: ' + persistentUndo.entry.label;
+        undoBtn.addEventListener('click', () => void undoPersistent());
+        const p = document.createElement('p');
+        p.appendChild(undoBtn);
+        undoHost.appendChild(p);
+        detailEl.appendChild(undoHost);
+      } else if (persistentEdit && persistentEdit.entry.dayId === day.id) {
+        // The day's newest history entry is a hand edit: offer its
+        // undo, backed by the stored record snapshots.
+        const undoHost = document.createElement('div');
+        const undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.className = 'btn-secondary';
+        undoBtn.textContent = 'Undo: ' + persistentEdit.entry.label;
+        undoBtn.addEventListener('click', () => void undoPersistentEdit());
+        const p = document.createElement('p');
+        p.appendChild(undoBtn);
+        undoHost.appendChild(p);
+        detailEl.appendChild(undoHost);
+      }
+    };
+    // The detail view opens on the ordinary next anchor, except
+    // after This went wrong on the Now screen: then it opens on the
+    // anchor that screen displayed, carried across the re render in
+    // wentWrongItemId and consumed here (a stale id falls back to
+    // the ordinary derivation inside detailItemForWentWrong).
+    const wentWrongItemId = this.wentWrongItemId;
+    this.wentWrongItemId = null;
+    const detailItem = detailItemForWentWrong(wentWrongItemId, items, next);
+    if (detailItem) {
+      showDetail(detailItem, {
+        recoveryFirst: wentWrongItemId !== null && wentWrongItemId === detailItem.id,
+        // The ordinary next item's mount is the Up Next surface;
+        // a went wrong landing keeps the full expansion, recovery
+        // first, whatever the item is.
+        upNext: wentWrongItemId === null,
+      });
+    }
+    // The day's unplaced bench ideas, derived inside the journey
+    // mount below and read again by the decks mount after it: the
+    // bench ideas deck in #today-decks offers the same ideas the
+    // journey's gap clouds advertise.
+    let benchIdeas: Item[] = [];
+    const journeyEl = this.root.querySelector('#today-journey');
+    if (journeyEl) {
+      const leaveByByItemId: Record<string, number> = {};
+      for (const item of visible) {
+        const lb = leaveByMin(item, DEFAULT_LEAVE_BUFFER, pacing);
+        if (lb !== null) leaveByByItemId[item.id] = lb;
+      }
+      // Today's bench suggestions: the unplaced bench ideas below.
+      // When a location is known, they are ranked through the existing
+      // bench context (rankBench with a location travel seam and the
+      // day's lodging as its home base candidate) against the day's
+      // largest gap; the ranked order, home base included when it fits
+      // the ranking, is the order the clouds are dealt in.
+      // When location is unknown, or the day has no gap, the list
+      // stays in plain bench order, exactly the pre location behavior.
+      benchIdeas = items.filter(
+        (i) =>
+          i.kind === 'bench' &&
+          i.startMin === null &&
+          i.status === 'planned' &&
+          !i.daypart,
+      );
+      if (todayPosition) {
+        const travelById = new Map<string, number | null>();
+        for (const idea of benchIdeas) {
+          travelById.set(idea.id, await travelFromHere(idea));
+        }
+        if (seq !== this.renderSeq) return;
+        // Rank against the day's largest gap. With no gap at all,
+        // skip location ranking and the home base candidate entirely:
+        // ranking against a zero gap would mark every idea as not
+        // fitting a gap that does not exist, and the plain bench
+        // order stands instead.
+        const currentGap = benchRankingGap(gapsForDay(day, visible, now));
+        if (currentGap) {
+          const stay = stayForDay(day, tripItems);
+          const homeTravel = stay ? await travelFromHere(stay) : null;
+          if (seq !== this.renderSeq) return;
+          const benchCtx: BenchContext = {
+            energy: 'medium',
+            weather: 'unknown',
+            indoorsOnly: false,
+          };
+          const ranked = rankBench(benchIdeas, currentGap.minutes, benchCtx, {
+            gapStartMin: currentGap.startMin,
+            protectedSpans: day.protectedGaps ?? [],
+            location: {
+              travelToMin: (item: Item) => travelById.get(item.id) ?? null,
+            },
+            ...(stay
+              ? { homeBase: { stay, travelMin: homeTravel } }
+              : {}),
+          });
+          benchIdeas = ranked.map((m) => m.item);
+        }
+      }
+      this.mounts.push(
+        mountDayView(journeyEl as HTMLElement, {
+          day,
+          // All of the day's items, not the branch filtered list: the
+          // journey draws each branch as one grouped choice, so it
+          // needs the options the filter would have hidden.
+          items,
+          branches,
+          destinations: trip.destinations,
+          nowMin: now,
+          // Live state only on the real today: on a fallback day
+          // (before the trip, after it) the journey draws no past
+          // stops and no walker position, the same gating the behind
+          // card and alerts above apply (time math audit finding 6).
+          isToday: day.date === today,
+          // Stays covering today from an earlier check in day: the
+          // journey names the property in a slim line (core/stay-days
+          // over the trip's items, not just today's).
+          stayPresence: stayPresenceForDay(day, days, tripItems),
+          leaveByByItemId,
+          // The day's unplaced bench ideas ride the open gaps as
+          // thought clouds; the gap's Ideas button scrolls to the
+          // decks below, where an idea can actually be placed. A
+          // cloud speaks its place's catalog short name when one
+          // exists (round 3 item 5); the item's full title is
+          // unchanged everywhere else.
+          gapIdeas: benchIdeas
+            .map((i) => {
+              const cloudTitle = shortNameForTitle(
+                i.title,
+                cityForDay(day, items)?.city ?? null,
+              );
+              return {
+                title: i.title,
+                durationMin: i.durationMin,
+                ...(cloudTitle ? { cloudTitle } : {}),
+              };
+            }),
+          onIdeas: () => {
+            this.root.querySelector('#today-decks')?.scrollIntoView({ behavior: preferredScrollBehavior() });
+          },
+          onSelect: (item: Item) => showDetail(item),
+          // The day map supply (parity build step 2): catalog
+          // coordinates through the same resolver the travel time
+          // provider uses, the day city's catalog for corridor
+          // discovery, the device cached OSRM route line, and the
+          // route optimization proposal. The proposal applies
+          // through one edit undo entry carrying every moved item,
+          // so the unified undo takes the whole reorder back in
+          // one step, exactly like a hand edit.
+          map: {
+            resolveCoords: (item: Item) =>
+              catalogCoordsForItem(item, cityForDay(day, items)?.city ?? null),
+            corridorPlaces: candidatesForCity(cityForDay(day, items)?.city ?? ''),
+            loadRoute: (stops) => this.dayRoute.routeForStops(stops),
+            buildOptimizeProposal: async () => {
+              const city = cityForDay(day, items)?.city ?? null;
+              const stops = buildDayStops(
+                items.filter((i) => i.dayId === day.id),
+                (item) => catalogCoordsForItem(item, city),
+              );
+              if (stops.filter((s) => !s.fixed).length < 2) return null;
+              const table = await this.dayRoute.tableForStops(stops);
+              const optimization = optimizeDayOrder(
+                stops,
+                table ? (a, b) => table[a][b] : haversineCostMatrix(stops),
+                table !== null,
+              );
+              if (!optimization) return null;
+              const review = buildRouteOptimizationChangeReview({
+                dayLabel: dateLabel(day.date),
+                stops,
+                optimization,
+              });
+              return {
+                review,
+                apply: async () => {
+                  const changes = [];
+                  for (const change of optimization.changes) {
+                    const after: Item = {
+                      ...change.item,
+                      startMin: change.toStartMin,
+                      endMin: change.toEndMin,
+                    };
+                    await this.repo.saveItem(after);
+                    changes.push(
+                      editChange(
+                        'items',
+                        change.item as unknown as Record<string, unknown> & { id: string },
+                        after as unknown as Record<string, unknown> & { id: string },
+                      ),
+                    );
+                    await this.repo.logEvent(
+                      trip.id,
+                      change.item.id,
+                      'moved',
+                      'Route order',
+                    );
+                  }
+                  await recordEditUndo(this.repo.undoHistory(), {
+                    tripId: trip.id,
+                    dayId: day.id,
+                    label: 'Route order',
+                    changes,
+                  });
+                  await this.render();
+                },
+              };
+            },
+          },
+        }),
+      );
+    }
+    const decksEl = this.root.querySelector('#today-decks');
+    if (decksEl) {
+      // Group trip votes on the branch options, recorded as the acting
+      // companion. Solo trips simply have no votes and no tallies.
+      const votes = await this.repo.listVotes(tripId);
+      if (seq !== this.renderSeq) return;
+      const companions = await this.repo.listCompanions(tripId);
+      if (seq !== this.renderSeq) return;
+      const acting = this.actingCompanionId(companions);
+      for (const branch of branches) {
+        // A branch slot's deck is the branch itself: its candidates are
+        // the branch's own options, never the day's unplaced bench
+        // Ideas, and placing one selects that option.
+        const deck = branchDeckInput(items, branch);
+        const slot = document.createElement('div');
+        decksEl.appendChild(slot);
+        this.mounts.push(
+          mountSwapDeck(slot, {
+            slotLabel: branch.label,
+            placed: deck.placed,
+            candidates: deck.candidates,
+            gapMinutes: deck.gapMinutes,
+            tallies: branchDeckTallies(votes, branch, deck.candidates),
+            onVote: (candidateId: string, choice: VoteChoice) => {
+              void (async () => {
+                const candidate = deck.candidates.find((i) => i.id === candidateId);
+                if (!candidate) return;
+                const subjectId = branchVoteSubjectId(branch, candidate);
+                if (!subjectId) return;
+                await this.repo.castVote({
+                  id: newId('vote'),
+                  tripId,
+                  subjectKind: 'branchOption',
+                  subjectId,
+                  companionId: acting,
+                  choice,
+                  atISO: new Date().toISOString(),
+                });
+                await this.render();
+              })();
+            },
+            onPlace: (candidateId: string) => {
+              void (async () => {
+                const candidate = deck.candidates.find((i) => i.id === candidateId);
+                if (!candidate) return;
+                const next = branchAfterPlacement(branch, candidate);
+                if (!next) return;
+                await this.repo.saveBranch(next);
+                await this.repo.logEvent(trip.id, candidate.id, 'promoted', 'Placed from the swap deck');
+                await this.render();
+              })();
+            },
+          }),
+        );
+      }
+
+      // Bench ideas deck (fix/bench-ideas-deck-placement): the gap
+      // clouds advertise the day's unplaced bench ideas and their
+      // Ideas action scrolls here. The branch decks above cannot
+      // place those ideas (their candidates are the branch's own
+      // options). This deck surfaces the same benchIdeas the journey
+      // passed as gapIdeas, so the traveler can place one into the
+      // day's largest open gap from the same surface the action
+      // points at. With no unplaced bench ideas the deck is not
+      // mounted at all.
+      //
+      // The ranked benchIdeas can also carry the synthetic home
+      // base candidate (its id ends '#home-base', see core/bench):
+      // a cloud suggestion derived from the day's lodging, never a
+      // bench item record. It is filtered out here so it can never
+      // be saved as a placed anchor.
+      const deckBenchIdeas = benchIdeas.filter((i) => !i.id.endsWith('#home-base'));
+      if (deckBenchIdeas.length > 0) {
+        const gaps = gapsForDay(day, visible, now);
+        const bestGap = benchRankingGap(gaps);
+        const benchGapMinutes = bestGap ? bestGap.minutes : 60;
+        const benchSlot = document.createElement('div');
+        decksEl.appendChild(benchSlot);
+        this.mounts.push(
+          mountSwapDeck(benchSlot, {
+            slotLabel: 'Ideas for open time',
+            placed: null,
+            candidates: deckBenchIdeas,
+            gapMinutes: benchGapMinutes,
+            onPlace: (candidateId: string) => {
+              void (async () => {
+                const candidate = deckBenchIdeas.find((i) => i.id === candidateId);
+                if (!candidate) return;
+                // Place the bench idea into the day's largest gap as
+                // an anchor: its start is the gap's start, its end
+                // derived from its duration (or the bench default).
+                const gap = bestGap ?? { startMin: now, endMin: now + benchGapMinutes, minutes: benchGapMinutes };
+                const duration = candidate.durationMin ?? DEFAULT_BENCH_DURATION_MIN;
+                const placed: Item = {
+                  ...candidate,
+                  kind: 'anchor',
+                  startMin: gap.startMin,
+                  endMin: gap.startMin + duration,
+                };
+                await this.repo.saveItem(placed);
+                await this.repo.logEvent(trip.id, candidate.id, 'promoted', 'Placed from the bench ideas deck');
+                await this.render();
+              })();
+            },
+          }),
+        );
+      }
+    }
+    // Tomorrow's pack and verified bundle, assembled once: the pack
+    // card shows the manifest, and the evening recap's Ready for
+    // tomorrow section reads the same bundle's counts, so the two
+    // cards can never disagree about what is saved for offline.
+    const dayIndex = days.findIndex((d) => d.id === day.id);
+    const nextDay = dayIndex >= 0 ? days[dayIndex + 1] : undefined;
+    let nextPack: ReturnType<typeof buildTomorrowPack> | null = null;
+    let nextBundle: Awaited<ReturnType<typeof prepareTomorrowBundle>> | null = null;
+    // Tomorrow's items and branches, kept beside the pack: the evening
+    // recap's money reconciliation and first decision prompt read the
+    // same records, so the recap and the pack can never disagree.
+    let nextItems: Item[] = [];
+    let nextBranches: Branch[] = [];
+    if (nextDay) {
+      nextItems = await this.repo.listItems(nextDay.id);
+      if (seq !== this.renderSeq) return;
+      nextBranches = await this.repo.listBranches(nextDay.id);
+      if (seq !== this.renderSeq) return;
+      nextPack = buildTomorrowPack({
+        day: nextDay,
+        items: nextItems,
+        checks: allChecks,
+        documentIds: [],
+        branches: nextBranches,
+        // Datetime check deadlines are read on the traveler's own
+        // calendar, not UTC's.
+        timeZone: deviceZone() ?? undefined,
+      });
+      // Assemble and verify tomorrow's offline bundle: the pack's
+      // ticket documents and the day's item photos, all already in the
+      // local vault, checked blob by blob so the manifest is true.
+      const nextPhotos = (await this.repo.listPhotosForTrip(tripId)).filter(
+        (p) => p.dayId === nextDay.id,
+      );
+      if (seq !== this.renderSeq) return;
+      nextBundle = await prepareTomorrowBundle({
+        pack: nextPack,
+        tripId,
+        vault: this.vault,
+        photos: nextPhotos,
+      });
+      if (seq !== this.renderSeq) return;
+    }
+    // Evening before resolution and its swap, shared by the pack card
+    // and the evening recap's tomorrow decision prompt: both surfaces
+    // settle a branch through the same core path, so they can never
+    // apply different semantics to the same tap.
+    const branchUndoKey = (dayId: string, branchId: string): string =>
+      tripId + '|' + dayId + '|' + branchId;
+    const resolveTomorrowBranch = (branchId: string, optionId: string): void => {
+      if (!nextDay) return;
+      const targetDay = nextDay;
+      // A double click on a stale card must not double log: claim the
+      // branch synchronously, then re read it fresh from the repo at
+      // click time (the captured branch object is never mutated by a
+      // resolve, so guarding on it alone lets the second click through).
+      if (this.packResolveInFlight.has(branchId)) return;
+      this.packResolveInFlight.add(branchId);
+      void (async () => {
+        try {
+          const freshBranches = await this.repo.listBranches(targetDay.id);
+          const branch = freshUnresolvedBranch(freshBranches, branchId);
+          if (!branch) {
+            await this.render();
+            return;
+          }
+          const freshItems = await this.repo.listItems(targetDay.id);
+          const events = await this.repo.listEvents(tripId);
+          const resolution = resolveBranch(branch, optionId, freshItems, events);
+          await this.repo.saveBranch({
+            ...branch,
+            ...resolution.branchPatch.changes,
+          });
+          for (const patch of resolution.itemPatches) {
+            const target = freshItems.find((i) => i.id === patch.itemId);
+            if (target) await this.repo.saveItem({ ...target, ...patch.changes });
+          }
+          for (const event of resolution.events) {
+            await this.repo.logEvent(event.tripId, event.itemId, event.type, event.detail);
+          }
+          // The resolution's exact undo record, kept for a later swap.
+          this.branchResolutionUndo.set(
+            branchUndoKey(targetDay.id, branchId),
+            resolution.undo,
+          );
+          const notice = flaggedBookingsNotice(resolution.flaggedBookings);
+          this.packFlaggedNotice = notice
+            ? { tripId, dayId: targetDay.id, line: notice }
+            : null;
+          await this.render();
+        } finally {
+          this.packResolveInFlight.delete(branchId);
+        }
+      })();
+    };
+    const swapTomorrowBranch = (branchId: string, optionId: string): void => {
+      if (!nextDay) return;
+      const targetDay = nextDay;
+      if (this.packResolveInFlight.has(branchId)) return;
+      this.packResolveInFlight.add(branchId);
+      void (async () => {
+        try {
+          const freshBranches = await this.repo.listBranches(targetDay.id);
+          const branch = freshBranches.find((b) => b.id === branchId) ?? null;
+          if (!branch || branch.selectedOptionId === null) {
+            await this.render();
+            return;
+          }
+          const freshItems = await this.repo.listItems(targetDay.id);
+          const events = await this.repo.listEvents(tripId);
+          // fix/zone-frame-action-clocks: compute the date and minute
+          // in the target day's zone, not the device frame, so the
+          // swap's start gate reads against the day's own times.
+          const swapInstant = new Date();
+          const swapDayZone = dayZoneFor(targetDay, freshItems, trip.destinations);
+          const swapPlaceLocal = swapDayZone ? utcToLocalInZone(swapDayZone, swapInstant) : null;
+          const swapNowDateISO = swapPlaceLocal ? swapPlaceLocal.dateIso : todayIso();
+          const swapNowMin = swapPlaceLocal ? swapPlaceLocal.minutes : nowMinutes();
+          const result = swapBranchResolution(
+            targetDay,
+            branch,
+            optionId,
+            freshItems,
+            events,
+            this.branchResolutionUndo.get(branchUndoKey(targetDay.id, branchId)) ?? null,
+            {
+              nowDateISO: swapNowDateISO,
+              nowMin: swapNowMin,
+              atISO: new Date().toISOString(),
+            },
+          );
+          if (!result.ok) {
+            // Surface the refusal reason: it is kept for the re
+            // rendered recap prompt and the pack notice, so the tap
+            // visibly explains itself instead of silently re rendering.
+            this.branchSwapNotice = { tripId, dayId: targetDay.id, branchId, line: result.reason };
+            this.packFlaggedNotice = { tripId, dayId: targetDay.id, line: result.reason };
+            await this.render();
+            return;
+          }
+          if (
+            this.branchSwapNotice &&
+            this.branchSwapNotice.tripId === tripId &&
+            this.branchSwapNotice.dayId === targetDay.id &&
+            this.branchSwapNotice.branchId === branchId
+          ) {
+            this.branchSwapNotice = null;
+          }
+          const resolution = result.resolution;
+          await this.repo.saveBranch({
+            ...branch,
+            ...resolution.branchPatch.changes,
+          });
+          for (const patch of resolution.itemPatches) {
+            const target = freshItems.find((i) => i.id === patch.itemId);
+            if (target) await this.repo.saveItem({ ...target, ...patch.changes });
+          }
+          for (const event of resolution.events) {
+            await this.repo.logEvent(event.tripId, event.itemId, event.type, event.detail);
+          }
+          // The swap's own undo record replaces the resolution's, so
+          // the swap can itself be swapped back exactly.
+          this.branchResolutionUndo.set(
+            branchUndoKey(targetDay.id, branchId),
+            resolution.undo,
+          );
+          const notice = flaggedBookingsNotice(resolution.flaggedBookings);
+          if (notice) {
+            this.packFlaggedNotice = { tripId, dayId: targetDay.id, line: notice };
+          } else if (resolution.skipped.length > 0) {
+            this.packFlaggedNotice = {
+              tripId,
+              dayId: targetDay.id,
+              line: 'Some items changed since the resolution and were left as they are.',
+            };
+          } else {
+            this.packFlaggedNotice = null;
+          }
+          await this.render();
+        } finally {
+          this.packResolveInFlight.delete(branchId);
+        }
+      })();
+    };
+    const recapEl = this.root.querySelector('#today-recap');
+    if (recapEl) {
+      const tripItems = await this.repo.listTripItems(tripId);
+      const events = await this.repo.listEvents(tripId);
+      const recapRecord = await this.repo.getRecap(tripId, day.id);
+      const dayPhotos = await this.repo.listPhotosForDay(day.id);
+      if (seq !== this.renderSeq) return;
+      const recap = buildDayRecap({
+        day,
+        items: tripItems,
+        events,
+        checks: allChecks,
+        record: recapRecord,
+        photos: dayPhotos,
+      });
+      // Photo bytes live in the vault; resolve an object URL per photo
+      // for the card, revoked when the view is destroyed. A photo that
+      // cannot be read is offered by name, never as a broken image.
+      const recapPhotoUrls: string[] = [];
+      const recapPhotos: { id: string; name: string; url: string | null }[] = [];
+      for (const photo of dayPhotos) {
+        let url: string | null = null;
+        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          try {
+            const blob = await openPhoto(this.vault, photo);
+            url = URL.createObjectURL(blob);
+            recapPhotoUrls.push(url);
+          } catch {
+            url = null;
+          }
+        }
+        recapPhotos.push({ id: photo.id, name: photo.name, url });
+      }
+      if (seq !== this.renderSeq) {
+        for (const url of recapPhotoUrls) URL.revokeObjectURL(url);
+        return;
+      }
+      if (recapPhotoUrls.length > 0) {
+        const urls = [...recapPhotoUrls];
+        this.mounts.push({
+          destroy: () => {
+            for (const url of urls) URL.revokeObjectURL(url);
+          },
+        });
+      }
+      // Ready for tomorrow, folded into the recap: the same verified
+      // bundle the pack card shows, tomorrow's due checks, and
+      // tomorrow's first commitment, derived in core/readiness-next.
+      const readiness = await buildReadinessNextForTomorrow(
+        this.repo,
+        {
+          trip,
+          days,
+          items: tripItems,
+          checks: allChecks,
+          bundle: nextBundle,
+          now: new Date().toISOString(),
+          currentDayId: day.id,
+          timeZone: deviceZone() ?? undefined,
+        },
+        // Tomorrow's day, not today: the readiness branches are
+        // loaded for this day inside the assembly, while the
+        // branches loaded above stay today's, for the Now mount.
+        nextDay,
+      );
+      if (seq !== this.renderSeq) return;
+      // Offline contract for tomorrow, folded into the same recap
+      // mount: tonight's stay and tomorrow's first booking from the
+      // trip state, the same verified bundle, and the bundled phrase
+      // pack and emergency numbers for tomorrow's country.
+      const tomorrowCity = nextDay ? (cityForDay(nextDay, tripItems)?.city ?? null) : null;
+      const tomorrowContent = tomorrowCity ? contentForPlace(tomorrowCity) : null;
+      const offlineContract = buildOfflineContract({
+        trip,
+        days,
+        items: tripItems,
+        checks: allChecks,
+        bundle: nextBundle,
+        phrasePack: tomorrowCity ? phrasesForPlace(tomorrowCity) : null,
+        emergency: tomorrowContent
+          ? { country: tomorrowContent.country, numbers: tomorrowContent.emergency }
+          : null,
+        now: new Date().toISOString(),
+        currentDayId: day.id,
+      });
+      // Recap money reconciliation: spent today from the rollup, and
+      // the balances still due on tomorrow's bookings. No day plan
+      // figure exists, so no over or under is shown.
+      // fix/zone-frame-action-clocks: use the zone-correct `now`
+      // already derived by renderToday, not the device-frame
+      // nowMinutes(). The `now` variable above was computed in the
+      // day's place zone, matching renderToday's own policy.
+      const recapMoney = buildRecapMoney({
+        day,
+        items: tripItems,
+        // Spent so far, not the whole day's prices: a future item's
+        // price is not spent until its time comes or it is done.
+        nowMin: now,
+        tomorrowDay: nextDay ?? null,
+        // The due side pool is the trip's items, not tomorrow's day
+        // items: a stay recorded on an earlier day whose check in is
+        // tomorrow counts (core dedupes by id, so nothing counts
+        // twice), and a day filtered list would never see it.
+        tomorrowItems: tripItems,
+      });
+      // Tomorrow's first decision, resolved or not. The prompt reads
+      // its start gate over the restored member set rebuilt from the
+      // undo records on hand, the same gate the swap enforces. A
+      // resolved branch with no exact undo record on hand for its
+      // current selection is not offered as reversible: the swap
+      // could not restore exactly what the resolution changed. The
+      // stored record counts only while its chosenOptionId still
+      // matches the branch's current selection.
+      //
+      // fix/zone-frame-action-clocks: compute the date and minute in
+      // the target day's (tomorrow's) zone for the prompt's start
+      // gate, not the device frame. When no zone resolves, the device
+      // frame stands.
+      const promptInstant = new Date();
+      const promptDayZone = nextDay
+        ? dayZoneFor(nextDay, nextItems, trip.destinations)
+        : null;
+      const promptPlaceLocal = promptDayZone
+        ? utcToLocalInZone(promptDayZone, promptInstant)
+        : null;
+      const promptDateISO = promptPlaceLocal ? promptPlaceLocal.dateIso : todayIso();
+      const promptMin = promptPlaceLocal ? promptPlaceLocal.minutes : nowMinutes();
+      const rawPrompt = nextDay
+        ? firstBranchPrompt(nextDay, nextBranches, nextItems, {
+            dateISO: promptDateISO,
+            min: promptMin,
+          }, [...this.branchResolutionUndo.values()])
+        : null;
+      const storedUndo =
+        rawPrompt && nextDay
+          ? this.branchResolutionUndo.get(branchUndoKey(nextDay.id, rawPrompt.branchId))
+          : undefined;
+      const hasMatchingUndo =
+        storedUndo !== undefined && storedUndo.chosenOptionId === rawPrompt?.selectedOptionId;
+      const noRecordDecision =
+        rawPrompt && rawPrompt.resolved && rawPrompt.reversible && !hasMatchingUndo
+          ? {
+              ...rawPrompt,
+              reversible: false,
+              refusalReason:
+                'No exact undo record for this resolution is available, so what it changed is not on hand to restore exactly.',
+            }
+          : rawPrompt;
+      // A refused swap's reason, when it names this branch, replaces
+      // the prompt's own state on this render: it is the freshest
+      // word on why this branch cannot be swapped.
+      const tomorrowDecision =
+        noRecordDecision &&
+        this.branchSwapNotice &&
+        this.branchSwapNotice.tripId === tripId &&
+        nextDay &&
+        this.branchSwapNotice.dayId === nextDay.id &&
+        this.branchSwapNotice.branchId === noRecordDecision.branchId
+          ? {
+              ...noRecordDecision,
+              reversible: false,
+              refusalReason: this.branchSwapNotice.line,
+            }
+          : noRecordDecision;
+      this.mounts.push(
+        mountEveningRecap(recapEl as HTMLElement, {
+          recap,
+          line: recapLine(recap, { inProgress: recapInProgress(recap) }),
+          photos: recapPhotos,
+          readiness,
+          offlineContract,
+          onDownloadTonight: () => {
+            void (async () => {
+              // Download tonight: run the existing bundle
+              // preparation for tomorrow again, then re render so
+              // the contract is rebuilt from the fresh manifest and
+              // shows "Tomorrow is ready offline" or names the
+              // misses, exactly as the manifest does.
+              if (nextDay && nextPack) {
+                const freshPhotos = (await this.repo.listPhotosForTrip(tripId)).filter(
+                  (p) => p.dayId === nextDay.id,
+                );
+                await prepareTomorrowBundle({
+                  pack: nextPack,
+                  tripId,
+                  vault: this.vault,
+                  photos: freshPhotos,
+                });
+              }
+              await this.render();
+            })();
+          },
+          money: recapMoney,
+          tomorrowDecision,
+          onSwapTomorrowDecision: swapTomorrowBranch,
+          onResolveTomorrowDecision: resolveTomorrowBranch,
+          onSaveJournal: (line: string) => {
+            void (async () => {
+              await this.repo.setRecapJournalLine(
+                tripId,
+                day.id,
+                line,
+                AUTHOR,
+                new Date().toISOString(),
+              );
+              await this.render();
+            })();
+          },
+          onPickPhoto: (photoId: string) => {
+            void (async () => {
+              await this.repo.setRecapPhoto(
+                tripId,
+                day.id,
+                photoId,
+                AUTHOR,
+                new Date().toISOString(),
+              );
+              await this.render();
+            })();
+          },
+        }),
+      );
+    }
+    const packEl = this.root.querySelector('#today-pack');
+    if (packEl && nextDay && nextPack && nextBundle) {
+      this.mounts.push(
+        mountTomorrowPack(packEl as HTMLElement, {
+          pack: nextPack,
+          summary: packSummary(nextPack),
+          bundle: nextBundle,
+          flaggedNotice:
+            this.packFlaggedNotice &&
+            this.packFlaggedNotice.tripId === tripId &&
+            this.packFlaggedNotice.dayId === nextDay.id
+              ? this.packFlaggedNotice.line
+              : null,
+          // Evening before resolution: the pack's Resolve is a commit,
+          // distinct from Plan's branch-select, which is a reversible
+          // selection that writes selectedOptionId only. This applies
+          // core resolveBranch through the repo: the pack settles the
+          // choice, the losing option's anchors are demoted to the
+          // bench (Ideas) with duration preserved and logged, and a
+          // booking on the losing side stays and is flagged, never
+          // demoted or deleted; flagged bookings surface in the pack
+          // area through packFlaggedNotice.
+          onResolveBranch: resolveTomorrowBranch,
+        }),
+      );
+    }
+    // Tonight near you: one mount. The card itself decides whether it
+    // exists: with the shipped empty provider registry it renders
+    // nothing, and it renders only candidates that survive the filter.
+    const tonightEl = this.root.querySelector('#today-tonight');
+    if (tonightEl) {
+      this.mounts.push(
+        mountTonightCard(tonightEl as HTMLElement, {
+          place: cityForDay(day, items)?.city ?? day.title,
+          dateISO: day.date,
+          days,
+          items,
+          bench: items.filter((i) => i.kind === 'bench'),
+        }),
+      );
+    }
+    // Lock screen lifeline: one mount. The night before is when a
+    // traveler sets tomorrow's wallpaper, so the lifeline offered
+    // here is tomorrow's day when the trip has one, and the day on
+    // show otherwise (the last day has no tomorrow to prepare for).
+    const lifelineEl = this.root.querySelector('#today-lifeline');
+    if (lifelineEl) {
+      const lifelineDay = nextDay ?? day;
+      this.mounts.push(
+        mountLifeline(lifelineEl as HTMLElement, {
+          lifeline: buildLifeline({ trip, day: lifelineDay, days, items: tripItems }),
+          day: lifelineDay,
+        }),
+      );
+    }
+    // Just in time cards, under the Next card: at most two, each naming
+    // why it appeared, each dismissible for good.
+    const jitEl = this.root.querySelector('#today-jit');
+    if (jitEl) {
+      const tripItems = await this.repo.listTripItems(tripId);
+      const dismissed = await this.repo.listJitDismissed(tripId);
+      if (seq !== this.renderSeq) return;
+      const entryWindowDays: Record<string, number> = {};
+      for (const c of allChecks) {
+        if (c.generated && c.sourceRef) {
+          const rule = ENTRY_RULES.find((r) => r.id === c.sourceRef);
+          if (rule) entryWindowDays[c.id] = rule.windowDays;
+        }
+      }
+      const cards = evaluateJit({
+        trip,
+        days,
+        items: tripItems,
+        checks: allChecks,
+        branches,
+        currentDayId: day.id,
+        nowMin: now,
+        cityNotes: this.cityNotes(days, tripItems),
+        dismissed,
+        entryWindowDays,
+      });
+      jitEl.innerHTML = cards
+        .map(
+          (card) =>
+            '<article class="jit-card jit-card--' +
+            card.kind +
+            '"><h3>' +
+            esc(card.title) +
+            '</h3><p>' +
+            esc(card.body) +
+            '</p><p class="muted">' +
+            esc(card.why) +
+            '</p><p><button type="button" data-jit-dismiss="' +
+            esc(card.dedupeKey) +
+            '">Dismiss</button></p></article>',
+        )
+        .join('');
+      jitEl.querySelectorAll('[data-jit-dismiss]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = (btn as HTMLElement).dataset.jitDismiss;
+          if (!key) return;
+          void (async () => {
+            await this.repo.dismissJitCard(tripId, key);
+            await this.render();
+          })();
+        });
+      });
+    }
+    // Weather swap proposals: an adverse forecast for this day
+    // proposes swapping an outdoor anchor for an indoor bench idea
+    // that fits the same slot, through the change review. Never
+    // proposed for a past day. Applying and undoing go through
+    // services/apply-weather-swap.ts; the applied state renders
+    // here with its undo, like the disruption applied state.
+    const weatherSwapEl = this.root.querySelector('#today-weather-swap');
+    if (weatherSwapEl) {
+      const host = weatherSwapEl as HTMLElement;
+      const appliedHere =
+        this.weatherSwapUndo !== null &&
+        this.weatherSwapUndo.tripId === trip.id &&
+        this.weatherSwapUndo.dayId === day.id;
+      if (appliedHere && this.weatherSwapAppliedReview) {
+        const appliedBox = document.createElement('div');
+        appliedBox.className = 'weather-swap__applied';
+        appliedBox.appendChild(
+          renderChangeReview(this.weatherSwapAppliedReview, {
+            applied: true,
+            onUndo: () => {
+              void (async () => {
+                const pending = this.weatherSwapUndo;
+                if (!pending) return;
+                const outcome = await undoWeatherSwap(this.repo, pending.undo);
+                // A swap the undo skipped (an item edited since)
+                // is named in the day's notice, never presented as
+                // a clean undo that did nothing.
+                this.setUndoSkipNotice(
+                  pending.tripId,
+                  pending.dayId,
+                  'The weather swap',
+                  outcome,
+                  new Map([
+                    [pending.undo.outdoorBefore.id, pending.undo.outdoorBefore.title],
+                    [
+                      pending.undo.alternativeBefore.id,
+                      pending.undo.alternativeBefore.title,
+                    ],
+                  ]),
+                );
+                this.weatherSwapUndo = null;
+                this.weatherSwapAppliedReview = null;
+                await this.render();
+              })();
+            },
+            undoLabel: 'Undo weather swap',
+            onSeeOnDay: (itemId) => {
+              markChangedItem(this.root, itemId);
+            },
+          }),
+        );
+        host.appendChild(appliedBox);
+      } else if (day.date >= today) {
+        const place = cityForDay(day, items)?.city ?? null;
+        if (place) {
+          const forecast = await this.forecast.forecastFor(place, day.date);
+          if (seq !== this.renderSeq) return;
+          if (forecast) {
+            // The branch visible day only, like the behind schedule
+            // mount above: an item on an unchosen branch option is
+            // not part of the plan the traveler is living, so it is
+            // never proposed for a swap.
+            const proposals = planWeatherSwaps({ day, items: visible, forecast });
+            if (proposals.length > 0) {
+              const renderProposals = (): void => {
+                host.replaceChildren();
+                for (const proposal of proposals) {
+                  const card = document.createElement('article');
+                  card.className = 'weather-swap-card';
+                  const line = document.createElement('p');
+                  line.textContent = proposal.line;
+                  card.appendChild(line);
+                  const reviewBtn = document.createElement('button');
+                  reviewBtn.type = 'button';
+                  reviewBtn.className = 'btn-secondary';
+                  reviewBtn.textContent = 'Review swap';
+                  reviewBtn.addEventListener('click', () => {
+                    const review = buildWeatherSwapReview({ proposal });
+                    host.replaceChildren();
+                    host.appendChild(
+                      renderChangeReview(review, {
+                        onApply: () => {
+                          // fix/apply-actions-double-submit: claim
+                          // synchronously so a double tap cannot apply
+                          // the same weather swap twice.
+                          if (this.weatherSwapApplyInFlight) return;
+                          this.weatherSwapApplyInFlight = true;
+                          void (async () => {
+                            try {
+                              const undo = await applyWeatherSwap(this.repo, proposal);
+                              this.weatherSwapUndo = { tripId: trip.id, dayId: day.id, undo };
+                              this.weatherSwapAppliedReview = review;
+                              await this.render();
+                            } finally {
+                              this.weatherSwapApplyInFlight = false;
+                            }
+                          })();
+                        },
+                        onCancel: () => renderProposals(),
+                      }),
+                    );
+                  });
+                  const actions = document.createElement('p');
+                  actions.appendChild(reviewBtn);
+                  card.appendChild(actions);
+                  host.appendChild(card);
+                }
+              };
+              renderProposals();
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // City notes for the just in time place trigger, built from the phrase
+  // packs already in the app: a city with no pack gets no note, so no
+  // card fires for it.
+  private cityNotes(days: Day[], items: Item[]): Record<string, JitCityNote> {
+    const notes: Record<string, JitCityNote> = {};
+    for (const day of days) {
+      const found = cityForDay(day, items);
+      if (!found || notes[found.city]) continue;
+      const pack = phrasesForPlace(found.city);
+      if (!pack) continue;
+      const firstWords = [pack.categories.greetings?.[0], pack.categories.thanks?.[0]]
+        .filter((p) => p !== undefined)
+        .map((p) => p.en + ': ' + p.local)
+        .join(' · ');
+      notes[found.city] = {
+        title: 'First day in ' + found.city,
+        body:
+          'A few first words in ' +
+          pack.language +
+          (firstWords ? ': ' + firstWords : '') +
+          '. The full phrase pack is in Essentials.',
+      };
+    }
+    return notes;
+  }
+
+  // ---------- Wrapped view ----------
+
+  private async renderWrapped(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const items = await this.repo.listTripItems(tripId);
+    const events = await this.repo.listEvents(tripId);
+    const checks = await this.repo.listChecks(tripId);
+    const photos = await this.repo.listPhotosForTrip(tripId);
+    const stats = buildWrapped({ trip, days, items, events, checks, photos, nowISO: todayIso() });
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.wrapped +
+      '</h1></header><main><div id="wrapped-mount"></div></main>' +
+      this.tabBar(trip.id, 'trip');
+    const el = this.root.querySelector('#wrapped-mount');
+    if (el) {
+      this.mounts.push(
+        mountWrapped(el as HTMLElement, {
+          stats,
+          lines: wrappedLines(stats),
+          tripTitle: trip.title,
+          // The poster is a keepsake: its date span carries the year.
+          dateSpan:
+            dateLabelWithYear(trip.startDate) + ' to ' + dateLabelWithYear(trip.endDate),
+        }),
+      );
+    }
+  }
+
+  // ---------- Album view ----------
+
+  // The end of trip book: the traveler's photos in front, openly
+  // licensed place photography as backgrounds where their shots are
+  // thin, captions from the itinerary itself. Backgrounds come only
+  // from the shipped license ledger (src/data/license-ledger.ts), one
+  // verified Wikimedia Commons entry per catalog city: a place with
+  // no ledger entry gets no background and the album says why, rather
+  // than borrowing an image it has no license for.
+  private async renderAlbum(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const items = await this.repo.listTripItems(tripId);
+    const branchLists = await Promise.all(days.map((d) => this.repo.listBranches(d.id)));
+    const photos = await this.repo.listPhotosForTrip(tripId);
+    const recapRecords = await this.repo.listRecaps(tripId);
+    const events = await this.repo.listEvents(tripId);
+    const checks = await this.repo.listChecks(tripId);
+    const photosByDay = new Map<string, typeof photos>();
+    for (const photo of photos) {
+      const list = photosByDay.get(photo.dayId) ?? [];
+      list.push(photo);
+      photosByDay.set(photo.dayId, list);
+    }
+    const album = buildAlbum(trip, days, items, photos, LICENSE_LEDGER, {
+      includePrivate: this.albumIncludePrivate,
+      branches: branchLists.flat(),
+      // Each day's evening recap contributes its journal line and its
+      // picked photo to the day's page, through the same validated
+      // recap output the Today card renders.
+      recaps: days.map((d) => {
+        const recap = buildDayRecap({
+          day: d,
+          items,
+          events,
+          checks,
+          record: recapRecords.find((r) => r.dayId === d.id) ?? null,
+          photos: photosByDay.get(d.id) ?? [],
+        });
+        return {
+          dayId: d.id,
+          journalLine: recap.journalLine,
+          recapPhotoId: recap.recapPhotoId,
+        };
+      }),
+    });
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.album +
+      '</h1></header><main>' +
+      '<p class="album-toggle"><label class="settings-toggle"><input type="checkbox" class="switch" id="album-private"' +
+      (this.albumIncludePrivate ? ' checked' : '') +
+      ' /> Include private items and their photos</label></p>' +
+      '<div id="album-mount"></div></main>' +
+      this.tabBar(trip.id, 'trip');
+    const toggle = this.root.querySelector('#album-private') as HTMLInputElement | null;
+    toggle?.addEventListener('change', () => {
+      this.albumIncludePrivate = toggle.checked;
+      void this.render();
+    });
+    const el = this.root.querySelector('#album-mount');
+    if (!el) return;
+    // Photo bytes live in the vault; resolve an object URL per photo
+    // for the book, revoked when the view is destroyed. A photo that
+    // cannot be read renders as its name, never a broken book.
+    const seq = this.renderSeq;
+    const photoUrls: Record<string, string> = {};
+    const photoNames: Record<string, string> = {};
+    for (const photo of photos) photoNames[photo.id] = photo.name;
+    if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      for (const photo of photos) {
+        try {
+          const blob = await openPhoto(this.vault, photo);
+          photoUrls[photo.id] = URL.createObjectURL(blob);
+        } catch {
+          // The name only rendering in the view covers this photo.
+        }
+      }
+    }
+    if (seq !== this.renderSeq) {
+      for (const url of Object.values(photoUrls)) URL.revokeObjectURL(url);
+      return;
+    }
+    this.mounts.push(mountAlbum(el as HTMLElement, { album, photoUrls, photoNames }));
+    const urls = Object.values(photoUrls);
+    if (urls.length > 0) {
+      this.mounts.push({
+        destroy: () => {
+          for (const url of urls) URL.revokeObjectURL(url);
+        },
+      });
+    }
+  }
+
+  // ---------- Trails view ----------
+
+  // Ghost trail and the Line You Walked poster for this trip, built
+  // from the itinerary itself: city level stops with relative day
+  // numbers, no live location, nothing the share sanitizer would strip.
+  private async renderTrails(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const items = await this.repo.listTripItems(tripId);
+    const trail = buildGhostTrail(trip, days, items);
+    const poster = buildLinePoster(trip, days, items);
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.trails +
+      '</h1></header><main><div id="trails-mount"></div></main>' +
+      this.tabBar(trip.id, 'trip');
+    const el = this.root.querySelector('#trails-mount');
+    if (el) {
+      this.mounts.push(mountTrails(el as HTMLElement, { trail, poster }));
+    }
+  }
+
+  // ---------- Learn view ----------
+
+  // Learn the trip: the micro lessons the itinerary itself generates
+  // (core/learn.ts, via ui/learn.ts): the greetings for the first day
+  // in each country, how to order the dishes actually placed, the one
+  // phrase that matters at each booking. The view builds the plan from
+  // the trip, its days, and its items; phrase and dish data stay inside
+  // the core builder.
+  private async renderLearn(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const items = await this.repo.listTripItems(tripId);
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.learn +
+      '</h1></header><main>' +
+      this.planStrip(trip.id, 'learn') +
+      '<div id="learn-mount"></div></main>' +
+      this.tabBar(trip.id, 'plan');
+    const el = this.root.querySelector('#learn-mount');
+    if (el) {
+      this.mounts.push(mountLearn(el as HTMLElement, { trip, days, items }));
+    }
+  }
+
+  // ---------- Highlights view ----------
+
+  // Trip level Highlights: the Ideas list scoped by place, built from
+  // the trip's own bench and dropped items (core/highlights.ts).
+  // Promotion saves the core promotion's patched bench item through
+  // the repo and logs the same 'promoted' event the swap deck logs,
+  // so the target day's swap decks draw it as a candidate unchanged.
+  private async renderHighlights(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const items = await this.repo.listTripItems(tripId);
+    const today = todayIso();
+    const currentDay = days.find((d) => d.date === today) ?? null;
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.benchAndHighlights +
+      '</h1></header><main>' +
+      this.planStrip(trip.id, 'bench') +
+      '<div id="highlights-mount"></div></main>' +
+      this.tabBar(trip.id, 'plan');
+    const el = this.root.querySelector('#highlights-mount');
+    if (el) {
+      this.mounts.push(
+        mountHighlights(el as HTMLElement, {
+          trip,
+          days,
+          items,
+          currentDayId: currentDay?.id ?? null,
+          onPromote: (itemId: string, targetDayId: string) => {
+            void (async () => {
+              const freshDays = await this.repo.listDays(tripId);
+              const freshItems = await this.repo.listTripItems(tripId);
+              const targetDay = freshDays.find((d) => d.id === targetDayId);
+              if (!targetDay) return;
+              const promotion = promoteHighlight(freshItems, itemId, targetDay);
+              if (!promotion) return;
+              await this.repo.saveItem(promotion.item);
+              await this.repo.logEvent(tripId, itemId, 'promoted', 'Promoted from Highlights');
+              await this.render();
+            })();
+          },
+        }),
+      );
+    }
+  }
+
+  // ---------- Discover view ----------
+
+  // The catalog for the trip's destinations, grouped by kind, with
+  // on device recommendations for a chosen day (ui/discover.ts over
+  // core/discover.ts). Adds land through the same item factories the
+  // builder uses, so a Discover pick is an ordinary item from the
+  // moment it is saved.
+  private async renderDiscover(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const items = await this.repo.listTripItems(tripId);
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.discover +
+      '</h1></header><main>' +
+      this.planStrip(trip.id, 'discover') +
+      '<div id="discover-mount"></div></main>' +
+      this.tabBar(trip.id, 'plan');
+    const el = this.root.querySelector('#discover-mount');
+    if (el) {
+      const addPick = async (
+        candidate: (typeof PLACE_CANDIDATES)[number],
+        dayId: string,
+        target: 'day' | 'bench',
+      ): Promise<void> => {
+        const dayItems = await this.repo.listItems(dayId);
+        const sortOrder =
+          dayItems.reduce((max, i) => Math.max(max, i.sortOrder), 0) + 1;
+        const ctx = {
+          tripId,
+          dayId,
+          createdBy: AUTHOR,
+          sortOrder,
+        };
+        const item =
+          target === 'day'
+            ? dayItemForCandidate(candidate, ctx)
+            : benchItemForCandidate(candidate, ctx);
+        await this.repo.saveItem(item);
+        await this.repo.logEvent(
+          tripId,
+          item.id,
+          'created',
+          target === 'day' ? 'Added from Discover' : 'Benched from Discover',
+        );
+        await this.render();
+      };
+      this.mounts.push(
+        mountDiscover(el as HTMLElement, {
+          trip,
+          days,
+          items,
+          onAddToDay: (candidate, dayId) => {
+            void addPick(candidate, dayId, 'day');
+          },
+          onAddToBench: (candidate, dayId) => {
+            void addPick(candidate, dayId, 'bench');
+          },
+        }),
+      );
+    }
+  }
+
+  // ---------- Packing view ----------
+
+  // The trip level packing checklist. Opening it seeds the standard
+  // light list the first time only (Repo.ensurePackingList); every
+  // write goes to the packing collection, never to checks.
+  private async renderPacking(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const items = await this.repo.ensurePackingList(tripId, AUTHOR);
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.packing +
+      '</h1></header><main>' +
+      this.kitStrip(trip.id, 'tasks') +
+      '<div id="packing-mount"></div></main>' +
+      this.tabBar(trip.id, 'kit');
+    const el = this.root.querySelector('#packing-mount');
+    if (el) {
+      this.mounts.push(
+        mountPacking(el as HTMLElement, {
+          items,
+          onAdd: (label: string) => {
+            void (async () => {
+              const current = await this.repo.listPackingItems(tripId);
+              await this.repo.savePackingItem(
+                buildPackingItem(tripId, label, AUTHOR, current),
+              );
+              await this.render();
+            })();
+          },
+          onToggle: (itemId: string) => {
+            void (async () => {
+              const current = await this.repo.listPackingItems(tripId);
+              const item = current.find((i) => i.id === itemId);
+              if (!item) return;
+              await this.repo.savePackingItem({ ...item, done: !item.done });
+              await this.render();
+            })();
+          },
+          onRemove: (itemId: string) => {
+            void (async () => {
+              await this.repo.removePackingItem(itemId);
+              await this.render();
+            })();
+          },
+        }),
+      );
+    }
+  }
+
+  // ---------- Essentials view ----------
+
+  private async renderEssentials(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const matched = trip.destinations
+      .map((d) => phrasesForPlace(d))
+      .find((p) => p !== null);
+    const country = matched ? matched.country : (trip.destinations[0] ?? '');
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.essentials +
+      '</h1></header><main>' +
+      this.kitStrip(trip.id, 'essentials') +
+      '<p class="essentials-pack"><a class="essentials-pack__link" href="#/trip/' +
+      esc(trip.id) +
+      '/packing">' +
+      s.packing +
+      '<span class="essentials-pack__arrow" aria-hidden="true">›</span></a></p><div id="essentials-safety-mount"></div><div id="where-am-i-mount"></div><div id="entry-cards-mount"></div><div id="survival-mount"></div></main>' +
+      this.tabBar(trip.id, 'kit');
+    // Emergency and safety sections for every country this trip
+    // visits, in first visit order, from the bundled content: fully
+    // offline, numbers are tap to call links.
+    const safetyEl = this.root.querySelector('#essentials-safety-mount');
+    if (safetyEl) {
+      this.mounts.push(
+        mountEssentialsSafety(safetyEl as HTMLElement, {
+          sections: essentialsForTrip(trip),
+        }),
+      );
+    }
+    // Text my coordinates: the composed message names the trip's
+    // current or next anchor (the Now derivation's next anchor,
+    // running ones included) and the position the locate interface
+    // measures, following the Today location line's seam pattern:
+    // a locate service with no currentPosition, or one that reports
+    // none, leaves the action in its honest no fix state.
+    const whereEl = this.root.querySelector('#where-am-i-mount');
+    if (whereEl) {
+      const seq = this.renderSeq;
+      const days = await this.repo.listDays(tripId);
+      const items = await this.repo.listTripItems(tripId);
+      const branchLists = await Promise.all(days.map((d) => this.repo.listBranches(d.id)));
+      if (seq !== this.renderSeq) return;
+      const nowView = buildNowView({
+        trip,
+        days,
+        items,
+        branches: branchLists.flat(),
+        now: new Date(),
+      });
+      this.mounts.push(
+        mountWhereAmI(whereEl as HTMLElement, {
+          anchor: whereAmIAnchorForItem(nowView.nextAnchor?.item ?? null),
+          getFix: async (): Promise<GeoPoint | null> => {
+            const positionFn = (
+              this.locate as { currentPosition?: unknown }
+            ).currentPosition;
+            if (typeof positionFn !== 'function') return null;
+            try {
+              return await (
+                positionFn as () => Promise<GeoPoint | null>
+              ).call(this.locate);
+            } catch {
+              return null;
+            }
+          },
+        }),
+      );
+    }
+    const el = this.root.querySelector('#survival-mount');
+    if (el) {
+      this.mounts.push(mountSurvival(el as HTMLElement, { country }));
+    }
+    // Entry cards: one per entry rule for each country this trip enters,
+    // with the window state for the actual arrival date and the state of
+    // the check the readiness generator spawned for it.
+    const entryEl = this.root.querySelector('#entry-cards-mount');
+    if (entryEl) {
+      const seq = this.renderSeq;
+      const days = await this.repo.listDays(tripId);
+      const items = await this.repo.listTripItems(tripId);
+      const checks = await this.ensureReadiness(trip, days, items);
+      if (seq !== this.renderSeq) return;
+      const entries: EntryCardInput[] = [];
+      for (const event of entryEvents(days, items)) {
+        for (const rule of ENTRY_RULES) {
+          if (rule.country !== event.country) continue;
+          if (rule.appliesWhen !== 'any' && rule.appliesWhen !== event.kind) continue;
+          entries.push({
+            rule,
+            arrivalDate: event.entryDate,
+            today: todayIso(),
+            triggerItem: event.entryItem,
+            check: linkedCheckFor(rule, checks, event.entryDate),
+          });
+        }
+      }
+      this.mounts.push(mountEntryCards(entryEl as HTMLElement, { entries }));
+    }
+  }
+
+  // ---------- Exports view ----------
+
+  private async renderExports(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const items = await this.repo.listTripItems(tripId);
+    const checks = await this.repo.listChecks(tripId);
+    const branchLists = await Promise.all(days.map((d) => this.repo.listBranches(d.id)));
+    const input = { trip, days, items, checks, branches: branchLists.flat() };
+    // The trip's emergency contacts, as the edition lines the builders
+    // take. Only the editions whose builders accept contacts by design
+    // receive them: the safety buddy edition, print essentials, and
+    // the configurable share (whose own Emergency contacts toggle
+    // still decides). The family edition and the calendar file take
+    // no contacts at all.
+    const contactRecords = await this.repo.listEmergencyContacts(tripId);
+    const contactLines = formatEmergencyContacts(contactRecords);
+    // Each edition builds independently: a safety refusal in one must not
+    // block the others, least of all the print backup.
+    let family: ReturnType<typeof buildFamilyEdition> | null = null;
+    let familyError = '';
+    try {
+      family = buildFamilyEdition(input);
+    } catch (e) {
+      familyError = e instanceof Error ? e.message : 'unavailable';
+    }
+    let buddy: ReturnType<typeof buildSafetyBuddyEdition> | null = null;
+    let buddyError = '';
+    const buddyStrip = this.buddyStripSelections.get(tripId) ?? false;
+    try {
+      buddy = buildSafetyBuddyEdition({
+        ...input,
+        emergencyContacts: contactLines,
+        stripBookingReferences: buddyStrip,
+      });
+    } catch (e) {
+      buddyError = e instanceof Error ? e.message : 'unavailable';
+    }
+    let print: ReturnType<typeof buildPrintEssentials> | null = null;
+    let printError = '';
+    try {
+      print = buildPrintEssentials({ ...input, emergencyContacts: contactLines });
+    } catch (e) {
+      printError = e instanceof Error ? e.message : 'unavailable';
+    }
+    // The infographic edition: the whole trip on one page. Its builder
+    // takes the trip, days, and items positionally plus an optional
+    // branches parameter; it runs the same fail closed checks, so it is
+    // built independently here too.
+    let infographicSvg: string | null = null;
+    let infographicError = '';
+    try {
+      infographicSvg = renderInfographicSvg(buildInfographicEdition(trip, days, items, input.branches));
+    } catch (e) {
+      infographicError = e instanceof Error ? e.message : 'unavailable';
+    }
+    // A download URL for the infographic file: an object URL where the
+    // platform offers one, a data URI elsewhere (the trails idiom).
+    let infographicUrl: string | null = null;
+    let infographicHref = '';
+    if (infographicSvg !== null) {
+      if (
+        typeof Blob !== 'undefined' &&
+        typeof URL !== 'undefined' &&
+        typeof URL.createObjectURL === 'function'
+      ) {
+        infographicUrl = URL.createObjectURL(
+          new Blob([infographicSvg], { type: 'image/svg+xml' }),
+        );
+        infographicHref = infographicUrl;
+      } else {
+        infographicHref =
+          'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(infographicSvg);
+      }
+    }
+    const infographicHtml =
+      infographicSvg === null
+        ? '<p class="muted export-error" role="alert">Withheld for safety: ' + esc(infographicError) + '</p>'
+        : '<div class="infographic-panel"><div class="infographic-preview">' +
+          infographicSvg +
+          '</div></div><p><a class="button infographic-download" href="' +
+          esc(infographicHref) +
+          '" download="trip-infographic.svg">Download the infographic (SVG)</a></p>';
+
+    // Share my itinerary: the configurable share. The traveler picks a
+    // preset or toggles the sections; the preview is the exact text the
+    // download and copy actions hand over. Built independently like the
+    // editions, so a safety refusal withholds this share only.
+    const shareSel = this.shareSelections.get(tripId) ?? sharePresetSelection('family');
+    const sharePreset = matchingSharePreset(shareSel);
+    let shareText: string | null = null;
+    let shareError = '';
+    try {
+      shareText = renderShareItineraryText(
+        buildShareItinerary({ ...input, emergencyContacts: contactLines }, shareSel),
+      );
+    } catch (e) {
+      shareError = e instanceof Error ? e.message : 'unavailable';
+    }
+    let shareUrl: string | null = null;
+    let shareHref = '';
+    if (shareText !== null) {
+      if (
+        typeof Blob !== 'undefined' &&
+        typeof URL !== 'undefined' &&
+        typeof URL.createObjectURL === 'function'
+      ) {
+        shareUrl = URL.createObjectURL(new Blob([shareText], { type: 'text/plain' }));
+        shareHref = shareUrl;
+      } else {
+        shareHref = 'data:text/plain;charset=utf-8,' + encodeURIComponent(shareText);
+      }
+    }
+    const sharePresetOptions: { id: SharePresetId; label: string }[] = [
+      { id: 'family', label: 'Share with family (simple)' },
+      { id: 'buddy', label: 'Share with a trusted contact' },
+      { id: 'everything', label: 'Everything' },
+      { id: 'custom', label: 'Custom' },
+    ];
+    const shareHtml =
+      '<div class="share-controls"><label class="share-preset">Who is this for? ' +
+      '<select id="share-preset">' +
+      sharePresetOptions
+        .map(
+          (p) =>
+            '<option value="' +
+            p.id +
+            '"' +
+            (sharePreset === p.id ? ' selected' : '') +
+            '>' +
+            p.label +
+            '</option>',
+        )
+        .join('') +
+      '</select></label>' +
+      '<fieldset class="share-sections"><legend>What to include</legend>' +
+      SHARE_SECTIONS.map(
+        (sec) =>
+          '<label class="share-section"><input type="checkbox" data-share-section="' +
+          sec.id +
+          '"' +
+          (shareSel[sec.id] ? ' checked' : '') +
+          '> <span class="share-section__label">' +
+          esc(sec.label) +
+          '</span> <span class="share-section__hint">' +
+          esc(sec.hint) +
+          '</span></label>',
+      ).join('') +
+      '</fieldset></div>' +
+      (shareText === null
+        ? '<p class="muted export-error" role="alert">Withheld for safety: ' + esc(shareError) + '</p>'
+        : '<p class="share-preview__label">What the recipient sees</p><pre class="share-preview" aria-label="What the recipient sees">' +
+          esc(shareText) +
+          '</pre>' +
+          '<p><a class="button share-download" href="' +
+          esc(shareHref) +
+          '" download="share-itinerary.txt">Download the text</a> ' +
+          '<button id="share-copy" class="share-copy-button btn-secondary" type="button">Copy the text</button></p>');
+
+    const snapshotHtml = (
+      label: { readonly lines: readonly string[] } | null | undefined,
+    ): string =>
+      label
+        ? '<div class="export-snapshot">' +
+          label.lines
+            .map((l) => '<p class="export-snapshot__line">' + esc(l) + '</p>')
+            .join('') +
+          '</div>'
+        : '';
+    const familyHtml = !family
+      ? '<p class="muted export-error" role="alert">Withheld for safety: ' + esc(familyError) + '</p>'
+      : family.days
+      .filter((d) => d.items.length > 0)
+      .map(
+        (d) =>
+          '<div class="export-day"><h3 class="export-day__head"><span class="export-day__date">' +
+          dateLabel(d.date) +
+          '</span>' +
+          (d.title ? '<span class="export-day__title">' + esc(d.title) + '</span>' : '') +
+          '</h3><ul class="export-items">' +
+          d.items
+            .map(
+              (i) =>
+                '<li class="export-item">' +
+                (i.startLabel
+                  ? '<span class="export-item__time">' + i.startLabel + '</span>'
+                  : '') +
+                '<span class="export-item__title">' +
+                esc(i.title) +
+                '</span>' +
+                (i.fromCity && i.toCity
+                  ? '<span class="export-item__route">' +
+                    esc(i.fromCity) +
+                    ' to ' +
+                    esc(i.toCity) +
+                    '</span>'
+                  : '') +
+                '</li>',
+            )
+            .join('') +
+          '</ul></div>',
+      )
+      .join('');
+    const buddyContactsHtml =
+      buddy && buddy.emergencyContacts.length > 0
+        ? '<p>Emergency contacts: ' +
+          buddy.emergencyContacts.map((c) => esc(c)).join(' · ') +
+          '</p>'
+        : '';
+    // The buddy card lists bookings only, but the edition itself also
+    // carries the itinerary stops. A trip with stops and no bookings
+    // must not read as an empty edition (leg D merge flag, Nov 30).
+    const buddyHasStops = buddy
+      ? buddy.days.some((d) => d.items.length > 0)
+      : false;
+    const buddyHtml = !buddy
+      ? '<p class="muted export-error" role="alert">Withheld for safety: ' + esc(buddyError) + '</p>'
+      : buddy.days
+          .flatMap((d) => d.bookings)
+      .map(
+        (b) =>
+          '<li class="export-booking"><span class="export-booking__title">' +
+          esc(b.title) +
+          '</span>' +
+          (b.provider || b.address
+            ? '<span class="export-booking__meta">' +
+              esc([b.provider, b.address].filter((p) => p).join(' · ')) +
+              '</span>'
+            : '') +
+          (b.reference ? '<span class="export-ref">' + esc(b.reference) + '</span>' : '') +
+          '</li>',
+      )
+      .join('');
+    const printContactsHtml =
+      print && print.header.emergencyContacts.length > 0
+        ? '<p>Emergency contacts: ' +
+          print.header.emergencyContacts.map((c) => esc(c)).join(' · ') +
+          '</p>'
+        : '';
+    const printHtml = !print
+      ? '<p class="muted export-error" role="alert">Unavailable: ' + esc(printError) + '</p>'
+      : print.sections
+          .map(
+        (sec) =>
+          '<div class="export-day"><h3 class="export-day__head"><span class="export-day__date">' +
+          dateLabel(sec.date) +
+          '</span>' +
+          (sec.title ? '<span class="export-day__title">' + esc(sec.title) + '</span>' : '') +
+          '</h3><ul class="export-items">' +
+          sec.lines
+            .map((line) =>
+              line.type === 'booking'
+                ? '<li class="export-booking"><span class="export-booking__title">' +
+                  esc(line.title) +
+                  '</span>' +
+                  (line.provider || line.address || line.startLabel
+                    ? '<span class="export-booking__meta">' +
+                      esc(
+                        [line.provider, line.address, line.startLabel]
+                          .filter((p) => p)
+                          .join(' · '),
+                      ) +
+                      '</span>'
+                    : '') +
+                  (line.reference
+                    ? '<span class="export-ref">' + esc(line.reference) + '</span>'
+                    : '') +
+                  (line.cost
+                    ? '<span class="export-booking__cost">' + esc(line.cost) + '</span>'
+                    : '') +
+                  (line.planB.length > 0
+                    ? '<ul class="export-booking__plan-b">' +
+                      line.planB
+                        .map(
+                          (planBLine) =>
+                            '<li class="export-booking__plan-b-line">' + esc(planBLine) + '</li>',
+                        )
+                        .join('') +
+                      '</ul>'
+                    : '') +
+                  '</li>'
+                : '<li class="export-item export-item--check"><span class="export-item__title">Task: ' +
+                  esc(line.title) +
+                  '</span><span class="export-item__route">due ' +
+                  dateLabel(line.deadline) +
+                  '</span></li>',
+            )
+            .join('') +
+          '</ul></div>',
+      )
+      .join('');
+
+    // Per edition live links: each edition has its own share link
+    // record, created through the same server command path as the full
+    // share link and carrying that edition's payload. Each is listed
+    // here with its own revoke action (the shared share-revoke action
+    // revokes exactly that one record), so revoking the family link
+    // leaves the buddy link and the full share link untouched.
+    const activeLinks = (await this.repo.listShareLinks(tripId)).filter((l) => !l.revoked);
+    const editionLinkHtml = (kind: EditionKind, label: string): string => {
+      const link = activeLinks.find((l) => isEditionLink(l, kind));
+      const noticeHtml =
+        this.editionShareNotice && this.editionShareNotice.tripId === trip.id
+          ? '<p class="warn edition-share-notice">' + esc(this.editionShareNotice.line) + '</p>'
+          : '';
+      if (link) {
+        return (
+          '<p class="edition-link">Live link: <a href="#/share/' +
+          esc(link.token) +
+          '">#/share/' +
+          esc(link.token) +
+          '</a> <button class="btn-danger share-revoke" data-action="share-revoke" data-trip="' +
+          trip.id +
+          '" data-link="' +
+          link.id +
+          '">' +
+          s.revokeShareLink +
+          '</button></p>' +
+          noticeHtml
+        );
+      }
+      return (
+        '<p><button class="btn-secondary" data-action="edition-share-create" data-trip="' +
+        trip.id +
+        '" data-edition="' +
+        kind +
+        '">Create the ' +
+        label +
+        ' live link</button></p>' +
+        noticeHtml
+      );
+    };
+    // Google Docs files: no Google account is connected, so the offer
+    // is a file to open in Docs, never a Drive save. Built from the
+    // already built editions above, so their exclusions carry over.
+    const docUrls: string[] = [];
+    const docDownloadHtml = (file: GoogleDocFile): string => {
+      let href: string;
+      if (
+        typeof Blob !== 'undefined' &&
+        typeof URL !== 'undefined' &&
+        typeof URL.createObjectURL === 'function'
+      ) {
+        href = URL.createObjectURL(new Blob([file.content], { type: file.contentType }));
+        docUrls.push(href);
+      } else {
+        href = 'data:' + file.contentType + ';charset=utf-8,' + encodeURIComponent(file.content);
+      }
+      return (
+        '<p><a class="button google-doc-download" href="' +
+        esc(href) +
+        '" download="' +
+        esc(file.filename) +
+        '">Download for Google Docs</a> <span class="muted">A file to open in Google Docs: download it, then open it in Docs. The app does not save it to Drive.</span></p>'
+      );
+    };
+    const familyDocHtml = family ? docDownloadHtml(familyEditionGoogleDoc(family)) : '';
+    const buddyDocHtml = buddy ? docDownloadHtml(safetyBuddyEditionGoogleDoc(buddy)) : '';
+
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.exports +
+      '</h1></header><main>' +
+      '<section class="card exports-summary"><h2>At a glance</h2><ul class="plain">' +
+      exportsSummaryLines({
+        family,
+        buddy,
+        print,
+        infographicReady: infographicSvg !== null,
+      })
+        .map((line) => '<li class="exports-summary__line">' + esc(line) + '</li>')
+        .join('') +
+      '</ul></section>' +
+      '<section class="card export-card export-card--share"><div class="export-card__head"><h2>Share my itinerary</h2>' +
+      '<p class="export-card__audience">Pick exactly what this share carries: for family, friends, a safety buddy, or yourself on another platform.</p></div>' +
+      shareHtml +
+      '<p class="muted share-honesty">A copy you download or send cannot be revoked. Only the link can.</p>' +
+      '</section>' +
+      '<section class="card export-card export-card--family"><div class="export-card__head"><h2>Share with family</h2>' +
+      '<p class="export-card__audience">Where you are and when. No money, no references, no addresses beyond the city.</p></div>' +
+      snapshotHtml(family?.snapshot) +
+      (familyHtml || '<p class="muted">Nothing to show yet.</p>') +
+      editionLinkHtml('family', 'family') +
+      familyDocHtml +
+      '</section>' +
+      this.emergencyContactsCard(trip, contactRecords) +
+      '<section class="card export-card export-card--buddy"><div class="export-card__head"><h2>Share with a trusted contact</h2>' +
+      '<p class="export-card__audience">For the one person who may need to find you: bookings, references and addresses. Still no money.</p></div>' +
+      '<label class="share-section buddy-strip"><input type="checkbox" id="buddy-strip-references"' +
+      (buddyStrip ? ' checked' : '') +
+      '> <span class="share-section__label">Hide booking references</span> ' +
+      '<span class="share-section__hint">Leave every booking reference out of this edition, including the preview, the Google Docs file, and a live link created while this is on.</span></label>' +
+      snapshotHtml(buddy?.snapshot) +
+      buddyContactsHtml +
+      (buddy && buddyHtml
+        ? '<ul class="export-bookings">' + buddyHtml + '</ul>'
+        : buddy
+          ? buddyHasStops
+            ? '<p class="muted">No bookings yet. The stops on the itinerary are still part of this edition.</p>'
+            : '<p class="muted">No bookings yet.</p>'
+          : buddyHtml) +
+      '<p class="muted share-honesty">Sharing your itinerary does not mean anyone is watching it or will respond in an emergency.</p>' +
+      editionLinkHtml('buddy', 'trusted contact') +
+      buddyDocHtml +
+      '</section>' +
+      '<section class="card export-card export-card--infographic"><div class="export-card__head"><h2>Infographic edition</h2>' +
+      '<p class="export-card__audience">The whole trip on one page, for the family chat or the fridge.</p></div>' +
+      infographicHtml +
+      '</section>' +
+      '<section class="card export-card export-card--print"><div class="export-card__head"><h2>' +
+      s.printEssentials +
+      '</h2><p class="export-card__audience">Your complete paper backup, costs included. Generated on demand, never shared by link.</p></div>' +
+      '<p><button id="print-essentials" class="export-print-button btn-secondary" type="button">' +
+      s.printEssentials +
+      '</button></p>' +
+      snapshotHtml(print?.snapshot) +
+      printContactsHtml +
+      (printHtml || '<p class="muted">No bookings or open tasks yet.</p>') +
+      '</section></main>' +
+      this.tabBar(trip.id, 'trip');
+    this.bindCommon();
+    const printButton = this.root.querySelector('#print-essentials');
+    printButton?.addEventListener('click', () => window.print());
+    const presetEl = this.root.querySelector('#share-preset') as HTMLSelectElement | null;
+    presetEl?.addEventListener('change', () => {
+      const value = presetEl.value as SharePresetId;
+      if (value !== 'custom') {
+        this.shareSelections.set(tripId, sharePresetSelection(value));
+      }
+      void this.render();
+    });
+    this.root.querySelectorAll('[data-share-section]').forEach((box) => {
+      box.addEventListener('change', () => {
+        const el = box as HTMLInputElement;
+        const id = el.getAttribute('data-share-section') as ShareSectionId | null;
+        if (!id) return;
+        const current = this.shareSelections.get(tripId) ?? sharePresetSelection('family');
+        this.shareSelections.set(tripId, { ...current, [id]: el.checked });
+        void this.render();
+      });
+    });
+    const buddyStripEl = this.root.querySelector(
+      '#buddy-strip-references',
+    ) as HTMLInputElement | null;
+    buddyStripEl?.addEventListener('change', () => {
+      this.buddyStripSelections.set(tripId, buddyStripEl.checked);
+      void this.render();
+    });
+    const copyButton = this.root.querySelector('#share-copy');
+    copyButton?.addEventListener('click', () => {
+      if (shareText === null) return;
+      const nav = navigator as Navigator & {
+        clipboard?: { writeText(t: string): Promise<void> };
+      };
+      if (nav.clipboard) void nav.clipboard.writeText(shareText).catch(() => undefined);
+    });
+    if (shareUrl !== null) {
+      const url = shareUrl;
+      this.mounts.push({
+        destroy: () => {
+          URL.revokeObjectURL(url);
+        },
+      });
+    }
+    if (infographicUrl !== null) {
+      const url = infographicUrl;
+      this.mounts.push({
+        destroy: () => {
+          URL.revokeObjectURL(url);
+        },
+      });
+    }
+    for (const url of docUrls) {
+      this.mounts.push({
+        destroy: () => {
+          URL.revokeObjectURL(url);
+        },
+      });
+    }
+  }
+
+  // ---------- Money view ----------
+
+  private async renderMoney(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const items = await this.repo.listTripItems(tripId);
+    const view = buildMoneyView({ trip, days, items });
+    const fx = await this.repo.getFxSettings();
+    const splitHtml = await this.moneySplitSection(trip, items);
+    // Money completion: the shared expense ledger, ECB conversion,
+    // and the budget view. The ECB table comes from the feed seam
+    // (cached on device; a failed fetch falls back to the cache and
+    // the sections say so). The home currency is the traveler's fx
+    // home: the same home every other conversion in this view uses.
+    const expenses = await this.repo.listExpenses(tripId);
+    const companions = await this.repo.listCompanions(tripId);
+    const ecb = await ensureEcbRates(this.repo, this.ecbFetcher, todayIso());
+    const budget = buildBudgetView({
+      trip,
+      days,
+      items,
+      expenses,
+      homeCurrency: fx.homeCurrency,
+      table: ecb.table,
+    });
+    const expensesHtml = this.moneyExpensesSection(trip, expenses, companions, fx.homeCurrency, ecb);
+    const budgetHtml = this.moneyBudgetSection(budget, ecb);
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.money +
+      '</h1></header><main>' +
+      this.kitStrip(trip.id, 'money') +
+      this.moneyOverviewHtml(view, fx, trip.id) +
+      this.moneyFxSectionHtml(view, fx) +
+      splitHtml +
+      expensesHtml +
+      budgetHtml +
+      this.statementImportHtml(trip, items) +
+      '</main>' +
+      this.tabBar(trip.id, 'kit');
+    this.bindCommon();
+    // The split section's Add companions link lands on the Trip tab;
+    // flag the scroll so the companions card is what the traveler
+    // arrives at, not the top of a long page.
+    this.root.querySelector('[data-action="goto-companions"]')?.addEventListener('click', () => {
+      this.scrollToCompanions = true;
+    });
+    const statementInput = this.root.querySelector('#statement-file') as HTMLInputElement | null;
+    statementInput?.addEventListener('change', () => {
+      const file = statementInput.files?.[0];
+      if (!file) return;
+      void file.text().then((text) => {
+        this.statementText = text;
+        this.statementFileName = file.name;
+        this.statementTripId = trip.id;
+        this.refreshStatementPlan(trip, items);
+        void this.render();
+      });
+    });
+    const currencySelect = this.root.querySelector(
+      '#statement-currency',
+    ) as HTMLSelectElement | null;
+    currencySelect?.addEventListener('change', () => {
+      this.statementCurrencyChoice = currencySelect.value;
+      if (this.statementText) this.refreshStatementPlan(trip, items);
+      void this.render();
+    });
+  }
+
+  // Rebuild the statement review from the picked file's text. A file
+  // that cannot be read as a statement at all leaves an error line
+  // instead of a plan; per row problems live inside the plan.
+  private refreshStatementPlan(trip: Trip, items: Item[]): void {
+    const currency = this.statementCurrencyChoice ?? defaultStatementCurrency(items);
+    const parsed = parseStatementCsv(this.statementText, currency);
+    this.statementError = parsed.error;
+    this.statementPlan =
+      parsed.error === null
+        ? planStatementImport(parsed, { startDate: trip.startDate, endDate: trip.endDate }, items)
+        : null;
+  }
+
+  // The statement import section of the Money view: a file picker and
+  // a currency choice, then, once a file is picked, the review the
+  // traveler confirms before anything is saved: rows found, rows in
+  // the trip dates, duplicates, the exact total, and every skipped row
+  // listed with its reason. This is the free path from UI-SPEC.md: no
+  // bank connection is offered or needed.
+  private statementImportHtml(trip: Trip, items: Item[]): string {
+    const chosen = this.statementCurrencyChoice ?? defaultStatementCurrency(items);
+    const options = Array.from(
+      new Set([
+        ...tripCurrencies(items),
+        'USD', 'EUR', 'GBP', 'JPY', 'THB', 'VND', 'KHR', 'INR', 'AUD', 'CAD',
+      ]),
+    );
+    let out =
+      '<section class="card money__statement"><h2>Import a bank statement</h2>' +
+      '<p class="muted">Export a CSV statement from your bank and pick it here. No bank connection is needed: the file is read on this device, spends inside the trip dates are offered below, and nothing is saved until you confirm. Amounts signed negative count as purchases; money in is reported, never imported as a spend.</p>' +
+      '<p><label>Statement currency <select id="statement-currency">' +
+      options
+        .map(
+          (code) =>
+            '<option value="' + esc(code) + '"' + (code === chosen ? ' selected' : '') + '>' +
+            esc(code) +
+            '</option>',
+        )
+        .join('') +
+      '</select></label></p>' +
+      '<p><input type="file" id="statement-file" accept=".csv,text/csv" /></p>';
+    if (this.statementError && this.statementTripId === trip.id) {
+      out += '<p class="money__statement-error">' + esc(this.statementError) + '</p>';
+    }
+    const plan = this.statementTripId === trip.id ? this.statementPlan : null;
+    if (plan) {
+      const fmtRow = (date: string | null, description: string, cents: number | null): string =>
+        (date ? dateLabel(date) + ' · ' : '') +
+        esc(description) +
+        (cents !== null ? ' · ' + formatCents(cents) + ' ' + esc(plan.currency) : '');
+      out +=
+        '<h3>Review ' + esc(this.statementFileName || 'statement') + '</h3><ul class="plain money__statement-review">' +
+        statementReviewLines(plan)
+          .map((line) => '<li>' + esc(line) + '</li>')
+          .join('') +
+        '</ul>';
+      if (plan.toImport.length > 0) {
+        out +=
+          '<ul class="plain money__statement-rows">' +
+          plan.toImport
+            .map((row) => '<li>' + fmtRow(row.date, row.description, row.amountCents) + '</li>')
+            .join('') +
+          '</ul>';
+      }
+      const skipped: string[] = [
+        ...plan.outOfRange.map(
+          (row) => fmtRow(row.date, row.description, row.amountCents) + ' (outside the trip dates)',
+        ),
+        ...plan.duplicates.map(
+          (row) => fmtRow(row.date, row.description, row.amountCents) + ' (already imported)',
+        ),
+        ...plan.credits.map(
+          (row) => fmtRow(row.date, row.description, row.amountCents) + ' (money in, not a spend)',
+        ),
+        ...plan.malformed.map(
+          (row) => 'Line ' + row.line + ': ' + esc(row.reason),
+        ),
+      ];
+      if (skipped.length > 0) {
+        out +=
+          '<h3>Skipped</h3><ul class="plain money__statement-skipped">' +
+          skipped.map((line) => '<li>' + line + '</li>').join('') +
+          '</ul>';
+      }
+      out +=
+        '<p><button class="btn-primary" data-action="statement-confirm" data-trip="' +
+        trip.id +
+        '"' +
+        (plan.toImport.length === 0 ? ' disabled' : '') +
+        '>Import ' +
+        plan.toImport.length +
+        (plan.toImport.length === 1 ? ' spend' : ' spends') +
+        '</button> <button class="btn-secondary" data-action="statement-cancel">Discard</button></p>';
+    }
+    return out + '</section>';
+  }
+
+  // The Money overview, composed as a page rather than a flat list of
+  // summary lines (the launch capture: correct totals filling the top
+  // 40 percent of the screen, then empty background). A totals hero
+  // per currency, a still due band when properties are owed, the
+  // stays with their balances, spend day by day, and the honest
+  // disclosures as quiet notes at the foot. All figures come from
+  // buildMoneyView; money is never summed across currencies.
+  private moneyOverviewHtml(
+    view: ReturnType<typeof buildMoneyView>,
+    fx: FxSettings = EMPTY_FX_SETTINGS,
+    tripId?: string,
+  ): string {
+    const fmt = (n: number): string => n.toFixed(2);
+    // Display only conversions from the traveler's own rates
+    // (core/fx.ts): beside each original total, never summed into it,
+    // and absent entirely where no rate was set.
+    const convertedSpend = new Map(
+      convertedTotals(
+        view.spendByCurrency.map((sp) => ({
+          currency: sp.currency,
+          amount: sp.total,
+          itemCount: 0,
+        })),
+        fx,
+      ).map((c) => [c.currency, c] as const),
+    );
+    const convertedDue = new Map(
+      convertedTotals(view.stillDueByCurrency, fx).map((c) => [c.currency, c] as const),
+    );
+    if (view.spendByCurrency.length === 0 && view.balancesDue.length === 0) {
+      return (
+        '<section class="card money__empty"><h2>No costs recorded yet</h2>' +
+        '<p class="muted">When a booking carries a cost, or you add one to an item, the trip totals, what is still due at each property, and the day by day spend appear here.</p>' +
+        (tripId
+          ? '<p><a class="button" href="#/trip/' +
+            esc(tripId) +
+            '">Add a booking on the plan</a></p>'
+          : '') +
+        '</section>'
+      );
+    }
+    let out =
+      '<section class="card money__summary"><h2>At a glance</h2><ul class="plain">' +
+      moneySummaryCard(view)
+        .map((line) => '<li class="money__summary-line">' + esc(line) + '</li>')
+        .join('') +
+      '</ul></section>';
+    if (view.spendByCurrency.length > 0) {
+      out +=
+        '<section class="money__hero">' +
+        view.spendByCurrency
+          .map(
+            (spend) =>
+              '<div class="money__total"><span class="money__total-currency">' +
+              esc(spend.currency) +
+              '</span><span class="money__total-amount">' +
+              fmt(spend.total) +
+              '</span><span class="money__total-status">Total spend</span><span class="money__total-split">' +
+              'Bookings ' +
+              esc(spend.currency) +
+              ' ' +
+              fmt(spend.bookings) +
+              ' · Other ' +
+              esc(spend.currency) +
+              ' ' +
+              fmt(spend.other) +
+              '</span>' +
+              (convertedSpend.has(spend.currency)
+                ? '<span class="money__total-converted">' +
+                  esc(convertedLine(convertedSpend.get(spend.currency)!)) +
+                  '</span>'
+                : '') +
+              '</div>',
+          )
+          .join('') +
+        '</section>';
+    }
+    if (view.stillDueByCurrency.length > 0) {
+      out +=
+        '<section class="money__due"><h2>Still due at properties</h2>' +
+        view.stillDueByCurrency
+          .map(
+            (due) =>
+              '<p class="money__due-line"><span class="money__due-amount">' +
+              fmt(due.amount) +
+              ' ' +
+              esc(due.currency) +
+              '</span><span class="money__due-count">' +
+              (due.itemCount === 1 ? '1 stay' : due.itemCount + ' stays') +
+              '</span>' +
+              (convertedDue.has(due.currency)
+                ? '<span class="money__due-converted">' +
+                  esc(convertedLine(convertedDue.get(due.currency)!)) +
+                  '</span>'
+                : '') +
+              '</p>',
+          )
+          .join('') +
+        '</section>';
+    }
+    if (view.balancesDue.length > 0) {
+      out +=
+        '<section class="card money__stays"><h2>Stays</h2><ul class="plain">' +
+        view.balancesDue
+          .map((stay) => {
+            // The figure is the stay's cost, labeled as such, with the
+            // night count it covers: an unlabeled 390 read as one
+            // night's price when it was three nights' total.
+            const recorded =
+              stay.recordedCost === null
+                ? '<span class="muted">no cost recorded</span>'
+                : 'Stay cost ' +
+                  fmt(stay.recordedCost) +
+                  (stay.currency ? ' ' + esc(stay.currency) : '') +
+                  (stay.nights !== null
+                    ? ' · ' + stay.nights + (stay.nights === 1 ? ' night' : ' nights')
+                    : '');
+            const balance =
+              stay.balanceDue !== null
+                ? '<span class="money__stay-due">Balance due at property: ' +
+                  fmt(stay.balanceDue) +
+                  (stay.balanceCurrency ? ' ' + esc(stay.balanceCurrency) : '') +
+                  '</span>' +
+                  // Per stay converted balance, beside the original, with
+                  // the same dated label as the aggregate totals: a stay
+                  // balance is a balance surface too, so it carries the
+                  // conversion the still due total above it carries.
+                  (stay.balanceCurrency
+                    ? convertedTotals(
+                        [
+                          {
+                            currency: stay.balanceCurrency,
+                            amount: stay.balanceDue,
+                            itemCount: 1,
+                          },
+                        ],
+                        fx,
+                      )
+                        .map(
+                          (c) =>
+                            '<span class="money__stay-converted">' +
+                            esc(convertedLine(c)) +
+                            '</span>',
+                        )
+                        .join('')
+                    : '')
+                : '<span class="money__stay-balance muted">' +
+                  esc(BALANCE_NOT_RECORDED_LINE) +
+                  '</span>';
+            return (
+              '<li class="money__stay"><span class="money__stay-title">' +
+              esc(stay.title) +
+              '</span><span class="money__stay-meta">' +
+              (stay.date ? dateLabel(stay.date) + ' · ' : '') +
+              recorded +
+              '</span>' +
+              balance +
+              '</li>'
+            );
+          })
+          .join('') +
+        '</ul></section>';
+    }
+    if (view.spendByDay.length > 0) {
+      out +=
+        '<section class="card money__days"><h2>Day by day</h2><ul class="plain">' +
+        view.spendByDay
+          .map(
+            (day) =>
+              '<li class="money__day"><span class="money__day-date">' +
+              dateLabel(day.date) +
+              '</span><span class="money__day-totals">' +
+              (day.totals.length > 0
+                ? day.totals.map((t) => fmt(t.amount) + ' ' + esc(t.currency)).join(' · ')
+                : '<span class="muted">No costs logged</span>') +
+              (day.missingCurrencyItemIds.length > 0
+                ? ' <span class="muted">(plus a cost with no currency)</span>'
+                : '') +
+              '</span></li>',
+          )
+          .join('') +
+        '</ul></section>';
+    }
+    const notes: string[] = [];
+    if (view.uncostedBookings > 0) {
+      notes.push(
+        view.uncostedBookings +
+          (view.uncostedBookings === 1
+            ? ' booking has no cost recorded, so it is not in the totals.'
+            : ' bookings have no cost recorded, so they are not in the totals.'),
+      );
+    }
+    if (view.missingCurrencyItemIds.length > 0) {
+      notes.push(
+        view.missingCurrencyItemIds.length +
+          (view.missingCurrencyItemIds.length === 1
+            ? ' item has a cost but no currency, so it is not in the totals.'
+            : ' items have a cost but no currency, so they are not in the totals.'),
+      );
+    }
+    for (const t of view.spendNotOnAnyDay.totals) {
+      notes.push(fmt(t.amount) + ' ' + esc(t.currency) + ' sits on items not attached to any day.');
+    }
+    if (notes.length > 0) {
+      out +=
+        '<section class="card money__notes">' +
+        notes.map((n) => '<p class="muted">' + esc(n) + '</p>').join('') +
+        '</section>';
+    }
+    return out;
+  }
+
+  // The exchange rate section of the Money view (ideal form round 1,
+  // proposal 27): the traveler types in the rates they use, one per
+  // foreign currency the trip's money data carries. Rates are device
+  // local settings (core/fx.ts, the repo's settings collection);
+  // nothing is fetched, and where no rate exists the totals above
+  // show no conversion and nothing is estimated.
+  private moneyFxSectionHtml(
+    view: ReturnType<typeof buildMoneyView>,
+    fx: FxSettings,
+  ): string {
+    const currencies = currenciesInMoneyView(view);
+    if (currencies.length === 0) return '';
+    const home = fx.homeCurrency;
+    const rows = currencies
+      .filter((code) => code !== home)
+      .map((code) => {
+        const rate = rateFor(fx, code);
+        return (
+          '<li class="money__fx-row"><label>' +
+          esc(code) +
+          ' rate: 1 ' +
+          esc(code) +
+          ' = <input class="fx-rate-input" data-currency="' +
+          esc(code) +
+          '" type="number" step="any" min="0" inputmode="decimal" value="' +
+          (rate ? esc(String(rate.homePerUnit)) : '') +
+          '" /> ' +
+          esc(home ?? 'home currency') +
+          '</label>' +
+          (rate
+            ? ' <span class="muted">set on ' +
+              esc(dateLabel(rate.setOn)) +
+              '</span> <button class="btn-tertiary" data-action="fx-clear" data-currency="' +
+              esc(code) +
+              '">Clear</button>'
+            : '') +
+          '</li>'
+        );
+      })
+      .join('');
+    return (
+      '<section class="card money__fx"><h2>Exchange rates</h2>' +
+      '<p class="muted">Your own rates, typed in by hand: nothing is fetched, and a currency with no rate shows no conversion. Converted totals appear beside the totals above, labeled with the date you set the rate.</p>' +
+      (this.fxRateNotice
+        ? '<p class="money__fx-notice">' + esc(this.fxRateNotice) + '</p>'
+        : '') +
+      '<p><label>Home currency <input id="fx-home" type="text" size="4" maxlength="3" value="' +
+      esc(home ?? '') +
+      '" placeholder="USD" /></label></p>' +
+      (rows
+        ? '<ul class="plain">' + rows + '</ul>'
+        : '<p class="muted">Every currency in this trip is your home currency, so there is nothing to convert.</p>') +
+      '<p><button class="btn-primary" data-action="fx-save">Save rates</button></p></section>'
+    );
+  }
+
+  // The Split section of the Money view: pick who shares each costed
+  // item, see what each person owes. People are the owner ("You") plus
+  // the trip's companions; with no companions there is nobody to split
+  // with yet, and the section says where to add them.
+  // The ECB freshness note shared by the expense and budget
+  // sections: fresh rates name the latest published date; stale
+  // rates say plainly that the live feed could not be reached and
+  // the last cached copy is what conversions used.
+  private ecbRateNote(ecb: EcbRatesResult): string {
+    if (ecb.table.latestDate === null) {
+      return '<p class="muted">No European Central Bank rates are available yet, so amounts are shown in their own currencies.</p>';
+    }
+    if (ecb.stale) {
+      return (
+        '<p class="muted">The live ECB feed could not be reached, so conversions use the last cached rates' +
+        (ecb.fetchedOn ? ' (fetched ' + esc(ecb.fetchedOn) + ')' : '') +
+        ', latest published ' +
+        esc(ecb.table.latestDate) +
+        '.</p>'
+      );
+    }
+    return (
+      '<p class="muted">Conversions use European Central Bank reference rates, latest published ' +
+      esc(ecb.table.latestDate) +
+      '.</p>'
+    );
+  }
+
+  // The shared expense ledger section of the Money view (money
+  // completion): every expense with its resolved shares, the running
+  // balance per member, the settle up payments, and the add form.
+  // Guests are companions: nobody here needs an account.
+  private moneyExpensesSection(
+    trip: Trip,
+    expenses: Expense[],
+    companions: Companion[],
+    homeCurrency: string | null,
+    ecb: EcbRatesResult,
+  ): string {
+    const people: { id: string; name: string }[] = [
+      { id: OWNER_COMPANION_ID, name: 'You' },
+      ...companions.map((c) => ({ id: c.id, name: c.name })),
+    ];
+    const nameOf = (id: string): string => this.companionName(companions, id);
+    const { balances, invalidExpenseIds } = expenseBalances(expenses);
+    const payments = settleUpPayments(balances);
+
+    let out = '<section class="card money__expenses"><h2>Shared expenses</h2>';
+    if (expenses.length === 0) {
+      out += '<p class="muted">No shared expenses logged yet. Add the first one below.</p>';
+    } else {
+      out += '<ul class="plain money__expense-list">';
+      for (const expense of expenses) {
+        const currency = esc(expense.currency.toUpperCase());
+        const error = expenseShareError(expense);
+        let line =
+          '<li class="money__expense"><span class="money__expense-title">' +
+          esc(expense.title) +
+          '</span> <span class="money__expense-meta">' +
+          esc(expense.date) +
+          ' · ' +
+          esc(EXPENSE_CATEGORY_LABELS[expense.category]) +
+          ' · ' +
+          formatCents(expense.amountCents) +
+          ' ' +
+          currency +
+          ' · paid by ' +
+          esc(nameOf(expense.paidById)) +
+          '</span>';
+        if (error) {
+          line +=
+            '<div class="money__expense-shares muted">This split does not resolve, so it is not counted in the balances below.</div>';
+        } else {
+          line +=
+            '<div class="money__expense-shares">' +
+            resolveExpenseShares(expense)
+              .map(
+                (share) =>
+                  esc(nameOf(share.memberId)) + ' ' + formatCents(share.amountCents) + ' ' + currency,
+              )
+              .join(' · ') +
+            '</div>';
+          if (homeCurrency && expense.currency.toUpperCase() !== homeCurrency) {
+            const converted = convertCentsEcb(
+              expense.amountCents,
+              expense.currency,
+              homeCurrency,
+              expense.date,
+              ecb.table,
+            );
+            if (converted) {
+              line +=
+                '<div class="money__expense-converted muted">≈ ' +
+                formatCents(converted.cents) +
+                ' ' +
+                esc(homeCurrency) +
+                ' at the ECB rate for ' +
+                esc(converted.rateDate) +
+                '</div>';
+            }
+          }
+        }
+        line +=
+          ' <button class="btn-tertiary" data-action="expense-remove" data-expense="' +
+          esc(expense.id) +
+          '">Remove</button></li>';
+        out += line;
+      }
+      out += '</ul>';
+    }
+    if (invalidExpenseIds.length > 0) {
+      out +=
+        '<p class="muted">' +
+        invalidExpenseIds.length +
+        (invalidExpenseIds.length === 1 ? ' expense has' : ' expenses have') +
+        ' a split that does not add up and ' +
+        (invalidExpenseIds.length === 1 ? 'is' : 'are') +
+        ' left out of the balances.</p>';
+    }
+    const open = balances.filter((b) => b.netCents !== 0);
+    if (expenses.length > 0) {
+      if (open.length === 0) {
+        out += '<h3>Balances</h3><p class="muted">Everyone is settled up.</p>';
+      } else {
+        out +=
+          '<h3>Balances</h3><ul class="plain money__expense-balances">' +
+          open
+            .map((b) =>
+              b.netCents > 0
+                ? '<li>' +
+                  esc(nameOf(b.memberId)) +
+                  ' is owed ' +
+                  formatCents(b.netCents) +
+                  ' ' +
+                  esc(b.currency) +
+                  '</li>'
+                : '<li>' +
+                  esc(nameOf(b.memberId)) +
+                  ' owes ' +
+                  formatCents(-b.netCents) +
+                  ' ' +
+                  esc(b.currency) +
+                  '</li>',
+            )
+            .join('') +
+          '</ul>';
+      }
+      if (payments.length > 0) {
+        out +=
+          '<h3>Settle up</h3><ul class="plain money__expense-settle">' +
+          payments
+            .map(
+              (p) =>
+                '<li>' +
+                esc(nameOf(p.fromId)) +
+                ' pays ' +
+                esc(nameOf(p.toId)) +
+                ' ' +
+                formatCents(p.amountCents) +
+                ' ' +
+                esc(p.currency) +
+                '</li>',
+            )
+            .join('') +
+          '</ul>';
+      }
+    }
+
+    // The add form. Split inputs for all three modes render together;
+    // the save reads only the chosen mode's fields. Custom amounts
+    // and percents are per member text inputs beside the member's
+    // checkbox; only checked members share the expense.
+    const currencies = Array.from(
+      new Set([
+        ...expenses.map((e) => e.currency.toUpperCase()),
+        ...(homeCurrency ? [homeCurrency] : []),
+        'USD', 'EUR', 'GBP', 'JPY', 'THB', 'VND', 'KHR', 'INR', 'AUD', 'CAD',
+      ]),
+    );
+    out += '<h3>Add an expense</h3>';
+    if (this.expenseError) {
+      out += '<p class="money__expense-error">' + esc(this.expenseError) + '</p>';
+    }
+    out +=
+      '<p><label>What for <input type="text" id="exp-title" /></label></p>' +
+      '<p><label>Amount <input type="text" id="exp-amount" inputmode="decimal" placeholder="0.00" /></label> ' +
+      '<label>Currency <select id="exp-currency">' +
+      currencies.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('') +
+      '</select></label></p>' +
+      '<p><label>Date <input type="date" id="exp-date" value="' +
+      esc(trip.startDate) +
+      '" /></label> ' +
+      '<label>Category <select id="exp-category">' +
+      EXPENSE_CATEGORIES.map(
+        (c) =>
+          '<option value="' + c + '">' + esc(EXPENSE_CATEGORY_LABELS[c]) + '</option>',
+      ).join('') +
+      '</select></label> ' +
+      '<label>Paid by <select id="exp-paidby">' +
+      people
+        .map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>')
+        .join('') +
+      '</select></label></p>' +
+      '<p><label>Split <select id="exp-mode">' +
+      '<option value="equal">Equally</option>' +
+      '<option value="custom">By exact amounts</option>' +
+      '<option value="percent">By percentage</option>' +
+      '</select></label></p>' +
+      '<div class="money__expense-members">' +
+      people
+        .map(
+          (p) =>
+            '<div class="money__expense-member"><label><input type="checkbox" name="exp-member" value="' +
+            esc(p.id) +
+            '" checked /> ' +
+            esc(p.name) +
+            '</label> <input type="text" name="exp-custom-' +
+            esc(p.id) +
+            '" placeholder="Exact share" inputmode="decimal" /> <input type="text" name="exp-percent-' +
+            esc(p.id) +
+            '" placeholder="%" inputmode="decimal" /></div>',
+        )
+        .join('') +
+      '</div>' +
+      '<p><button class="btn-primary" data-action="expense-add" data-trip="' +
+      esc(trip.id) +
+      '">Add expense</button></p>';
+    if (companions.length === 0) {
+      out +=
+        '<p class="muted">Add the people travelling with you on the Trip tab to split expenses with them; until then expenses split with just you.</p>';
+    }
+    if (expenses.length > 0) {
+      out +=
+        '<p><button class="btn-secondary" data-action="export-expenses" data-trip="' +
+        esc(trip.id) +
+        '">Export expenses as CSV</button></p>';
+    }
+    out += '</section>';
+    return out;
+  }
+
+  // One budget bucket as a line: home totals when a home currency is
+  // chosen, the native per currency amounts when it is not, and any
+  // amounts no ECB rate could convert named in their own currency.
+  private budgetBucketLine(label: string, bucket: BudgetBucket, homeCurrency: string | null): string {
+    const side = (
+      home: number | null,
+      unconverted: { currency: string; amountCents: number }[],
+    ): string => {
+      const parts: string[] = [];
+      if (home !== null) parts.push(formatCents(home) + ' ' + (homeCurrency ?? ''));
+      for (const u of unconverted) parts.push(formatCents(u.amountCents) + ' ' + u.currency);
+      return parts.length > 0 ? parts.join(' + ') : '0.00' + (homeCurrency ? ' ' + homeCurrency : '');
+    };
+    return (
+      '<li><span class="money__budget-label">' +
+      esc(label) +
+      '</span> <span class="money__budget-planned">Planned ' +
+      esc(side(bucket.plannedCents, bucket.unconvertedPlanned)) +
+      '</span> · <span class="money__budget-spent">Spent ' +
+      esc(side(bucket.spentCents, bucket.unconvertedSpent)) +
+      '</span></li>'
+    );
+  }
+
+  // The budget section of the Money view (money completion): planned
+  // versus spent per day and per category in the home currency.
+  private moneyBudgetSection(budget: BudgetView, ecb: EcbRatesResult): string {
+    let out = '<section class="card money__budget"><h2>Budget</h2>';
+    if (budget.homeCurrency === null) {
+      out +=
+        '<p class="muted">Choose your home currency under Exchange rates above to total the budget in one currency. Until then, amounts are shown in the currencies they were recorded in.</p>';
+    }
+    out +=
+      '<h3>Day by day</h3><ul class="plain money__budget-days">' +
+      budget.days.map((d) => this.budgetBucketLine(d.date, d, budget.homeCurrency)).join('') +
+      '</ul>' +
+      '<h3>By category</h3><ul class="plain money__budget-categories">' +
+      budget.categories
+        .map((c) => this.budgetBucketLine(EXPENSE_CATEGORY_LABELS[c.category], c, budget.homeCurrency))
+        .join('') +
+      '</ul>' +
+      '<ul class="plain money__budget-totals">' +
+      this.budgetBucketLine('Whole trip', budget.totals, budget.homeCurrency) +
+      '</ul>';
+    if (budget.expensesOffTripDays > 0) {
+      out +=
+        '<p class="muted">' +
+        budget.expensesOffTripDays +
+        (budget.expensesOffTripDays === 1 ? ' expense is' : ' expenses are') +
+        ' dated outside the trip days: counted in the categories and the whole trip, in no day row.</p>';
+    }
+    if (budget.missingCurrencyItemIds.length > 0) {
+      out +=
+        '<p class="muted">' +
+        budget.missingCurrencyItemIds.length +
+        (budget.missingCurrencyItemIds.length === 1 ? ' item has' : ' items have') +
+        ' a cost but no currency, so those amounts are not in the budget.</p>';
+    }
+    out += this.ecbRateNote(ecb);
+    out += '</section>';
+    return out;
+  }
+
+  private async moneySplitSection(trip: Trip, items: Item[]): Promise<string> {
+    const companions = await this.repo.listCompanions(trip.id);
+    const splits = await this.repo.listCostSplits(trip.id);
+    const splitByItem = new Map(splits.map((sp) => [sp.itemId, sp] as const));
+    const people: { id: string; name: string }[] = [
+      { id: OWNER_COMPANION_ID, name: 'You' },
+      ...companions.map((c) => ({ id: c.id, name: c.name })),
+    ];
+    const nameOf = (id: string): string => this.companionName(companions, id);
+    const costed = items.filter(
+      (i) => i.status !== 'dropped' && i.costAmount !== null && Number.isFinite(i.costAmount),
+    );
+
+    const totals = perPersonTotals(items, splits);
+    const totalsLines = people
+      .map((person) => {
+        const mine = totals.filter((t) => t.companionId === person.id);
+        if (mine.length === 0) return '';
+        return (
+          '<li>' +
+          esc(person.name) +
+          ' owes ' +
+          mine
+            .map(
+              (t) =>
+                formatCents(t.outstandingAmountCents) +
+                ' ' +
+                esc(t.currency) +
+                ' outstanding' +
+                (t.settledAmountCents > 0
+                  ? ', ' + formatCents(t.settledAmountCents) + ' ' + esc(t.currency) + ' settled'
+                  : ''),
+            )
+            .join(', ') +
+          '</li>'
+        );
+      })
+      .filter(Boolean)
+      .join('');
+    const totalsHtml = totalsLines
+      ? '<h3>Per person</h3><ul class="plain money__split-totals">' + totalsLines + '</ul>'
+      : '';
+
+    if (companions.length === 0) {
+      return (
+        '<section class="card money__split"><h2>Split costs</h2>' +
+        '<p class="muted">Add the people travelling with you to split costs with them.</p>' +
+        '<p><a class="button" data-action="goto-companions" href="#/trip/' +
+        esc(trip.id) +
+        '/trip">Add companions</a></p>' +
+        totalsHtml +
+        '</section>'
+      );
+    }
+    if (costed.length === 0) {
+      return (
+        '<section class="card money__split"><h2>Split costs</h2>' +
+        '<p class="muted">No costs recorded yet, so there is nothing to split.</p>' +
+        totalsHtml +
+        '</section>'
+      );
+    }
+
+    const rows = costed
+      .map((item) => {
+        const split = splitByItem.get(item.id);
+        const inSplit = new Set(split?.companionIds ?? []);
+        const boxes = people
+          .map(
+            (person) =>
+              '<label><input type="checkbox" name="split-' +
+              item.id +
+              '" value="' +
+              person.id +
+              '"' +
+              (inSplit.has(person.id) ? ' checked' : '') +
+              ' /> ' +
+              esc(person.name) +
+              '</label>',
+          )
+          .join(' ');
+        const shares =
+          split && item.costCurrency
+            ? '<div class="split-shares">' +
+              splitSharesForSplit(Math.round((item.costAmount ?? 0) * 100), split)
+                .map((share) => {
+                  const displayName = nameOf(share.companionId);
+                  const possessive =
+                    share.companionId === OWNER_COMPANION_ID ? 'your' : displayName + "'s";
+                  const action = share.settled ? 'split-unsettle' : 'split-settle';
+                  const label = share.settled
+                    ? "Mark " + possessive + ' share as unpaid'
+                    : "Mark " + possessive + ' share as paid';
+                  return (
+                    '<div class="split-share">' +
+                    '<span>' +
+                    esc(displayName) +
+                    ' ' +
+                    formatCents(share.amountCents) +
+                    ' ' +
+                    esc(item.costCurrency!.toUpperCase()) +
+                    (share.settled ? ' · settled' : ' · outstanding') +
+                    '</span> ' +
+                    '<button class="btn-tertiary" data-action="' +
+                    action +
+                    '" data-split="' +
+                    split.id +
+                    '" data-companion="' +
+                    esc(share.companionId) +
+                    '">' +
+                    esc(label) +
+                    '</button></div>'
+                  );
+                })
+                .join('') +
+              '</div>'
+            : '';
+        return (
+          '<li><span class="title">' +
+          esc(item.title) +
+          '</span> <span class="muted">' +
+          item.costAmount +
+          ' ' +
+          esc(item.costCurrency ?? '') +
+          '</span><div class="split-people">' +
+          boxes +
+          '</div>' +
+          shares +
+          '<p><button class="btn-secondary" data-action="split-save" data-item="' +
+          item.id +
+          '">Save split</button>' +
+          (split
+            ? ' <button class="btn-tertiary" data-action="split-clear" data-split="' + split.id + '">Clear split</button>'
+            : '') +
+          '</p></li>'
+        );
+      })
+      .join('');
+    return (
+      '<section class="card money__split"><h2>Split costs</h2>' +
+      '<p class="muted">Tick who shares each cost, then save. Shares are equal; an odd cent goes to the earliest people ticked. When a share is paid, mark it settled with one tap.</p>' +
+      '<ul class="plain money__split-rows">' +
+      rows +
+      '</ul>' +
+      totalsHtml +
+      '</section>'
+    );
+  }
+
+  // ---------- Ticket view ----------
+
+  private async renderTicket(tripId: string, itemId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const items = await this.repo.listTripItems(tripId);
+    const item = items.find((i) => i.id === itemId);
+    if (!item) {
+      this.root.innerHTML = notFoundHtml('ticket', tripId);
+      return;
+    }
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '/today">Back to today</a><h1>' +
+      s.ticket +
+      '</h1></header><main><div id="ticket-mount"></div></main>';
+    const el = this.root.querySelector('#ticket-mount');
+    if (el) {
+      // The pass shows the booking's own document from the vault when
+      // one is linked to it; the object URL is revoked when the view is
+      // destroyed. Without a document the pass renders its details with
+      // the no document placeholder.
+      const seq = this.renderSeq;
+      let documentUrl: string | undefined;
+      let documentName: string | undefined;
+      try {
+        const doc = await this.vault.documentForItem(tripId, itemId);
+        if (doc && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          const blob = await this.vault.open(doc.id);
+          documentUrl = URL.createObjectURL(blob);
+          documentName = doc.name;
+        }
+      } catch {
+        // A vault read failure leaves the pass documentless, never broken.
+        documentUrl = undefined;
+        documentName = undefined;
+      }
+      if (seq !== this.renderSeq) {
+        if (documentUrl) URL.revokeObjectURL(documentUrl);
+        return;
+      }
+      this.mounts.push(
+        mountTicket(el as HTMLElement, { item, documentUrl, documentName }),
+      );
+      if (documentUrl) {
+        const url = documentUrl;
+        this.mounts.push({
+          destroy: () => {
+            URL.revokeObjectURL(url);
+          },
+        });
+      }
+    }
+  }
+
+  // ---------- Vault view ----------
+
+  private async renderVault(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      trip.id +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.documents +
+      '</h1></header><main>' +
+      this.kitStrip(trip.id, 'documents') +
+      '<div id="vault-mount"></div></main>' +
+      this.tabBar(trip.id, 'kit');
+    const vaultEl = this.root.querySelector('#vault-mount');
+    if (vaultEl) {
+      // The wallet section groups the trip's ticket documents by
+      // booking; it needs the trip's items and days to do the grouping.
+      const [walletItems, walletDays] = await Promise.all([
+        this.repo.listTripItems(trip.id),
+        this.repo.listDays(trip.id),
+      ]);
+      this.mounts.push(
+        mountVault(vaultEl as HTMLElement, this.vault, trip.id, {
+          createdBy: AUTHOR,
+          walletItems,
+          walletDays,
+        }),
+      );
+    }
+  }
+
+  // ---------- Checks view ----------
+
+  private async renderChecks(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const checks = await this.repo.listChecks(tripId);
+    const days = await this.repo.listDays(tripId);
+    const dayLabel = (id: string | null): string => {
+      const d = days.find((x) => x.id === id);
+      return d ? dateLabel(d.date) : 'Trip level';
+    };
+    const rows = checks
+      .map(
+        (c) =>
+          '<li class="checks-row' +
+          (c.done ? ' checks-row--done done' : '') +
+          '"><span class="checks-row__title">' +
+          esc(c.title) +
+          '</span> <span class="muted checks-row__meta">' +
+          s.checkDeadline +
+          ' ' +
+          dateLabel(c.deadline) +
+          ' · ' +
+          dayLabel(c.dayId) +
+          '</span> ' +
+          '<button class="btn-secondary checks-row__toggle" data-action="check-toggle" data-check="' +
+          c.id +
+          '">' +
+          (c.done ? 'Reopen' : s.complete) +
+          '</button></li>',
+      )
+      .join('');
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      trip.id +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a><h1>' +
+      s.tasks +
+      '</h1></header><main>' +
+      this.kitStrip(trip.id, 'tasks') +
+      '<section class="card checks-card"><h2>' +
+      'Tasks' +
+      '</h2><ul class="plain checks-list">' +
+      (rows || '<li class="muted checks-empty">No tasks yet.</li>') +
+      '</ul></section>' +
+      '<section class="card checks-packing-card"><h2>' +
+      s.packing +
+      '</h2><p class="muted">The packing list lives with the tasks: packed once, checked off here.</p>' +
+      '<p><a class="button" href="#/trip/' +
+      trip.id +
+      '/packing">Open the packing list</a></p></section>' +
+      '</main>' +
+      this.tabBar(trip.id, 'kit');
+    this.bindCommon();
+  }
+
+  // ---------- Share view ----------
+
+  // ---------- Share target ----------
+
+  // The receive route for the Web Share Target registered in the
+  // manifest. A share from mail or a browser lands here carrying title,
+  // text, and url; the text runs through the same parser as a paste and
+  // the bookings wait in the same review queue state (this.parsed) on
+  // the trip the traveler picks. The share itself adds nothing to any
+  // trip: the trip page shows the found bookings with the usual Add
+  // button, and only that confirm writes anything.
+  private async renderShareTarget(): Promise<void> {
+    const content = parseShareTargetParams({
+      search: location.search,
+      hash: location.hash,
+    });
+    // Scrub the shared parameters from the address bar and history so
+    // the shared confirmation text does not persist for the life of the
+    // view (fix/share-target-url-scrub).
+    if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+      history.replaceState(null, '', location.pathname + '#/share-target');
+    }
+    if (content) {
+      const text = sharedText(content);
+      if (text !== this.shareParsedKey) {
+        this.shareParsedKey = text;
+        this.parseOutcome = await this.parser.parse(text);
+        this.parsed = this.parseOutcome.bookings;
+        this.parsedExtras = this.parseOutcome.extras;
+        this.parsedSourceText = text;
+        // The share queue is unbound: the traveler picks the trip.
+        this.parseTripId = null;
+      }
+    }
+    const trips = await this.repo.listTrips();
+    // The share view shows the same review flags as the trip page
+    // (without trip context, so no already on trip flags): a shared
+    // train or event says here, not only later, that it cannot be
+    // saved yet.
+    const shareFlags = reviewFlagsFor(
+      [...this.parsed, ...this.parsedExtras],
+      this.parsedSourceText,
+    );
+    const shareFlagsHtml = (b: ParsedTier1Booking): string => {
+      const own = shareFlags.filter((f) => f.booking === b);
+      return own.length
+        ? '<ul class="plain">' +
+            own
+              .map(
+                (f) =>
+                  '<li class="muted">' +
+                  esc(f.message) +
+                  (f.sourceExcerpt
+                    ? '<details class="flag-source"><summary>See the source</summary><pre>' +
+                      esc(f.sourceExcerpt) +
+                      '</pre></details>'
+                    : '') +
+                  (f.details?.length
+                    ? '<ul class="plain">' +
+                      f.details.map((line) => '<li>' + esc(line) + '</li>').join('') +
+                      '</ul>'
+                    : '') +
+                  '</li>',
+              )
+              .join('') +
+            '</ul>'
+        : '';
+    };
+    const found = [...this.parsed, ...this.parsedExtras]
+      .map((b) => {
+        if (b.kind === 'flight') {
+          return (
+            '<li>' +
+            esc(b.flightNumber) +
+            ' ' +
+            esc(b.fromCity) +
+            ' to ' +
+            esc(b.toCity) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            shareFlagsHtml(b) +
+            '</li>'
+          );
+        }
+        if (b.kind === 'hotel') {
+          return (
+            '<li>' +
+            esc(b.propertyName) +
+            ', ' +
+            dateLabel(b.checkInDate) +
+            ' to ' +
+            dateLabel(b.checkOutDate) +
+            shareFlagsHtml(b) +
+            '</li>'
+          );
+        }
+        if (b.kind === 'train') {
+          return (
+            '<li>' +
+            esc(b.operator) +
+            (b.trainNumber ? ' ' + esc(b.trainNumber) : '') +
+            ' ' +
+            esc(b.fromStation) +
+            ' to ' +
+            esc(b.toStation) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            shareFlagsHtml(b) +
+            '</li>'
+          );
+        }
+        if (b.kind === 'transport') {
+          return (
+            '<li>' +
+            (b.serviceNumber ? esc(b.serviceNumber) + ' ' : '') +
+            esc(b.fromName) +
+            ' to ' +
+            esc(b.toName) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            shareFlagsHtml(b) +
+            '</li>'
+          );
+        }
+        return (
+          '<li>' +
+          esc(b.title) +
+          (b.venue ? ', ' + esc(b.venue) : '') +
+          ', ' +
+          dateLabel(b.dateIso) +
+          shareFlagsHtml(b) +
+          '</li>'
+        );
+      })
+      .join('');
+    this.root.innerHTML =
+      '<header><a href="#/">' +
+      s.appName +
+      '</a><h1>' +
+      s.shareTargetTitle +
+      '</h1></header><main>' +
+      (content
+        ? '<section class="card share-target__review"><p>' +
+          s.shareTargetNote +
+          '</p>' +
+          (this.parsed.length || this.parsedExtras.length
+            ? '<ul class="plain share-target__found">' + found + '</ul>'
+            : '<p class="muted">' + s.noBookingsFound + '</p>') +
+          '</section>'
+        : '<section class="card share-target__review share-target__review--empty"><p class="muted">' +
+          s.shareTargetEmpty +
+          '</p></section>') +
+      // A share that is a whole itinerary document, not a single
+      // booking: offer the trip import beside the booking queue. The
+      // document's own dates and days drive it, exactly as on Home.
+      (content && looksLikeItineraryDocument(this.parsedSourceText)
+        ? '<section class="card share-target__doc"><p>This looks like a whole itinerary document, not a single booking.</p>' +
+          '<p><button class="btn-primary" data-action="share-doc-import">Import it as a new trip</button></p></section>'
+        : '') +
+      (trips.length
+        ? '<section class="card share-target__trips"><h2 class="share-target__trips-title">Pick a trip</h2><ul class="plain">' +
+          trips
+            .map(
+              (t) =>
+                '<li><a href="#/trip/' + t.id + '">' + esc(t.title) + '</a></li>',
+            )
+            .join('') +
+          '</ul></section>'
+        : '<p class="muted">' + s.shareTargetNoTrips + '</p>') +
+      '</main>';
+    this.bindCommon();
+  }
+
+  // The read only day snapshot view behind a /d/<token> link
+  // (foundation share_links, kind 'day_snapshot'). The foundation
+  // resolve is the authority: a revoked or expired token resolves to
+  // nothing, and a payload that does not parse as a snapshot renders
+  // the same inactive page, so this view can never show more than
+  // the snapshot the traveler chose to share.
+  private async renderDaySnapshot(token: string): Promise<void> {
+    const snapshot = this.pushShare ? await this.pushShare.resolveDayShare(token) : null;
+    if (!snapshot) {
+      this.root.innerHTML =
+        '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">The link may have been revoked or expired, or the address may be incomplete. Ask the traveler for a fresh link.</p></section></main>';
+      return;
+    }
+    const rows = daySnapshotLines(snapshot)
+      .map((line) => '<li class="share-row">' + esc(line) + '</li>')
+      .join('');
+    this.root.innerHTML =
+      '<header><h1 class="share-receive__title">' +
+      (snapshot.singleBlock ? 'Shared from a trip' : 'A day from a trip') +
+      '</h1></header><main class="share-receive"><section class="card share-day"><h2 class="share-day__head">' +
+      dateLabel(snapshot.date) +
+      '</h2><ul class="plain">' +
+      rows +
+      '</ul></section></main>';
+  }
+
+  // After a replan lands on this device: companions learn the plan
+  // moved, and when the person applying it is not the trip owner,
+  // the owner hears about it too. Fire and forget with honest
+  // outcomes: a failure or an unsynced trip simply produces nothing,
+  // and the dedupe keys make a repeat harmless.
+  private notifyReflowApplied(trip: Trip, planId: string): void {
+    if (!this.pushShare) return;
+    const user = this.account?.currentUser() ?? null;
+    const actorIsOwner = !user || trip.createdBy === user.id || trip.createdBy === AUTHOR;
+    void this.pushShare
+      .notifyReflowApplied({ tripId: trip.id, planId, actorIsOwner })
+      .catch(() => undefined);
+  }
+
+  private async renderShare(token: string): Promise<void> {
+    const link = await this.repo.findShareLink(token);
+    if (!link) {
+      this.root.innerHTML = '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">The link may have been revoked, or the address may be incomplete. Ask the traveler for a fresh link.</p></section></main>';
+      return;
+    }
+    // Edition links render the payload they carry, and only that
+    // payload: the family page shows the family field set, the buddy
+    // page the buddy field set (contacts and booking detail included).
+    // A link claiming an edition whose payload does not validate
+    // fails closed, like every other share surface.
+    const editionPayload = editionPayloadFromLink(link);
+    if (editionPayload) {
+      const view = editionShareView(editionPayload);
+      const contactsHtml = view.emergencyContacts.length
+        ? '<section class="card share-contacts"><h2>Emergency contacts</h2><p class="share-contacts__list">' +
+          view.emergencyContacts.map((c) => esc(c)).join(' · ') +
+          '</p></section>'
+        : '';
+      const sections = view.days
+        .map((day) => {
+          const rows = [...day.lines, ...day.bookingLines]
+            .map((line) => '<li class="share-row">' + esc(line) + '</li>')
+            .join('');
+          return (
+            '<section class="card share-day"><h2 class="share-day__head">' +
+            dateLabel(day.date) +
+            (day.title ? ' · ' + esc(day.title) : '') +
+            '</h2><ul class="plain">' +
+            rows +
+            '</ul></section>'
+          );
+        })
+        .join('');
+      this.root.innerHTML =
+        '<header><h1 class="share-receive__title">' + esc(view.heading) + '</h1></header><main class="share-receive">' + contactsHtml + sections + '</main>';
+      return;
+    }
+    if ((link as { edition?: unknown }).edition !== undefined) {
+      this.root.innerHTML = '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">The link may have been revoked, or the address may be incomplete. Ask the traveler for a fresh link.</p></section></main>';
+      return;
+    }
+    const trip = await this.repo.getTrip(link.tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(trip.id);
+    const allItems = await this.repo.listTripItems(trip.id);
+    // The public share page renders ONLY the sanitized model: the same
+    // allowlist the export editions use. Private items, branch items,
+    // references, addresses, costs, and the trip's own title and
+    // destinations never reach this page. If the payload fails the
+    // safety scan, the page fails closed, like the editions do.
+    let share;
+    try {
+      share = sanitizeTripForShare(trip, days, allItems);
+      assertShareSafe(share);
+    } catch {
+      this.root.innerHTML = '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">The link may have been revoked, or the address may be incomplete. Ask the traveler for a fresh link.</p></section></main>';
+      return;
+    }
+    const sections = share.days.map((day) => {
+      const rows = day.items
+        .map((i) => {
+          const label =
+            i.kind === 'booking' && i.fromCity !== null && i.toCity !== null
+              ? 'Flight ' + i.fromCity + ' to ' + i.toCity
+              : i.title;
+          const when =
+            i.startMin !== null
+              ? minutesToLabel(i.startMin) +
+                (i.endMin !== null && i.endMin !== i.startMin
+                  ? ' to ' + minutesToLabel(i.endMin)
+                  : '')
+              : '';
+          return (
+            '<li class="share-row"><span class="time">' +
+            esc(when) +
+            '</span> ' +
+            esc(label) +
+            (i.kind === 'bench' ? ' <span class="tag">optional</span>' : '') +
+            '</li>'
+          );
+        })
+        .join('');
+      return (
+        '<section class="card share-day"><h2 class="share-day__head">' +
+        dateLabel(day.date) +
+        '</h2><ul class="plain">' +
+        rows +
+        '</ul></section>'
+      );
+    });
+    this.root.innerHTML =
+      '<header><h1 class="share-receive__title">Shared itinerary</h1></header><main class="share-receive">' + sections.join('') + '</main>';
+  }
+
+  // ---------- Actions ----------
+
+  private bindCommon(): void {
+    this.root.querySelectorAll('[data-action]').forEach((el) => {
+      el.addEventListener('click', (ev) => {
+        const target = ev.currentTarget as HTMLElement;
+        void this.handleAction(target.dataset, target);
+      });
+    });
+  }
+
+  private async handleAction(data: DOMStringMap, el: HTMLElement): Promise<void> {
+    const action = data.action;
+    // An armed Drop belongs to its moment: any action other than the
+    // drop pair itself disarms it, so a stale armed button can never
+    // be sitting in a later render waiting for a stray tap.
+    if (action !== 'item-drop' && action !== 'item-drop-confirm') {
+      this.dropArmId = null;
+    }
+    // A row's open overflow belongs to its moment too: it survives
+    // only the actions that live inside it (its own toggle, and the
+    // drop pair, whose armed state holds the overflow open). Any
+    // other action closes it.
+    if (action !== 'item-more' && action !== 'item-drop' && action !== 'item-drop-confirm') {
+      this.planOverflowId = null;
+    }
+    if (action === 'build-bench-dismiss') {
+      this.buildBenchNotice = null;
+      await this.render();
+      return;
+    }
+    if (action === 'parse-changed-dismiss') {
+      this.parseChangedNotice = null;
+      await this.render();
+      return;
+    }
+    if (action === 'low-power') {
+      // One tap into Keep it simple: the persisted device local flag
+      // makes the Today route render the Now screen plus the plain
+      // day list. (The action name predates the mode's rename and is
+      // kept so existing markup keeps working.)
+      setLowPowerEnabled(true);
+      await this.render();
+      return;
+    }
+    if (action === 'load-fixture') {
+      // The demo fixture loads on this tap only (performance
+      // iteration 9, confirmed by bundle measurement): it and its
+      // writer were statically imported, so their bytes rode the
+      // startup entry for every traveler, though nothing but this
+      // one template action ever calls them. The handler already
+      // awaits, so the dynamic imports follow the exact lazy
+      // pattern main.ts uses for the on device scoring harness,
+      // and the fixture moves out of the entry chunk.
+      const [{ buildDemoFixture }, { importFixture }] = await Promise.all([
+        import('../data/fixture-demo'),
+        import('../data/import-fixture'),
+      ]);
+      await importFixture(this.repo, buildDemoFixture());
+      await this.render();
+      return;
+    }
+    if (action === 'parse') {
+      const box = this.root.querySelector('#paste-box') as HTMLTextAreaElement | null;
+      // The paste sits on one trip's page: that trip's destinations
+      // corroborate the parsed flight cities (a destination the place
+      // catalog does not carry, Cusco for one, must not lose its
+      // own flights' city names to the parser's validation).
+      const boundTrip = data.trip ? await this.repo.getTrip(data.trip) : null;
+      this.parseOutcome = await this.parser.parse(
+        box?.value ?? '',
+        boundTrip?.destinations ?? [],
+      );
+      this.parsed = this.parseOutcome.bookings;
+      this.parsedExtras = this.parseOutcome.extras;
+      this.parsedSourceText = box?.value ?? '';
+      // The results belong to the trip whose page they were parsed on.
+      this.parseTripId = data.trip ?? null;
+      await this.render();
+      return;
+    }
+    if (action === 'ai-prompt-copy') {
+      // The prompt the traveler gives their own AI (parse/ai-prompt.ts),
+      // rendered into the page by the parse section so the copy is
+      // byte identical to what Show displays. Same clipboard pattern
+      // as the share view's copy button.
+      const pre = this.root.querySelector('#ai-prompt-text');
+      const nav = navigator as Navigator & {
+        clipboard?: { writeText(t: string): Promise<void> };
+      };
+      if (pre && nav.clipboard) {
+        void nav.clipboard.writeText(pre.textContent ?? '').catch(() => undefined);
+        const copied = this.root.querySelector('#ai-prompt-copied') as HTMLElement | null;
+        if (copied) copied.hidden = false;
+      }
+      return;
+    }
+    if (action === 'ai-prompt-toggle') {
+      const pre = this.root.querySelector('#ai-prompt-text') as HTMLElement | null;
+      if (pre) {
+        pre.hidden = !pre.hidden;
+        el.textContent = pre.hidden ? s.aiPromptShow : s.aiPromptHide;
+      }
+      return;
+    }
+    if (action === 'parse-add' && data.trip) {
+      // Bound parse results (from a paste on one trip's page) are never
+      // offered to another trip. Unbound results (the share target
+      // queue) may be claimed by the trip the traveler picked.
+      if (this.parseTripId !== null && this.parseTripId !== data.trip) return;
+      const trip = await this.repo.getTrip(data.trip);
+      // Claim first: the queue is emptied before the apply runs, so a
+      // second click while it is in flight finds nothing to apply
+      // instead of applying the same bookings twice.
+      const bookings = this.parsed;
+      this.parsed = [];
+      this.parsedExtras = [];
+      this.parsedSourceText = '';
+      this.parseOutcome = null;
+      this.parseTripId = null;
+      if (bookings.length) {
+        if (trip) {
+          // The kept back notice below is resolved against the items
+          // as they stand before this apply, the same pre existing
+          // set apply itself judges changed reimports against: a
+          // sibling applied from this same paste is in the post apply
+          // set and diverges from a kept back segment's reading by
+          // construction, so resolving against a post apply re read
+          // can name the sibling instead of the copy the booking was
+          // actually kept back against (code pass round 2 slice 3,
+          // claim 8). The stored copies are untouched by the apply
+          // either way, so the pre apply read shows them exactly as
+          // apply left them.
+          const itemsBefore = await this.repo.listTripItems(trip.id);
+          const daysBefore = await this.repo.listDays(trip.id);
+          const applied = await applyParsedBookings(this.repo, trip, bookings, AUTHOR);
+          // A kept back changed reimport is never silent: the page
+          // says the edited copies were kept and the new copies were
+          // not added. When some bookings from the same paste did
+          // apply, the line says that too, so a partly applied paste
+          // (one segment of a pair, say) is visibly partial.
+          if (applied.skippedChanged.length) {
+            const kept = applied.skippedChanged.length;
+            // The differences themselves, per kept back booking:
+            // the material fields that differ between the stored
+            // copy and the new reading, stored value to new value,
+            // plus the line that the traveler's own edits and notes
+            // are retained (parse/reimport-diff.ts).
+            const diffs = keptBackDiffs(
+              applied.skippedChanged,
+              itemsBefore,
+              new Map(daysBefore.map((d) => [d.id, d.date])),
+            );
+            this.parseChangedNotice = {
+              tripId: trip.id,
+              line:
+                (applied.items.length
+                  ? 'Some bookings from that paste were added. '
+                  : 'Nothing new was added from that paste. ') +
+                kept +
+                (kept === 1 ? ' booking was' : ' bookings were') +
+                ' not added: the copies already on this trip have your edits, so your edited versions were kept.',
+              details: diffs.flatMap((diff) =>
+                diff.lines.map((line) => reimportBookingLabel(diff.booking) + ': ' + line),
+              ),
+            };
+          }
+        }
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'parse-apply-changed' && data.trip && data.index !== undefined) {
+      // The same trip binding rule as parse-add: a bound parse result
+      // applies only to its own trip.
+      if (this.parseTripId !== null && this.parseTripId !== data.trip) return;
+      const idx = Number(data.index);
+      const booking = Number.isInteger(idx) ? this.parsed[idx] : undefined;
+      if (!booking) {
+        await this.render();
+        return;
+      }
+      // A second click while this booking's apply is in flight must
+      // not apply it twice: both calls would find the pre change
+      // stored copy and log the change twice. (A sequential second
+      // apply is harmless on its own: the stored copy then matches
+      // the reading, so the duplicate gate returns no target.) Claim
+      // the booking synchronously, in the packResolveInFlight style;
+      // removing it from the queue first, parse-add style, would
+      // shift the indices the other bookings' buttons still carry.
+      if (this.changedApplyInFlight.has(booking)) return;
+      this.changedApplyInFlight.add(booking);
+      try {
+        const trip = await this.repo.getTrip(data.trip);
+        if (!trip) {
+          await this.render();
+          return;
+        }
+        const result = await applyChangedConfirmation(this.repo, trip, booking, AUTHOR);
+        if (!result) {
+          await this.render();
+          return;
+        }
+        // FIX (fix/changed-apply-queue-removal): remove the applied
+        // booking by identity, not by the index captured before the
+        // await. Two concurrent applies of different bookings
+        // interleave: the first finishing would shift all later
+        // indices, so the second finishing would remove the wrong
+        // entry (or leave its own entry queued forever). Filtering
+        // by object reference is safe because the parsed array holds
+        // the same object instances the buttons' closures captured.
+        this.parsed = this.parsed.filter((b) => b !== booking);
+        if (this.parsed.length === 0 && this.parsedExtras.length === 0) {
+          this.parseOutcome = null;
+          this.parsedSourceText = '';
+          this.parseTripId = null;
+        }
+        const days = await this.repo.listDays(trip.id);
+        const newDay = days.find((d) => d.id === result.item.dayId);
+        this.parseChangedNotice = {
+          tripId: trip.id,
+          line:
+            'The new details from the changed confirmation were applied to ' +
+            result.item.title +
+            ', the booking already on this trip.' +
+            (result.dayChanged && newDay ? ' It moved to ' + dateLabel(newDay.date) + '.' : ''),
+          details: [],
+        };
+        const plan = await planReplanForChangedConfirmation(this.repo, trip, result);
+        if (plan) {
+          const dayItems = await this.repo.listItems(result.item.dayId);
+          this.changedReplan = {
+            tripId: trip.id,
+            dayId: result.item.dayId,
+            plan,
+            review: buildDisruptionChangeReview({ plan, target: result.item, items: dayItems }),
+            target: result.item,
+            dayItems,
+          };
+        }
+        await this.render();
+      } finally {
+        this.changedApplyInFlight.delete(booking);
+      }
+      return;
+    }
+    if (action === 'ics-add' && data.trip && data.uid) {
+      // A second fire while this event's add is in flight must not
+      // apply it twice: icsHandled is marked only after the apply
+      // await, so two concurrent adds would both pass the handled
+      // check below and both save (applyCalendarEvents snapshots
+      // the trip's items once, so its own duplicate check cannot
+      // see the other call's save). Claim the uid synchronously, in
+      // the changedApplyInFlight style; the claim is released when
+      // the add settles, and a failed add leaves the event unhandled
+      // so it can be tried again.
+      if (this.icsAddInFlight.has(data.uid)) return;
+      this.icsAddInFlight.add(data.uid);
+      try {
+        const trip = await this.repo.getTrip(data.trip);
+        const event = this.icsEvents.find((e) => e.uid === data.uid);
+        if (trip && event && !this.icsHandled.has(event.uid)) {
+          await applyCalendarEvents(this.repo, trip, [event], AUTHOR);
+          this.icsHandled.add(event.uid);
+          await this.render();
+        }
+      } finally {
+        this.icsAddInFlight.delete(data.uid);
+      }
+      return;
+    }
+    if (action === 'ics-skip' && data.uid) {
+      this.icsHandled.add(data.uid);
+      await this.render();
+      return;
+    }
+    if (action === 'export-calendar' && data.trip) {
+      // Trip export: the calendar file for the trip's current plan.
+      // UIDs are the items' own ids (services/calendar-export.ts), so
+      // a calendar that imports the file twice updates in place.
+      const trip = await this.repo.getTrip(data.trip);
+      const ics = await exportTripCalendar(this.repo, data.trip, { viewerId: AUTHOR });
+      if (trip && ics) downloadCalendar(ics, trip.title);
+      return;
+    }
+    if (action === 'expense-add' && data.trip) {
+      // Shared expense add (money completion): read the form, build
+      // the shares through core/expenses.ts (which refuses a split
+      // that does not add up), and save only a resolving expense.
+      // Every refusal lands in the section as one plain line.
+      const trip = await this.repo.getTrip(data.trip);
+      if (!trip) return;
+      const read = (sel: string): string =>
+        (this.root.querySelector(sel) as HTMLInputElement | null)?.value ?? '';
+      const title = read('#exp-title').trim();
+      const amountCents = parseAmountToCents(read('#exp-amount'));
+      const currency = normalizeCurrencyCode(read('#exp-currency'));
+      const date = read('#exp-date');
+      const category = read('#exp-category') as ExpenseCategory;
+      const paidById = read('#exp-paidby');
+      const mode = read('#exp-mode') as ExpenseShareMode;
+      const memberIds: string[] = [];
+      const customAmounts: Record<string, number> = {};
+      const percentBps: Record<string, number> = {};
+      this.root.querySelectorAll('input[name="exp-member"]').forEach((el) => {
+        const input = el as HTMLInputElement;
+        if (!input.checked) return;
+        memberIds.push(input.value);
+        const custom = parseAmountToCents(
+          read('input[name="exp-custom-' + input.value + '"]'),
+        );
+        if (custom !== null) customAmounts[input.value] = custom;
+        const pctText = read('input[name="exp-percent-' + input.value + '"]').trim();
+        if (pctText !== '') {
+          const pct = Number(pctText);
+          if (Number.isFinite(pct)) percentBps[input.value] = Math.round(pct * 100);
+        }
+      });
+      const fail = async (message: string): Promise<void> => {
+        this.expenseError = message;
+        await this.render();
+      };
+      if (title === '') return fail('Give the expense a name.');
+      if (amountCents === null || amountCents <= 0) {
+        return fail('Enter the amount as a plain number, like 42.50.');
+      }
+      if (currency === null) return fail('Pick a currency for the expense.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('Pick the date of the expense.');
+      if (!EXPENSE_CATEGORIES.includes(category)) return fail('Pick a category.');
+      if (mode !== 'equal' && mode !== 'custom' && mode !== 'percent') {
+        return fail('Pick how the expense is split.');
+      }
+      const companions = await this.repo.listCompanions(trip.id);
+      const people = [OWNER_COMPANION_ID, ...companions.map((c) => c.id)];
+      if (!people.includes(paidById)) return fail('Pick who paid.');
+      const built = buildExpenseShares({
+        mode,
+        totalCents: amountCents,
+        memberIds: memberIds.filter((id) => people.includes(id)),
+        customAmounts,
+        percentBps,
+      });
+      if (built.error) return fail(built.error);
+      const days = await this.repo.listDays(trip.id);
+      const expense: Expense = {
+        id: newId('exp'),
+        tripId: trip.id,
+        dayId: days.find((d) => d.date === date)?.id ?? null,
+        date,
+        title,
+        category,
+        amountCents,
+        currency,
+        paidById,
+        shareMode: mode,
+        shares: built.shares,
+        createdBy: AUTHOR,
+        createdAtISO: new Date().toISOString(),
+      };
+      this.expenseError = null;
+      await this.repo.saveExpense(expense);
+      await this.render();
+      return;
+    }
+    if (action === 'expense-remove' && data.expense) {
+      await this.repo.removeExpense(data.expense);
+      await this.render();
+      return;
+    }
+    if (action === 'export-expenses' && data.trip) {
+      // Expense CSV export (money completion): one row per share,
+      // home currency columns filled only where an ECB rate converts.
+      const trip = await this.repo.getTrip(data.trip);
+      if (!trip) return;
+      const expenses = await this.repo.listExpenses(data.trip);
+      const companions = await this.repo.listCompanions(data.trip);
+      const fx = await this.repo.getFxSettings();
+      const ecb = await ensureEcbRates(this.repo, this.ecbFetcher, todayIso());
+      const csv = expensesToCsv(expenses, {
+        memberName: (id) => this.companionName(companions, id),
+        homeCurrency: fx.homeCurrency,
+        table: ecb.table,
+      });
+      downloadExpensesCsv(csv, trip.title);
+      return;
+    }
+    if (action === 'offline-pack-download' && data.trip) {
+      // Build (or rebuild) the trip's offline pack: the snapshot,
+      // its place details, the chosen vault documents, and the map
+      // tiles for its area, stored on the device.
+      const trip = await this.repo.getTrip(data.trip);
+      if (trip) {
+        const days = await this.repo.listDays(trip.id);
+        const items = await this.repo.listTripItems(trip.id);
+        const docs = await Promise.resolve()
+          .then(() => this.vault.list({ tripId: trip.id }))
+          .catch(() => []);
+        const chosen = Array.from(
+          this.root.querySelectorAll('.offline-doc-choice'),
+        )
+          .filter((el) => (el as HTMLInputElement).checked)
+          .map((el) => (el as HTMLInputElement).value);
+        // A rebuild keeps the documents the traveler chose last
+        // time when the chooser is not on screen (the pack exists
+        // state renders no checkboxes).
+        const existing = await this.repo.offlinePacks().openPack(trip.id);
+        const chosenIds =
+          chosen.length > 0
+            ? chosen
+            : (existing?.documents ?? []).map((d) => d.id);
+        await this.repo.offlinePacks().buildAndStore({
+          trip,
+          days,
+          items,
+          documents: docs,
+          chosenDocumentIds: chosenIds,
+          builtAtISO: new Date().toISOString(),
+        });
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'offline-pack-remove' && data.trip) {
+      await this.repo.offlinePacks().removePack(data.trip);
+      await this.render();
+      return;
+    }
+    if (action === 'readiness-toggle' && data.trip && data.entry) {
+      // A hand tick on a manual readiness entry. Data entries never
+      // reach this action: their rows render no toggle.
+      await this.repo.setReadinessManualDone(
+        data.trip,
+        data.entry,
+        data.done === '1',
+      );
+      await this.render();
+      return;
+    }
+    if (action === 'statement-confirm' && data.trip) {
+      // The plan is claimed before the apply runs, so a second click
+      // while it is in flight finds nothing to import twice; the apply
+      // rechecks dedupe against the stored items regardless.
+      if (this.statementTripId !== null && this.statementTripId !== data.trip) return;
+      const trip = await this.repo.getTrip(data.trip);
+      const plan = this.statementPlan;
+      this.statementPlan = null;
+      this.statementText = '';
+      this.statementError = null;
+      this.statementTripId = null;
+      if (trip && plan && plan.toImport.length > 0) {
+        await applyStatementImport(this.repo, trip, plan, AUTHOR);
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'statement-cancel') {
+      this.statementPlan = null;
+      this.statementText = '';
+      this.statementError = null;
+      this.statementTripId = null;
+      await this.render();
+      return;
+    }
+    if (action === 'doc-import-confirm') {
+      // The review is claimed synchronously, before any await, so a
+      // double tap cannot build the same trip twice.
+      if (!this.docImport || this.docImportInFlight) return;
+      this.docImportInFlight = true;
+      const parsed = this.docImport;
+      try {
+        const result = await applyDocumentImport(this.repo, parsed, AUTHOR);
+        this.docImport = null;
+        location.hash = '#/trip/' + result.trip.id;
+      } finally {
+        this.docImportInFlight = false;
+      }
+      return;
+    }
+    if (action === 'doc-import-cancel') {
+      this.docImport = null;
+      await this.render();
+      return;
+    }
+    if (action === 'share-doc-import') {
+      // A share that reads as a whole itinerary document: hand it to
+      // the document import's review on Home, where the one Import
+      // tap builds the trip. The booking review queue keeps the
+      // shared text untouched for the trip by trip path.
+      const parsed = parseItineraryDocument(this.parsedSourceText);
+      if (!parsed.startDate || !parsed.endDate) return;
+      this.docImport = parsed;
+      location.hash = '#/';
+      await this.render();
+      return;
+    }
+    if (action === 'fx-save') {
+      // Traveler set exchange rates: read the home currency and every
+      // rate input on the Money view, stamp each changed rate with
+      // today's date, and save the whole settings value device local.
+      // An input left blank or unreadable keeps any rate already set;
+      // clearing is the Clear button's job, never a side effect.
+      let fx = await this.repo.getFxSettings();
+      const homeInput = this.root.querySelector('#fx-home') as HTMLInputElement | null;
+      const home = normalizeCurrencyCode(homeInput?.value ?? null);
+      // A home currency change in this same save must not reinterpret
+      // the rate inputs: they were rendered against the old home, so
+      // applying them now would silently restamp old home rates as
+      // rates in the new home (cross review, Nov 29, 2026). The rates
+      // stay recorded against their old home and stop applying; the
+      // re rendered editor lets the traveler re enter them. A first
+      // home (no previous home) has no old rates to protect, so its
+      // inputs still apply in the same save.
+      const homeChanged =
+        fx.homeCurrency !== null && home !== null && home !== fx.homeCurrency;
+      if (home) fx = withHomeCurrency(fx, home);
+      if (fx.homeCurrency && !homeChanged) {
+        const now = new Date();
+        const today =
+          now.getFullYear() +
+          '-' +
+          String(now.getMonth() + 1).padStart(2, '0') +
+          '-' +
+          String(now.getDate()).padStart(2, '0');
+        // An entry that is not a usable rate (zero, negative, or non
+        // numeric) never clears and never changes a stored rate; it
+        // is reported in the section instead of failing silently.
+        let rejectedKept = false;
+        let rejectedUnset = false;
+        this.root.querySelectorAll('.fx-rate-input').forEach((el) => {
+          const input = el as HTMLInputElement;
+          const currency = input.dataset.currency ?? '';
+          const value = Number(input.value);
+          if (input.value.trim() === '') return;
+          const existing = rateFor(fx, currency);
+          if (!Number.isFinite(value) || value <= 0) {
+            if (existing) rejectedKept = true;
+            else rejectedUnset = true;
+            return;
+          }
+          if (existing && existing.homePerUnit === value) return;
+          const rate = makeFxRate(currency, fx.homeCurrency as string, value, today);
+          if (rate) fx = withRate(fx, rate);
+          else if (existing) rejectedKept = true;
+          else rejectedUnset = true;
+        });
+        this.fxRateNotice = rejectedKept
+          ? 'A rate you entered was not usable, so the previous rate was kept.'
+          : rejectedUnset
+            ? 'A rate you entered was not usable, so no rate was set.'
+            : null;
+      } else {
+        this.fxRateNotice = null;
+      }
+      await this.repo.saveFxSettings(fx);
+      await this.render();
+      return;
+    }
+    if (action === 'fx-clear' && data.currency) {
+      this.fxRateNotice = null;
+      const fx = await this.repo.getFxSettings();
+      await this.repo.saveFxSettings(withoutRate(fx, data.currency));
+      await this.render();
+      return;
+    }
+    if (action === 'share-create' && data.trip) {
+      const token = newId('share').replace('share_', '');
+      const link: ShareLink = {
+        id: newId('link'),
+        tripId: data.trip,
+        token,
+        createdAtISO: new Date().toISOString(),
+        revoked: false,
+        createdBy: AUTHOR,
+      };
+      // Share links are server authoritative commands while syncing
+      // (decision 0001): the server writes the row and returns the
+      // record to store. When sync is off the link is local only,
+      // exactly as before. A failed server command writes nothing
+      // locally, so the app never shows a link the server does not
+      // hold (or, for revoke, claims a revocation that did not land).
+      let serverFailed = false;
+      let stored: ShareLink | null = null;
+      if (this.account) {
+        try {
+          stored = await this.account.createShareLink(link);
+        } catch {
+          serverFailed = true;
+        }
+      }
+      if (!stored && !serverFailed) await this.repo.saveShareLink(link);
+      const out = this.root.querySelector('#share-out');
+      if (out) {
+        out.innerHTML = serverFailed
+          ? '<p>Could not create the share link. Check your connection and try again.</p>'
+          : '<p>Share link: <a href="#/share/' + token + '">#/share/' + token + '</a></p>';
+      }
+      return;
+    }
+    if (action === 'edition-share-create' && data.trip && data.edition) {
+      // Claim this trip and edition synchronously, before the first
+      // await: the alreadyLinked check below reads stored links only
+      // after several awaits, so two concurrent activations would both
+      // pass it and both create, minting a second live link the exports
+      // view never lists and cannot revoke.
+      const claimKey = data.trip + ':' + data.edition;
+      if (this.editionShareInFlight.has(claimKey)) return;
+      this.editionShareInFlight.add(claimKey);
+      try {
+        const kind: EditionKind | null =
+          data.edition === 'family' || data.edition === 'buddy' ? data.edition : null;
+        const trip = await this.repo.getTrip(data.trip);
+        // One live link per edition: the exports view lists a single link
+        // per edition with its revoke button, so a second live link for
+        // the same edition would be invisible there and unrevocable.
+        // When one already exists, creating another is a no-op.
+        const alreadyLinked =
+          kind !== null &&
+          trip !== null &&
+          (await this.repo.listShareLinks(trip.id)).some(
+            (l) => !l.revoked && isEditionLink(l, kind),
+          );
+        if (kind && trip && !alreadyLinked) {
+          const days = await this.repo.listDays(trip.id);
+          const items = await this.repo.listTripItems(trip.id);
+          const checks = await this.repo.listChecks(trip.id);
+          const branchLists = await Promise.all(days.map((d) => this.repo.listBranches(d.id)));
+          // The payload is built and scanned before any record exists:
+          // a safety refusal throws, and no link is created at all.
+          let link: ShareLink | null = null;
+          try {
+            link = createEditionShareLink(
+              {
+                trip,
+                days,
+                items,
+                checks,
+                branches: branchLists.flat(),
+                emergencyContacts: formatEmergencyContacts(
+                  await this.repo.listEmergencyContacts(trip.id),
+                ),
+                // The buddy live link carries the edition as the card
+                // currently shows it: when the traveler has hidden
+                // booking references on the buddy card, the link's
+                // payload is built stripped too. Family ignores the flag.
+                stripBookingReferences:
+                  kind === 'buddy' ? (this.buddyStripSelections.get(trip.id) ?? false) : false,
+              },
+              kind,
+              {
+                id: newId('link'),
+                token: newId('share').replace('share_', ''),
+                createdAtISO: new Date().toISOString(),
+                createdBy: AUTHOR,
+              },
+            );
+          } catch {
+            link = null;
+          }
+          if (link) {
+            // Same server authoritative command path as the full share
+            // link: the edition rides inside the payload, no new command.
+            let serverFailed = false;
+            let stored: ShareLink | null = null;
+            if (this.account) {
+              try {
+                stored = await this.account.createShareLink(link);
+              } catch {
+                serverFailed = true;
+              }
+            }
+            if (!stored && !serverFailed) await this.repo.saveShareLink(link);
+            if (serverFailed) {
+              this.editionShareNotice = {
+                tripId: trip.id,
+                line: 'The live link could not be created. Check your connection and try again.',
+              };
+            } else {
+              this.editionShareNotice = null;
+            }
+          } else {
+            // The payload was withheld for safety (the build threw).
+            this.editionShareNotice = {
+              tripId: trip.id,
+              line: 'Withheld for safety: the edition could not be built, so no link was created.',
+            };
+          }
+        }
+        await this.render();
+        return;
+      } finally {
+        this.editionShareInFlight.delete(claimKey);
+      }
+    }
+    if (action === 'share-revoke' && data.trip && data.link) {
+      const link = (await this.repo.listShareLinks(data.trip)).find((l) => l.id === data.link);
+      if (link && !link.revoked) {
+        let stored: ShareLink | null = null;
+        let serverFailed = false;
+        if (this.account) {
+          try {
+            stored = await this.account.revokeShareLink(link);
+          } catch {
+            serverFailed = true;
+          }
+        }
+        if (!stored && !serverFailed) {
+          await this.repo.saveShareLink({ ...link, revoked: true });
+        }
+        if (serverFailed) {
+          this.editionShareNotice = {
+            tripId: data.trip,
+            line: 'The link could not be revoked. Check your connection and try again.',
+          };
+        } else {
+          this.editionShareNotice = null;
+        }
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'day-share' && data.trip && data.day) {
+      // Build the sanitized snapshot and its foundation link, then
+      // hand the link to the share sheet. A snapshot that fails the
+      // safety scan throws inside createDayShare and no link exists:
+      // the traveler simply gets the day back unchanged.
+      const svc = this.pushShare;
+      const trip = await this.repo.getTrip(data.trip);
+      const day = (await this.repo.listDays(data.trip)).find((d) => d.id === data.day);
+      if (svc && trip && day) {
+        try {
+          const items = await this.repo.listTripItems(trip.id);
+          const days = await this.repo.listDays(trip.id);
+          const link = await svc.createDayShare({ trip, days, items, dateIso: day.date });
+          if (link) {
+            this.dayShareLinks.set(day.id, link);
+            const url =
+              (typeof location !== 'undefined' ? location.origin + location.pathname : '') +
+              '#/d/' +
+              link.token;
+            await shareText({
+              title: 'A day from my trip',
+              text: 'Here is one day from my trip:',
+              url,
+            }).catch(() => undefined);
+          }
+        } catch {
+          // Withheld for safety or offline: no link, no partial share.
+        }
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'day-share-revoke' && data.day) {
+      const link = this.dayShareLinks.get(data.day);
+      if (this.pushShare && link) {
+        await this.pushShare.revokeDayShare(link.id).catch(() => false);
+        this.dayShareLinks.delete(data.day);
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'trip-card-share' && data.trip) {
+      // The post trip summary card: stops and days as text on a PNG,
+      // rendered on device and shared only on this tap.
+      const trip = await this.repo.getTrip(data.trip);
+      if (trip) {
+        const days = await this.repo.listDays(trip.id);
+        const label = dateLabel(trip.startDate) + ' to ' + dateLabel(trip.endDate);
+        try {
+          const png = await renderTripSummaryCardPng({
+            destinations: trip.destinations,
+            dayCount: days.length,
+            dateRangeLabel: label,
+          });
+          await shareBlobFile(
+            png,
+            'trip-summary.png',
+            {
+              title: 'Trip summary',
+              text: trip.destinations.join(' · ') + ' · ' + days.length + ' days · ' + label,
+            },
+            async (blob, fileName) => {
+              const { Directory, Filesystem } = await import('@capacitor/filesystem');
+              const buffer = await blob.arrayBuffer();
+              let binary = '';
+              const bytes = new Uint8Array(buffer);
+              for (let i = 0; i < bytes.length; i += 8192) {
+                binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+              }
+              const written = await Filesystem.writeFile({
+                path: fileName,
+                data: btoa(binary),
+                directory: Directory.Cache,
+              });
+              return written.uri;
+            },
+          );
+        } catch {
+          // No canvas or share channel here: the trip page is unchanged.
+        }
+      }
+      return;
+    }
+    if (action === 'safety-save' && data.trip) {
+      const enabled = (this.root.querySelector('#safety-enabled') as HTMLInputElement | null)
+        ?.checked;
+      const buddy = (this.root.querySelector('#safety-buddy') as HTMLSelectElement | null)?.value;
+      const dueRaw = (this.root.querySelector('#safety-due') as HTMLInputElement | null)?.value ?? '';
+      const graceRaw = (this.root.querySelector('#safety-grace') as HTMLInputElement | null)
+        ?.value;
+      const dueTimes = dueRaw
+        .split(',')
+        .map((t) => t.trim())
+        .filter((t) => /^\d{2}:\d{2}$/.test(t));
+      writeSafetyConfig(data.trip, {
+        enabled: enabled === true,
+        buddyUserId: buddy ? buddy : null,
+        dueTimes,
+        graceMin: graceRaw ? Number(graceRaw) || 60 : 60,
+      });
+      this.safetyMessage = 'Safety check ins saved on this device.';
+      await this.render();
+      return;
+    }
+    if (action === 'safety-checkin' && data.trip) {
+      recordSafetyCheckIn(data.trip, new Date().toISOString());
+      this.safetyMessage = 'Checked in. Your buddy will not be alerted for the times you have covered.';
+      await this.render();
+      return;
+    }
+    if (action === 'safety-help' && data.trip) {
+      const state = readSafetyState(data.trip);
+      if (this.pushShare && state.config.buddyUserId) {
+        const outcome = await this.pushShare
+          .requestBuddyHelp({
+            tripId: data.trip,
+            buddyUserId: state.config.buddyUserId,
+            requestId: new Date().toISOString(),
+          })
+          .catch(() => null);
+        this.safetyMessage =
+          outcome && outcome.kind === 'enqueued' && outcome.inserted > 0
+            ? 'Your buddy has been alerted.'
+            : 'The alert could not be sent. Use another way to reach your buddy.';
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'branch-select' && data.branch && data.option) {
+      const branch = await this.findBranch(data.branch);
+      if (branch) {
+        branch.selectedOptionId = data.option;
+        await this.repo.saveBranch(branch);
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'pivot-flip' && data.branch) {
+      // Flipping is preference only: the session state turns over,
+      // nothing on the day changes.
+      const branch = await this.findBranch(data.branch);
+      if (branch) {
+        const dayItems = await this.repo.listItems(branch.dayId);
+        const sides = pivotSides(branch, dayItems);
+        if (sides) {
+          const state = derivePivotState(
+            branch,
+            sides,
+            this.pivotStates.get(branch.id) ?? null,
+          );
+          this.pivotStates.set(branch.id, flipPivot(state, branch));
+        }
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'pivot-choose' && data.branch && data.option) {
+      // A manual pivot resolution: the ordinary branch resolution,
+      // applied through the pivot service, with its exact undo
+      // record held for the 15 minute undo.
+      const branch = await this.findBranch(data.branch);
+      if (branch && branch.options.some((o) => o.id === data.option)) {
+        const days = await this.repo.listDays(branch.tripId);
+        const day = days.find((d) => d.id === branch.dayId);
+        const dayItems = await this.repo.listItems(branch.dayId);
+        const dayBranches = await this.repo.listBranches(branch.dayId);
+        const sides = pivotSides(branch, dayItems);
+        // Only the day's one pivot resolves through this path; a
+        // stale card for another fork does nothing.
+        if (day && sides && dayPivotBranch(dayBranches, dayItems)?.id === branch.id) {
+          const events = await this.repo.listEvents(branch.tripId);
+          const resolution = await applyPivotResolution(this.repo, {
+            branch,
+            optionId: data.option,
+            items: dayItems,
+            events,
+          });
+          const nowDate = todayIso();
+          const nowMin = nowMinutes();
+          const state = derivePivotState(
+            branch,
+            sides,
+            this.pivotStates.get(branch.id) ?? null,
+          );
+          this.pivotStates.set(
+            branch.id,
+            resolvePivotNow(
+              state,
+              data.option,
+              'traveler',
+              new Date().toISOString(),
+              daysBetween(day.date, nowDate) * 1440 + nowMin,
+            ),
+          );
+          this.branchResolutionUndo.set(
+            branch.tripId + '|' + day.id + '|' + branch.id,
+            resolution.undo,
+          );
+          this.pivotFlagged.set(
+            branch.id,
+            resolution.flaggedBookings.map((f) => f.title),
+          );
+          this.pivotNotices.delete(branch.id);
+        }
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'pivot-undo' && data.branch) {
+      // Undo inside the core gate's window (15 minutes, or the
+      // fork's start, whichever comes first): the service
+      // revalidates the exact record before restoring anything,
+      // and a refusal surfaces its reason on the card.
+      const branch = await this.findBranch(data.branch);
+      if (branch) {
+        const days = await this.repo.listDays(branch.tripId);
+        const day = days.find((d) => d.id === branch.dayId);
+        const dayItems = await this.repo.listItems(branch.dayId);
+        const sides = pivotSides(branch, dayItems);
+        const key = branch.tripId + '|' + branch.dayId + '|' + branch.id;
+        const undo = this.branchResolutionUndo.get(key) ?? null;
+        const state = sides
+          ? derivePivotState(branch, sides, this.pivotStates.get(branch.id) ?? null)
+          : null;
+        if (day && sides && state && undo) {
+          const gate = pivotUndoGate({
+            state,
+            day,
+            branch,
+            items: dayItems,
+            sides,
+            nowDateISO: todayIso(),
+            nowMin: nowMinutes(),
+          });
+          if (!gate.available) {
+            this.pivotNotices.set(
+              branch.id,
+              gate.reason ?? 'This choice can no longer be undone.',
+            );
+          } else {
+            const result = await undoPivotResolution(this.repo, {
+              day,
+              branch,
+              items: dayItems,
+              undo,
+            });
+            if (result.ok) {
+              this.branchResolutionUndo.delete(key);
+              this.pivotFlagged.delete(branch.id);
+              this.pivotNotices.delete(branch.id);
+              // Back to an open fork, with the branch that had won
+              // showing in front (the spec's undo landing).
+              const winner = state.resolvedOptionId;
+              this.pivotStates.set(branch.id, {
+                ...initialPivotState(branch, sides),
+                frontOptionId: winner ?? sides.dryOptionId,
+                phase: winner === sides.wetOptionId ? 'alternate' : 'front',
+              });
+            } else {
+              this.pivotNotices.set(branch.id, result.reason);
+            }
+          }
+        }
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'daypart-set' && data.item && data.daypart) {
+      const daypart = DAYPARTS.find((d) => d === data.daypart);
+      const item = await this.findItem(data.item);
+      if (item && daypart && item.kind === 'bench') {
+        item.daypart = daypart;
+        this.daypartSkipped.delete(item.id);
+        await this.repo.saveItem(item);
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'daypart-clear' && data.item) {
+      const item = await this.findItem(data.item);
+      if (item && item.kind === 'bench') {
+        item.daypart = null;
+        await this.repo.saveItem(item);
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'daypart-skip' && data.item) {
+      this.daypartSkipped.add(data.item);
+      await this.render();
+      return;
+    }
+    if (action === 'daypart-ask' && data.item) {
+      this.daypartSkipped.delete(data.item);
+      await this.render();
+      return;
+    }
+    if (action === 'fork-make' && data.day && data.daypart) {
+      const daypart = DAYPARTS.find((d) => d === data.daypart);
+      const tripId = this.route()[1];
+      if (daypart && tripId) {
+        const dayItems = await this.repo.listItems(data.day);
+        const group = forkOfferGroups(dayItems).find((g) => g.daypart === daypart);
+        if (group) {
+          const built = buildForkFromPicks({
+            tripId,
+            dayId: data.day,
+            daypart,
+            picks: group.picks,
+            createdBy: AUTHOR,
+            makeId: newId,
+          });
+          await this.repo.saveBranch(built.branch);
+          for (const patch of built.patches) {
+            const target = group.picks.find((p) => p.id === patch.itemId);
+            if (target) await this.repo.saveItem({ ...target, ...patch.changes });
+          }
+          await this.render();
+        }
+      }
+      return;
+    }
+    if (action === 'disruption-undo' && data.day) {
+      // The Plan card's disruption undo: the same record and the same
+      // service path the Today detail view's undo button uses.
+      const pending = this.disruptionUndo;
+      const tripId = this.route()[1];
+      if (pending && pending.tripId === tripId && pending.dayId === data.day) {
+        const outcome = await undoDisruptionPlan(this.repo, pending.dayId, pending.undo);
+        if (pending.historyId) await this.repo.undoHistory().removeEntry(pending.historyId);
+        this.disruptionUndo = null;
+        this.disruptionAppliedReview = null;
+        this.disruptionRefill = null;
+        this.disruptionRefillPlaced = null;
+        this.setUndoSkipNotice(
+          pending.tripId,
+          pending.dayId,
+          'The disruption change',
+          outcome,
+          await this.titlesByIdForDay(pending.dayId),
+        );
+        await this.render();
+        return;
+      }
+      // No session record: fall back to the persistent unified
+      // history for this day, rehydrating the stored ReflowUndo.
+      if (tripId) {
+        const history = this.repo.undoHistory();
+        const found = await history.latestReflow(tripId, data.day);
+        if (found) {
+          const outcome = await undoDisruptionPlan(this.repo, found.entry.dayId, found.undo);
+          await history.removeEntry(found.entry.id);
+          this.setUndoSkipNotice(
+            tripId,
+            found.entry.dayId,
+            'The change',
+            outcome,
+            await this.titlesByIdForDay(found.entry.dayId),
+          );
+          await this.render();
+        }
+      }
+      return;
+    }
+    if (action === 'unified-undo' && data.day) {
+      // The Plan card's hand edit undo: the unified dispatcher
+      // applies the day's newest applicable history entry (an 'edit'
+      // entry's record snapshots) and consumes exactly that entry.
+      const tripId = this.route()[1];
+      if (tripId) {
+        await undoLastUnifiedFromHistory(this.repo.undoHistory(), this.repo, tripId, data.day);
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'fork-undo' && data.branch) {
+      const branch = await this.findBranch(data.branch);
+      if (branch && branch.origin === 'picks') {
+        const dayItems = await this.repo.listItems(branch.dayId);
+        for (const patch of undoForkPatches(branch, dayItems)) {
+          const target = dayItems.find((p) => p.id === patch.itemId);
+          if (target) await this.repo.saveItem({ ...target, ...patch.changes });
+        }
+        await this.repo.removeBranch(branch.id);
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'companion-add' && data.trip) {
+      const input = this.root.querySelector('#companion-name') as HTMLInputElement | null;
+      const name = input?.value.trim() ?? '';
+      if (!name) return;
+      await this.repo.saveCompanion({
+        id: newId('companion'),
+        tripId: data.trip,
+        name,
+        createdBy: AUTHOR,
+      });
+      await this.render();
+      return;
+    }
+    if (action === 'companion-remove' && data.companion) {
+      const tripId = this.route()[1];
+      if (tripId) {
+        await this.repo.removeCompanion(tripId, data.companion);
+        if (this.voteAsCompanionId === data.companion) {
+          this.voteAsCompanionId = OWNER_COMPANION_ID;
+        }
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'emergency-contact-add' && data.trip) {
+      const read = (id: string): string =>
+        (this.root.querySelector(id) as HTMLInputElement | null)?.value ?? '';
+      try {
+        await this.repo.saveEmergencyContact(
+          buildEmergencyContact({
+            tripId: data.trip,
+            name: read('#ec-add-name'),
+            relationship: read('#ec-add-relationship'),
+            phone: read('#ec-add-phone'),
+            email: read('#ec-add-email'),
+            createdBy: AUTHOR,
+          }),
+        );
+      } catch {
+        // A contact with no name or no phone number is not saved:
+        // the form stays as the traveler left it.
+        return;
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'emergency-contact-edit' && data.contact) {
+      this.editingEmergencyContactId = data.contact;
+      await this.render();
+      return;
+    }
+    if (action === 'emergency-contact-cancel') {
+      this.editingEmergencyContactId = null;
+      await this.render();
+      return;
+    }
+    if (action === 'emergency-contact-save' && data.contact) {
+      const tripId = this.route()[1];
+      if (!tripId) return;
+      const existing = (await this.repo.listEmergencyContacts(tripId)).find(
+        (c) => c.id === data.contact,
+      );
+      if (!existing) return;
+      const read = (id: string): string =>
+        (this.root.querySelector(id) as HTMLInputElement | null)?.value ?? '';
+      try {
+        await this.repo.saveEmergencyContact(
+          buildEmergencyContact({
+            tripId,
+            name: read('#ec-edit-name'),
+            relationship: read('#ec-edit-relationship'),
+            phone: read('#ec-edit-phone'),
+            email: read('#ec-edit-email'),
+            createdBy: existing.createdBy,
+            id: existing.id,
+            createdAtISO: existing.createdAtISO,
+          }),
+        );
+      } catch {
+        return;
+      }
+      this.editingEmergencyContactId = null;
+      await this.render();
+      return;
+    }
+    if (action === 'emergency-contact-remove' && data.contact) {
+      await this.repo.removeEmergencyContact(data.contact);
+      if (this.editingEmergencyContactId === data.contact) {
+        this.editingEmergencyContactId = null;
+      }
+      await this.render();
+      return;
+    }
+    // Branch option votes are cast in the swap deck only (its own
+    // handler, ui/swap-deck.ts). The Plan card vote buttons were
+    // removed in iteration 4 part 1, so no app level vote handler
+    // remains here.
+    if (action === 'split-save' && data.item) {
+      const tripId = this.route()[1];
+      if (!tripId) return;
+      const boxes = this.root.querySelectorAll<HTMLInputElement>(
+        'input[name="split-' + data.item + '"]:checked',
+      );
+      const companionIds = Array.from(boxes).map((box) => box.value);
+      const existing = (await this.repo.listCostSplits(tripId)).find(
+        (sp) => sp.itemId === data.item,
+      );
+      if (companionIds.length === 0) {
+        if (existing) await this.repo.removeCostSplit(existing.id);
+      } else {
+        await this.repo.saveCostSplit({
+          id: existing?.id ?? newId('split'),
+          tripId,
+          itemId: data.item,
+          companionIds,
+          // Settled state survives a re save only for companions who
+          // still share the cost; a removed companion's settled share
+          // goes with them.
+          settledCompanionIds: (existing?.settledCompanionIds ?? []).filter((id) =>
+            companionIds.includes(id),
+          ),
+        });
+      }
+      await this.render();
+      return;
+    }
+    if ((action === 'split-settle' || action === 'split-unsettle') && data.split && data.companion) {
+      const tripId = this.route()[1];
+      if (!tripId) return;
+      const split = (await this.repo.listCostSplits(tripId)).find((sp) => sp.id === data.split);
+      if (split) {
+        await this.repo.saveCostSplit(
+          action === 'split-settle'
+            ? settleShare(split, data.companion)
+            : unsettleShare(split, data.companion),
+        );
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'split-clear' && data.split) {
+      await this.repo.removeCostSplit(data.split);
+      await this.render();
+      return;
+    }
+    if (action === 'bench-it' && data.day) {
+      const input = this.root.querySelector('#add-title-' + data.day) as HTMLInputElement | null;
+      const title = input?.value.trim() ?? '';
+      if (!title) return;
+      this.addTitleDrafts.delete(data.day);
+      await this.addItem(data.day, 'bench', title, null, null);
+      await this.render();
+      return;
+    }
+    if (action === 'anchor-it' && data.day) {
+      // Opening the form re renders the day card, which would wipe the
+      // title box: keep what was typed as a draft for the re render.
+      const input = this.root.querySelector('#add-title-' + data.day) as HTMLInputElement | null;
+      if (input) this.addTitleDrafts.set(data.day, input.value);
+      this.anchorFormDay = data.day;
+      await this.render();
+      return;
+    }
+    if (action === 'add-anchor' && data.day) {
+      const input = this.root.querySelector('#add-title-' + data.day) as HTMLInputElement | null;
+      const startEl = this.root.querySelector('#anchor-start') as HTMLInputElement | null;
+      const endEl = this.root.querySelector('#anchor-end') as HTMLInputElement | null;
+      const title = input?.value.trim() ?? '';
+      const startMin = startEl?.value ? labelToMinutes(startEl.value) : null;
+      const endMin = endEl?.value ? labelToMinutes(endEl.value) : null;
+      if (!title || startMin === null) return;
+      this.anchorFormDay = null;
+      this.addTitleDrafts.delete(data.day);
+      await this.addItem(data.day, 'anchor', title, startMin, endMin);
+      await this.render();
+      return;
+    }
+    if (action === 'item-done' && data.item) {
+      await this.setItemStatus(data.item, 'done');
+      await this.render();
+      return;
+    }
+    if (action === 'item-more' && data.item) {
+      // The row's overflow toggle: open this row's secondary
+      // actions, or close them if this row is the open one. No
+      // state outside the session changes.
+      this.planOverflowId = this.planOverflowId === data.item ? null : data.item;
+      await this.render();
+      return;
+    }
+    if (action === 'item-drop' && data.item) {
+      // First tap only arms the button; nothing is written. The drop
+      // itself happens on item-drop-confirm, through the same status
+      // change and event log as before. Arming also holds the row's
+      // overflow open, so the armed button is the one on screen.
+      this.dropArmId = data.item;
+      this.planOverflowId = data.item;
+      await this.render();
+      return;
+    }
+    if (action === 'item-drop-confirm' && data.item) {
+      if (this.dropArmId === data.item) {
+        this.dropArmId = null;
+        this.planOverflowId = null;
+        await this.setItemStatus(data.item, 'dropped');
+      }
+      await this.render();
+      return;
+    }
+    if ((action === 'cut-up' || action === 'cut-down') && data.trip && data.day && data.item) {
+      const day = (await this.repo.listDays(data.trip)).find((d) => d.id === data.day);
+      if (day) {
+        const dayItems = await this.repo.listItems(day.id);
+        const branches = await this.repo.listBranches(day.id);
+        const selections = new Map(branches.map((b) => [b.id, b.selectedOptionId] as const));
+        const visibleItems = visibleUnderBranch(dayItems, selections);
+        const next = moveInCutOrder(day, visibleItems, data.item, action === 'cut-up' ? -1 : 1);
+        if (next !== day) await this.repo.saveDayUndoable(next, 'Day order changed');
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'item-demote' && data.item) {
+      const item = await this.findItem(data.item);
+      // Only anchors demote (see canDemote in derive.ts): a booking is
+      // never stripped to a bench idea by this action.
+      if (item && canDemote(item)) {
+        item.kind = 'bench';
+        if (item.startMin !== null && item.endMin !== null) {
+          item.durationMin = item.endMin - item.startMin;
+        }
+        item.startMin = null;
+        item.endMin = null;
+        item.conditions = item.conditions ?? {};
+        await this.repo.saveItemUndoable(item, 'Demoted to the bench');
+        await this.repo.logEvent(item.tripId, item.id, 'demoted', 'Demoted to the bench');
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'item-promote' && data.item) {
+      this.promoteItemId = data.item;
+      await this.render();
+      return;
+    }
+    if (action === 'promote-confirm' && data.item) {
+      const timeEl = this.root.querySelector('#promote-time') as HTMLInputElement | null;
+      const startMin = timeEl?.value ? labelToMinutes(timeEl.value) : null;
+      const item = await this.findItem(data.item);
+      if (item && startMin !== null) {
+        item.kind = 'anchor';
+        item.startMin = startMin;
+        item.endMin = item.durationMin !== null ? startMin + item.durationMin : null;
+        await this.repo.saveItemUndoable(item, 'Promoted from the bench');
+        await this.repo.logEvent(item.tripId, item.id, 'promoted', 'Promoted from the bench');
+        this.promoteItemId = null;
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'check-toggle' && data.check) {
+      const checks = await this.repo.listChecks(this.route()[1] ?? '');
+      const check = checks.find((c) => c.id === data.check);
+      if (check) {
+        check.done = !check.done;
+        await this.repo.saveCheckUndoable(check, check.done ? 'To-do done' : 'To-do reopened');
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'running-late' && data.day && data.trip) {
+      // Claim the day synchronously so a second tap while the first
+      // reflow is still saving cannot interleave and double log the
+      // running late events or double record the undo entry.
+      if (this.runningLateInFlight.has(data.day)) return;
+      this.runningLateInFlight.add(data.day);
+      try {
+        const trip = await this.repo.getTrip(data.trip);
+        const days = await this.repo.listDays(data.trip);
+        const day = days.find((d) => d.id === data.day);
+        const items = await this.repo.listItems(data.day);
+        const branches = await this.repo.listBranches(data.day);
+        const selections = new Map(branches.map((b) => [b.id, b.selectedOptionId] as const));
+        // The day is reworked by the same reflow the other disruption
+        // flows use, not by a blanket drop. How late the traveler is
+        // comes from the behind schedule assessment (the plan's
+        // expected end read against now, in the day's own zone), and
+        // the engine shifts what still fits and drops, in cut order,
+        // only what no longer fits. Only bench items the traveler can
+        // see are in play: an item on an unchosen branch option is not
+        // part of the day they are living, and dropping it would
+        // rewrite a plan they have not picked. The engine protects the
+        // fork's alternatives itself through the selections, and the
+        // visible list is what is applied, exactly as the stay longer
+        // flow applies its preview.
+        const visible = visibleUnderBranch(items, selections);
+        if (trip && day) {
+          const dayZone = dayZoneFor(day, items, trip.destinations);
+          const instant = new Date();
+          const placeLocal = dayZone ? utcToLocalInZone(dayZone, instant) : null;
+          const now = placeLocal ? placeLocal.minutes : nowMinutes();
+          const assessment = assessBehindSchedule({
+            day,
+            items,
+            branches,
+            now: instant,
+            nowMin: now,
+            zone: dayZone,
+          });
+          const result = reflowDay(day, visible, assessment.behindMin, now, {
+            branchSelections: selections,
+          });
+          const origById = new Map(visible.map((i) => [i.id, i] as const));
+          for (const r of result.items) {
+            const o = origById.get(r.id);
+            if (o && (o.startMin !== r.startMin || o.endMin !== r.endMin || o.status !== r.status)) {
+              await this.repo.saveItem(r);
+            }
+          }
+          for (const ev of result.events) {
+            await this.repo.logEvent(data.trip, ev.itemId, ev.type, ev.detail);
+          }
+          // Record into the persistent unified history too, so the
+          // undo survives a reload and is offered on this day exactly
+          // as a stay longer or disruption undo is. A reflow that
+          // changed nothing has nothing to undo and records nothing.
+          if (result.undo.entries.length > 0) {
+            await this.repo.undoHistory().record(
+              unifiedEntryForReflowUndo(data.trip, 'reflow', 'Running late', result.undo),
+            );
+          }
+        }
+        this.lateMessage = s.runningLateDone;
+        this.lateMessageTripId = data.trip;
+        this.lateMessageDayId = data.day;
+        await this.notifyService.notify({ title: s.appName, body: s.runningLateDone });
+        await this.render();
+      } finally {
+        this.runningLateInFlight.delete(data.day);
+      }
+      return;
+    }
+    void el;
+  }
+
+  private async findBranch(branchId: string): Promise<Branch | null> {
+    const parts = this.route();
+    const tripId = parts[1];
+    if (!tripId) return null;
+    const days = await this.repo.listDays(tripId);
+    for (const day of days) {
+      const branches = await this.repo.listBranches(day.id);
+      const found = branches.find((b) => b.id === branchId);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  private async findItem(itemId: string): Promise<Item | null> {
+    const parts = this.route();
+    const tripId = parts[1];
+    if (!tripId) return null;
+    const items = await this.repo.listTripItems(tripId);
+    return items.find((i) => i.id === itemId) ?? null;
+  }
+
+  // Record an undo's outcome for its day: skipped items (edited
+  // since the change was applied, so the undo left them alone) are
+  // named in the day's undo skip notice; a clean undo clears any
+  // earlier notice for the day. Titles come from the caller, which
+  // knows where they live (the day's items for a disruption undo,
+  // the undo record itself for a weather swap).
+  private setUndoSkipNotice(
+    tripId: string,
+    dayId: string,
+    changeLabel: string,
+    outcome: { restored: string[]; skipped: string[] },
+    titlesById: ReadonlyMap<string, string>,
+  ): void {
+    const line = undoSkipNoticeLine(
+      changeLabel,
+      outcome.skipped.map((id) => titlesById.get(id) ?? 'An item'),
+      outcome.restored.length,
+    );
+    if (line) {
+      this.undoSkipNotice = { tripId, dayId, line };
+    } else if (
+      this.undoSkipNotice &&
+      this.undoSkipNotice.tripId === tripId &&
+      this.undoSkipNotice.dayId === dayId
+    ) {
+      this.undoSkipNotice = null;
+    }
+  }
+
+  // The day's current item titles by id, read after an undo ran:
+  // the titles a skip notice names for a disruption undo.
+  private async titlesByIdForDay(dayId: string): Promise<Map<string, string>> {
+    const items = await this.repo.listItems(dayId);
+    return new Map(items.map((i) => [i.id, i.title] as const));
+  }
+
+  private async setItemStatus(itemId: string, status: 'done' | 'dropped'): Promise<void> {
+    const item = await this.findItem(itemId);
+    if (!item) return;
+    item.status = status;
+    await this.repo.saveItemUndoable(item, status === 'done' ? 'Item done' : 'Item dropped');
+    await this.repo.logEvent(item.tripId, item.id, status, 'From the day card');
+  }
+
+  private async addItem(
+    dayId: string,
+    kind: 'anchor' | 'bench',
+    title: string,
+    startMin: number | null,
+    endMin: number | null,
+  ): Promise<void> {
+    const parts = this.route();
+    const tripId = parts[1];
+    if (!tripId) return;
+    const existing = await this.repo.listItems(dayId);
+    const item: Item = {
+      id: newId('item'),
+      tripId,
+      dayId,
+      kind,
+      title,
+      notes: '',
+      startMin,
+      endMin,
+      durationMin: null,
+      leaveByBufferMin: null,
+      conditions: kind === 'bench' ? {} : null,
+      booking: null,
+      branchId: null,
+      branchOptionId: null,
+      status: 'planned',
+      sortOrder: (existing.length + 1) * 10,
+      costAmount: null,
+      costCurrency: null,
+      createdBy: AUTHOR,
+      visibility: 'private',
+      createdAtISO: new Date().toISOString(),
+    };
+    await this.repo.saveItemUndoable(item, kind === 'bench' ? 'Bench idea added' : 'Item added');
+    await this.repo.logEvent(tripId, item.id, 'created', kind === 'bench' ? 'Benched in one tap' : 'Anchored');
+  }
+}

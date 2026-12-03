@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Improv Itinerary app icon, master.
+       The mark: an orange hiking backpack seen from the back on a deep
+       teal ground, a cream rolled map rising from the top, and a round
+       cream star badge on the front pocket. The little backpacker in the
+       app wears this pack.
+       Recreated as editable vector from the approved generated concept
+       (assets/icon/concepts/...backpack...webp). One named group per part
+       so a single part can be recolored or adjusted on its own:
+       background, straps, handle, map, pack body, side pockets,
+       front pocket, badge.
+       Palette: teal #0E5566, pack orange #F97F10, deep orange #E85D04,
+       map cream #F6E5BC, badge cream #FBEED3. -->
+
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="38%" r="85%">
+      <stop offset="0%" stop-color="#14687C"/>
+      <stop offset="100%" stop-color="#0B4757"/>
+    </radialGradient>
+  </defs>
+
+  <!-- background: deep teal rounded square -->
+  <g id="background">
+    <rect x="0" y="0" width="1024" height="1024" rx="230" fill="url(#bgGlow)"/>
+  </g>
+
+  <!-- straps: the two shoulder straps arching out from behind the body -->
+  <g id="straps" fill="none" stroke-linecap="round">
+    <path d="M 272 706 C 198 540 205 350 292 272 C 332 236 388 246 410 306"
+          stroke="#F5820B" stroke-width="88"/>
+    <path d="M 752 706 C 826 540 819 350 732 272 C 692 236 636 246 614 306"
+          stroke="#F5820B" stroke-width="88"/>
+    <!-- cream edge highlights -->
+    <path d="M 232 560 C 226 420 248 318 300 270" stroke="#FBEED3" stroke-width="17" opacity="0.85"/>
+    <path d="M 792 560 C 798 420 776 318 724 270" stroke="#FBEED3" stroke-width="17" opacity="0.85"/>
+  </g>
+
+  <!-- handle: the small carry loop at the top, mostly tucked behind the map -->
+  <g id="handle" fill="none" stroke-linecap="round">
+    <path d="M 445 338 C 445 278 460 258 488 258 C 505 258 514 268 516 284"
+          stroke="#FBEED3" stroke-width="22"/>
+  </g>
+
+  <!-- map: the cream rolled map rising from the top of the pack -->
+  <g id="map">
+    <!-- small curled flap at the back of the roll -->
+    <path d="M 500 162 C 486 146 482 128 490 110 C 503 120 510 138 510 160 Z" fill="#F1DCA8"/>
+    <!-- sheet body -->
+    <path d="M 492 156 L 664 144 L 650 398 C 592 412 538 410 490 394 Z" fill="#F7E3B2"/>
+    <!-- right hand shading -->
+    <path d="M 606 150 L 664 144 L 650 398 C 636 402 622 405 608 407 Z" fill="#E9D096"/>
+    <!-- left highlight -->
+    <path d="M 508 178 C 518 178 524 190 523 214 L 516 334 C 515 354 499 354 498 334 L 496 206 C 496 188 500 178 508 178 Z" fill="#FFFBEC"/>
+    <!-- the roll opening at the top, drawn as a simple spiral -->
+    <ellipse cx="580" cy="120" rx="86" ry="46" fill="#F3E0AC"/>
+    <ellipse cx="584" cy="122" rx="50" ry="26" fill="none" stroke="#FFF6DE" stroke-width="12"/>
+    <ellipse cx="586" cy="123" rx="20" ry="10" fill="#E7CD92"/>
+  </g>
+
+  <!-- pack body: the main orange shell -->
+  <g id="pack-body">
+    <path d="M 512 316 C 636 316 736 372 758 512 C 772 622 778 762 774 848
+             C 772 888 744 902 692 906 C 576 915 436 915 336 905
+             C 294 901 270 882 268 834 C 264 748 266 622 276 512
+             C 294 384 388 316 512 316 Z" fill="#F97F10"/>
+    <!-- soft shade along the bottom -->
+    <path d="M 300 868 C 420 898 620 898 742 868 C 718 894 656 905 560 909
+             C 458 911 358 900 300 868 Z" fill="#E85D04" opacity="0.30"/>
+    <!-- inner back panel seam -->
+    <path d="M 336 852 C 328 720 330 560 350 452 C 372 372 436 356 512 356
+             C 588 356 652 372 674 452 C 694 560 696 720 688 852"
+          fill="none" stroke="#E85D04" stroke-width="8" opacity="0.5"/>
+    <!-- cream piping down the left of the panel -->
+    <path d="M 452 336 C 372 372 322 470 306 636" fill="none" stroke="#FBEED3"
+          stroke-width="21" stroke-linecap="round" opacity="0.95"/>
+  </g>
+
+  <!-- side pockets: the two tabs at the lower sides -->
+  <g id="side-pockets">
+    <rect x="216" y="622" width="92" height="228" rx="42" fill="#F5820B"/>
+    <rect x="716" y="622" width="92" height="228" rx="42" fill="#F5820B"/>
+    <path d="M 232 692 C 228 656 250 632 286 626" fill="none" stroke="#FBEED3"
+          stroke-width="17" stroke-linecap="round"/>
+    <path d="M 792 692 C 796 656 774 632 738 626" fill="none" stroke="#FBEED3"
+          stroke-width="17" stroke-linecap="round"/>
+  </g>
+
+  <!-- front pocket: deeper orange, with its flap seam and top highlight -->
+  <g id="front-pocket">
+    <rect x="360" y="668" width="304" height="224" rx="44" fill="#F3730A"/>
+    <rect x="360" y="668" width="304" height="224" rx="44" fill="none"
+          stroke="#E85D04" stroke-width="5" opacity="0.6"/>
+    <path d="M 388 750 C 460 764 564 764 636 750" fill="none" stroke="#E85D04"
+          stroke-width="9" opacity="0.8"/>
+    <path d="M 384 714 C 388 690 406 680 446 678 L 516 676" fill="none"
+          stroke="#FBEED3" stroke-width="15" stroke-linecap="round"/>
+  </g>
+
+  <!-- badge: round cream badge with a star, centred on the pocket seam -->
+  <g id="badge">
+    <circle cx="512" cy="750" r="48" fill="#F3DFAE" stroke="#FFF3D6" stroke-width="9"/>
+    <path d="M 512 722 L 519 740.5 L 539 741.4 L 524.5 753.6 L 529.8 772.8
+             L 512 762.2 L 494.2 772.8 L 499.5 753.6 L 485 741.4 L 505 740.5 Z"
+          fill="#FFFDF4"/>
+  </g>
+</svg>

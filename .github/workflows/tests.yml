@@ -1,0 +1,54 @@
+name: Tests
+
+# Branch level pre verification for the merge queue: every branch push
+# and every pull request runs the full suite and the typecheck on a
+# GitHub runner, so branches arrive at the queue already proven and the
+# local VM only runs one confirmation pass per landing batch.
+# ci.yml still runs on main after landing (plus build and scans).
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 22, not the 20 the other workflows pin: vitest 5's
+      # reporter uses Map.groupBy (Node 21+) and crashes printing
+      # failures on Node 20, and @supabase/supabase-js warns Node 20
+      # is deprecated. Local development runs Node 24.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # npm ci is correct on GitHub runners (clean lockfile install);
+      # it fails on the local dev VM for VM reasons only (see ci.yml).
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test (full vitest suite)
+        run: |
+          set -o pipefail
+          npx vitest run 2>&1 | tee test-report.txt
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: test-report.txt
+
+      # Runs even when the suite failed, so one red run reports both
+      # the test state and the typecheck state.
+      - name: Typecheck
+        if: always()
+        run: npx tsc --noEmit
