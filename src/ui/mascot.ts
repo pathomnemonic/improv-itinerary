@@ -1,0 +1,250 @@
+// The traveler: the app's mascot character, first slice
+// (iteration 5, per files/ui-mascot-character-system-2026-11-30.md,
+// the GenAI panel system both models converged on).
+//
+// Five poses only: ready, walking, waiting, plans changing
+// (pivot), and day finished. The full pose library is a later
+// iteration. The rules the panel set, and this module keeps:
+//
+//   - Identity anchors never change: the oversized soft travel
+//     hat and the rounded orange daypack from the settled app
+//     icon (public/icon.svg: pack #f97f10, deep orange pocket
+//     #e85d04, cream roll #f7e3b2). At least the hat and the
+//     pack read in every pose; in the finished pose the pack is
+//     down beside him, still in frame.
+//   - Poses carry tone, labels carry facts. The glyph is always
+//     aria-hidden; every surface that shows it also prints the
+//     state in words beside it. No fact is ever pose only.
+//   - A changed plan is not a failure: the pivot pose is calm,
+//     one hand on the hat, the other palm up, with the lopsided
+//     wry mouth from the panel's mouth sheet. No panic, no slump.
+//   - Expression is the mouth alone (plus content closed eyes
+//     when the day is finished): two dot eyes, no nose, no
+//     eyebrows. Palette never changes by state.
+//   - Motion is the stylesheet's business: the walking pose's
+//     limbs carry the same swing classes the Journey walker has
+//     always used, and the global reduced motion block stills
+//     them. No pose animates on its own.
+//
+// The canvas matches the Journey walker's (40 by 44), so the
+// glyph drops into the existing time marker disc unchanged.
+
+export type MascotPose = 'ready' | 'walking' | 'waiting' | 'pivot' | 'finished';
+
+/** The five poses of the first slice, in build order. */
+export const MASCOT_POSES: readonly MascotPose[] = [
+  'ready',
+  'walking',
+  'waiting',
+  'pivot',
+  'finished',
+];
+
+export interface MascotStateInput {
+  /** The Journey gait for the current minute, when inside the day. */
+  gait?: 'amble' | 'brisk' | 'jog' | 'rest' | 'idle';
+  /** Where now sits against the day's drawn span. */
+  dayPhase: 'before' | 'inside' | 'after';
+  /** A plan change is being shown or reviewed right now. */
+  planChanging?: boolean;
+}
+
+/**
+ * Which pose the traveler holds, from explicit plan state only,
+ * never from a guess about the user. Priority follows the panel:
+ * disruption first, then the day's end, then movement, then
+ * waiting, then ready.
+ */
+export function mascotPoseFor(input: MascotStateInput): MascotPose {
+  if (input.planChanging) return 'pivot';
+  if (input.dayPhase === 'after') return 'finished';
+  switch (input.gait) {
+    case 'amble':
+    case 'brisk':
+    case 'jog':
+      return 'walking';
+    case 'rest':
+      return 'waiting';
+    default:
+      return 'ready';
+  }
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgEl(tag: string, attrs: Record<string, string>): SVGElement {
+  const el = document.createElementNS(SVG_NS, tag) as SVGElement;
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+const INK = '#4a3f3a';
+const SKIN = '#f2b183';
+const PACK = '#f97f10';
+const PACK_DEEP = '#e85d04';
+const ROLL = '#f7e3b2';
+const HAT = '#e8c87a';
+const HAT_BAND = '#b3541e';
+const SHIRT = '#0f5e63';
+const SHIRT_DARK = '#0b4a4e';
+const TROUSERS = '#37424a';
+
+/** The daypack on his back, the settled icon's pack: orange body,
+ *  cream bedroll on top, deep orange front pocket. */
+function packParts(): SVGElement[] {
+  return [
+    svgEl('rect', { x: '7.5', y: '13.5', width: '9.5', height: '13.5', rx: '3.5', fill: PACK }),
+    svgEl('rect', { x: '8', y: '10.8', width: '8.5', height: '4.4', rx: '2.2', fill: ROLL }),
+    svgEl('rect', { x: '10.2', y: '19', width: '5', height: '4.6', rx: '1.5', fill: PACK_DEEP }),
+  ];
+}
+
+/** Head with the hat anchor: a wide soft brim and a low crown in
+ *  warm sand with a rust band, over two dot eyes and the pose's
+ *  mouth. The finished pose closes the eyes in contentment. */
+function headParts(pose: MascotPose): SVGElement[] {
+  const parts: SVGElement[] = [
+    svgEl('circle', { cx: '23', cy: '9.2', r: '4.7', fill: SKIN }),
+  ];
+  if (pose === 'finished') {
+    parts.push(
+      svgEl('path', { d: 'M19.6 9.6 Q20.9 8.6 22.2 9.6', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
+      svgEl('path', { d: 'M24.4 9.6 Q25.7 8.6 27 9.6', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
+    );
+  } else {
+    parts.push(
+      svgEl('circle', { cx: '20.9', cy: '9.4', r: '0.95', fill: INK }),
+      svgEl('circle', { cx: '25.7', cy: '9.4', r: '0.95', fill: INK }),
+    );
+  }
+  const mouths: Record<MascotPose, SVGElement> = {
+    // Neutral smile.
+    ready: svgEl('path', { d: 'M21.4 12.2 Q23.3 13.7 25.2 12.2', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
+    // Open smile.
+    walking: svgEl('path', { d: 'M21.6 11.9 Q23.3 14.6 25 11.9 Q23.3 13 21.6 11.9 Z', fill: INK }),
+    // Thinking flat.
+    waiting: svgEl('path', { d: 'M21.7 12.7 L24.9 12.7', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
+    // Lopsided wry: rises on the side of the raised palm.
+    pivot: svgEl('path', { d: 'M21.4 12.5 Q23.2 13.9 25.4 11.9', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
+    // Content closed smile.
+    finished: svgEl('path', { d: 'M21.6 12.1 Q23.3 13.5 25 12.1', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
+  };
+  parts.push(mouths[pose]);
+  // The hat: crown first, then the wide brim across the brow.
+  parts.push(
+    svgEl('path', { d: 'M18.6 7.2 A4.6 4.2 0 0 1 27.4 7.2 Z', fill: HAT }),
+    svgEl('path', { d: 'M18.6 7.2 A4.6 4.2 0 0 1 27.4 7.2 L27.4 8.1 L18.6 8.1 Z', fill: HAT_BAND }),
+    svgEl('ellipse', { cx: '23', cy: '8.2', rx: '8.6', ry: '1.9', fill: HAT }),
+  );
+  return parts;
+}
+
+function limb(d: string, stroke: string, width: string, cls?: string): SVGElement {
+  const el = svgEl('path', {
+    d,
+    stroke,
+    'stroke-width': width,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    fill: 'none',
+  });
+  if (cls) el.setAttribute('class', cls);
+  return el;
+}
+
+/** The traveler's inline SVG for one pose. Decorative by
+ *  contract: aria-hidden, with the state always printed in words
+ *  by the surface that places him. */
+export function mascotGlyph(pose: MascotPose): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg') as unknown as SVGSVGElement;
+  svg.setAttribute('viewBox', '0 0 40 44');
+  svg.setAttribute('width', '36');
+  svg.setAttribute('height', '40');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'mascot-glyph mascot-glyph--' + pose);
+  svg.dataset.pose = pose;
+
+  if (pose === 'finished') {
+    // Seated at the day's end: pack down beside him, legs folded,
+    // content closed eyes. The pack stays in frame, off his back.
+    svg.append(
+      svgEl('rect', { x: '2.8', y: '23.5', width: '10.5', height: '4.4', rx: '2.2', fill: ROLL }),
+      svgEl('rect', { x: '3.4', y: '27.5', width: '11', height: '11', rx: '3.4', fill: PACK }),
+      svgEl('rect', { x: '5.6', y: '31.5', width: '6.4', height: '5.2', rx: '1.7', fill: PACK_DEEP }),
+      limb('M24.2 28 L18.8 33 L25.5 36.8', TROUSERS, '4.2'),
+      limb('M23.2 17.5 L18.5 24.5', SHIRT_DARK, '3.6'),
+      limb('M23.8 13.8 L24.8 27', SHIRT, '6.6'),
+      limb('M24.8 27 L31 31.8 L23.8 35.8', TROUSERS, '4.2'),
+      limb('M24.2 17.5 L29.8 24.8', SHIRT, '3.8'),
+      ...headParts(pose),
+    );
+    return svg;
+  }
+
+  const bob = document.createElementNS(SVG_NS, 'g');
+  bob.setAttribute('class', 'wbob');
+
+  if (pose === 'walking') {
+    // Mid stride: the limbs carry the walker's swing classes, so
+    // the stylesheet's gait animation (and its reduced motion
+    // block) drives him exactly as it always has.
+    bob.append(
+      limb('M21 27 L15.5 36.5', TROUSERS, '4', 'legB'),
+      limb('M20.5 17.5 L15 24', SHIRT_DARK, '3.4', 'armB'),
+      ...packParts(),
+      limb('M20 14.5 L21.5 27', SHIRT, '5.5'),
+      limb('M20.5 17.5 L26.5 24', SHIRT, '3.4', 'armF'),
+      limb('M21.5 27 L27.5 36.5', TROUSERS, '4', 'legF'),
+      ...headParts(pose),
+    );
+  } else if (pose === 'ready') {
+    // Standing ready: feet planted, arms easy at his sides, the
+    // neutral smile. The before the day and at a stop pose.
+    bob.append(
+      limb('M21 27 L19 37', TROUSERS, '4'),
+      limb('M21.5 27 L24 37', TROUSERS, '4'),
+      ...packParts(),
+      limb('M20 14.5 L21.5 27', SHIRT, '5.5'),
+      limb('M20.5 17 L16.8 23.5', SHIRT_DARK, '3.4'),
+      limb('M20.8 17 L25.5 23', SHIRT, '3.4'),
+      ...headParts(pose),
+    );
+  } else if (pose === 'waiting') {
+    // Waiting, not resting: standing, arms folded, one toe
+    // tapping, the flat thinking mouth. The pack stays on.
+    bob.append(
+      limb('M21 27 L19.2 37', TROUSERS, '4'),
+      limb('M21.5 27 L24.5 34.5 L27.5 35.5', TROUSERS, '4'),
+      ...packParts(),
+      limb('M20 14.5 L21.5 27', SHIRT, '5.5'),
+      limb('M20.5 17.5 L26 20.5', SHIRT_DARK, '3.4'),
+      limb('M20.8 20.5 L26.2 17.8', SHIRT, '3.4'),
+      ...headParts(pose),
+    );
+  } else {
+    // Pivot: one hand up on the hat, the other out palm up, a
+    // half step turned toward the new plan. Calm, never alarmed.
+    bob.append(
+      limb('M21 27 L18.5 36.5', TROUSERS, '4'),
+      limb('M21.5 27 L26 36', TROUSERS, '4'),
+      ...packParts(),
+      limb('M20 14.5 L21.5 27', SHIRT, '5.5'),
+      limb('M20.5 17 L24.5 10.8 L27.5 8.6', SHIRT_DARK, '3.4'),
+      limb('M20.8 17.5 L28.5 21.5', SHIRT, '3.4'),
+      svgEl('circle', { cx: '29.6', cy: '21.2', r: '1.6', fill: SKIN }),
+      ...headParts(pose),
+    );
+  }
+  svg.appendChild(bob);
+  return svg;
+}
+
+/** The glyph in a figure span a surface can drop into a layout.
+ *  Aria-hidden as a whole: the surface prints the state in words. */
+export function mascotFigure(pose: MascotPose): HTMLElement {
+  const figure = document.createElement('span');
+  figure.className = 'mascot mascot--' + pose;
+  figure.setAttribute('aria-hidden', 'true');
+  figure.appendChild(mascotGlyph(pose));
+  return figure;
+}

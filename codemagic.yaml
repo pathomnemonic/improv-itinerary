@@ -1,0 +1,139 @@
+# Codemagic builds Improv Itinerary on cloud machines (no local Mac needed) and uploads
+# signed builds to TestFlight / App Store Connect and Google Play.
+# Modeled on the proven sibling setups: Roundsy and Language Dash for the Capacitor
+# signing flow, Cathology for TestFlight-only publishing and build numbering discipline.
+# There is deliberately no `triggering:` block, so nothing runs on push; start a workflow
+# by hand in Codemagic.
+#
+# One-time setup in Codemagic (Teams settings), all values supplied by the project owner:
+#   1. Integrations > App Store Connect: an API key for the PathoMnemonic team, named
+#      exactly "PathoMnemonic App Store Connect" (the shared name the sibling apps use).
+#      Codemagic uses it to create or fetch the Apple distribution certificate and the
+#      App Store provisioning profile for com.improvitinerary.app automatically.
+#   2. Environment variable group "improv_build" containing the secure variable
+#      GCLOUD_SERVICE_ACCOUNT_CREDENTIALS (the Google Play service account JSON key,
+#      pasted as the variable value). Used only by the Android publishing step.
+#   3. Code signing identities > Android keystores: upload the Improv Itinerary upload
+#      keystore with the reference name "improv" (alias, keystore password and key
+#      password are stored with it; the build reads them as CM_KEYSTORE_PATH,
+#      CM_KEYSTORE_PASSWORD, CM_KEY_PASSWORD and CM_KEY_ALIAS).
+#   4. App records must exist first: "Improv Itinerary" (com.improvitinerary.app) in
+#      App Store Connect, and the same package in Google Play Console. The very first
+#      Play upload has to be done by hand in Play Console before API uploads work.
+#   5. The GlanceWidget extension App ID (com.improvitinerary.app.GlanceWidget) and the
+#      App Group group.com.improvitinerary.app are registered in the Apple Developer
+#      portal (done); the signing step fetches the widget profile with --create.
+workflows:
+  ios-capacitor:
+    name: Improv Itinerary iOS (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: PathoMnemonic App Store Connect   # must match the name of the API key under Codemagic > Teams > Integrations
+    environment:
+      vars:
+        VITE_SUPABASE_URL: https://replaqmcwynrxclunkck.supabase.co
+        VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcGxhcW1jd3lucnhjbHVua2NrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk0NDM0ODMsImV4cCI6MjEwNTAxOTQ4M30.Eoe2ObROPcSWIi_7JypKo1IEjGprNS4mlRL68OyUW2k
+        BUNDLE_ID: com.improvitinerary.app
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+      groups:
+        - improv_build   # secure variables (see setup note 2 above)
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.improvitinerary.app
+      node: 22
+      xcode: latest
+      cocoapods: default
+    cache:
+      cache_paths:
+        - $HOME/.npm
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Run test suite
+        script: npm test
+      - name: Production web build
+        script: npm run build
+      - name: Capacitor sync (iOS)
+        script: |
+          test -d ios || { echo "ios/ missing: run 'npx cap add ios' locally and commit it"; exit 1; }
+          npx cap sync ios
+      - name: Add the GlanceWidget extension to the Xcode project
+        # The widget target is not committed in the Xcode project (Capacitor sync owns it), so it is
+        # added here, after sync and before build numbering and signing (Cathology watch pattern).
+        # The xcodeproj gem ships with CocoaPods on the build image (cocoapods: default above).
+        # The script also adds the App Group group.com.improvitinerary.app to the App entitlements.
+        script: ruby scripts/ios/add_widget_target.rb
+      - name: Build number
+        script: |
+          # The Xcode project does not use agvtool versioning, so set the build number in the project settings directly (Roundsy pattern)
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" ios/App/App.xcodeproj/project.pbxproj
+          grep -n "CURRENT_PROJECT_VERSION = $BUILD_NUMBER" ios/App/App.xcodeproj/project.pbxproj
+      - name: Set up code signing
+        script: |
+          keychain initialize
+          keychain add-certificates
+          # the widget extension is its own App ID with its own profile
+          app-store-connect fetch-signing-files "$BUNDLE_ID.GlanceWidget" --type IOS_APP_STORE --create --certificate-key=@env:CERTIFICATE_PRIVATE_KEY
+          xcode-project use-profiles
+      - name: Build the signed app
+        script: |
+          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # to TestFlight only; sending a build to App Review stays a manual step in App Store Connect
+        submit_to_testflight: true
+        submit_to_app_store: false
+  android-capacitor:
+    name: Improv Itinerary Android (Play internal)
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      vars:
+        VITE_SUPABASE_URL: https://replaqmcwynrxclunkck.supabase.co
+        VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcGxhcW1jd3lucnhjbHVua2NrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk0NDM0ODMsImV4cCI6MjEwNTAxOTQ4M30.Eoe2ObROPcSWIi_7JypKo1IEjGprNS4mlRL68OyUW2k
+      groups:
+        - improv_build   # secure variables: GCLOUD_SERVICE_ACCOUNT_CREDENTIALS (see setup note 2 above)
+      android_signing:
+        - improv   # reference name of the uploaded keystore in Codemagic (see setup note 3 above)
+      node: 22
+      java: 21
+    cache:
+      cache_paths:
+        - $HOME/.npm
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Run test suite
+        script: npm test
+      - name: Production web build
+        script: npm run build
+      - name: Capacitor sync (Android)
+        script: |
+          test -d android || { echo "android/ missing: run 'npx cap add android' locally and commit it"; exit 1; }
+          npx cap sync android
+      - name: Set the version code
+        script: |
+          perl -pi -e "s/versionCode [0-9]*/versionCode $BUILD_NUMBER/" android/app/build.gradle
+          grep -n "versionCode $BUILD_NUMBER" android/app/build.gradle
+      - name: Build the Android app bundle
+        script: |
+          chmod +x android/gradlew
+          cd android && ./gradlew bundleRelease
+      - name: Sign the bundle
+        script: |
+          jarsigner -keystore "$CM_KEYSTORE_PATH" -storepass "$CM_KEYSTORE_PASSWORD" -keypass "$CM_KEY_PASSWORD" android/app/build/outputs/bundle/release/app-release.aab "$CM_KEY_ALIAS"
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+    publishing:
+      google_play:
+        # service account JSON from the improv_build group; the account needs release
+        # access to com.improvitinerary.app in Play Console
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        submit_as_draft: true

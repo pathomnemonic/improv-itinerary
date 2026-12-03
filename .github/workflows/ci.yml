@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # npm ci is correct on GitHub runners (clean lockfile install).
+      # It fails on the local dev VM with an EPERM in ~/workspace; that is
+      # a VM quirk, not a repo problem. If a runner ever rejects npm ci,
+      # the fallback is `npm install` — do not switch without checking why.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Test
+        run: npx vitest run
+
+      - name: Build
+        run: npm run build
+
+      # Required gate: any hard hit (denylist, real email, real phone)
+      # fails the run. Note: the denylist file itself lives outside the
+      # repo by design (~/workspace/private/scan-denylist.txt) and is not
+      # present on runners, so in CI the email and phone tiers enforce;
+      # the denylist tier is enforced by local runs before push.
+      - name: Personal data scan (working tree)
+        run: bash scripts/scan-personal.sh
+
+  scan-history:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: the standing rule requires history coverage, not
+      # just HEAD, before any visibility change or public release.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Personal data scan (full git history)
+        run: bash scripts/scan-personal.sh --history

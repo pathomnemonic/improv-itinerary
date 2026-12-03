@@ -1,0 +1,43 @@
+# Improv Itinerary
+
+## Privacy state (Nov 28, 2026, read first)
+
+This repo was briefly public on Nov 28 and its early history contains the owner's real trip data (real booking references and names in the original fixture and parser test samples). The working tree has been scrubbed to fictional samples and `scripts/scan-personal.sh` passes on the tree; it still FAILS on history by design. The repo stays PRIVATE. The plan is to delete this GitHub repo and recreate it under the app's final name, Improv Itinerary (decided Nov 28, 2026), from the scrubbed local sources. Until then: never change visibility, never treat any pre scrub commit as shareable, and run the scanner before every push. Sample and test data are fictional, always.
+
+A travel itinerary app: anchors, bookings, and a bench of optional Ideas; decision branches scoped to blocks of a day; derived day times; checks with deadlines; a documents vault; a sanitized share view. Web app in a Capacitor wrapper, shared Supabase backend (schema per app), Codemagic builds.
+
+## Start here
+
+- The internal working documents (`UI-SPEC.md`, `BUILDLOG.md`, `docs/panel/`, `docs/traceability.md`, `mockups/`) were removed from this repo on Dec 3, 2026 because they carried the owner's real trip and name; they live in an archive outside the repo. The confirmed UI direction they held: journey path day view, card deck swap slots, the walking backpacker, progress fills, type aware expansions, ticket wallet, Essentials, export editions, the itinerary builder. `mockups/ui-direction-d3.html` was the current visual direction (D and D2 superseded).
+- `src/core/types.ts` is the data model truth. Do not invent fields; models have repeatedly tried. If a feature needs a new field, that is a deliberate model change, made once, in types.ts, with tests updated.
+
+## Commands
+
+- Tests: `npx vitest run` (326 tests, 28 files, all passing at import)
+- Types: `npx tsc --noEmit` (strict, clean at import)
+- Build: `npm run build`
+
+## Handoff scope: cleanup pass only
+
+Everything the archived UI spec marked BUILT or PARTIAL is implemented and tested. The takeover work is a cleanup and polish pass: the build log residuals, the architecture decision below (see also `docs/decisions/0001-schema-shape.md`), and store submission steps. It is NOT a build from scratch. The content plan lives in `docs/content-atlas.md`.
+
+## What is built vs spec only
+
+Built and tested: the data model; derive (day times, gaps, capacity); IANA timezone core; tier 1 confirmation parser (flights, stays, trains and events drafted) plus a Supabase edge function draft for cloud parsing; store interface with memory and SQLite (sql.js to IndexedDB) engines; repo layer; vault (IndexedDB blob store, separate from the SQLite dump); checks core and today mount; in trip search; bench ranking with conditions and weather seam; branch compare and resolve; reflow v2 (bookings never move); leave by calculator with travel time seam; cost rollups; ICS calendar export; day templates; share sanitizer (allowlist, fails closed); tomorrow pack manifest; evening recap core; Wrapped stats core; export editions core (family, safety buddy, print essentials) with the cross review privacy fixes applied; the offline survival guide (phrase packs for Thailand, Cambodia, Vietnam, India, with phrasesForPlace city resolution) and its Essentials screen; recap, Wrapped, and tomorrow pack screens; the direction D components (Next card, journey day view, swap deck, type aware expansions) wired into the Today view alongside the phase 1 list; the full Southeast Asia reference trip as fixture data (23 days in src/data/fixture-part1/2/3.ts); a basic UI shell wiring the built modules (today, trip, checks, share, vault, search, wrapped, essentials, exports); Capacitor config with notify and locate services behind interfaces; codemagic.yaml.
+
+Drafts, NOT wired and NOT applied anywhere: `src/services/auth.ts`, `supabase-client.ts`, `supabase-store.ts` (leg 2 sync), and `supabase/schema.sql` (leg 1 hardened schema). Nothing has been applied to the live Supabase project.
+
+Spec only (designed, not coded): the full D3 visual rebuild of Today and the other screens (the four direction D components exist and are mounted, but the phase 1 shell still carries the old list under them; the spec's build order step 1 is the real Today rebuild); in app ticket rendering and the wallet view; the infographic edition; the itinerary builder; photos on items and the album builder; just in time surfacing; the generated readiness checklist; learn the trip; tonight near you; group trips; disruption reflow; bank connection; import routes beyond paste and parse. Known component gaps include journey hero photo source, path curvature, backpacker animation, and the emergency contacts store.
+
+## Open conflict, settle first
+
+Leg 1's schema uses uuid primary keys and created_by as a uuid referencing auth.users. Leg 2's sync store assumes text ids with a payload jsonb remote shape, and the app model uses client generated string ids with createdBy as a plain string ('maya'). These cannot both be right. Suggested order: settle the schema shape first, then add BookingDetails train and event fields (stations, coach and seat, venue, section and row: the parser already extracts them and cannot store them), then wire leg 2 sync, then the UI rebuild.
+
+## Rules
+
+- No rebuild rule: all logic lives in the portable web layer; every native capability sits behind an owned interface (see src/services/capabilities.ts, notify and locate Capacitor implementations). No wrapper specific quirks in core code.
+- Bookings never move in reflow; they are only ever flagged with their cutoffs.
+- The share sanitizer is an allowlist that fails closed; never widen it casually.
+- No model weights in the app. Parsing is tiered: rules on device, on device model later (phase 2), cloud edge function as the last tier.
+- Every feature lands as its own module with tests; app.ts changes stay at one import and one mount per feature.
+- The app name is Improv Itinerary and the bundle id is com.improvitinerary.app (both decided Nov 28, 2026). Internal storage identifiers deliberately keep the old working name so existing local data is not orphaned: the daybench Supabase schema, the daybench and daybench-vault IndexedDB databases, the daybench auth storage key and sync state key, and the ICS UID domain.

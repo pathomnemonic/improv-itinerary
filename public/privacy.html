@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy · Improv Itinerary</title>
+    <style>
+      :root {
+        color-scheme: light;
+        /* The app tokens, mirrored for a static page: the same paper,
+           ink, and role colors, the same type scale, and the same
+           spacing grid and card anatomy as src/style.css. */
+        --paper: #fff8f1;
+        --paper-deep: #f6eee6;
+        --surface: #ffffff;
+        --ink: #1f1a2e;
+        --ink-soft: #3d362e;
+        --muted: #6b6252;
+        --hairline: #eee0cb;
+        --role-action: #c2412d;
+        --role-booking: #6c4fd8;
+        --role-fixed: #2a7030;
+        --shadow-card: 0 5px 14px rgba(60, 40, 10, 0.1);
+        --radius-card: 20px;
+        --type-display: 34px;
+        --type-title: 18px;
+        --type-body: 15px;
+        --type-label: 12px;
+        --type-caption: 13px;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 20px;
+        --space-6: 24px;
+        --card-pad: 16px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter,
+          "Helvetica Neue", Arial, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #ece7dd;
+        color: var(--ink);
+        font-size: var(--type-body);
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .page {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: var(--space-6) var(--space-5) 64px;
+      }
+
+      header {
+        background: var(--paper);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card);
+        padding: var(--space-6) var(--space-6) var(--space-5);
+        margin-bottom: var(--space-5);
+      }
+
+      header .app {
+        color: var(--role-action);
+        font-size: var(--type-label);
+        font-weight: 800;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        margin: 0 0 var(--space-2);
+      }
+
+      h1 {
+        margin: 0 0 var(--space-2);
+        font-size: var(--type-display);
+        font-weight: 800;
+        line-height: 1.05;
+      }
+
+      header p {
+        margin: 0;
+        font-size: var(--type-caption);
+        color: var(--muted);
+      }
+
+      section {
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-card);
+        padding: var(--card-pad);
+        margin-bottom: var(--space-4);
+      }
+
+      h2 {
+        margin: 0 0 var(--space-3);
+        font-size: var(--type-title);
+        font-weight: 800;
+        line-height: 1.2;
+        color: var(--ink);
+      }
+
+      section p,
+      section li {
+        color: var(--ink-soft);
+      }
+
+      section p {
+        margin: 0 0 var(--space-3);
+      }
+
+      section p:last-child {
+        margin-bottom: 0;
+      }
+
+      ul {
+        margin: 0 0 var(--space-3);
+        padding-left: 22px;
+      }
+
+      li {
+        margin-bottom: var(--space-2);
+      }
+
+      li:last-child {
+        margin-bottom: 0;
+      }
+
+      strong {
+        color: var(--ink);
+      }
+
+      a {
+        color: var(--role-booking);
+      }
+
+      .short {
+        border-left: var(--space-1) solid var(--role-fixed);
+      }
+
+      footer {
+        color: var(--muted);
+        text-align: center;
+        padding-top: var(--space-2);
+        font-size: var(--type-caption);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <p class="app">Improv Itinerary</p>
+        <h1>Privacy Policy</h1>
+        <p>Published by PathoMnemonic. Effective November 28, 2026.</p>
+      </header>
+
+      <section class="short">
+        <h2>The short version</h2>
+        <p>
+          Improv Itinerary keeps your trips on your device. The app works
+          fully offline and needs no account. Sync is optional, off by
+          default, and is the only feature that sends your trip data anywhere.
+          We run no analytics, show no advertising, do no tracking, and never
+          sell data.
+        </p>
+      </section>
+
+      <section>
+        <h2>What stays on your device</h2>
+        <p>
+          Your trips, days, plans, bookings, tasks, and notes are stored in
+          a database on your device. Documents and photos you attach, such as
+          tickets and confirmations, are stored with your Documents, in a
+          separate store on your device. None of this needs an account or a connection, and
+          the app keeps working with no signal at all.
+        </p>
+        <p>
+          <strong>Your documents and photos never sync.</strong> Even if you
+          turn sync on, your Documents stay on your device.
+        </p>
+      </section>
+
+      <section>
+        <h2>Optional account sync</h2>
+        <p>
+          Settings has an Account sync toggle. It is <strong>off by
+          default</strong>. While it is off, the app makes no network calls
+          and nothing leaves your device.
+        </p>
+        <p>
+          If you turn it on and sign in, your trip records sync to the
+          daybench schema of the PathoMnemonic project on Supabase, our sync
+          backend. That database uses row level security, so each account can
+          only reach its own rows. Sync covers trips, days, plans, bookings,
+          choices, tasks, and trip activity. It never covers your
+          documents, your photos, your companions, your votes, your
+          emergency contacts, or your app settings.
+        </p>
+        <p>
+          Sign in is by email link only. We email you a link, you tap it, and
+          you are signed in on that device. The app never asks for a password
+          and never stores one.
+        </p>
+      </section>
+
+      <section>
+        <h2>What we do not do</h2>
+        <ul>
+          <li>No analytics or usage tracking of any kind.</li>
+          <li>No advertising, and no advertising identifiers.</li>
+          <li>No selling or renting of personal data, ever.</li>
+          <li>
+            No sharing of your data with other companies, except the sync
+            backend described above, and only when you turn sync on.
+          </li>
+        </ul>
+        <p>
+          Some screens show links to outside services, for example a place
+          page or a booking provider. Those links open only when you tap
+          them, and the service you land on has its own privacy policy.
+        </p>
+      </section>
+
+      <section>
+        <h2>Sharing a trip</h2>
+        <p>
+          Sharing is off unless you create it. Share links and the exported
+          editions of a trip include only the items you marked as shared.
+          Items you marked private are left out, and booking references and
+          other sensitive details are stripped before anything is shared.
+        </p>
+        <p>
+          One exception exists, and it is yours to choose: your own end of
+          trip album can include private items and their photos if you switch
+          that option on. It is off by default.
+        </p>
+        <p>You can revoke any share link at any time, and revoked links stop working.</p>
+      </section>
+
+      <section>
+        <h2>Your control</h2>
+        <ul>
+          <li>Turn Account sync off in Settings at any time. Sync stops and everything stays on your device.</li>
+          <li>Sign out in Settings to stop sync on that device.</li>
+          <li>Delete a trip in the app to remove it.</li>
+          <li>
+            For complete deletion of synced account data, email us at
+            <a href="mailto:patho.mnemonic1@gmail.com">patho.mnemonic1@gmail.com</a>
+            and we will remove it.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Changes and contact</h2>
+        <p>
+          If this policy changes, we will update this page and its effective
+          date. Questions about privacy, or any request about your data, go
+          to PathoMnemonic at
+          <a href="mailto:patho.mnemonic1@gmail.com">patho.mnemonic1@gmail.com</a>.
+        </p>
+      </section>
+
+      <footer>Improv Itinerary · PathoMnemonic</footer>
+    </div>
+  </body>
+</html>
