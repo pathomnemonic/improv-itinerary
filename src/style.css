@@ -13053,6 +13053,13 @@ input.switch:checked {
 .card.day .branch {
   background: rgba(14, 50, 61, 0.94);
 }
+/* A decision is the amber role: a hairline in amber and the panel
+   radius, not a cream box (Dec 4, 2026, from the rendered Today). */
+.journey--ts .journey__branch {
+  border: 1px solid rgba(255, 184, 77, 0.5);
+  border-radius: var(--radius-panel);
+  padding: var(--space-3) var(--space-3) var(--space-4);
+}
 .journey__branch-label {
   color: var(--amber-soft);
 }
