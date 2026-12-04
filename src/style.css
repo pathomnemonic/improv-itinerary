@@ -14014,3 +14014,13 @@ main:has(> .hub-card--tasks) {
 .day-view--map-on .day-map__legs,
 .day-view--map-on .day-map__corridor { display: none; }
 .day-view__sheet-handle { background: transparent; border-radius: 28px 28px 0 0; box-shadow: none; }
+
+/* Screen to screen: a soft cross fade with a small rise; the tab bar
+   holds still across it. */
+.tab-bar { view-transition-name: tabbar; }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: vt-out 140ms ease-out both; }
+  ::view-transition-new(root) { animation: vt-in 260ms var(--spring) both; }
+  @keyframes vt-out { to { opacity: 0; } }
+  @keyframes vt-in { from { opacity: 0; transform: translateY(14px); } }
+}

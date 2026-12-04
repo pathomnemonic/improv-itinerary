@@ -1062,7 +1062,18 @@ export class App {
   }
 
   start(): void {
-    window.addEventListener('hashchange', () => void this.render());
+    // A move between screens cross fades with a small rise (View
+    // Transitions API, skipped under reduced motion and where the
+    // browser lacks it). Data driven re-renders do not animate.
+    window.addEventListener('hashchange', () => {
+      const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (typeof doc.startViewTransition === 'function' && !reduced) {
+        doc.startViewTransition(() => this.render());
+      } else {
+        void this.render();
+      }
+    });
     void this.render();
     // Push taps and universal links land on in app routes: a day
     // snapshot link (/d/<token>) opens the read only snapshot view, a
