@@ -517,7 +517,7 @@ describe('startup view', () => {
     const root = renderView({ step: 'add', foundCount: 2 });
     expect(root.textContent).toContain('Not set up');
     expect(root.textContent).toContain('Found 2');
-    expect(root.textContent).toContain('Forwarding is not connected in this build yet.');
+    expect(root.textContent).toContain('Forwarding is coming.');
   });
 
   it('screen 2 paste badge states: untouched, pasted with nothing recognized, found (slice 12, claim 3)', () => {

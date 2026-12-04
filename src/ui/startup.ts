@@ -37,9 +37,8 @@ export const STARTUP_STRINGS = {
   addBody:
     'That is all we need. If a place name is all you have, that works too, later. Bookings first.',
   forwardTitle: 'Forward a confirmation',
-  forwardAddress: 'patho.mnemonic1@gmail.com',
   forwardNote:
-    'Forwarding is not connected in this build yet. Paste the same email below and it works today.',
+    'Forwarding is coming. For now, paste the same email below and it works today.',
   pasteTitle: 'Paste booking text',
   pasteBody: 'Copy from any email, PDF, or message. We pull out the times and the names.',
   pasteAction: 'Find bookings in this text',
@@ -256,8 +255,6 @@ export function mount(container: HTMLElement, options: StartupViewOptions): Star
     // found, which is exactly the claim this card must not make.
     fhead.appendChild(h('span', 'startup__badge startup__badge-none', 'Not set up'));
     fb.appendChild(fhead);
-    fb.appendChild(h('div', 'startup__cline', 'Send any flight or hotel email to your trip address:'));
-    fb.appendChild(h('span', 'startup__addrchip', S.forwardAddress));
     fb.appendChild(h('div', 'startup__cline', S.forwardNote));
     forward.appendChild(fb);
     root.appendChild(forward);
