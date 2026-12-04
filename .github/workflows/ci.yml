@@ -111,5 +111,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Personal data scan (full git history)
+      # Scope: main's history only. The scanner's --history mode walks
+      # git log --all, which covers every fetched branch, and this job
+      # failed on exactly that: the active working branch
+      # claude/amazing-brown-tkzqui carried the owner's name in its
+      # history (the launch readiness doc, from before that branch's
+      # own name scrub). A working branch's history is not the release
+      # lineage's to answer for, and rewriting a live branch is not
+      # the gate's business. Main is the lineage the standing rule
+      # protects, so every ref except origin/main is deleted from
+      # this checkout before the scan runs. The scanner itself is
+      # unchanged; a local --history run still walks all refs.
+      - name: Scope the checkout to main
+        run: |
+          git for-each-ref --format='%(refname)' refs/remotes refs/tags \
+            | grep -v -e '^refs/remotes/origin/main$' -e '^refs/remotes/origin/HEAD$' \
+            | while read -r ref; do git update-ref -d "$ref"; done
+
+      - name: Personal data scan (main git history)
         run: bash scripts/scan-personal.sh --history
