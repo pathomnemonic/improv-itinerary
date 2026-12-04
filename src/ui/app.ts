@@ -32,6 +32,7 @@ import {
 import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { aiPromptText } from '../parse/ai-prompt';
+import { dataSectionHtml, wireDataSettings } from './data-settings';
 import { importHubHtml, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
@@ -1929,7 +1930,10 @@ export class App {
       '<section class="card settings-card settings-card--diagnostics">' +
       diagnosticsSectionHtml(productDeps) +
       '</section>' +
-      '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>';
+      '<section class="card settings-card settings-card--data">' +
+      dataSectionHtml({ canDeleteServerData: !!account && account.canDeleteMyAppData() }) +
+      '</section>' +
+      '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p><p><a class="settings-link" href="terms.html">Terms of use<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>';
     this.root.querySelectorAll('input[name="theme"]').forEach((el) => {
       el.addEventListener('change', () => {
         const value = (el as HTMLInputElement).value;
@@ -1960,6 +1964,13 @@ export class App {
     await this.wireCalendarSyncSettings();
     await this.wirePushShareSettings();
     wireProductSettings(this.root, productDeps);
+    wireDataSettings(this.root, {
+      canDeleteServerData: !!account && account.canDeleteMyAppData(),
+      deleteServerData: async () => {
+        if (!account) throw new Error('No account');
+        await account.deleteMyAppData();
+      },
+    });
     if (!account) return;
     const toggle = this.root.querySelector('#sync-toggle') as HTMLInputElement | null;
     toggle?.addEventListener('change', () => {

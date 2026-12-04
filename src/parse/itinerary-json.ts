@@ -181,13 +181,24 @@ function stripCommentsAndCommas(json: string): string {
 // parses to an object, else the first balanced object.
 export function extractJsonText(raw: string): string | null {
   const text = straighten(raw);
-  const fences = [...text.matchAll(/```(?:json|JSON)?\s*\n?([\s\S]*?)```/g)].map((m) => m[1]);
-  for (const f of fences) {
-    const obj = firstBalancedObject(f);
-    if (obj) return stripCommentsAndCommas(obj);
+  const candidates: string[] = [];
+  for (const m of text.matchAll(/```(?:json|JSON)?\s*\n?([\s\S]*?)```/g)) {
+    const obj = firstBalancedObject(m[1]);
+    if (obj) candidates.push(obj);
   }
-  const obj = firstBalancedObject(text);
-  return obj ? stripCommentsAndCommas(obj) : null;
+  const loose = firstBalancedObject(text);
+  if (loose) candidates.push(loose);
+  if (candidates.length === 0) return null;
+  // A reply can hold an example or a note beside the real itinerary:
+  // prefer the block that looks like one (the format marker, then a days
+  // list), and among equals the longest.
+  const score = (c: string): number =>
+    (/"format"\s*:\s*"improv-itinerary"/.test(c) ? 4 : 0) + (/"days"\s*:\s*\[/.test(c) ? 2 : 0) + (/"startDate"/.test(c) ? 1 : 0);
+  let best = candidates[0];
+  for (const c of candidates) {
+    if (score(c) > score(best) || (score(c) === score(best) && c.length > best.length)) best = c;
+  }
+  return stripCommentsAndCommas(best);
 }
 
 // ---------- Field readers ----------

@@ -140,9 +140,18 @@ export type DayMapAdapterFactory = (
   callbacks: { onPinClick: (itemId: string) => void },
 ) => Promise<DayMapAdapterHandle | null>;
 
-export const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-export const OSM_ATTRIBUTION =
+// Tiles: the public OpenStreetMap server is for development and light use
+// only (its tile usage policy forbids app scale traffic). Production sets
+// VITE_TILE_URL (an XYZ template from a hosted or self hosted provider) and
+// VITE_TILE_ATTRIBUTION (the provider's required credit, plain HTML), both
+// read at build time. Whatever the provider, the map is recoloured by the
+// palette filter in the stylesheet, so a plain light style works best.
+const OSM_DEFAULT_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_DEFAULT_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+export const OSM_TILE_URL: string = (import.meta.env?.VITE_TILE_URL as string | undefined)?.trim() || OSM_DEFAULT_URL;
+export const OSM_ATTRIBUTION: string =
+  (import.meta.env?.VITE_TILE_ATTRIBUTION as string | undefined)?.trim() || OSM_DEFAULT_ATTRIBUTION;
 export const ROUTE_LINE_COLOR = '#a34d28';
 
 /** Escape a string for interpolation into a Leaflet divIcon html

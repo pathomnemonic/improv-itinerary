@@ -14770,3 +14770,7 @@ main:has(> .hub-card--tasks) {
 .import-hub__badge--best { background: var(--amber-bright, #ffb84d); color: #1a1205; border-color: transparent; }
 .import-hub__beta { margin-top: var(--space-3); }
 .import-hub__beta > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+.settings-card--data .data-erase { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.settings-card--data .data-erase .warn { flex-basis: 100%; margin: 0; }
+.settings-card--data .data-erase button { min-height: 44px; }

@@ -299,6 +299,17 @@ export class AccountSyncController {
     await this.auth.signOut();
   }
 
+  /** True when the auth service can delete server data (accounts on). */
+  canDeleteMyAppData(): boolean {
+    return typeof this.auth.deleteMyAppData === 'function' && this.auth.currentUser() !== null;
+  }
+
+  /** Delete this app's server side data for the signed in user. */
+  async deleteMyAppData(): Promise<void> {
+    if (!this.auth.deleteMyAppData) throw new Error('Account deletion is not available in this build');
+    await this.auth.deleteMyAppData();
+  }
+
   async syncNow(): Promise<void> {
     if (this.gate.isSyncing()) await this.remote.syncNow();
   }
