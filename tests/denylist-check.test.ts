@@ -21,16 +21,16 @@ describe('hashed denylist', () => {
   it('passes ordinary text', () => {
     expect(run('A trip to Lisbon for the owner, contact support@example.com').status).toBe(0);
   });
-  it('catches a denied token in any case, possessive, or inside an address', () => {
+  it('catches a denied token in any case, possessive, or in a dotted handle', () => {
     const sha = (t: string) => createHash('sha256').update(t).digest('hex');
     const dir = mkdtempSync(join(tmpdir(), 'deny-'));
     const list = join(dir, 'list.sha256');
-    writeFileSync(list, sha('zorblax') + '\n' + sha('zorblax@example.test') + '\n');
+    writeFileSync(list, sha('zorblax') + '\n');
     const env = { ...process.env, DENYLIST_FILE: list };
     const go = (t: string) => spawnSync('node', ['scripts/denylist-check.mjs'], { input: t, encoding: 'utf8', env });
     expect(go('Zorblax').status).toBe(1);
     expect(go("ZORBLAX's trip").status).toBe(1);
-    expect(go('mail zorblax@example.test now').status).toBe(1);
+    expect(go('mail zorblax.person at host').status).toBe(1);
     expect(go('nothing here').status).toBe(0);
   });
   it('refuses to run with a missing or empty list', () => {
