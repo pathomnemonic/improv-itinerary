@@ -6903,12 +6903,12 @@ section.today-shell > h3 {
      by the outline. The min width keeps a short name cloud
      shaped; the max width makes a long one wrap taller instead
      of spanning the whole rail. */
-  min-width: 118px;
-  max-width: 188px;
+  min-width: 140px;
+  max-width: 236px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 19px 27px 16px;
+  padding: 26px 38px 22px;
   z-index: 1;
   pointer-events: none;
   /* Fully formed at rest. The old cycle faded the whole cloud,
@@ -6977,14 +6977,16 @@ section.today-shell > h3 {
   position: relative;
   text-align: center;
   line-height: 1.25;
-  font-size: var(--type-micro);
-  font-weight: 750;
+  /* Caption scale, not micro (Dec 4, 2026): the idea names are the
+     content of the cloud, and 11px read as a rumour at arm's length. */
+  font-size: var(--type-caption);
+  font-weight: 700;
   color: var(--cream-ink);
   overflow-wrap: break-word;
 }
 
 .journey__cloud--main .journey__cloud-text {
-  font-size: var(--type-micro);
+  font-size: var(--type-caption);
   font-weight: 800;
 }
 

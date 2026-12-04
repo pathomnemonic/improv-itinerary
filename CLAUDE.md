@@ -12,6 +12,10 @@ A travel itinerary app: anchors, bookings, and a bench of optional Ideas; decisi
 - `docs/design-language.md` is the design truth for all UI: color roles, type, space, shape, motion, and the anatomy every screen is built from. Read it before building or changing any UI, and check a slice with `tools/design-audit.mjs` (it measures the rendered app; the unit tests only read the stylesheet). `docs/orion-major-fixes-2026-12-03.md` is the open list of larger fixes. `docs/watch-companion.md` is the watch companion decision, design and fleet build list (core in `src/core/watch.ts`; native watch app not built).
 - `src/core/types.ts` is the data model truth. Do not invent fields; models have repeatedly tried. If a feature needs a new field, that is a deliberate model change, made once, in types.ts, with tests updated.
 
+## Standing priority: the UI
+
+The owner's standing criterion (Dec 4, 2026): the UI must be the most beautiful, stunning and intuitive it can possibly be. It outranks feature count. Every UI slice is judged in the rendered app (screenshots at phone size, at 200% text, with a tired thumb), not by tests alone, and the commit says what was looked at. When a screen is merely correct, keep going.
+
 ## Commands
 
 - Tests: `npx vitest run` (about 5,176 tests, 366 files, all passing on Dec 4, 2026)
