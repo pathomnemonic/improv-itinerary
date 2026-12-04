@@ -127,9 +127,9 @@ changes `supabase/schema.sql`.
 ## Not mine to decide (owner)
 
 - Pricing and the Pro tier boundaries (`services/pro.ts` exists).
-- Whether to keep the personal contact email in the policy and terms
-  (`patho.mnemonic1@gmail.com`); `trips@improvitinerary.app` is the app's
-  public address.
+- DECIDED (owner, Dec 2026): the support contact in the policy and terms is
+  `patho.mnemonic1@gmail.com`. It stays; no change needed in the pages.
+  `trips@improvitinerary.app` remains the app's public address.
 - Legal review of the policy and terms drafts.
 
 ## Log
