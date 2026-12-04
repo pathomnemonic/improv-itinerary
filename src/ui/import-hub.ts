@@ -6,7 +6,8 @@
 // a file, and the app routes the text by what it looks like.
 
 import type { Repo } from '../services/repo';
-import { EMPTY_BRIEF, SEND_NOW_TEXT, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
+import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
+import type { Trip } from '../core/types';
 import { itineraryPromptText, looksLikeItineraryJson, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan } from '../parse/apply-plan';
 import { dateLabel } from '../core/time';
@@ -26,12 +27,13 @@ function field(name: keyof TripBrief, label: string, placeholder: string, multi 
   );
 }
 
-export function importHubHtml(): string {
+export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
+  const add = !!opts.addToTrip;
   return (
-    '<div class="import-hub">' +
+    '<div class="import-hub' + (add ? ' import-hub--add' : '') + '">' +
     '<section class="import-hub__ai"><h3>Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
     '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI you like. Copy our prompt into it, add your plan or answer its questions, then paste its reply below. The reply comes back in a shape this app reads exactly, so nothing from your old itinerary gets lost: people, place notes, links and even things we did not plan a field for are kept.</p>' +
-    '<details class="import-hub__brief" open><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
+    (add ? '' : '<details class="import-hub__brief" open><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
     '<p class="muted">Fill in what you know. Your AI then builds the whole trip in one reply instead of interviewing you, and anything you leave blank it assumes and tells you.</p>' +
     '<div class="import-hub__fields">' +
     field('where', 'Where to', 'Lisbon and Porto') +
@@ -44,9 +46,10 @@ export function importHubHtml(): string {
     field('avoid', 'What to avoid', 'crowds, early mornings', true) +
     field('booked', 'Already booked', 'Flight ZZ 204, 14 May 08:40 to 12:05. Hotel Sample Guesthouse, 14 to 17 May, confirmation ABC123. You can paste confirmation emails here.', true, 4) +
     field('extra', 'Anything else', 'Celebrating an anniversary on the 16th', true) +
-    '</div></details>' +
-    '<div class="import-hub__prompts">' +
-    '<button type="button" class="btn-secondary" data-import-prompt="plan">Copy prompt: plan a new trip</button>' +
+    '</div></details>') +
+    '<p class="muted import-hub__convert-hint"><b>Planned it somewhere else?</b> Copy the convert prompt, then paste your itinerary, notes and booking emails into your AI right after it, or attach your files (PDFs and screenshots work too). Your AI reads all of it; this app only reads its reply.</p>' +
+        '<div class="import-hub__prompts">' +
+    (add ? '' : '<button type="button" class="btn-secondary" data-import-prompt="plan">Copy prompt: plan a new trip</button>') +
     '<button type="button" class="btn-secondary" data-import-prompt="convert">Copy prompt: convert my plan</button>' +
     '<button type="button" class="btn-tertiary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
     '</div><p class="muted import-hub__hint">If your AI starts chatting or asking questions instead of sending the file, copy the line above and paste it in.</p>' +
@@ -68,13 +71,14 @@ export function importHubHtml(): string {
   );
 }
 
-export function planReviewHtml(plan: ImportPlan): string {
+export function planReviewHtml(plan: ImportPlan, addToTrip = false): string {
   const entries = plan.days.reduce((n, d) => n + d.entries.length, 0);
   const bookings = plan.days.reduce((n, d) => n + d.entries.filter((e) => 'item' in e && e.item.type === 'booking').length, 0);
   const choices = plan.days.reduce((n, d) => n + d.entries.filter((e) => 'choice' in e).length, 0);
   const li = (n: number, one: string, many: string): string => '<li>' + n + ' ' + (n === 1 ? one : many) + '</li>';
   return (
-    '<section class="card doc-import"><h2>Import this trip?</h2>' +
+    '<section class="card doc-import"><h2>' + (addToTrip ? 'Add this to your trip?' : 'Import this trip?') + '</h2>' +
+    (plan.partial ? '<p class="warn" role="status">Your AI only finished part of this trip. Import it, then <button type="button" class="btn-tertiary" data-copy-rest>copy the message that asks for the rest</button> and add its reply on the next screen.</p>' : '') +
     '<p><strong>' +
     esc(plan.title) +
     '</strong><br/><span class="muted">' +
@@ -114,8 +118,7 @@ export function planReviewHtml(plan: ImportPlan): string {
     (plan.warnings.length
       ? '<h3>Check these</h3><ul class="plain doc-import__notes">' + plan.warnings.map((w) => '<li class="muted">' + esc(w) + '</li>').join('') + '</ul>'
       : '') +
-    '<p><button class="btn-primary" data-action="plan-import-confirm">Import ' +
-    esc(plan.title) +
+    '<p><button class="btn-primary" data-action="plan-import-confirm">' + (addToTrip ? 'Add to trip' : 'Import ' + esc(plan.title)) +
     '</button> <button class="btn-secondary" data-action="plan-import-back">Back</button></p></section>'
   );
 }
@@ -127,6 +130,8 @@ export interface ImportHubDeps {
   onOtherText: (text: string) => void;
   // After an import: where to go.
   onImported: (tripId: string) => void;
+  // Add mode: the reply is merged into this trip; its plans are kept.
+  existing?: Trip;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -185,7 +190,7 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
               ? briefHasContent(brief)
                 ? 'Copied with your trip brief. Paste it into your AI. It should answer with the finished file in one reply; paste that reply below.'
                 : 'Copied. Paste it into your AI, answer its questions, then paste its reply below.'
-              : 'Copied. Paste it into your AI, then paste your plan after it, and paste its reply below.';
+              : 'Copied. Paste it into your AI, then paste your itinerary, notes and emails after it (or attach your files), and paste its reply below.';
         } else if (text) {
           // No clipboard access: show the prompt so it can be copied by hand.
           text.value = promptFor(mode);
@@ -227,7 +232,8 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
     }
     const plan = result.plan;
     if (!review || !form) return;
-    review.innerHTML = planReviewHtml(plan);
+    review.innerHTML = planReviewHtml(plan, !!deps.existing);
+    review.querySelector('[data-copy-rest]')?.addEventListener('click', () => void copyText(continueText(plan.partial ?? '')));
     review.hidden = false;
     form.querySelectorAll<HTMLElement>('.import-hub__ai, .import-hub__paste, #doc-import-review').forEach((n) => (n.hidden = true));
     review.querySelector('[data-action="plan-import-back"]')?.addEventListener('click', () => {
@@ -236,7 +242,7 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
     });
     review.querySelector('[data-action="plan-import-confirm"]')?.addEventListener('click', (ev) => {
       (ev.currentTarget as HTMLButtonElement).disabled = true;
-      void applyImportPlan(deps.repo, plan, deps.author).then(
+      void applyImportPlan(deps.repo, plan, deps.author, deps.existing).then(
         (res) => deps.onImported(res.trip.id),
         (e) => {
           review.hidden = true;

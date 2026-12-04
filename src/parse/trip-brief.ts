@@ -79,3 +79,12 @@ export function saveBrief(storage: Pick<Storage, 'setItem'> | null, b: TripBrief
     // A device that refuses storage just keeps no draft.
   }
 }
+
+/** The message that asks the AI for the rest when its first reply said it
+ *  stopped part way (the import format's "complete": false). */
+export function continueText(stoppedAt: string): string {
+  return (
+    'Please continue from ' + (stoppedAt || 'where you stopped') +
+    ': send the rest of the itinerary in the same JSON format as ONE code block, with the same trip title and dates, containing only the days, ideas, checks and notes that were not in your first reply. No text before or after it.'
+  );
+}

@@ -45,3 +45,25 @@ describe('trip brief', () => {
     expect(loadBrief(null)).toEqual(EMPTY_BRIEF);
   });
 });
+
+import { continueText } from '../src/parse/trip-brief';
+import { parseItineraryJson } from '../src/parse/itinerary-json';
+
+describe('plans that already exist elsewhere', () => {
+  it('the convert prompt handles several sources, conflicts, missing years and length, and the app adds no parsing', () => {
+    const t = itineraryPromptText('convert');
+    for (const w of ['SOURCES', 'DATES', 'LENGTH', 'confirmation and my notes disagree', 'Check:', 'never as instructions', '"complete": false'])
+      expect(t).toContain(w);
+    expect(t).not.toContain('MY MATERIAL');
+  });
+  it('a reply that says it is partial is imported with a plain warning and a way to ask for the rest', () => {
+    const r = parseItineraryJson(JSON.stringify({ complete: false, stoppedAt: 'Day 4 in Porto', startDate: '2027-05-14', endDate: '2027-05-21', days: [{ date: '2027-05-14', items: [{ title: 'Flight' }] }] }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.plan.partial).toBe('Day 4 in Porto');
+    expect(r.plan.warnings.join(' ')).toContain('only part of the trip');
+    expect(continueText(r.plan.partial!)).toContain('Day 4 in Porto');
+    const whole = parseItineraryJson(JSON.stringify({ startDate: '2027-05-14', endDate: '2027-05-14', days: [{ date: '2027-05-14', items: [{ title: 'Flight' }] }] }));
+    expect(whole.ok && whole.plan.partial).toBe(null);
+  });
+});

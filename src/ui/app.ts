@@ -1215,6 +1215,8 @@ export class App {
       await this.renderDiscover(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'packing') {
       await this.renderPacking(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'import') {
+      await this.renderAddImport(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'guide') {
       await this.renderGuide(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'kit') {
@@ -3758,6 +3760,7 @@ export class App {
       '</a><h1>' +
       s.tripTab +
       '</h1></header><main class="trip-hub">' +
+      '<section class="card hub-card"><h2>Add from your AI</h2><p class="muted">Bring in a second source, a missing part of the trip, or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
       companionsHtml +
       votesHtml +
       safetyHtml +
@@ -7873,6 +7876,35 @@ export class App {
   // The trip's practical notes (core/guide.ts): money, SIM and data,
   // health and insurance, getting around, stay life, arrival, people.
   // Local only, like packing.
+  // Add to an existing trip: the same import hub, merged into this trip.
+  // Plans already on the trip are kept; the import only adds. This is how
+  // the rest of a long trip arrives when an AI had to answer in two parts,
+  // and how a traveler brings in a second source later.
+  private async renderAddImport(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    this.root.innerHTML =
+      '<header><a href="#/trip/' + esc(trip.id) + '/trip">Back to Trip</a><h1>Add to this trip</h1></header>' +
+      '<main><p class="muted">Bring in more of the trip from your AI: a second source, a missing part, or a booking you made later. Everything already on this trip is kept; the import only adds.</p>' +
+      importHubHtml({ addToTrip: true }) +
+      '</main>';
+    wireImportHub(this.root, {
+      repo: this.repo,
+      author: AUTHOR,
+      existing: trip,
+      onImported: (id) => {
+        location.hash = '#/trip/' + id;
+      },
+      onOtherText: () => {
+        const e = this.root.querySelector('#doc-import-error') as HTMLElement | null;
+        if (e) e.textContent = 'That is not in the format this app reads. Copy the prompt above into your AI, then paste its reply here.';
+      },
+    });
+  }
+
   private async renderGuide(tripId: string): Promise<void> {
     const trip = await this.repo.getTrip(tripId);
     if (!trip) {

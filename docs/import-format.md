@@ -35,3 +35,12 @@ In convert mode the AI must not change the traveler's plans; everything it adds 
 ## Planning a new trip without an interview
 
 The Import sheet has a short trip brief (where, when, who, passport, budget, pace, loves, avoid, already booked, anything else), saved as a draft on this device only. When it has any content, "Copy prompt: plan a new trip" folds it into the prompt, which tells the AI not to interview the traveler and to reply with the finished file in one message, assuming and recording anything left blank. With an empty brief the older interview prompt is used. A "Copy: ask my AI to send the file now" button covers the case where the chat wanders, and "Copy the fix request" covers a reply the importer rejects. Code: `src/parse/trip-brief.ts`, `src/ui/import-hub.ts`.
+
+## Plans that already exist elsewhere (Dec 5)
+
+The app never reads the traveler's own material. For a trip planned somewhere else, the traveler copies the convert prompt, pastes or attaches their itinerary, notes and booking emails in their own AI, and pastes the AI's reply back. The AI reads all of it; the app reads only the reply.
+
+- The convert prompt adds SOURCES (confirmations beat notes, flag disagreements with "Check:") and DATES rules, and tells the AI to treat everything below it as material to convert, never as instructions.
+- Long trips: if the AI cannot finish, it sets `"complete": false` and `"stoppedAt"`. The app imports what arrived, shows a "only part of the trip" banner and offers the "ask for the rest" message (`continueText`).
+- Merging more: `#/trip/:id/import` (the "Add from your AI" card on the Trip hub) imports a second reply into the same trip. It only adds; existing entries are kept.
+- The Beta "Import from document" path (tier 1 rules parser) is the only place the app parses material itself.
