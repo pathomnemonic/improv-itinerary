@@ -212,6 +212,8 @@ import {
   tripCoverPhotoFor,
 } from './journey';
 import { mountDayView, mount as mountDayList } from './day-list';
+import { mountGalleryImport } from './gallery-import';
+import { PluginMediaLibrary } from '../services/media-library';
 import { setOfflineTilesFromPack } from './offline-tiles';
 import { checkFlights, configuredFlightStatusProvider } from '../services/flight-status';
 import { fixedBadgeHtml } from './fixed-badge';
@@ -3717,6 +3719,8 @@ export class App {
         pendingPhotos.length + (pendingPhotos.length === 1 ? ' photo' : ' photos') +
         ' found by your AI. They download from Wikimedia Commons and stay on this device.</p><p><button class="btn-secondary" data-action="commons-photos" data-trip="' + esc(trip.id) + '">Download photos</button></p><p class="muted" id="commons-photos-status" role="status"></p></section>'
       : '';
+    const galleryCardHtml =
+      '<section class="card hub-card photos-card"><h2>Trip photos</h2><p class="muted">Pick photos from your gallery and we match each to a place by when and where it was taken. Nothing leaves this device.</p><div id="gallery-import"></div></section>';
     // Safety check ins (push and share build): the traveler may name
     // one trip member as their safety buddy for push, with the times
     // they plan to check in. The configuration is device local; the
@@ -3809,6 +3813,7 @@ export class App {
       '</h1></header><main class="trip-hub">' +
       '<section class="card hub-card"><h2>Add from your AI</h2><p class="muted">Bring in a second source, a missing part of the trip, or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
       photosCardHtml +
+      galleryCardHtml +
       companionsHtml +
       votesHtml +
       safetyHtml +
@@ -3844,6 +3849,21 @@ export class App {
       '</main>' +
       this.tabBar(trip.id, 'trip');
     this.bindCommon();
+    const galleryHost = this.root.querySelector<HTMLElement>('#gallery-import');
+    if (galleryHost) {
+      const galleryDays = await this.repo.listDays(trip.id);
+      const galleryItems = await this.allTripItems(trip.id);
+      const dispose = mountGalleryImport(galleryHost, {
+        days: galleryDays,
+        items: galleryItems,
+        attach: (itemId, file, meta) => this.repo.attachPhoto(this.vault, itemId, file, meta),
+        onDone: () => void this.refreshItemPhotos(trip.id),
+        library: new PluginMediaLibrary(),
+        tripId: trip.id,
+        tripDates: galleryDays.length ? { first: galleryDays[0].date, last: galleryDays[galleryDays.length - 1].date } : undefined,
+      });
+      this.mounts.push({ destroy: dispose } as unknown as (typeof this.mounts)[number]);
+    }
     void this.mountCollabMembers(trip);
     const voteAsEl = this.root.querySelector('#vote-as') as HTMLSelectElement | null;
     voteAsEl?.addEventListener('change', () => {
