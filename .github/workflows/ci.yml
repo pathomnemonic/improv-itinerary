@@ -80,6 +80,9 @@ jobs:
       - name: Design audit at 200 percent text
         run: STRICT=1 TEXT_SCALE=2 OUT=design-audit-out-200 node tools/design-audit.mjs
 
+      - name: Design audit of the evening Today
+        run: STRICT=1 CLOCK=2027-05-15T19:30:00Z ROUTES=today OUT=design-audit-out-evening node tools/design-audit.mjs
+
       - name: Upload audit reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -88,6 +91,7 @@ jobs:
           path: |
             design-audit-out/
             design-audit-out-200/
+            design-audit-out-evening/
 
   scan-history:
     runs-on: ubuntu-latest

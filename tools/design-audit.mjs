@@ -33,7 +33,8 @@
      node tools/design-audit.mjs
    Env: SERVE_DIR (default .ci-serve), OUT (default design-audit-out),
         ROUTES (comma list, default all), TEXT_SCALE (default 1; 2 = 200 percent text), STRICT=1 to exit 1 on any tap
-        target under 44px or any horizontal overflow. */
+        target under 44px or any horizontal overflow.
+        CLOCK (ISO instant, default 2027-05-15T08:20:00Z = 9:20 Lisbon; 19:30Z shows the evening Today). */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -96,7 +97,10 @@ const ctx = await browser.newContext({
   timezoneId: 'Europe/Lisbon',
 });
 const page = await ctx.newPage();
-await page.clock.setFixedTime(new Date('2027-05-15T08:20:00Z'));
+// CLOCK picks the fixed time of day (default 09:20 Lisbon). Evening and night
+// show different Today sections (the recap fold opens from 6 PM, the just in
+// time alerts appear near a cutoff), so run the evening too.
+await page.clock.setFixedTime(new Date(process.env.CLOCK || '2027-05-15T08:20:00Z'));
 await page.goto(BASE + 'seed.html', { waitUntil: 'load' });
 await page.waitForFunction(() => document.title === 'SEEDED', null, { timeout: 30000 });
 await page.waitForTimeout(800);

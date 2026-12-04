@@ -5607,6 +5607,7 @@ section.today-shell > h3 {
 }
 
 .today-shell .expansion .muted,
+.today-shell .jit-card .muted,
 .today-shell .today-checks .muted,
 .today-shell .tomorrow-pack .muted {
   color: var(--muted);
@@ -6677,7 +6678,9 @@ section.today-shell > h3 {
 }
 
 .today-shell .expansion__rows dt {
-  color: #8a795c;
+  /* Was #8a795c, 3.34 to 1 on the cream card (evening audit, Dec 4,
+     2026); the scope's muted ink is 5.8 to 1. */
+  color: var(--muted);
   margin-top: 8px;
 }
 
@@ -6706,6 +6709,25 @@ section.today-shell > h3 {
 .today-shell .expansion__plan-b-lines {
   color: #f3e9d2;
   padding-left: 16px;
+}
+
+/* Plan B is a dark panel inside the cream card, so the fact rows it holds
+   (the booking reference, the address) take the dark panel's ink. They
+   inherited the cream card's dark ink: SAMPLE-LIS-O001 at 1.45 to 1 on
+   the panel (evening audit, Dec 4, 2026). */
+.today-shell .expansion__plan-b .expansion__rows dt {
+  color: var(--amber-bright);
+}
+.today-shell .expansion__plan-b .expansion__rows dt:not(:first-child) {
+  border-top-color: rgba(243, 233, 210, 0.16);
+}
+.today-shell .expansion__plan-b .expansion__rows dd,
+.today-shell .expansion__plan-b .expansion__recovery-reference {
+  color: #f3e9d2;
+}
+.today-shell .expansion__plan-b .expansion__place {
+  color: var(--violet-tint);
+  text-decoration: underline;
 }
 
 .today-shell .expansion__recovery-affected-title {
@@ -13128,6 +13150,7 @@ input.switch::after {
    their rendering is byte for byte the old one. */
 .today-shell .expansion,
 .today-shell .stay-longer,
+.today-shell .jit-card,
 .pivot-card__peek,
 .export-card {
   --paper: #faeed9;

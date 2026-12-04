@@ -19,7 +19,7 @@ function rootRoleSources(): Map<string, string> {
 
 describe('design language: scoped re theming', () => {
   const scope = css.match(
-    /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.pivot-card__peek,\s*\n\.export-card \{([\s\S]*?)\n\}/,
+    /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.today-shell \.jit-card,\s*\n\.pivot-card__peek,\s*\n\.export-card \{([\s\S]*?)\n\}/,
   );
 
   it('finds the preservation scope', () => {
