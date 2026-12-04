@@ -1,4 +1,8 @@
 import { App } from './ui/app';
+import { applyTheme, watchSystemTheme } from './ui/theme-settings';
+
+applyTheme();
+watchSystemTheme();
 import { Repo } from './services/repo';
 import { SqliteStore } from './services/store';
 import { TieredParseService } from './services/parse';

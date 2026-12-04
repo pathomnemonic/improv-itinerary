@@ -117,7 +117,7 @@ describe('iteration 7 shell: the startup quiet action text clears 4.5 to 1', () 
     // panel; the quiet action can sit over either stop.
     expect(contrastRatio('#ffd9a0', '#0b2831')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#ffd9a0', '#0e323d')).toBeGreaterThanOrEqual(4.5);
-    expect(ruleFor('.startup__btn-quiet')).toContain('color: var(--amber-soft)');
+    expect(ruleFor('.startup__btn-quiet')).toContain('color: var(--amber-soft-text)');
   });
 });
 

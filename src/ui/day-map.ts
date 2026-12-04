@@ -128,6 +128,9 @@ export function buildDayMapModel(
 
 export interface DayMapAdapterHandle {
   update: (model: DayMapModel) => void;
+  /** The part of the map the sheet covers, in px: the route is
+   *  re-fitted into the strip that is still visible. */
+  setBottomInset?: (px: number) => void;
   destroy: () => void;
 }
 
@@ -137,9 +140,18 @@ export type DayMapAdapterFactory = (
   callbacks: { onPinClick: (itemId: string) => void },
 ) => Promise<DayMapAdapterHandle | null>;
 
-export const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-export const OSM_ATTRIBUTION =
+// Tiles: the public OpenStreetMap server is for development and light use
+// only (its tile usage policy forbids app scale traffic). Production sets
+// VITE_TILE_URL (an XYZ template from a hosted or self hosted provider) and
+// VITE_TILE_ATTRIBUTION (the provider's required credit, plain HTML), both
+// read at build time. Whatever the provider, the map is recoloured by the
+// palette filter in the stylesheet, so a plain light style works best.
+const OSM_DEFAULT_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_DEFAULT_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+export const OSM_TILE_URL: string = (import.meta.env?.VITE_TILE_URL as string | undefined)?.trim() || OSM_DEFAULT_URL;
+export const OSM_ATTRIBUTION: string =
+  (import.meta.env?.VITE_TILE_ATTRIBUTION as string | undefined)?.trim() || OSM_DEFAULT_ATTRIBUTION;
 export const ROUTE_LINE_COLOR = '#a34d28';
 
 /** Escape a string for interpolation into a Leaflet divIcon html
@@ -183,9 +195,21 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
   try {
     const L = await import('leaflet');
     await import('leaflet/dist/leaflet.css');
-    const map = L.map(canvas, { scrollWheelZoom: false });
+    const map = L.map(canvas, { scrollWheelZoom: false, fadeAnimation: false, zoomControl: false, attributionControl: false });
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
     L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
     let layer: import('leaflet').LayerGroup | null = null;
+    let bottomInset = 230;
+    let lastPoints: LatLng[] = [];
+    const fit = (): void => {
+      if (lastPoints.length === 0) return;
+      map.invalidateSize();
+      map.fitBounds(
+        L.latLngBounds(lastPoints.map((p) => [p.lat, p.lng] as [number, number])),
+        { paddingTopLeft: [40, 64], paddingBottomRight: [40, bottomInset + 24], maxZoom: 15, animate: true },
+      );
+    };
     const render = (m: DayMapModel): void => {
       if (layer) {
         layer.remove();
@@ -193,10 +217,17 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
       }
       layer = L.layerGroup();
       if (m.linePoints.length > 1) {
-        L.polyline(
-          m.linePoints.map((p) => [p.lat, p.lng] as [number, number]),
-          { color: ROUTE_LINE_COLOR, weight: 4, opacity: 0.85 },
-        ).addTo(layer);
+        const pts = m.linePoints.map((p) => [p.lat, p.lng] as [number, number]);
+        // A casing under the line keeps it readable on any tile
+        // colour; the colours live in the stylesheet (route tokens).
+        L.polyline(pts, { className: 'day-map-route-casing', weight: 9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(layer);
+        L.polyline(pts, {
+          className: 'day-map-route' + (m.degraded ? ' day-map-route--straight' : ''),
+          weight: 4.5,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(layer);
       }
       for (const leg of m.legs) {
         if (!leg.label) continue;
@@ -222,16 +253,17 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
         marker.addTo(layer);
       }
       layer.addTo(map);
-      if (m.linePoints.length > 0) {
-        map.fitBounds(
-          L.latLngBounds(m.linePoints.map((p) => [p.lat, p.lng] as [number, number])),
-          { padding: [24, 24] },
-        );
-      }
+      lastPoints = m.linePoints;
+      fit();
     };
     render(model);
     return {
       update: (m) => render(m),
+      setBottomInset: (px) => {
+        if (Math.abs(px - bottomInset) < 2) return;
+        bottomInset = px;
+        fit();
+      },
       destroy: () => {
         map.remove();
       },
@@ -261,6 +293,8 @@ export interface DayMapOptions {
 
 export interface DayMapHandle {
   update: (next: DayMapOptions) => void;
+  /** How much of the map the bottom sheet covers right now. */
+  setBottomInset: (px: number) => void;
   setSelected: (itemId: string | null) => void;
   destroy: () => void;
 }
@@ -274,6 +308,7 @@ export function mountDayMap(
   let destroyed = false;
   let adapter: DayMapAdapterHandle | null = null;
   let adapterFailed = false;
+  let inset = 230;
 
   const root = document.createElement('section');
   root.className = 'day-map';
@@ -371,6 +406,7 @@ export function mountDayMap(
     }
     if (handle) {
       adapter = handle;
+      adapter.setBottomInset?.(inset);
       fallbackEl.replaceChildren();
       adapter.update(buildDayMapModel(state.stops, state.route, state.selectedItemId));
     } else {
@@ -384,6 +420,10 @@ export function mountDayMap(
       if (destroyed) return;
       state = { ...next };
       render();
+    },
+    setBottomInset(px) {
+      inset = px;
+      adapter?.setBottomInset?.(px);
     },
     setSelected(itemId) {
       if (destroyed) return;

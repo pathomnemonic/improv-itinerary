@@ -125,7 +125,7 @@ describe('dark unification: the ladder is the dark teal family', () => {
     ]) {
       expect(redSurfaces, selector).toContain(selector);
     }
-    expect(redSurfaces).toContain('background: #47231f');
+    expect(redSurfaces).toContain('background: var(--warn-ground)');
     // Ink and danger words on the deep red brown ground.
     expect(contrastRatio(tokenValue('--ink'), '#47231f')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(tokenValue('--danger'), '#47231f')).toBeGreaterThanOrEqual(4.5);
@@ -162,11 +162,11 @@ describe('dark unification: the ladder is the dark teal family', () => {
     expect(contrastRatio('#241a08', tokenValue('--amber-bright'))).toBeGreaterThanOrEqual(4.5);
     // The switch: strong hairline track, cream knob.
     expect(ruleLastFor('input.switch')).toContain('background: #476b78');
-    expect(ruleLastFor('input.switch::after')).toContain('background: #f3e9d2');
+    expect(ruleLastFor('input.switch::after')).toContain('background: var(--on-deep)');
     // The sheet's date inputs follow the scheme.
     expect(ruleLastFor('.sheet input[type="date"]')).toContain('color-scheme: dark');
     // The branch panels are the panel teal inside the amber frame.
-    expect(layer).toContain('background: rgba(14, 50, 61, 0.94)');
+    expect(layer).toContain('background: rgb(var(--teal-panel-rgb) / 0.94)');
     // The applied change review's state line takes the text teal.
     expect(
       ruleLastFor(".change-review[data-state='applied'] .change-review__state"),

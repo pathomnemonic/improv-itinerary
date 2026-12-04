@@ -58,6 +58,9 @@ export interface UnconvertedTotal {
 export interface BudgetBucket {
   /** Home currency totals; null when no home currency is chosen. */
   plannedCents: number | null;
+  /** The planned total with every range item at its top end. Equals
+   *  plannedCents when nothing is a range; null when no home currency. */
+  plannedMaxCents: number | null;
   spentCents: number | null;
   /** Native amounts no ECB rate could convert, per currency. */
   unconvertedPlanned: UnconvertedTotal[];
@@ -98,11 +101,12 @@ export interface BudgetView {
 
 interface BucketAcc {
   planned: Map<string, number>;
+  plannedMax: Map<string, number>;
   spent: Map<string, number>;
 }
 
 function newAcc(): BucketAcc {
-  return { planned: new Map(), spent: new Map() };
+  return { planned: new Map(), plannedMax: new Map(), spent: new Map() };
 }
 
 function add(acc: Map<string, number>, currency: string, cents: number): void {
@@ -144,9 +148,11 @@ function finalizeBucket(
     return { home, unconverted: unconverted.sort((a, b) => a.currency.localeCompare(b.currency)) };
   };
   const planned = convertSide(acc.planned);
+  const plannedMax = convertSide(acc.plannedMax);
   const spent = convertSide(acc.spent);
   return {
     plannedCents: planned.home,
+    plannedMaxCents: plannedMax.home,
     spentCents: spent.home,
     unconvertedPlanned: planned.unconverted,
     unconvertedSpent: spent.unconverted,
@@ -212,10 +218,20 @@ export function buildBudgetView(input: {
     }
     const cents = Math.round(item.costAmount * 100);
     const category = categoryForItem(item);
+    const maxRaw = item.costMaxAmount;
+    const maxCents =
+      typeof maxRaw === 'number' && Number.isFinite(maxRaw) && maxRaw > item.costAmount
+        ? Math.round(maxRaw * 100)
+        : cents;
     add(accFor(category).planned, currency, cents);
+    add(accFor(category).plannedMax, currency, maxCents);
     add(totalsAcc.planned, currency, cents);
+    add(totalsAcc.plannedMax, currency, maxCents);
     const dayAccEntry = dayAcc.get(item.dayId);
-    if (dayAccEntry) add(dayAccEntry.planned, currency, cents);
+    if (dayAccEntry) {
+      add(dayAccEntry.planned, currency, cents);
+      add(dayAccEntry.plannedMax, currency, maxCents);
+    }
     if (item.status === 'done') {
       add(accFor(category).spent, currency, cents);
       add(totalsAcc.spent, currency, cents);

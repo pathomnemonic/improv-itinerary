@@ -82,6 +82,9 @@ export const strings = {
   money: 'Money',
   ticket: 'Ticket',
   journeyTitle: 'The rest of the day',
+  // The fold over the evening recap, tomorrow's pack and tonight
+  // (Today rebuild, Dec 4, 2026): they matter later, not first.
+  tonightAndTomorrow: 'Tonight and tomorrow',
   // The heading over the swap decks (iteration 11, leg C): plain
   // words for what the section does. "Swap slots" named the
   // mechanism; the decks swap Ideas into the day's gaps, so the

@@ -2,7 +2,9 @@ import { SqliteStore } from '../../src/services/store';
 import { Repo } from '../../src/services/repo';
 import { importFixture } from '../../src/data/import-fixture';
 import { buildSampleLisbonPorto, buildSampleKyotoOsaka } from '../../src/data/fixture-samples';
-import { createIndexedDbVault } from '../../src/services/vault';
+import { createIndexedDbVault, EngineVaultService } from '../../src/services/vault';
+import { EncryptedVaultEngine, KeyVault } from '../../src/services/vault-crypto';
+import { createVaultEngine } from '../../src/services/vault-native';
 // @ts-expect-error asset url import resolved by vite
 import sqlWasmUrl from '../../node_modules/sql.js/dist/sql-wasm.wasm?url';
 
@@ -74,6 +76,48 @@ async function seed(): Promise<void> {
       'attached ' + doc.id + '; documentForItem=' + (resolved ? resolved.id : 'NULL');
   } catch (e) {
     vaultStatus = 'FAILED: ' + String(e).slice(0, 300);
+  }
+  // The ticket wallet proof: a fictional ticket on every other booking of the
+  // sample trip (the same sample image, one PDF stub, one booking with two
+  // documents), so the wallet stack has several passes to draw. Written
+  // through the encrypted engine the app itself reads with, so the app (once
+  // unlocked) sees them; the plain attach above predates the encryption.
+  try {
+    const vault = new EngineVaultService({
+      engine: new EncryptedVaultEngine(await createVaultEngine(), new KeyVault()),
+    });
+    const resp = await fetch('/boarding-pass.png');
+    const png = await resp.blob();
+    const pdf = new Blob(['%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'], {
+      type: 'application/pdf',
+    });
+    const bookings = (await repo.listTripItems(TRIP_ID)).filter(
+      (i) => i.kind === 'booking' && i.id !== FLIGHT_ITEM_ID,
+    );
+    let n = 0;
+    for (const b of bookings) {
+      n += 1;
+      await vault.attach(n % 4 === 0 ? pdf : png, {
+        tripId: TRIP_ID,
+        dayId: b.dayId,
+        itemId: b.id,
+        linkedItemId: b.id,
+        name: 'Sample ticket ' + n + (n % 4 === 0 ? '.pdf' : '.png'),
+        createdBy: 'sample-seed',
+      });
+    }
+    if (bookings[0]) {
+      await vault.attach(png, {
+        tripId: TRIP_ID,
+        dayId: bookings[0].dayId,
+        itemId: bookings[0].id,
+        linkedItemId: bookings[0].id,
+        name: 'Sample ticket second.png',
+        createdBy: 'sample-seed',
+      });
+    }
+  } catch (e) {
+    console.log('VAULT wallet extras failed:', String(e).slice(0, 200));
   }
   const el = document.getElementById('status');
   if (el) el.textContent = vaultStatus;

@@ -39,6 +39,10 @@ export interface AuthService {
    */
   handleAuthRedirect(url: string): Promise<boolean>;
   signOut(): Promise<void>;
+  /** Delete this app's server side data for the signed in user (the
+   *  daybench.delete_my_app_data function), then sign out. Optional so
+   *  builds without accounts stay valid. */
+  deleteMyAppData?(): Promise<void>;
   onAuthStateChange(listener: AuthListener): () => void;
 }
 
@@ -349,6 +353,12 @@ export class SupabaseAuthService implements AuthService {
     // session is still alive (slice 06, Bug 1).
     if (error) throw error;
     this.applySession(null);
+  }
+
+  async deleteMyAppData(): Promise<void> {
+    const { error } = await this.client.rpc('delete_my_app_data');
+    if (error) throw error;
+    await this.signOut();
   }
 
   onAuthStateChange(listener: AuthListener): () => void {

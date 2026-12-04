@@ -33,6 +33,36 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
   },
 ];
 
+
+/** A small drawn motif per slide: the idea in one picture, so the
+ *  first screen is not a card of words. Decorative (aria-hidden); the
+ *  title and body carry the meaning. Colors come from the role tokens
+ *  in the stylesheet (currentColor and the --ob-* custom properties). */
+const ONBOARDING_ART: Record<string, string> = {
+  plan:
+    '<svg viewBox="0 0 220 160" fill="none" aria-hidden="true">' +
+    '<path d="M60 20 C60 60 160 60 160 100 S60 120 60 140" class="ob-path"/>' +
+    '<circle cx="60" cy="20" r="8" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="160" cy="100" r="8" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="60" cy="140" r="8" class="ob-node ob-node--fixed"/>' +
+    '<rect x="78" y="34" width="62" height="14" rx="7" class="ob-chip"/>' +
+    '<rect x="98" y="93" width="44" height="14" rx="7" class="ob-chip"/>' +
+    '<rect x="80" y="141" width="54" height="14" rx="7" class="ob-chip"/></svg>',
+  improvise:
+    '<svg viewBox="0 0 220 160" fill="none" aria-hidden="true">' +
+    '<path d="M110 14 V50 M110 50 C60 62 60 98 110 110 M110 50 C160 62 160 98 110 110 M110 110 V146" class="ob-path"/>' +
+    '<circle cx="110" cy="14" r="8" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="110" cy="146" r="8" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="62" cy="80" r="9" class="ob-node ob-node--choice"/>' +
+    '<circle cx="158" cy="80" r="9" class="ob-node ob-node--ghost"/></svg>',
+  bench:
+    '<svg viewBox="0 0 220 160" fill="none" aria-hidden="true">' +
+    '<rect x="34" y="52" width="76" height="88" rx="14" class="ob-card ob-card--a" transform="rotate(-8 72 96)"/>' +
+    '<rect x="72" y="40" width="76" height="88" rx="14" class="ob-card ob-card--b" transform="rotate(2 110 84)"/>' +
+    '<rect x="110" y="30" width="76" height="88" rx="14" class="ob-card ob-card--c" transform="rotate(9 148 74)"/>' +
+    '<rect x="126" y="46" width="44" height="10" rx="5" class="ob-chip"/></svg>',
+};
+
 interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -108,7 +138,13 @@ export function onboardingSlideHtml(index: number): string {
       '" aria-hidden="true"></span>',
   ).join('');
   return (
-    '<main class="onboarding" aria-label="Welcome to Improv Itinerary">' +
+    '<main class="onboarding" data-slide="' +
+    slide.id +
+    '" aria-label="Welcome to Improv Itinerary">' +
+    '<p class="onboarding__brand">Improv Itinerary</p>' +
+    '<div class="onboarding__art">' +
+    (ONBOARDING_ART[slide.id] ?? '') +
+    '</div>' +
     '<section class="card onboarding__card">' +
     '<p class="onboarding__step">Step ' +
     (index + 1) +

@@ -13,6 +13,9 @@
      lowContrast  text under 4.5 to 1 (3 to 1 for large text)
      offScale     rendered font sizes that are not a type token size
      overflowX    horizontal scroll, which must be zero
+     primaries    visible controls filled with the one coral action fill
+                  (docs/design-language.md: one primary per screen; a
+                  repeated row action is quiet). Reported, not gated.
 
    Contrast is an estimate and is reported as a lead, not a verdict. It
    composites each element's color over the nearest ancestors'
@@ -30,7 +33,8 @@
      node tools/design-audit.mjs
    Env: SERVE_DIR (default .ci-serve), OUT (default design-audit-out),
         ROUTES (comma list, default all), TEXT_SCALE (default 1; 2 = 200 percent text), STRICT=1 to exit 1 on any tap
-        target under 44px or any horizontal overflow. */
+        target under 44px or any horizontal overflow.
+        THEME (lagoon|sand|midnight|forest|dusk|auto; default auto), CLOCK (ISO instant, default 2027-05-15T08:20:00Z = 9:20 Lisbon; 19:30Z shows the evening Today). */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -90,10 +94,15 @@ const ctx = await browser.newContext({
   viewport: { width: 440, height: 956 },
   isMobile: true,
   hasTouch: true,
+  colorScheme: 'dark',  // the 'auto' palette follows the phone; audit the dark default unless THEME says otherwise
   timezoneId: 'Europe/Lisbon',
 });
 const page = await ctx.newPage();
-await page.clock.setFixedTime(new Date('2027-05-15T08:20:00Z'));
+// CLOCK picks the fixed time of day (default 09:20 Lisbon). Evening and night
+// show different Today sections (the recap fold opens from 6 PM, the just in
+// time alerts appear near a cutoff), so run the evening too.
+if (process.env.THEME) await page.addInitScript((t) => { try { localStorage.setItem('improv-itinerary.theme', JSON.stringify({ theme: t })); } catch {} }, process.env.THEME);
+await page.clock.setFixedTime(new Date(process.env.CLOCK || '2027-05-15T08:20:00Z'));
 await page.goto(BASE + 'seed.html', { waitUntil: 'load' });
 await page.waitForFunction(() => document.title === 'SEEDED', null, { timeout: 30000 });
 await page.waitForTimeout(800);
@@ -170,8 +179,11 @@ function measure(scale) {
   const offScale = Object.entries(sizes)
     .filter(([k]) => !scale.includes(Number(k)))
     .map(([k, v]) => ({ px: Number(k), count: v, elements: [...samples[k]].slice(0, 6) }));
+  const primaries = [...document.querySelectorAll('button,a')]
+    .filter((e) => visible(e) && getComputedStyle(e).backgroundColor === 'rgb(183, 58, 40)')
+    .map((e) => (e.textContent || '').trim().slice(0, 28));
   const se = document.scrollingElement;
-  return { tapTargets, lowContrast, offScale, overflowX: se.scrollWidth - se.clientWidth, heading: document.querySelector('h1')?.textContent.slice(0, 40) };
+  return { primaries, tapTargets, lowContrast, offScale, overflowX: se.scrollWidth - se.clientWidth, heading: document.querySelector('h1')?.textContent.slice(0, 40) };
 }
 
 const report = {};
@@ -200,6 +212,7 @@ for (const [route, r] of Object.entries(report)) {
     '| contrast leads', String(r.lowContrast.length).padStart(3),
     '| off scale', String(off).padStart(3),
     '| overflowX', r.overflowX,
+    '| primaries', r.primaries.length,
   );
 }
 console.log('report:', path.join(OUT, 'design-audit.json'));

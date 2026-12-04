@@ -41,6 +41,68 @@ jobs:
       - name: Personal data scan (working tree)
         run: bash scripts/scan-personal.sh
 
+  # Rendered design gate (docs/design-language.md section 11). The unit
+  # tests read the stylesheet as text and cannot see a cascade defect;
+  # this loads the seeded app in Chromium at phone size and fails on any
+  # tap target under 44px or any horizontal overflow, at normal and at
+  # 200 percent text. Contrast and off scale sizes are reported as
+  # leads in the uploaded JSON, not gated: they are estimates.
+  rendered-design:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the app and the seed page
+        run: |
+          npm run build
+          npx vite build -c tools/seed/vite.seed.config.ts
+          mkdir -p .ci-serve
+          cp -r dist/* .ci-serve/
+          cp dist-seed/seed.html .ci-serve/
+          cp -r dist-seed/assets/. .ci-serve/assets/
+
+      - name: Install Playwright
+        run: |
+          npm --prefix tools/capture install
+          cd tools/capture && npx playwright install --with-deps chromium
+
+      - name: Design audit at normal text
+        run: STRICT=1 OUT=design-audit-out node tools/design-audit.mjs
+
+      - name: Design audit at 200 percent text
+        run: STRICT=1 TEXT_SCALE=2 OUT=design-audit-out-200 node tools/design-audit.mjs
+
+      - name: Design audit of the evening Today
+        run: STRICT=1 CLOCK=2027-05-15T19:30:00Z ROUTES=today OUT=design-audit-out-evening node tools/design-audit.mjs
+
+      - name: Design audit of every other palette
+        run: |
+          for t in sand midnight forest dusk; do
+            STRICT=1 THEME=$t OUT=design-audit-out-$t node tools/design-audit.mjs
+          done
+
+      - name: Upload audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-audit
+          path: |
+            design-audit-out/
+            design-audit-out-200/
+            design-audit-out-evening/
+            design-audit-out-sand/
+            design-audit-out-midnight/
+            design-audit-out-forest/
+            design-audit-out-dusk/
+
   scan-history:
     runs-on: ubuntu-latest
     steps:

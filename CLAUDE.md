@@ -1,8 +1,8 @@
 # Improv Itinerary
 
-## Privacy state (Nov 28, 2026, read first)
+## Privacy state (updated Dec 5, 2026, read first)
 
-This repo was briefly public on Nov 28 and its early history contains the owner's real trip data (real booking references and names in the original fixture and parser test samples). The working tree has been scrubbed to fictional samples and `scripts/scan-personal.sh` passes on the tree; it still FAILS on history by design. The repo stays PRIVATE. The plan is to delete this GitHub repo and recreate it under the app's final name, Improv Itinerary (decided Nov 28, 2026), from the scrubbed local sources. Until then: never change visibility, never treat any pre scrub commit as shareable, and run the scanner before every push. Sample and test data are fictional, always.
+The repo was briefly public on Nov 28 and its early history held the owner's real trip data. Orion purged that history on Dec 3: main is a single clean lineage and the old branches are gone. The working tree uses fictional samples. `scripts/scan-personal.sh` still reports email shaped and reference shaped strings in the dev fixtures (all fictional); Orion owns confirming them and allow listing them so the CI scan job passes. The repo stays PRIVATE. Never change visibility, and run the scanner before every push. Sample and test data are fictional, always. The launch checklist, who owns what, and the open decisions are in `docs/launch-readiness.md`.
 
 A travel itinerary app: anchors, bookings, and a bench of optional Ideas; decision branches scoped to blocks of a day; derived day times; checks with deadlines; a documents vault; a sanitized share view. Web app in a Capacitor wrapper, shared Supabase backend (schema per app), Codemagic builds.
 
@@ -12,9 +12,13 @@ A travel itinerary app: anchors, bookings, and a bench of optional Ideas; decisi
 - `docs/design-language.md` is the design truth for all UI: color roles, type, space, shape, motion, and the anatomy every screen is built from. Read it before building or changing any UI, and check a slice with `tools/design-audit.mjs` (it measures the rendered app; the unit tests only read the stylesheet). `docs/orion-major-fixes-2026-12-03.md` is the open list of larger fixes. `docs/watch-companion.md` is the watch companion decision, design and fleet build list (core in `src/core/watch.ts`; native watch app not built).
 - `src/core/types.ts` is the data model truth. Do not invent fields; models have repeatedly tried. If a feature needs a new field, that is a deliberate model change, made once, in types.ts, with tests updated.
 
+## Standing priority: the UI
+
+The owner's standing criterion (Dec 4, 2026): the UI must be the most beautiful, stunning and intuitive it can possibly be. It outranks feature count. Every UI slice is judged in the rendered app (screenshots at phone size, at 200% text, with a tired thumb), not by tests alone, and the commit says what was looked at. When a screen is merely correct, keep going.
+
 ## Commands
 
-- Tests: `npx vitest run` (5,160 tests, 364 files, all passing on Dec 4, 2026)
+- Tests: `npx vitest run` (about 5,176 tests, 366 files, all passing on Dec 4, 2026)
 - Types: `npx tsc --noEmit` (strict, clean at import)
 - Build: `npm run build`
 
@@ -30,9 +34,13 @@ Drafts, NOT wired and NOT applied anywhere: `src/services/auth.ts`, `supabase-cl
 
 Spec only (designed, not coded): the full D3 visual rebuild of Today and the other screens (the four direction D components exist and are mounted, but the phase 1 shell still carries the old list under them; the spec's build order step 1 is the real Today rebuild); in app ticket rendering and the wallet view; the infographic edition; the itinerary builder; photos on items and the album builder; just in time surfacing; the generated readiness checklist; learn the trip; tonight near you; group trips; disruption reflow; bank connection; import routes beyond paste and parse. Known component gaps include journey hero photo source, path curvature, backpacker animation, and the emergency contacts store.
 
-## Open conflict, settle first
+## Added Dec 4 to 5 (after the handoff text above)
 
-Leg 1's schema uses uuid primary keys and created_by as a uuid referencing auth.users. Leg 2's sync store assumes text ids with a payload jsonb remote shape, and the app model uses client generated string ids with createdBy as a plain string ('maya'). These cannot both be right. Suggested order: settle the schema shape first, then add BookingDetails train and event fields (stations, coach and seat, venue, section and row: the parser already extracts them and cannot store them), then wire leg 2 sync, then the UI rebuild.
+Five palettes as an app setting (`src/ui/theme-settings.ts`, token blocks in `src/style.css`); a map that is recoloured per palette with a three density bottom sheet (peek strip, half list, full day; `src/ui/sheet-drag.ts`, `src/ui/day-list.ts`); an import hub with a documented JSON format (`docs/import-format.md`, `src/parse/itinerary-json.ts`, `src/parse/apply-plan.ts`) whose prompt makes the traveler's own AI the recommended path (documents and plain text are beta) and also asks the AI for destination knowledge, stored as AI written Guide notes; the Guide (trip level notes, local only, `src/core/guide.ts`); booking ticket number and paid with, cost ranges, Backup plans; Settings, Your data (erase this device, delete synced data); provider build variables (`.env.example`). The model changes (GuideNote, ticketNumber, paidWith, costMaxAmount, GuideNote.source) are deliberate and tested. Tests: about 5,325, all passing on Dec 5.
+
+## Schema shape and booking fields (settled)
+
+The schema shape conflict is settled: see `docs/decisions/0001-schema-shape.md` (ACCEPTED Nov 28, 2026; the app model's client generated string ids and plain string `createdBy` are the truth, and remote records ride in a payload). `BookingDetails` already stores the train and event fields the parser extracts (`serviceNumber`, `fromName`, `toName`, `venue`, `coach`, `seat`, `section`, `row`), and `tests/booking-train-event-fields.test.ts` pins parse, storage round trip, and exclusion from share and export editions. Parsers can emit empty strings for fields a source does not state; treat `''` as empty. What remains is wiring leg 2 sync (`src/services/supabase-store.ts`, still a draft, nothing applied to the live project), then the UI rebuild. Work plan and who builds what: `docs/next-iteration-plan-2026-12-04.md`.
 
 ## Rules
 

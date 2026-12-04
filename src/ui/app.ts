@@ -32,8 +32,14 @@ import {
 import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { aiPromptText } from '../parse/ai-prompt';
+import { dataSectionHtml, wireDataSettings } from './data-settings';
+import { importHubHtml, wireImportHub } from './import-hub';
+import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
 import { timeOfDayBand } from './today-tint';
+import { icon } from './icons';
+import { emptyStateHtml, mountOfflineChip, paintFirstSkeleton } from './states';
+import { mountTripTint } from './trip-tint-mount';
 import {
   canDemote,
   dayTimesLabel,
@@ -94,7 +100,7 @@ import {
   nowMinutes,
   todayIso,
 } from '../core/time';
-import type { Branch, Check, Companion, Day, EmergencyContact, Item, ShareLink, Trip, VoteChoice } from '../core/types';
+import type { Branch, Check, Companion, Day, EmergencyContact, GuideNote, Item, ShareLink, Trip, VoteChoice } from '../core/types';
 import { newId } from '../core/types';
 import {
   OWNER_COMPANION_ID,
@@ -113,6 +119,7 @@ import { mount as mountBehindSchedule } from './behind-schedule-card';
 import { planAlerts } from '../core/alerts';
 import { dispatchAlerts } from '../services/alert-dispatch';
 import { mount as mountVault } from './vault';
+import { mountWallet, walletItemIdsFor } from './wallet-deck';
 import { wireBundledModelSettings } from './bundled-model-settings';
 import { cloudParseSectionHtml } from './pro-settings';
 import {
@@ -133,6 +140,7 @@ import {
   type Glance,
 } from '../core/glance';
 import { clearGlance, publishGlance } from '../services/widget-bridge';
+import { clearWatchPlan } from '../services/watch-bridge';
 import { readGlanceHideTitles, setGlanceHideTitles } from './glance-settings';
 import { getErrorLog } from '../services/error-log';
 import type { FeedbackService } from '../services/feedback';
@@ -318,6 +326,7 @@ import {
   placeQueryFor,
 } from '../core/leaveby';
 import { readPacing, setPacing } from './pacing-settings';
+import { applyTheme, isThemeChoice, readTheme, setTheme, themePickerHtml } from './theme-settings';
 import {
   NOTIFICATION_TOGGLE_GROUPS,
   readSafetyState,
@@ -1059,7 +1068,19 @@ export class App {
   }
 
   start(): void {
-    window.addEventListener('hashchange', () => void this.render());
+    mountOfflineChip();
+    // A move between screens cross fades with a small rise (View
+    // Transitions API, skipped under reduced motion and where the
+    // browser lacks it). Data driven re-renders do not animate.
+    window.addEventListener('hashchange', () => {
+      const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (typeof doc.startViewTransition === 'function' && !reduced) {
+        doc.startViewTransition(() => this.render());
+      } else {
+        void this.render();
+      }
+    });
     void this.render();
     // Push taps and universal links land on in app routes: a day
     // snapshot link (/d/<token>) opens the read only snapshot view, a
@@ -1133,6 +1154,8 @@ export class App {
     for (const m of this.mounts) m.destroy();
     this.mounts = [];
     const parts = this.route();
+    if (parts[0] === 'trip' && parts[1]) this.mounts.push(mountTripTint(this.root, parts[1]));
+    paintFirstSkeleton(this.root, parts);
     if (parts[0] === 'welcome') {
       this.renderOnboarding();
     } else if (parts.length === 0 && shouldShowOnboarding()) {
@@ -1170,6 +1193,8 @@ export class App {
       await this.renderChecks(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'vault') {
       await this.renderVault(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wallet') {
+      await this.renderWallet(parts[1], parts[3] ?? null);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wrapped') {
       await this.renderWrapped(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'essentials') {
@@ -1190,6 +1215,8 @@ export class App {
       await this.renderDiscover(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'packing') {
       await this.renderPacking(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'guide') {
+      await this.renderGuide(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'kit') {
       await this.renderKit(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'trip') {
@@ -1332,8 +1359,7 @@ export class App {
     // QA and proof fixture trips never list on Home (UI phase 3):
     // they are capture and test scaffolding sharing the store.
     const visibleTrips = visibleTripsForHome(trips);
-    const GEAR =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+    const GEAR = icon('settings');
     // Real destination covers (iteration 4, item 3): a trip card
     // shows the first ledger photo from the trip's own places under
     // the existing bottom scrim; the color gradient remains only
@@ -1395,7 +1421,7 @@ export class App {
       '<section class="card"><h2>' +
       s.trips +
       '</h2>' +
-      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : '<p class="muted">No trips yet.</p>') +
+      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { href: '#/build' })) +
       // The two ways in differ, and the screen says how (iteration
       // 7, shell leg): New trip opens a short form and starts a
       // blank trip; the step by step path is the guided builder,
@@ -1414,7 +1440,7 @@ export class App {
       // own title, dates, and days, so this path asks for none of
       // them: paste or pick the file, review once, import.
       '<div class="home-create__path"><button class="btn-secondary" data-action="doc-import-open">Import from document</button>' +
-      '<span class="muted home-create__note">Already have the trip in a doc? Its dates and days come from the document.</span></div></div></section>' +
+      '<span class="muted home-create__note">Best with your own AI (recommended, most accurate): copy our prompt, paste its reply. Plain documents also work (beta).</span></div></div></section>' +
       '<div class="sheet" id="trip-sheet" hidden><div class="sheet__scrim" data-sheet-close></div><div class="sheet__panel" role="dialog" aria-modal="true" aria-label="' +
       s.newTrip +
       '"><div class="sheet__handle" aria-hidden="true"></div><h2>' +
@@ -1439,12 +1465,8 @@ export class App {
       '</button></p></div><p><button type="button" class="btn-secondary" data-sheet-close>' +
       s.cancel +
       '</button></p></div></div>' +
-      '<div class="sheet" id="doc-import-sheet" hidden><div class="sheet__scrim" data-doc-sheet-close></div><div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Import from document"><div class="sheet__handle" aria-hidden="true"></div><h2>Import from document</h2>' +
-      '<p class="muted">Paste your itinerary document, or pick the file you exported from it. The trip title, dates, and days are read from the document itself: there is nothing to type.</p>' +
-      '<p><input type="file" id="doc-import-file" accept=".txt,.md,.html,.htm,text/plain,text/html" /></p>' +
-      '<label>Document text <textarea id="doc-import-text" rows="9" placeholder="Paste the whole itinerary document here"></textarea></label>' +
-      '<p><button type="button" class="btn-primary" id="doc-import-review">Review the import</button></p>' +
-      '<p id="doc-import-error" class="warn"></p>' +
+      '<div class="sheet" id="doc-import-sheet" hidden><div class="sheet__scrim" data-doc-sheet-close></div><div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Import a trip"><div class="sheet__handle" aria-hidden="true"></div><h2>Import a trip</h2>' +
+      importHubHtml() +
       '<p><button type="button" class="btn-secondary" data-doc-sheet-close>' +
       s.cancel +
       '</button></p></div></div></main>';
@@ -1514,40 +1536,30 @@ export class App {
     this.root.querySelectorAll('[data-doc-sheet-close]').forEach((el) => {
       el.addEventListener('click', closeDocSheet);
     });
-    const docFile = this.root.querySelector('#doc-import-file') as HTMLInputElement | null;
-    const docText = this.root.querySelector('#doc-import-text') as HTMLTextAreaElement | null;
-    docFile?.addEventListener('change', () => {
-      const file = docFile.files?.[0];
-      if (!file) return;
-      void file.text().then((text) => {
-        // The picked file's text lands in the box, so what will be
-        // read is exactly what the traveler sees.
-        if (docText) docText.value = text;
-      });
-    });
     const docError = this.root.querySelector('#doc-import-error') as HTMLElement | null;
-    this.root.querySelector('#doc-import-review')?.addEventListener('click', () => {
-      const text = docText?.value ?? '';
-      if (!text.trim()) {
-        if (docError) {
-          docError.textContent = 'Paste the document text, or pick its file first.';
+    wireImportHub(this.root, {
+      repo: this.repo,
+      author: AUTHOR,
+      onImported: (tripId) => {
+        closeDocSheet();
+        location.hash = '#/trip/' + tripId;
+      },
+      onOtherText: (text) => {
+        const parsed = parseItineraryDocument(text);
+        if (!parsed.startDate || !parsed.endDate) {
+          // The dates are the document's to give: with none readable
+          // there is nothing to import, and the sheet says so plainly
+          // instead of asking the traveler to type them.
+          if (docError) {
+            docError.textContent =
+              'No trip dates were found in that text, so nothing was imported. It needs a date range or dated day headings. Tip: copy our prompt above into your AI and paste its answer here.';
+          }
+          return;
         }
-        return;
-      }
-      const parsed = parseItineraryDocument(text);
-      if (!parsed.startDate || !parsed.endDate) {
-        // The dates are the document's to give: with none readable
-        // there is nothing to import, and the sheet says so plainly
-        // instead of asking the traveler to type them.
-        if (docError) {
-          docError.textContent =
-            'No trip dates were found in that document, so nothing was imported. The document needs its date range or dated day headings.';
-        }
-        return;
-      }
-      this.docImport = parsed;
-      closeDocSheet();
-      void this.render();
+        this.docImport = parsed;
+        closeDocSheet();
+        void this.render();
+      },
     });
   }
 
@@ -1605,7 +1617,8 @@ export class App {
     const entryCount = parsed.days.reduce((n, d) => n + d.items.length, 0);
     const notedDayCount = parsed.days.filter((d) => d.notes.length > 0).length;
     let out =
-      '<section class="card doc-import"><h2>Import this trip?</h2>' +
+      '<section class="card doc-import"><h2>Import this trip? <span class="import-hub__badge">Beta</span></h2>' +
+      '<p class="muted">Read straight from a document, so some notes and details may be missing. For the most complete import, run it through your AI with our prompt and paste the reply.</p>' +
       '<p><strong>' +
       esc(parsed.title) +
       '</strong><br/><span class="muted">' +
@@ -1691,6 +1704,7 @@ export class App {
         const account = this.account;
         if (account && account.isEnabled() && !account.currentUser()) {
           await clearGlance();
+          await clearWatchPlan();
         } else {
           await publishGlance(await this.computeGlance());
         }
@@ -1879,6 +1893,11 @@ export class App {
       s.appName +
       '</a><h1>Settings</h1></header><main class="settings-page">' +
       this.safeRecoveryNoticeHtml() +
+      '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
+      '<p class="muted">Pick the colors that read best where you are. Stored on this device only.</p>' +
+      '<div class="theme-options" role="radiogroup" aria-label="Color scheme">' +
+      themePickerHtml(readTheme()) +
+      '</div></section>' +
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
@@ -1911,7 +1930,19 @@ export class App {
       '<section class="card settings-card settings-card--diagnostics">' +
       diagnosticsSectionHtml(productDeps) +
       '</section>' +
-      '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>';
+      '<section class="card settings-card settings-card--data">' +
+      dataSectionHtml({ canDeleteServerData: !!account && account.canDeleteMyAppData() }) +
+      '</section>' +
+      '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p><p><a class="settings-link" href="terms.html">Terms of use<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>';
+    this.root.querySelectorAll('input[name="theme"]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const value = (el as HTMLInputElement).value;
+        if (isThemeChoice(value)) {
+          setTheme(value);
+          applyTheme(value);
+        }
+      });
+    });
     this.root.querySelectorAll('input[name="pacing"]').forEach((el) => {
       el.addEventListener('change', () => {
         const value = (el as HTMLInputElement).value;
@@ -1933,6 +1964,13 @@ export class App {
     await this.wireCalendarSyncSettings();
     await this.wirePushShareSettings();
     wireProductSettings(this.root, productDeps);
+    wireDataSettings(this.root, {
+      canDeleteServerData: !!account && account.canDeleteMyAppData(),
+      deleteServerData: async () => {
+        if (!account) throw new Error('No account');
+        await account.deleteMyAppData();
+      },
+    });
     if (!account) return;
     const toggle = this.root.querySelector('#sync-toggle') as HTMLInputElement | null;
     toggle?.addEventListener('change', () => {
@@ -2012,6 +2050,7 @@ export class App {
           // screen: it goes when the account does, rather than
           // lingering until some later publish replaces it.
           await clearGlance();
+          await clearWatchPlan();
         } catch (e) {
           this.settingsMessage = e instanceof Error ? e.message : 'Sign out failed.';
         }
@@ -2735,14 +2774,10 @@ export class App {
   // Inline SVG in current color, so the active tab's amber carries
   // the icon as well as the word.
   private static readonly TAB_ICONS: Record<'today' | 'plan' | 'kit' | 'trip', string> = {
-    today:
-      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
-    plan:
-      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
-    kit:
-      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1.2 12.2a1.5 1.5 0 0 1-1.5 1.3H8.7a1.5 1.5 0 0 1-1.5-1.3L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
-    trip:
-      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5z"/></svg>',
+    today: icon('today', { size: 19 }),
+    plan: icon('plan', { size: 19 }),
+    kit: icon('kit', { size: 19 }),
+    trip: icon('trip', { size: 19 }),
   };
 
   private tabBar(tripId: string, active: 'today' | 'plan' | 'kit' | 'trip'): string {
@@ -2943,6 +2978,22 @@ export class App {
     const vaultDocs = await Promise.resolve()
       .then(() => this.vault.list({ tripId: trip.id }))
       .catch(() => []);
+    // Backup plans: what the traveler dropped lives here instead of being
+    // deleted, with a way to put each back. Shown only when there is one.
+    const droppedItems = allItems.filter((i) => i.status === 'dropped');
+    const backupHtml = droppedItems.length
+      ? '<section class="card backup-plans"><h2>Backup plans</h2><p class="muted">Dropped from the plan, kept here. Put one back if the day changes.</p><ul class="plain">' +
+        droppedItems
+          .map((i) => {
+            const day = days.find((d) => d.id === i.dayId);
+            return (
+              '<li><span>' + esc(i.title) + (day ? ' <span class="muted">' + esc(dateLabel(day.date)) + '</span>' : '') +
+              '</span> <button class="btn-tertiary" data-action="restore-item" data-trip="' + esc(trip.id) + '" data-item="' + esc(i.id) + '" aria-label="Put back ' + esc(i.title) + '">Put back</button></li>'
+            );
+          })
+          .join('') +
+        '</ul></section>'
+      : '';
     let readinessHtml = '';
     if (isReadinessWindow(trip, todayIso())) {
       const manualDone = await this.repo.readinessManualDone(trip.id);
@@ -2956,39 +3007,55 @@ export class App {
         rawReadiness.filter((e) => e.state === 'manual').map((e) => e.id),
       );
       const readinessEntries = resolveDepartureReadiness(rawReadiness, manualDone);
+      const readinessRow = (entry: (typeof readinessEntries)[number]): string => {
+        const mark = entry.state === 'done' ? '✓ ' : entry.state === 'open' ? '○ ' : '· ';
+        const toggle = manualIds.has(entry.id)
+          ? ' <button class="btn-tertiary" data-action="readiness-toggle" data-trip="' +
+            trip.id +
+            '" data-entry="' +
+            esc(entry.id) +
+            '" data-done="' +
+            (entry.state === 'done' ? '0' : '1') +
+            '">' +
+            (entry.state === 'done' ? 'Undo' : 'Mark done') +
+            '</button>'
+          : '';
+        return (
+          '<li>' +
+          mark +
+          esc(entry.label) +
+          (entry.evidence ? ' <span class="muted">' + esc(entry.evidence) + '</span>' : '') +
+          toggle +
+          '</li>'
+        );
+      };
+      // What still needs you leads; what is already proven folds away.
+      const pending = readinessEntries.filter((e) => e.state !== 'done');
+      const proven = readinessEntries.filter((e) => e.state === 'done');
+      const pct = readinessEntries.length
+        ? Math.round((proven.length / readinessEntries.length) * 100)
+        : 100;
       readinessHtml =
         '<section class="card departure-readiness"><h2>Before you go</h2>' +
         '<p class="muted">' +
         esc(readinessSummary(readinessEntries)) +
-        '. Items tick themselves off when the trip data proves them.</p><ul class="plain">' +
-        readinessEntries
-          .map((entry) => {
-            const mark =
-              entry.state === 'done' ? '✓ ' : entry.state === 'open' ? '○ ' : '· ';
-            const toggle = manualIds.has(entry.id)
-              ? ' <button class="btn-tertiary" data-action="readiness-toggle" data-trip="' +
-                  trip.id +
-                  '" data-entry="' +
-                  esc(entry.id) +
-                  '" data-done="' +
-                  (entry.state === 'done' ? '0' : '1') +
-                  '">' +
-                  (entry.state === 'done' ? 'Undo' : 'Mark done') +
-                  '</button>'
-                : '';
-            return (
-              '<li>' +
-              mark +
-              esc(entry.label) +
-              (entry.evidence
-                ? ' <span class="muted">' + esc(entry.evidence) + '</span>'
-                : '') +
-              toggle +
-              '</li>'
-            );
-          })
-          .join('') +
-        '</ul></section>';
+        '. Items tick themselves off when the trip data proves them.</p>' +
+        '<span class="readiness-meter" role="progressbar" aria-label="Ready for the trip" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+        pct +
+        '"><span class="readiness-meter__fill" style="width:' +
+        pct +
+        '%"></span></span>' +
+        (pending.length
+          ? '<ul class="plain">' + pending.map(readinessRow).join('') + '</ul>'
+          : '') +
+        (proven.length
+          ? '<details class="readiness-done"><summary>Ready (' +
+            proven.length +
+            ')</summary><ul class="plain">' +
+            proven.map(readinessRow).join('') +
+            '</ul></details>'
+          : '') +
+        '</section>';
     }
     // The trip's offline pack: status and the download/remove
     // actions. Opening a pack is a local read (services/offline-
@@ -3256,6 +3323,7 @@ export class App {
       calSyncHtml +
       readinessHtml +
       offlinePackHtml +
+      backupHtml +
       albumBanner +
       cards.join('') +
       '<div class="plan-tools"><h2 class="plan-tools__title">Add to this trip</h2>' +
@@ -3555,7 +3623,7 @@ export class App {
         '#/trip/' + trip.id + '/vault',
         s.documents,
         'Tickets and boarding passes, kept in the app and shown in the app, with a backup plan on every booking.',
-        '',
+        ' <a class="hub-card__extra-link" href="#/trip/' + trip.id + '/wallet">Wallet</a>',
         'documents',
       ) +
       section(
@@ -3564,6 +3632,13 @@ export class App {
         'Emergency numbers, safety and scam notes, health, and the offline survival guide for the places on this trip.',
         '',
         'essentials',
+      ) +
+      section(
+        '#/trip/' + trip.id + '/guide',
+        'Guide',
+        'Money and cards, SIM and data, health and insurance, getting around, stay life and arrival notes for this trip.',
+        '',
+        'guide',
       ) +
       section(
         '#/trip/' + trip.id + '/money',
@@ -5122,15 +5197,15 @@ export class App {
       '"><a class="today-quickbar__btn" href="#/trip/' +
       trip.id +
       '/vault">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>' +
+      icon('documents') +
       s.documents +
       '</a><a class="today-quickbar__btn" href="#/trip/' +
       trip.id +
       '/essentials">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M12 8v6"/><path d="M9 11h6"/></svg>' +
+      icon('essentials') +
       s.essentials +
       '</a><button class="today-quickbar__btn" data-action="low-power">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/></svg>' +
+      icon('eye') +
       // The button is labeled by what it does (iteration 9,
       // leg D): one tap switches Today to the simple view (the
       // Now screen plus the plain day list, ui/now-screen.ts).
@@ -5191,9 +5266,18 @@ export class App {
         : '') +
       '<div id="today-collab"></div>' +
       '<div id="today-checks"></div>' +
+      // Recap, tomorrow's pack and tonight sit behind one fold: they
+      // matter later in the day, and open by default only from the
+      // evening on. The lifeline stays outside it, always in view.
+      '<details class="today-more"' +
+      (now >= 18 * 60 ? ' open' : '') +
+      '><summary>' +
+      s.tonightAndTomorrow +
+      '</summary>' +
       '<div id="today-recap"></div>' +
       '<div id="today-pack"></div>' +
       '<div id="today-tonight"></div>' +
+      '</details>' +
       '<div id="today-lifeline"></div>' +
       '</section></main>' +
       this.tabBar(trip.id, 'today');
@@ -5424,6 +5508,10 @@ export class App {
       );
     }
     const detailEl = this.root.querySelector('#today-next-detail') as HTMLElement | null;
+    // Bookings with a ticket in the wallet get an Open in wallet action
+    // in their expansion; a vault that cannot list simply offers none.
+    const inWalletIds = await walletItemIdsFor(this.vault, tripId, items, days);
+    if (seq !== this.renderSeq) return;
 
     // Stay longer: the consequence preview for one extension, computed
     // with reflowDay and held until the traveler applies or cancels.
@@ -6071,6 +6159,11 @@ export class App {
         onShowTicket: (it: Item) => {
           location.hash = '#/trip/' + trip.id + '/ticket/' + it.id;
         },
+        onOpenWallet: inWalletIds.has(item.id)
+          ? (it: Item) => {
+              location.hash = '#/trip/' + trip.id + '/wallet/' + it.id;
+            }
+          : undefined,
         onAttachPhoto: (it: Item, file: File) => {
           void (async () => {
             const meta = {
@@ -7775,6 +7868,59 @@ export class App {
     }
   }
 
+  // ---------- Guide view ----------
+
+  // The trip's practical notes (core/guide.ts): money, SIM and data,
+  // health and insurance, getting around, stay life, arrival, people.
+  // Local only, like packing.
+  private async renderGuide(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const notes = await this.repo.listGuideNotes(tripId);
+    this.root.innerHTML =
+      '<header><a href="#/trip/' + esc(trip.id) + '/kit">Back to Kit</a><h1>Guide</h1></header>' +
+      '<main><p class="muted">Notes that belong to the trip but are not plans: how money works, SIM and data, insurance, getting around, stay life. Kept on this device only and never shared.</p>' +
+      '<div id="guide-mount"></div></main>' +
+      this.tabBar(trip.id, 'kit');
+    const el = this.root.querySelector('#guide-mount');
+    if (!el) return;
+    this.mounts.push(
+      mountGuide(el as HTMLElement, {
+        notes,
+        onSave: (d) => {
+          void (async () => {
+            const current = await this.repo.listGuideNotes(tripId);
+            const existing = d.id ? current.find((n) => n.id === d.id) : undefined;
+            const note: GuideNote = existing
+              ? (({ source: _reviewed, ...rest }) => ({ ...rest, section: d.section, title: d.title, body: d.body, place: d.place }))(existing)
+              : {
+                  id: newId('guide'),
+                  tripId,
+                  section: d.section,
+                  title: d.title,
+                  body: d.body,
+                  place: d.place,
+                  sortOrder: (current.filter((n) => n.section === d.section).length + 1) * 10,
+                  createdBy: AUTHOR,
+                  createdAtISO: new Date().toISOString(),
+                };
+            await this.repo.saveGuideNote(note);
+            await this.render();
+          })();
+        },
+        onRemove: (id) => {
+          void (async () => {
+            await this.repo.removeGuideNote(id);
+            await this.render();
+          })();
+        },
+      }),
+    );
+  }
+
   // ---------- Packing view ----------
 
   // The trip level packing checklist. Opening it seeds the standard
@@ -9130,7 +9276,14 @@ export class App {
       '<li><span class="money__budget-label">' +
       esc(label) +
       '</span> <span class="money__budget-planned">Planned ' +
-      esc(side(bucket.plannedCents, bucket.unconvertedPlanned)) +
+      esc(
+        bucket.plannedCents !== null &&
+          bucket.plannedMaxCents !== null &&
+          bucket.plannedMaxCents > bucket.plannedCents &&
+          bucket.unconvertedPlanned.length === 0
+          ? formatCents(bucket.plannedCents) + ' to ' + formatCents(bucket.plannedMaxCents) + ' ' + (homeCurrency ?? '')
+          : side(bucket.plannedCents, bucket.unconvertedPlanned),
+      ) +
       '</span> · <span class="money__budget-spent">Spent ' +
       esc(side(bucket.spentCents, bucket.unconvertedSpent)) +
       '</span></li>'
@@ -9384,6 +9537,41 @@ export class App {
     }
   }
 
+  // ---------- Wallet view ----------
+
+  private async renderWallet(tripId: string, openItemId: string | null): Promise<void> {
+    const seq = this.renderSeq;
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      trip.id +
+      '/kit">Back to Kit</a><h1>Wallet</h1></header><main><div id="wallet-mount"></div></main>' +
+      this.tabBar(trip.id, 'kit');
+    const el = this.root.querySelector('#wallet-mount');
+    if (!el) return;
+    const [items, days] = await Promise.all([
+      this.repo.listTripItems(trip.id),
+      this.repo.listDays(trip.id),
+    ]);
+    const handle = await mountWallet(el as HTMLElement, {
+      tripId: trip.id,
+      vault: this.vault,
+      items,
+      days,
+      openItemId,
+      onUnlocked: () => void this.render(),
+    });
+    if (seq !== this.renderSeq) {
+      handle.destroy();
+      return;
+    }
+    this.mounts.push(handle);
+  }
+
   // ---------- Vault view ----------
 
   private async renderVault(tripId: string): Promise<void> {
@@ -9468,7 +9656,10 @@ export class App {
       '<section class="card checks-card"><h2>' +
       'Tasks' +
       '</h2><ul class="plain checks-list">' +
-      (rows || '<li class="muted checks-empty">No tasks yet.</li>') +
+      (rows ||
+        '<li class="checks-empty">' +
+          emptyStateHtml('no-tasks', { href: '#/trip/' + trip.id + '/packing' }) +
+          '</li>') +
       '</ul></section>' +
       '<section class="card checks-packing-card"><h2>' +
       s.packing +
@@ -10223,6 +10414,15 @@ export class App {
     }
     if (action === 'offline-pack-remove' && data.trip) {
       await this.repo.offlinePacks().removePack(data.trip);
+      await this.render();
+      return;
+    }
+    if (action === 'restore-item' && data.trip && data.item) {
+      const item = await this.repo.getItem(data.item);
+      if (item && item.status === 'dropped') {
+        await this.repo.saveItem({ ...item, status: 'planned' });
+        await this.repo.logEvent(data.trip, item.id, 'restored', 'Put back from backup plans');
+      }
       await this.render();
       return;
     }

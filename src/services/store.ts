@@ -23,6 +23,7 @@ export type CollectionName =
   | 'expenses'
   | 'emergencyContacts'
   | 'packingItems'
+  | 'guideNotes'
   | 'recaps'
   | 'undoEntries'
   | 'fieldConfirmations';
@@ -43,6 +44,7 @@ export const COLLECTIONS: CollectionName[] = [
   'expenses',
   'emergencyContacts',
   'packingItems',
+  'guideNotes',
   'recaps',
   'undoEntries',
   'fieldConfirmations',

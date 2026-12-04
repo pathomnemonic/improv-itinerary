@@ -199,6 +199,8 @@ A 4pt ladder. These are the only spaces governed surfaces take.
 | Danger | `.btn-drop`, `.btn-danger` | red text only at rest, no fill, no border; armed state fills `#b3261e` | destructive; first tap arms, second confirms |
 | Confirm done | `.today-checks__complete` | filled `#0f766e` | the one named exception: completing a check is a review action |
 
+Doors and rows: a card that only leads somewhere (the Kit hub) uses an outlined pill with an amber chevron, not a primary. A repeated row action (Discover's "Add to day") is an amber outline. The coral fill belongs to the one thing a screen is asking for. `tools/design-audit.mjs` prints the count of filled coral controls per route (`primaries`).
+
 Rules: 44px minimum. Labels are verb first, sentence case, no punctuation ("Place this one", "Check the travel time", "Add companions"). One primary per surface. Anchors styled as buttons (`a.button`) get the same floor as `<button>`. Disabled is dimmed and keeps its label.
 
 ### 8.4 Selected state
@@ -275,3 +277,8 @@ Defects found in the running app that the unit tests did not catch. Each is a ru
 | Screen titles stayed 24px at 200 percent text | px size | section 3.2 |
 | A due date at 2.61 to 1 | a literal teal instead of `--muted` | 2.2 |
 | Every form field at 15px | body token used for fields; WebKit zooms the page under 16px | 8.7 |
+| Evening Today: a cream alert with ghosted text | a new cream card under the shell's cream ink, not in a scope | 2.1 scope rule |
+| Evening Today: a booking reference at 1.45 to 1 | fact rows written for the cream card, placed in a dark panel inside it | 2.1; a dark panel inside a cream card sets its own ink |
+| Four to twelve filled coral buttons on one screen (Kit, Discover) | doors and repeated row actions styled as primaries | 8.3 one primary |
+| A blank cream pill in the Documents header | an empty status span with a fill | empty chips draw nothing (`:empty`) |
+| Idea clouds at 11px | micro type used for the content of a shape | 3.2: content is never micro |

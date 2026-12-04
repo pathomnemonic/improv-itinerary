@@ -81,7 +81,7 @@ describe('amber badge contrast (flags item 2)', () => {
   it('leaves the ts theme override on .journey__branch-tag unchanged (transparent on dark ground)', () => {
     const tsTag = rule('.journey--ts .journey__branch-tag');
     expect(tsTag).toContain('background: transparent');
-    expect(tsTag).toContain('color: var(--amber-bright)');
+    expect(tsTag).toContain('color: var(--amber-text)');
   });
 });
 

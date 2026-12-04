@@ -19,7 +19,7 @@ function rootRoleSources(): Map<string, string> {
 
 describe('design language: scoped re theming', () => {
   const scope = css.match(
-    /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.pivot-card__peek,\s*\n\.export-card \{([\s\S]*?)\n\}/,
+    /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.today-shell \.jit-card,\s*\n\.pivot-card__peek,\s*\n\.export-card \{([\s\S]*?)\n\}/,
   );
 
   it('finds the preservation scope', () => {
@@ -68,8 +68,9 @@ describe('design language: text grounds', () => {
 
   it('the Essentials health panel is a dark ground that carries the cream ink', () => {
     const rule = lastRule('.essentials-safety__group--health .essentials-safety__list');
-    const ground = rule.match(/background:\s*(#[0-9a-fA-F]{6})/);
-    expect(ground, 'the last rule must name a hex ground').not.toBeNull();
+    expect(rule).toContain('background: var(--health-ground)');
+    const ground = css.match(/:root \{[^}]*--health-ground:\s*(#[0-9a-fA-F]{6})/);
+    expect(ground, 'the default palette must name a hex ground').not.toBeNull();
     const [ink, muted, bullet] = ['#f3e9d2', '#c9ba97', '#3cbfae'];
     expect(contrast(ink, (ground as RegExpMatchArray)[1])).toBeGreaterThanOrEqual(7);
     expect(contrast(muted, (ground as RegExpMatchArray)[1])).toBeGreaterThanOrEqual(4.5);
@@ -121,7 +122,7 @@ describe('design language: one primary action fill', () => {
       const body = m[2];
       if (!/background:\s*var\(--btn-primary-bg(?:-hover)?\)/.test(body)) continue;
       const color = body.match(/(?<![-a-z])color:\s*([^;]+);/);
-      if (color && !/#f3e9d2/i.test(color[1])) bad.push(m[1].trim().split('\n').pop() + ' -> ' + color[1]);
+      if (color && !/(#f3e9d2|var\(--on-deep\))/i.test(color[1])) bad.push(m[1].trim().split('\n').pop() + ' -> ' + color[1]);
     }
     expect(bad).toEqual([]);
   });
@@ -357,7 +358,7 @@ describe('design language: typed fields', () => {
     expect(contrast((dark as RegExpMatchArray)[1], '#0e323d')).toBeGreaterThanOrEqual(3);
     // The cream scopes restate the token at 3 to 1 on cream.
     const scope = css.match(
-      /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.pivot-card__peek,\s*\n\.export-card \{([\s\S]*?)\n\}/,
+      /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.today-shell \.jit-card,\s*\n\.pivot-card__peek,\s*\n\.export-card \{([\s\S]*?)\n\}/,
     );
     expect(scope).not.toBeNull();
     const cream = (scope as RegExpMatchArray)[1].match(/--field-border:\s*(#[0-9a-fA-F]{6});/);

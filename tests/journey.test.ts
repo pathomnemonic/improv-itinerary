@@ -1372,8 +1372,11 @@ describe('gap cloud and stuck header CSS (Dec 3, 2026 fix)', () => {
     // the outline. jsdom cannot measure layout, so the contract is
     // pinned on the stylesheet itself, as the chrome CSS tests do.
     const cloud = ruleFor('.journey__cloud');
-    expect(cloud).toContain('max-width: 188px');
-    expect(cloud).toContain('padding: 19px 27px 16px');
+    // Dec 4, 2026: the words moved from micro to caption scale, so
+    // the box grew with them (padding and max width up) and the
+    // outline still wraps every line.
+    expect(cloud).toContain('max-width: 236px');
+    expect(cloud).toContain('padding: 26px 38px 22px');
     expect(cloud).not.toContain('width: 132px');
     expect(cloud).not.toContain('height:');
     const text = ruleFor('.journey__cloud-text');

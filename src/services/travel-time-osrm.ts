@@ -69,7 +69,11 @@ export interface OsrmTravelTimeOptions {
   failureCooldownMs?: number;
 }
 
-export const OSRM_DEFAULT_BASE_URL = 'https://router.project-osrm.org';
+// The public demo server is for development only (its usage policy forbids
+// app scale traffic). Production sets VITE_OSRM_URL to a hosted or self
+// hosted OSRM compatible router; see docs/launch-readiness.md.
+export const OSRM_DEFAULT_BASE_URL: string =
+  (import.meta.env?.VITE_OSRM_URL as string | undefined)?.trim() || 'https://router.project-osrm.org';
 export const OSRM_DEFAULT_TIMEOUT_MS = 5000;
 export const OSRM_FAILURE_COOLDOWN_MS = 60_000;
 

@@ -40,6 +40,16 @@
      cream (the Today detail card, the stay longer card, the pivot
      peek). Contrast pairings for the new ladder are pinned in
      tests/dark-scheme.test.ts. */
+  /* Theme-able shell colors (palettes below override these). */
+  --ink-shell: #f3e9d2;
+  --warn-ground: #47231f;
+  --health-ground: #0d4540;
+  --warn-ground-press: #3a1c18;
+  --ink-shell-rgb: 243 233 210;
+  --on-deep: #f3e9d2;
+  --teal-top: #0a2530;
+  --teal-glass-rgb: 8 31 40;
+  --teal-panel-rgb: 14 50 61;
   --paper: #0e323d;
   --paper-light: #fff8f1;
   --paper-deep: #0b2831;
@@ -321,7 +331,7 @@ header nav button {
 .section-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   margin: 4px 0 16px;
 }
@@ -330,12 +340,16 @@ header nav button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 7px 13px;
+  /* Tighter, at caption scale (Dec 4, 2026): the four chips of the Plan
+     strip fit on one line at the default text size instead of leaving
+     "Discover" alone on a second row. At larger text sizes the strip
+     still wraps, so nothing is hidden. */
+  padding: 7px 9px;
   background: var(--surface);
   border: 1.5px solid var(--hairline-strong);
   border-radius: 999px;
   color: var(--ink);
-  font-size: var(--type-button);
+  font-size: var(--type-caption);
   font-weight: 700;
   text-decoration: none;
 }
@@ -957,7 +971,7 @@ main .card ul.plain li a:hover {
 .journey__day-run {
   display: inline-block;
   background: rgba(0, 0, 0, 0.38);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -1386,7 +1400,7 @@ main .card ul.plain li a:hover {
    there, pinned in tests/ui-iter12.test.ts. On paper the base
    rule above stands. */
 .today-shell .swap-deck__heading {
-  color: var(--amber-bright);
+  color: var(--amber-text);
 }
 
 /* The stack: the top card in flow, candidate edges peeking below it.
@@ -1996,7 +2010,7 @@ main .card ul.plain li a:hover {
   background: var(--violet);
   border: none;
   border-radius: 999px;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: var(--type-button);
   font-weight: 800;
   padding: 13px;
@@ -2070,7 +2084,7 @@ main .card ul.plain li a:hover {
   background: var(--violet);
   border: none;
   border-radius: 999px;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: var(--type-button);
   font-weight: 800;
   padding: 13px;
@@ -2180,7 +2194,7 @@ button.expansion__join {
   display: block;
   background: var(--violet);
   border-radius: 999px;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: var(--type-button);
   font-weight: 800;
   padding: 13px;
@@ -2203,7 +2217,7 @@ button.expansion__join {
 
 .ticket-pass__header {
   background: linear-gradient(120deg, #6c4fd8, #8a5cff);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   padding: 18px;
 }
 
@@ -2403,7 +2417,7 @@ button.expansion__join {
 .today-checks__complete {
   background: var(--teal);
   border: none;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-weight: 800;
   box-shadow: none;
   flex: none;
@@ -2441,7 +2455,7 @@ button.expansion__join {
 
 .evening-recap {
   background: linear-gradient(135deg, #2e2a55, #574b90);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   border-radius: 20px;
   padding: 18px;
   margin: 18px 0;
@@ -2451,7 +2465,7 @@ button.expansion__join {
 .evening-recap > h2 {
   font-size: var(--type-title);
   font-weight: 800;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   margin: 0 0 8px;
 }
 
@@ -2580,7 +2594,7 @@ button.expansion__join {
   padding: 10px 12px;
   font-size: var(--type-body);
   line-height: 1.45;
-  background: rgba(243, 233, 210, 0.92);
+  background: rgb(var(--ink-shell-rgb) / 0.92);
   color: #2e2a55;
 }
 
@@ -2592,7 +2606,7 @@ button.expansion__join {
   padding: 8px 14px;
   font-size: var(--type-button);
   font-weight: 700;
-  background: rgba(243, 233, 210, 0.92);
+  background: rgb(var(--ink-shell-rgb) / 0.92);
   color: #2e2a55;
   cursor: pointer;
 }
@@ -2633,14 +2647,14 @@ button.expansion__join {
   border-radius: 12px;
   padding: 6px 10px;
   background: rgba(255, 255, 255, 0.14);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: var(--type-button);
   font-weight: 700;
   cursor: pointer;
 }
 
 .evening-recap__photo-option.is-picked {
-  border-color: #f3e9d2;
+  border-color: var(--ink-shell);
 }
 
 .evening-recap__photo-thumb {
@@ -2725,7 +2739,7 @@ button.expansion__join {
   background:
     radial-gradient(130% 60% at 85% -10%, rgba(255, 210, 63, 0.35) 0%, rgba(255, 210, 63, 0) 55%),
     linear-gradient(165deg, #e0510f 0%, #c93a08 42%, #b3123f 100%);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   border-radius: 26px;
   padding: 26px 22px 24px;
   margin-bottom: 18px;
@@ -2772,7 +2786,7 @@ button.expansion__join {
   font-weight: 850;
   line-height: 1.08;
   letter-spacing: -0.01em;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   margin: 0;
   text-shadow: 0 2px 12px rgba(120, 10, 30, 0.35);
 }
@@ -2980,7 +2994,7 @@ button.expansion__join {
   inset: 0;
   z-index: 60;
   background: #000;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   padding: 20px 18px 28px;
   overflow-y: auto;
 }
@@ -2996,9 +3010,9 @@ button.expansion__join {
   min-height: 56px;
   font-size: var(--type-title);
   font-weight: 800;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   background: #000;
-  border: 2px solid #f3e9d2;
+  border: 2px solid var(--ink-shell);
   border-radius: 999px;
   padding: 12px 22px;
   cursor: pointer;
@@ -3018,9 +3032,9 @@ button.expansion__join {
   padding: 12px 22px;
   font-size: var(--type-title);
   font-weight: 800;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   background: #000;
-  border: 2px solid #f3e9d2;
+  border: 2px solid var(--ink-shell);
   border-radius: 999px;
   cursor: pointer;
 }
@@ -3696,7 +3710,7 @@ a.button {
   border-radius: 999px;
   border: none;
   background: rgba(31, 26, 46, 0.72);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: var(--type-body);
   line-height: 1;
 }
@@ -4292,7 +4306,7 @@ a.button {
   min-height: 300px;
   padding: 24px 20px;
   background: linear-gradient(120deg, #9c4416 0%, #b3541e 52%, #5d7247 135%);
-  color: #f3e9d2;
+  color: var(--ink-shell);
 }
 
 .album__page--cover-photo {
@@ -4328,12 +4342,12 @@ a.button {
   bottom: 12px;
   z-index: 2;
   padding: 0;
-  color: rgba(243, 233, 210, 0.85);
+  color: rgb(var(--ink-shell-rgb) / 0.85);
   font-size: 10.5px;
 }
 
 .album__page--cover .album__credit a {
-  color: #f3e9d2;
+  color: var(--ink-shell);
 }
 
 .album__cover-body {
@@ -4717,7 +4731,7 @@ input[type="radio"]:focus-visible {
 .card.day li.plan-row .time {
   display: inline-block;
   background: var(--leaf-strong);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: 12px;
   font-weight: 800;
   padding: 3px 9px;
@@ -4786,7 +4800,7 @@ input[type="radio"]:focus-visible {
 
 .money__total {
   background: linear-gradient(130deg, #4c2fa0, #6c4fd8 60%, #8a5cff);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   border-radius: 22px;
   padding: 20px;
   box-shadow:
@@ -5386,6 +5400,8 @@ input[type="radio"]:focus-visible {
   --cream-ink: #22312e;
   --amber-bright: #ffb84d;
   --amber-soft: #ffd9a0;
+  --amber-text: var(--amber-bright);
+  --amber-soft-text: var(--amber-soft);
   --ribbon-ink: #ff7a4d;
 }
 
@@ -5394,7 +5410,7 @@ input[type="radio"]:focus-visible {
 .today-shell {
   background: transparent;
   border: none;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   box-shadow: none;
   border-radius: 0;
   padding-left: 12px;
@@ -5408,7 +5424,7 @@ input[type="radio"]:focus-visible {
 #app:has(.today-shell) {
   background: linear-gradient(
     180deg,
-    #0a2530 0,
+    var(--teal-top) 0,
     var(--teal-panel) 26%,
     var(--teal-deep) 78%
   );
@@ -5428,7 +5444,7 @@ input[type="radio"]:focus-visible {
 }
 
 #app:has(.today-shell) > header a {
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   font-size: var(--type-label);
   font-weight: 800;
   letter-spacing: 1.2px;
@@ -5445,7 +5461,7 @@ input[type="radio"]:focus-visible {
 }
 
 #app:has(.today-shell) > header h1 {
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: var(--type-label);
   font-weight: 800;
   letter-spacing: 1px;
@@ -5455,7 +5471,7 @@ input[type="radio"]:focus-visible {
 }
 
 #app:has(.today-shell) > header h1 .muted {
-  color: rgba(243, 233, 210, 0.66);
+  color: rgb(var(--ink-shell-rgb) / 0.66);
   font-size: var(--type-caption);
   font-weight: 600;
 }
@@ -5480,7 +5496,7 @@ input[type="radio"]:focus-visible {
   gap: 8px;
   padding: 2px 2px 12px;
   margin: 2px 0 0;
-  background: #0b2831;
+  background: var(--teal-deep);
   border: 1px solid rgba(244, 236, 212, 0.16);
   border-bottom: 1px solid rgba(244, 236, 212, 0.34);
   border-radius: 14px;
@@ -5580,11 +5596,11 @@ section.today-shell > h3 {
 
 section.today-shell > h2,
 section.today-shell > h3 {
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
 }
 
 .today-shell .muted {
-  color: rgba(243, 233, 210, 0.72);
+  color: rgb(var(--ink-shell-rgb) / 0.72);
 }
 
 /* Nested components with their own light surfaces keep their ink on
@@ -5613,6 +5629,7 @@ section.today-shell > h3 {
 }
 
 .today-shell .expansion .muted,
+.today-shell .jit-card .muted,
 .today-shell .today-checks .muted,
 .today-shell .tomorrow-pack .muted {
   color: var(--muted);
@@ -5645,7 +5662,7 @@ section.today-shell > h3 {
 .tab-bar__link {
   flex-direction: column;
   gap: 2px;
-  color: rgba(243, 233, 210, 0.78);
+  color: rgb(var(--ink-shell-rgb) / 0.78);
   font-size: var(--type-label);
 }
 
@@ -5654,7 +5671,7 @@ section.today-shell > h3 {
 }
 
 .tab-bar__link--active {
-  color: var(--amber-bright);
+  color: var(--amber-text);
   box-shadow: inset 0 3px 0 var(--amber-bright);
 }
 
@@ -5664,7 +5681,7 @@ section.today-shell > h3 {
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: var(--type-label);
   font-weight: 800;
   letter-spacing: 1.1px;
@@ -5673,7 +5690,7 @@ section.today-shell > h3 {
 }
 
 .journey--ts .journey__dayhead-span {
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   font-weight: 700;
   letter-spacing: 0.4px;
   text-transform: none;
@@ -5682,19 +5699,19 @@ section.today-shell > h3 {
 }
 
 .journey--ts .journey__day-title-line {
-  color: rgba(243, 233, 210, 0.85);
+  color: rgb(var(--ink-shell-rgb) / 0.85);
   font-size: var(--type-caption);
   font-weight: 650;
   margin: 0 2px 2px;
 }
 
 .journey--ts .journey__day-note {
-  color: rgba(243, 233, 210, 0.75);
+  color: rgb(var(--ink-shell-rgb) / 0.75);
   margin: 0 2px 4px;
 }
 
 .journey--ts .journey__empty {
-  color: rgba(243, 233, 210, 0.75);
+  color: rgb(var(--ink-shell-rgb) / 0.75);
 }
 
 /* Day view toggle and the plain list fallback (proposal 32): the
@@ -5714,9 +5731,9 @@ section.today-shell > h3 {
   min-height: 44px;
   padding: 6px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(243, 233, 210, 0.4);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.4);
   background: transparent;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   cursor: pointer;
 }
 
@@ -5748,7 +5765,7 @@ section.today-shell > h3 {
    makes the cream words readable in both mounts. */
 .day-list {
   background: var(--teal-deep);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   border-radius: 14px;
   padding: 10px 12px;
   margin: 4px 0 10px;
@@ -5759,7 +5776,7 @@ section.today-shell > h3 {
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: var(--type-label);
   font-weight: 800;
   letter-spacing: 1.1px;
@@ -5768,7 +5785,7 @@ section.today-shell > h3 {
 }
 
 .day-list__dayhead-span {
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   font-weight: 700;
   letter-spacing: 0.4px;
   text-transform: none;
@@ -5786,14 +5803,14 @@ section.today-shell > h3 {
   list-style: none;
   margin: 4px 2px 8px;
   padding-left: 0;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   line-height: 1.5;
 }
 
 .day-list__row {
   margin: 0;
   padding: 8px 2px;
-  border-top: 1px solid rgba(243, 233, 210, 0.18);
+  border-top: 1px solid rgb(var(--ink-shell-rgb) / 0.18);
 }
 
 .day-list__list > .day-list__row:first-child {
@@ -5806,7 +5823,7 @@ section.today-shell > h3 {
 }
 
 .day-list__time {
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   font-weight: 700;
 }
 
@@ -5818,12 +5835,12 @@ section.today-shell > h3 {
   display: block;
   margin-top: 1px;
   font-size: var(--type-caption);
-  color: rgba(243, 233, 210, 0.72);
+  color: rgb(var(--ink-shell-rgb) / 0.72);
 }
 
 /* Open time rows sit quieter than the stops they sit between. */
 .day-list__row--gap .day-list__row-main {
-  color: rgba(243, 233, 210, 0.8);
+  color: rgb(var(--ink-shell-rgb) / 0.8);
 }
 
 .day-list__row--gap .day-list__title {
@@ -5834,7 +5851,7 @@ section.today-shell > h3 {
    ground, one line per option under the fork's own line. */
 .day-list__row--branch {
   border-left: 3px solid var(--amber-soft);
-  background: rgba(243, 233, 210, 0.05);
+  background: rgb(var(--ink-shell-rgb) / 0.05);
   border-radius: 0 8px 8px 0;
   padding-left: 10px;
 }
@@ -5891,7 +5908,7 @@ section.today-shell > h3 {
 }
 
 .day-list__member-select:hover {
-  background: rgba(243, 233, 210, 0.16);
+  background: rgb(var(--ink-shell-rgb) / 0.16);
 }
 
 .day-list__member-select:focus-visible {
@@ -5904,7 +5921,7 @@ section.today-shell > h3 {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   margin: 14px 2px 0;
 }
 
@@ -5928,7 +5945,7 @@ section.today-shell > h3 {
 }
 
 .day-list__row-select:hover {
-  background: rgba(243, 233, 210, 0.16);
+  background: rgb(var(--ink-shell-rgb) / 0.16);
 }
 
 .day-list__row-select:focus-visible {
@@ -5937,7 +5954,7 @@ section.today-shell > h3 {
 }
 
 .day-list__empty {
-  color: rgba(243, 233, 210, 0.75);
+  color: rgb(var(--ink-shell-rgb) / 0.75);
 }
 
 /* Now screen, simple mode (UI phase 2): the three question contract.
@@ -6061,7 +6078,7 @@ section.today-shell > h3 {
   letter-spacing: 0.3px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
 }
 
 .journey__nowtag {
@@ -6333,7 +6350,7 @@ section.today-shell > h3 {
 }
 
 .journey--ts .journey__pill {
-  color: #f3e9d2;
+  color: var(--ink-shell);
   border-radius: 999px;
   padding: 2px 10px;
 }
@@ -6626,7 +6643,7 @@ section.today-shell > h3 {
    tracked caps, the tag as plain amber words, no filled pill. */
 .journey--ts .journey__branch-tag {
   background: transparent;
-  color: var(--amber-bright);
+  color: var(--amber-text);
   box-shadow: none;
   padding: 0;
   font-size: var(--type-micro);
@@ -6683,7 +6700,9 @@ section.today-shell > h3 {
 }
 
 .today-shell .expansion__rows dt {
-  color: #8a795c;
+  /* Was #8a795c, 3.34 to 1 on the cream card (evening audit, Dec 4,
+     2026); the scope's muted ink is 5.8 to 1. */
+  color: var(--muted);
   margin-top: 8px;
 }
 
@@ -6702,25 +6721,44 @@ section.today-shell > h3 {
   border-radius: 14px;
   padding: 12px 14px;
   margin: 6px 16px 14px;
-  color: #f3e9d2;
+  color: var(--ink-shell);
 }
 
 .today-shell .expansion__plan-b-title {
-  color: var(--amber-bright);
+  color: var(--amber-text);
 }
 
 .today-shell .expansion__plan-b-lines {
-  color: #f3e9d2;
+  color: var(--ink-shell);
   padding-left: 16px;
 }
 
+/* Plan B is a dark panel inside the cream card, so the fact rows it holds
+   (the booking reference, the address) take the dark panel's ink. They
+   inherited the cream card's dark ink: SAMPLE-LIS-O001 at 1.45 to 1 on
+   the panel (evening audit, Dec 4, 2026). */
+.today-shell .expansion__plan-b .expansion__rows dt {
+  color: var(--amber-text);
+}
+.today-shell .expansion__plan-b .expansion__rows dt:not(:first-child) {
+  border-top-color: rgb(var(--ink-shell-rgb) / 0.16);
+}
+.today-shell .expansion__plan-b .expansion__rows dd,
+.today-shell .expansion__plan-b .expansion__recovery-reference {
+  color: var(--ink-shell);
+}
+.today-shell .expansion__plan-b .expansion__place {
+  color: var(--violet-tint);
+  text-decoration: underline;
+}
+
 .today-shell .expansion__recovery-affected-title {
-  color: var(--amber-bright);
+  color: var(--amber-text);
 }
 
 .today-shell .expansion__recovery-money,
 .today-shell .expansion__recovery-affected {
-  color: #f3e9d2;
+  color: var(--ink-shell);
   padding-left: 16px;
 }
 
@@ -6862,7 +6900,7 @@ section.today-shell > h3 {
   font-size: var(--type-body);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #f3e9d2;
+  color: var(--ink-shell);
 }
 
 .journey__gap-btn {
@@ -6872,7 +6910,7 @@ section.today-shell > h3 {
   border-radius: 999px;
   border: 1.8px solid rgba(255, 184, 77, 0.55);
   background: transparent;
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   cursor: pointer;
   font-family: inherit;
 }
@@ -6909,12 +6947,12 @@ section.today-shell > h3 {
      by the outline. The min width keeps a short name cloud
      shaped; the max width makes a long one wrap taller instead
      of spanning the whole rail. */
-  min-width: 118px;
-  max-width: 188px;
+  min-width: 140px;
+  max-width: 236px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 19px 27px 16px;
+  padding: 26px 38px 22px;
   z-index: 1;
   pointer-events: none;
   /* Fully formed at rest. The old cycle faded the whole cloud,
@@ -6983,14 +7021,16 @@ section.today-shell > h3 {
   position: relative;
   text-align: center;
   line-height: 1.25;
-  font-size: var(--type-micro);
-  font-weight: 750;
+  /* Caption scale, not micro (Dec 4, 2026): the idea names are the
+     content of the cloud, and 11px read as a rumour at arm's length. */
+  font-size: var(--type-caption);
+  font-weight: 700;
   color: var(--cream-ink);
   overflow-wrap: break-word;
 }
 
 .journey__cloud--main .journey__cloud-text {
-  font-size: var(--type-micro);
+  font-size: var(--type-caption);
   font-weight: 800;
 }
 
@@ -7060,9 +7100,9 @@ section.today-shell > h3 {
 /* Protected do nothing time: a quiet solid frame, never a gap. */
 .journey__protected {
   height: 100%;
-  border: 1.6px solid rgba(243, 233, 210, 0.35);
+  border: 1.6px solid rgb(var(--ink-shell-rgb) / 0.35);
   border-radius: 14px;
-  color: rgba(243, 233, 210, 0.78);
+  color: rgb(var(--ink-shell-rgb) / 0.78);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -7120,11 +7160,11 @@ section.today-shell > h3 {
 }
 
 .journey--ts .journey__branch-label {
-  color: #f3e9d2;
+  color: var(--ink-shell);
 }
 
 .journey--ts .journey__branch-state {
-  color: rgba(243, 233, 210, 0.72);
+  color: rgb(var(--ink-shell-rgb) / 0.72);
 }
 
 .journey__fork-options {
@@ -7161,7 +7201,7 @@ section.today-shell > h3 {
 
 /* Untimed stops below the track. */
 .journey__anytime-head {
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   font-size: var(--type-label);
   font-weight: 800;
   letter-spacing: 1.4px;
@@ -7177,7 +7217,7 @@ section.today-shell > h3 {
 .journey__credit {
   font-size: var(--type-micro);
   line-height: 1.5;
-  color: rgba(243, 233, 210, 0.55);
+  color: rgb(var(--ink-shell-rgb) / 0.55);
   margin-top: 10px;
 }
 
@@ -7244,7 +7284,7 @@ section.today-shell > h3 {
 }
 
 .startup-shell {
-  color: #f3e9d2;
+  color: var(--ink-shell);
   padding: 4px 2px 24px;
 }
 
@@ -7256,7 +7296,7 @@ section.today-shell > h3 {
   font-weight: 800;
   letter-spacing: 1.6px;
   text-transform: uppercase;
-  color: var(--amber-bright);
+  color: var(--amber-text);
   margin-bottom: 14px;
 }
 
@@ -7277,7 +7317,7 @@ section.today-shell > h3 {
   font-size: var(--type-display);
   font-weight: 800;
   line-height: 1.05;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   margin-bottom: 10px;
 }
 
@@ -7286,7 +7326,7 @@ section.today-shell > h3 {
   font-weight: 800;
   letter-spacing: 1.4px;
   text-transform: uppercase;
-  color: var(--amber-bright);
+  color: var(--amber-text);
   margin-bottom: 7px;
 }
 
@@ -7304,9 +7344,9 @@ section.today-shell > h3 {
   margin-bottom: 14px;
 }
 
-.startup__cap { font-size: var(--type-caption); color: rgba(243, 233, 210, 0.72); }
-.startup__micro { font-size: var(--type-micro); text-align: center; color: rgba(243, 233, 210, 0.55); }
-.startup__note { font-size: var(--type-caption); color: var(--amber-soft); margin: 10px 0; }
+.startup__cap { font-size: var(--type-caption); color: rgb(var(--ink-shell-rgb) / 0.72); }
+.startup__micro { font-size: var(--type-micro); text-align: center; color: rgb(var(--ink-shell-rgb) / 0.55); }
+.startup__note { font-size: var(--type-caption); color: var(--amber-soft-text); margin: 10px 0; }
 
 .startup__btn {
   display: block;
@@ -7324,7 +7364,7 @@ section.today-shell > h3 {
 
 .startup__btn-primary {
   background: linear-gradient(120deg, #e4572e, #d63d20);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   box-shadow: 0 10px 24px rgba(90, 30, 5, 0.35);
 }
 
@@ -7343,7 +7383,7 @@ section.today-shell > h3 {
   display: block;
   width: 100%;
   background: transparent;
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   font-size: var(--type-button);
   font-weight: 700;
   text-align: center;
@@ -7509,7 +7549,7 @@ section.today-shell > h3 {
   padding: 0 2px 7px;
 }
 
-.startup__span { color: var(--amber-soft); text-transform: none; }
+.startup__span { color: var(--amber-soft-text); text-transform: none; }
 
 .startup__sumstrip {
   display: flex;
@@ -8062,7 +8102,7 @@ ul.plain > li.trip-row {
   /* One time pill everywhere: the journey pill and the Plan row
      time take this fill, never a per kind color. */
   --pill-bg: #155e63;
-  --pill-ink: #f3e9d2;
+  --pill-ink: var(--on-deep);
   /* Button roles (iteration 4): primary is the filled coral, danger
      is red text only with no fill and no border at rest, secondary
      the quiet outline, tertiary bare text. */
@@ -8232,7 +8272,7 @@ h1,
   bottom: 10px;
   width: 2px;
   border-radius: 2px;
-  background: rgba(243, 233, 210, 0.35);
+  background: rgb(var(--ink-shell-rgb) / 0.35);
 }
 .journey__segments {
   list-style: none;
@@ -8253,7 +8293,7 @@ h1,
   height: 9px;
   border-radius: 50%;
   background: #155e63;
-  border: 2px solid rgba(243, 233, 210, 0.9);
+  border: 2px solid rgb(var(--ink-shell-rgb) / 0.9);
   z-index: 2;
 }
 .journey__node--booking {
@@ -8289,7 +8329,7 @@ h1,
 .journey__now-line {
   font-size: var(--type-caption);
   font-weight: 700;
-  color: rgba(243, 233, 210, 0.92);
+  color: rgb(var(--ink-shell-rgb) / 0.92);
 }
 /* Cards size to their content: the body is a plain stack, the
    photo band a fixed rung (96px standard, 56px compact), and no
@@ -8387,9 +8427,9 @@ h1,
   margin-bottom: var(--space-6);
   padding-top: var(--space-3);
   padding-right: var(--space-2);
-  border-top: 1px solid rgba(243, 233, 210, 0.25);
+  border-top: 1px solid rgb(var(--ink-shell-rgb) / 0.25);
   font-size: var(--type-micro);
-  color: rgba(243, 233, 210, 0.75);
+  color: rgb(var(--ink-shell-rgb) / 0.75);
 }
 .journey__credit-summary {
   display: flex;
@@ -8405,7 +8445,7 @@ h1,
 .journey__credit-mark {
   flex: none;
   font-weight: 800;
-  color: rgba(243, 233, 210, 0.9);
+  color: rgb(var(--ink-shell-rgb) / 0.9);
 }
 .journey__credit-list {
   list-style: none;
@@ -8432,7 +8472,7 @@ ul.plain > li.trip-row {
   flex-direction: column;
   min-height: 168px;
   position: relative;
-  color: #f3e9d2;
+  color: var(--ink-shell);
 }
 .trip-row__cover {
   position: absolute;
@@ -8456,21 +8496,21 @@ ul.plain > li.trip-row {
   background: linear-gradient(180deg, rgba(20, 12, 6, 0), rgba(20, 12, 6, 0.58) 78%);
 }
 .trip-row__title {
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: 20px;
 }
 .trip-row__meta {
-  color: rgba(243, 233, 210, 0.88);
+  color: rgb(var(--ink-shell-rgb) / 0.88);
   font-size: var(--type-caption);
 }
 .trip-row__sample {
   display: inline-block;
   margin-left: var(--space-2);
   padding: 2px 8px;
-  border: 1px solid rgba(243, 233, 210, 0.55);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.55);
   border-radius: 999px;
-  background: rgba(243, 233, 210, 0.16);
-  color: #f3e9d2;
+  background: rgb(var(--ink-shell-rgb) / 0.16);
+  color: var(--ink-shell);
   font-size: var(--type-micro);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -8483,7 +8523,7 @@ ul.plain > li.trip-row {
   bottom: 16px;
   font-size: 24px;
   line-height: 1;
-  color: rgba(243, 233, 210, 0.9);
+  color: rgb(var(--ink-shell-rgb) / 0.9);
 }
 
 /* --- Home header: Settings is an icon button --------------------------- */
@@ -8714,7 +8754,7 @@ ul.plain > li.trip-row {
   border: 1.5px solid var(--btn-primary-bg);
   border-radius: 999px;
   background: var(--btn-primary-bg);
-  color: #f3e9d2;
+  color: var(--on-deep);
   font-size: var(--type-button);
   font-weight: 800;
   text-decoration: none;
@@ -8795,7 +8835,7 @@ ul.plain > li.trip-row {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -8805,7 +8845,7 @@ ul.plain > li.trip-row {
   display: block;
   font-size: 22px;
   line-height: 1.2;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   margin-top: 2px;
 }
 .journey--ts .journey__dayhead-span,
@@ -8886,6 +8926,22 @@ ul.plain > li.trip-row {
   margin-top: 0;
   white-space: nowrap;
 }
+/* Two rows, not three (Dec 4, 2026): the date and the time span share
+   the top row, the title takes the second. Less chrome stuck over a
+   956px screen. Source order is unchanged, so reading order is too. */
+.dayhead--compact .journey__dayhead-date,
+.dayhead--compact .day-list__dayhead-date {
+  order: 1;
+}
+.dayhead--compact .journey__dayhead-span,
+.dayhead--compact .day-list__dayhead-span {
+  order: 2;
+  margin-left: auto;
+}
+.dayhead--compact .journey__dayhead-main,
+.dayhead--compact .day-list__dayhead-main {
+  order: 3;
+}
 
 /* --- Trip covers (item 3) ----------------------------------------------
    One shared cover aspect ratio on every trip card; a real ledger
@@ -8947,7 +9003,7 @@ ul.plain > li.trip-row {
   padding: 1px 7px;
   border-radius: 999px;
   background: rgba(20, 12, 6, 0.38);
-  color: rgba(243, 233, 210, 0.92);
+  color: rgb(var(--ink-shell-rgb) / 0.92);
   font-size: var(--type-micro);
 }
 
@@ -8982,7 +9038,7 @@ ul.plain > li.trip-row {
   bottom: 0;
   width: 2px;
   border-radius: 2px;
-  background: rgba(243, 233, 210, 0.55);
+  background: rgb(var(--ink-shell-rgb) / 0.55);
 }
 .journey__node {
   border-color: #f8f1dc;
@@ -8993,7 +9049,7 @@ ul.plain > li.trip-row {
   padding: 3px 11px;
   border-radius: 999px;
   background: #274b4d;
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: var(--type-caption);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -9028,7 +9084,7 @@ ul.plain > li.trip-row {
 /* --- Anytime clarified (item 7) ---------------------------------------- */
 .journey__anytime-caption {
   margin: 2px 2px 8px;
-  color: rgba(243, 233, 210, 0.75);
+  color: rgb(var(--ink-shell-rgb) / 0.75);
   font-size: var(--type-caption);
 }
 
@@ -9073,6 +9129,16 @@ ul.plain > li.trip-row {
   .expansion__complete-check {
     animation: none;
   }
+}
+
+/* The two tinted washes are panels, not rectangles: round them to the
+   card ladder so the Today header card, the shell and the journey
+   share one corner language (Dec 4, 2026). */
+.today-shell[data-tod] {
+  border-radius: var(--radius-card);
+}
+.today-shell[data-tod] .journey {
+  border-radius: var(--radius-panel);
 }
 
 /* --- Day mood tint on the journey (item 12) ------------------------------
@@ -9366,7 +9432,7 @@ main.trip-hub .card ul.plain.hub-links li a::after {
 .vault-unlock {
   background: var(--btn-primary-bg);
   border: 1.5px solid var(--btn-primary-bg);
-  color: #f3e9d2;
+  color: var(--on-deep);
   font-size: var(--type-button);
   font-weight: 800;
   box-shadow: 0 6px 14px rgba(194, 65, 45, 0.32);
@@ -9525,7 +9591,7 @@ main.trip-hub .card ul.plain.hub-links li a::after {
   border: 1.5px solid var(--role-booking);
   border-radius: 999px;
   background: var(--role-booking);
-  color: #f3e9d2;
+  color: var(--ink-shell);
   font-size: var(--type-button);
   font-weight: 800;
   text-decoration: none;
@@ -9555,7 +9621,7 @@ main.trip-hub .card ul.plain.hub-links li a::after {
   font-weight: 800;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: rgba(243, 233, 210, 0.85);
+  color: rgb(var(--ink-shell-rgb) / 0.85);
   margin-bottom: var(--space-1);
 }
 .ticket-pass__title {
@@ -9650,7 +9716,7 @@ main.trip-hub .card ul.plain.hub-links li a::after {
 .not-found a.button {
   background: var(--btn-primary-bg);
   border: 1.5px solid var(--btn-primary-bg);
-  color: #f3e9d2;
+  color: var(--on-deep);
   font-size: var(--type-button);
   font-weight: 800;
   box-shadow: 0 6px 14px rgba(194, 65, 45, 0.32);
@@ -9737,13 +9803,26 @@ main.trip-hub .card ul.plain.hub-links li a::after {
   border-top-color: var(--role-choice);
 }
 .hub-card a.button {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-bg);
-  color: #f3e9d2;
+  /* A hub card is a doorway, not a decision: four filled coral buttons
+     on one screen made four primaries (Dec 4, 2026). The door is an
+     outlined pill with a chevron; the coral stays for the one action
+     a screen is asking for. */
+  background: transparent;
+  border: 1.5px solid rgb(var(--ink-shell-rgb) / 0.55);
+  color: var(--ink);
   font-size: var(--type-button);
   font-weight: 800;
-  box-shadow: 0 6px 14px rgba(194, 65, 45, 0.32);
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   transition: transform var(--press-dur) var(--spring);
+}
+.hub-card a.button::after {
+  content: '\203A';
+  font-size: var(--type-title);
+  line-height: 1;
+  color: var(--amber-text);
 }
 .hub-card a.button:active {
   transform: scale(0.97);
@@ -10320,7 +10399,7 @@ a.where-am-i__action {
 .builder-submit {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-bg);
-  color: #f3e9d2;
+  color: var(--on-deep);
   font-size: var(--type-button);
   font-weight: 800;
   box-shadow: 0 6px 14px rgba(194, 65, 45, 0.32);
@@ -11079,7 +11158,7 @@ a.where-am-i__action {
   background: var(--btn-primary-bg);
 }
 .startup__btn-quiet {
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   font-size: var(--type-button);
 }
 .startup__btn {
@@ -11169,7 +11248,7 @@ a.where-am-i__action {
 .day-list__empty {
   font-size: var(--type-body);
   line-height: 1.45;
-  border: 1.5px solid rgba(243, 233, 210, 0.35);
+  border: 1.5px solid rgb(var(--ink-shell-rgb) / 0.35);
   border-radius: var(--card-head-radius);
   padding: var(--card-pad);
   margin: var(--space-3) var(--space-1) var(--space-4);
@@ -11722,7 +11801,7 @@ a.where-am-i__action {
   margin: 0;
 }
 .pivot-card--open .pivot-card__kick {
-  color: var(--amber-bright);
+  color: var(--amber-text);
   font-size: var(--type-label);
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -11918,7 +11997,7 @@ a.where-am-i__action {
   font-weight: 700;
 }
 .pivot-card--open .pivot-card__warning {
-  color: var(--amber-bright);
+  color: var(--amber-text);
 }
 .pivot-card__changed {
   color: var(--muted);
@@ -11943,12 +12022,13 @@ a.where-am-i__action {
    warning's reason line is long by design and never clipped). The
    action keeps the horizon action's treatment and 44px target. */
 .today-header {
-  border-radius: 10px;
-  background: var(--hairline);
-  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.14);
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-2);
   box-sizing: border-box;
 }
 .today-header[hidden] {
@@ -11959,25 +12039,62 @@ a.where-am-i__action {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px 10px;
-  font-size: var(--type-caption);
-  color: #1f1a2e;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--type-body);
+  color: var(--ink-soft);
 }
 .today-header__label {
   font-weight: 700;
   flex: 0 0 4.5rem;
+  color: var(--muted);
+  font-size: var(--type-caption);
 }
 .today-header__text {
   flex: 1 1 12rem;
   overflow-wrap: break-word;
 }
+/* The first fact is the hero (Now, or Next before the day starts):
+   its label becomes an amber eyebrow and its text the largest thing
+   in the card. The facts after it are quiet lines under a hairline. */
+.today-header__row:first-child {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.today-header__row:first-child .today-header__label {
+  flex: none;
+  color: var(--amber-text);
+  font-size: var(--type-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.today-header__row:first-child .today-header__text {
+  flex: none;
+  font-size: var(--type-title);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.today-header__row:not(:first-child) {
+  border-top: 1px solid rgb(var(--ink-shell-rgb) / 0.12);
+  padding-top: var(--space-2);
+}
+/* The Next line is often the horizon warning's long reason, kept
+   verbatim by design. It reads as supporting text, not as a second
+   headline: caption scale, muted ink. */
+.today-header__row--next:not(:first-child) .today-header__text {
+  font-size: var(--type-caption);
+  color: var(--muted);
+  line-height: 1.4;
+}
 .today-header__action {
+  flex: 1 1 100%;
   min-height: 44px;
   padding: 10px 14px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(31, 26, 46, 0.45);
-  background: rgba(253, 245, 236, 0.55);
-  color: #1f1a2e;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid rgb(var(--ink-shell-rgb) / 0.45);
+  background: transparent;
+  color: var(--ink);
   font-weight: 700;
   cursor: pointer;
 }
@@ -12151,7 +12268,7 @@ a.where-am-i__action {
 .btn-primary {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-bg);
-  color: #f3e9d2;
+  color: var(--on-deep);
   font-weight: 800;
   box-shadow: 0 6px 14px rgba(183, 58, 40, 0.32);
 }
@@ -12168,7 +12285,7 @@ a.where-am-i__action {
 a.btn-primary {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-bg);
-  color: #f3e9d2;
+  color: var(--on-deep);
 }
 a.btn-primary:hover {
   background: var(--btn-primary-bg-hover);
@@ -12338,7 +12455,7 @@ a.btn-secondary {
    same cream the day title line uses. Destination cards keep
    their card ink; only the cardless row changes. */
 .journey--ts .journey__stop--transfer .journey__stop-title {
-  color: #f3e9d2;
+  color: var(--ink-shell);
 }
 
 .journey--ts .journey__stop--transfer .journey__remaining {
@@ -12357,7 +12474,7 @@ a.btn-secondary {
 .journey--ts .journey__stop--transfer .journey__stop-notes {
   flex: 1 0 100%;
   margin: 0;
-  color: rgba(243, 233, 210, 0.78);
+  color: rgb(var(--ink-shell-rgb) / 0.78);
 }
 
 /* The next item detail's movement form (iteration 10, leg B):
@@ -12896,8 +13013,8 @@ section.today-shell > h3:has(+ #today-next-detail) {
    ground under every view, with the dot grain in cream. */
 #app {
   background:
-    radial-gradient(rgba(243, 233, 210, 0.05) 1px, transparent 1.4px),
-    linear-gradient(180deg, #0a2530 0, var(--teal-panel) 26%, var(--teal-deep) 78%);
+    radial-gradient(rgb(var(--ink-shell-rgb) / 0.05) 1px, transparent 1.4px),
+    linear-gradient(180deg, var(--teal-top) 0, var(--teal-panel) 26%, var(--teal-deep) 78%);
   background-size:
     22px 22px,
     100% 100%;
@@ -12907,7 +13024,7 @@ section.today-shell > h3:has(+ #today-next-detail) {
 /* The back link over the ground takes the Today header's amber,
    not the light ground's burnt orange. */
 header > a {
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
   /* A 17px line of text is not a tap target. The padding lifts the hit
      area to the 44px floor (17 + 2 x 14 = 45) and the negative margin
      takes the same space back, so no screen's header moves. */
@@ -12974,15 +13091,15 @@ input.switch:checked {
 .essentials-safety__standing-line,
 .essentials-safety__country-name,
 .entry-card--overdue .entry-card__window {
-  background: #47231f;
+  background: var(--warn-ground);
 }
 .essentials-safety__call:active {
-  background: #3a1c18;
+  background: var(--warn-ground-press);
 }
 .btn-drop:hover,
 .btn-danger:hover,
 .today-checks__cancel:hover {
-  background: #47231f;
+  background: var(--warn-ground);
 }
 .btn-drop {
   border-color: rgba(255, 138, 112, 0.5);
@@ -12997,7 +13114,7 @@ input.switch:checked {
    A hairline carries the edge so the panel is not separated from
    the card by color alone. */
 .essentials-safety__group--health .essentials-safety__list {
-  background: #0d4540;
+  background: var(--health-ground);
   border: 1px solid rgba(60, 191, 174, 0.35);
 }
 
@@ -13007,10 +13124,17 @@ input.switch:checked {
    takes the soft amber its tag already pairs against. */
 .journey__branch,
 .card.day .branch {
-  background: rgba(14, 50, 61, 0.94);
+  background: rgb(var(--teal-panel-rgb) / 0.94);
+}
+/* A decision is the amber role: a hairline in amber and the panel
+   radius, not a cream box (Dec 4, 2026, from the rendered Today). */
+.journey--ts .journey__branch {
+  border: 1px solid rgba(255, 184, 77, 0.5);
+  border-radius: var(--radius-panel);
+  padding: var(--space-3) var(--space-3) var(--space-4);
 }
 .journey__branch-label {
-  color: var(--amber-soft);
+  color: var(--amber-soft-text);
 }
 
 /* The switch assumed a light ground twice: a tan track and a knob
@@ -13020,7 +13144,7 @@ input.switch {
   background: #476b78;
 }
 input.switch::after {
-  background: #f3e9d2;
+  background: var(--on-deep);
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
 }
 
@@ -13035,7 +13159,7 @@ input.switch::after {
    pale chip: a map's own furniture, self paired with dark words,
    like the map pins.) */
 .day-map__canvas {
-  background: #0a2530;
+  background: var(--teal-top);
 }
 
 /* Preservation scopes: the cards the dark design itself keeps
@@ -13048,6 +13172,7 @@ input.switch::after {
    their rendering is byte for byte the old one. */
 .today-shell .expansion,
 .today-shell .stay-longer,
+.today-shell .jit-card,
 .pivot-card__peek,
 .export-card {
   --paper: #faeed9;
@@ -13124,3 +13249,1537 @@ select,
 textarea {
   font-size: var(--type-field);
 }
+
+/* Today rebuild (Dec 4, 2026): the fold over the evening recap, the
+   tomorrow pack and tonight. A summary row at the 44px floor, in the
+   section's own caption register, with a chevron that turns. */
+.today-more {
+  margin: var(--space-4) 0;
+}
+.today-more > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.14);
+  color: var(--ink);
+  font-size: var(--type-button);
+  font-weight: 700;
+  cursor: pointer;
+}
+.today-more > summary::-webkit-details-marker {
+  display: none;
+}
+.today-more > summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform var(--motion-base) var(--spring);
+}
+.today-more[open] > summary::after {
+  transform: rotate(-135deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-more > summary::after {
+    transition: none;
+  }
+}
+
+/* Home (Dec 4, 2026): the trips are the page. The outer card that
+   boxed the trip cards and the three ways in is dropped, so the cover
+   cards sit straight on the ground. The guided path is the one filled
+   button at full width; the blank start and the import sit beside each
+   other under it as quiet secondary buttons. */
+#app:has(.home-head) main > section.card {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+#app:has(.home-head) main > section.card > h2 {
+  font-size: var(--type-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber-soft-text);
+  margin: var(--space-3) 0 var(--space-2);
+}
+#app:has(.home-head) .home-create {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+#app:has(.home-head) .home-create__path:nth-child(2) {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+#app:has(.home-head) .home-create__path > .button,
+#app:has(.home-head) .home-create__path > button {
+  width: 100%;
+}
+
+/* Trip cover cards (Dec 4, 2026): a deeper scrim so the title reads on
+   a bright sky, and the Sample chip on its own line under the title
+   instead of wrapping beside it at a different spot per card. */
+.trip-row__body {
+  padding-top: 56px;
+  background: linear-gradient(180deg, rgba(10, 18, 22, 0), rgba(10, 18, 22, 0.8) 70%);
+}
+.trip-row__title {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+.trip-row__sample {
+  display: block;
+  width: max-content;
+  margin: var(--space-1) 0 var(--space-2);
+  vertical-align: baseline;
+}
+
+/* First run (Dec 4, 2026): a welcome, not a card. The wordmark on top,
+   a drawn motif for the slide's idea, then the words and the one
+   action pinned to the thumb at the bottom of the screen. */
+.onboarding {
+  min-height: 100dvh;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--space-6) + env(safe-area-inset-top, 0px)) var(--space-5)
+    calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+.onboarding__brand {
+  margin: 0;
+  color: var(--amber-soft-text);
+  font-size: var(--type-label);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.onboarding__art {
+  flex: 1 1 auto;
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.onboarding__art svg {
+  width: min(88%, 340px);
+  height: auto;
+  overflow: visible;
+}
+.onboarding .ob-path {
+  stroke: var(--muted);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 9;
+}
+.onboarding .ob-node {
+  stroke: var(--paper);
+  stroke-width: 3;
+}
+.onboarding .ob-node--fixed {
+  fill: #8fd19e;
+}
+.onboarding .ob-node--choice {
+  fill: var(--amber-bright);
+}
+.onboarding .ob-node--ghost {
+  fill: transparent;
+  stroke: var(--muted);
+  stroke-dasharray: 3 4;
+}
+.onboarding .ob-chip {
+  fill: rgb(var(--ink-shell-rgb) / 0.22);
+}
+.onboarding .ob-card {
+  stroke: rgb(var(--ink-shell-rgb) / 0.35);
+  stroke-width: 1.5;
+}
+.onboarding .ob-card--a {
+  fill: var(--surface);
+}
+.onboarding .ob-card--b {
+  fill: #1a4a58;
+}
+.onboarding .ob-card--c {
+  fill: var(--amber-bright);
+  stroke: none;
+}
+.onboarding__card.card {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.onboarding__step {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+}
+.onboarding__title {
+  font-size: var(--type-display);
+  line-height: 1.1;
+  margin: 0 0 var(--space-3);
+}
+.onboarding__dots {
+  margin: var(--space-5) 0 var(--space-4);
+}
+.onboarding__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin: 0;
+}
+.onboarding__actions > button {
+  width: 100%;
+  min-height: 52px;
+}
+.onboarding__actions > .btn-secondary {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding__art svg {
+    animation: ob-rise var(--motion-slow) var(--spring) both;
+  }
+  @keyframes ob-rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Discover (Dec 4, 2026): twelve filled coral "Add to day" buttons made
+   twelve primaries in one scroll. A repeated row action is quiet: an
+   amber outline (the choice role), the fill kept for the screen's one
+   real action. */
+.discover__card .btn-primary.discover__add-day {
+  background: transparent;
+  color: var(--amber-text);
+  border: 1.5px solid var(--amber-bright);
+  box-shadow: none;
+}
+
+/* Vault (Dec 4, 2026): an empty status span drew as a blank cream pill
+   in the header; it draws nothing until it has words. The locked state
+   is a centered lock screen with a lock glyph, not a left aligned
+   paragraph over a button. */
+.vault-status:empty {
+  display: none;
+}
+.vault-locked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-5) 0 var(--space-3);
+}
+.vault-locked::before {
+  content: '';
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--space-3);
+  border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb84d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2.5'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")
+      center / 28px no-repeat,
+    var(--paper-deep);
+  border: 1px solid rgba(255, 184, 77, 0.4);
+}
+.vault-locked-heading {
+  font-size: var(--type-title);
+}
+.vault-locked > button {
+  min-width: 180px;
+}
+
+/* The Now progress fill (the "progress fills" of the confirmed UI
+   direction): a thin amber fill under the stop's title showing how much
+   of it has gone. Decorative to the eye, a progressbar to assistive tech. */
+.today-header__progress {
+  display: block;
+  align-self: stretch;
+  width: 100%;
+  flex: 0 0 auto;
+  height: 6px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--ink-shell-rgb) / 0.16);
+  overflow: hidden;
+}
+.today-header__progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--amber-bright);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .today-header__progress-fill {
+    transition: width var(--motion-slow) var(--spring);
+  }
+}
+
+/* =====================================================================
+   Modern chrome (Dec 4, 2026). Frosted bars, calmer edges, a press you can
+   feel, tighter display type. Visual only: every height, inset and
+   position the layout tests pin is unchanged.
+   ===================================================================== */
+
+/* The tab bar is glass over the content scrolling under it. The pinned
+   geometry (flush, fixed, the 3px top indicator on the link) stays. */
+.tab-bar {
+  background: rgb(var(--teal-glass-rgb) / 0.82);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border-top: 1px solid rgb(var(--ink-shell-rgb) / 0.14);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.28);
+}
+.tab-bar__link {
+  transition:
+    color var(--motion-fast) var(--spring),
+    background-color var(--motion-fast) var(--spring);
+}
+.tab-bar__link--active {
+  background: linear-gradient(180deg, rgba(255, 184, 77, 0.16), rgba(255, 184, 77, 0) 72%);
+}
+
+/* The Today quickbar: three quiet glass chips instead of a bordered
+   box of bordered buttons. Same 44px targets, same sticky clearance. */
+.today-quickbar {
+  background: rgb(var(--teal-glass-rgb) / 0.8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.1);
+  border-bottom-color: rgb(var(--ink-shell-rgb) / 0.18);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+.today-quickbar__btn {
+  border: 0;
+  border-radius: var(--radius-control);
+  background: rgb(var(--ink-shell-rgb) / 0.08);
+  font-size: var(--type-caption);
+  gap: var(--space-2);
+}
+.today-quickbar__btn svg {
+  width: 16px;
+  height: 16px;
+  color: var(--amber-text);
+}
+
+/* A press you can feel: controls give a little under the thumb. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled),
+  a.button,
+  .section-strip__link,
+  .today-quickbar__btn,
+  .trip-row__link {
+    transition: transform var(--press-dur) var(--spring);
+  }
+  button:not(:disabled):active,
+  a.button:active,
+  .section-strip__link:active,
+  .today-quickbar__btn:active,
+  .trip-row__link:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Display type sits a little tighter, as large type should. */
+h1,
+h2 {
+  letter-spacing: -0.015em;
+}
+
+/* The stuck day heading is glass too, so the day shows through it. */
+.journey--ts .journey__dayhead.dayhead--compact,
+.today-shell .journey__dayhead.dayhead--compact {
+  background: rgb(var(--teal-glass-rgb) / 0.8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.1);
+  border-radius: var(--radius-control);
+}
+
+/* =====================================================================
+   Palettes (app setting: Settings > Appearance, ui/theme-settings.ts).
+   Each palette overrides the same token set; Lagoon is the :root
+   default above. Components never branch on the palette. Fills that
+   carry cream words (primary, time pill, switch) keep --on-deep.
+   ===================================================================== */
+.theme-options { display: grid; gap: var(--space-2); }
+.theme-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  min-height: var(--tap-min);
+  border: 1.5px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  cursor: pointer;
+}
+.theme-option:has(input:checked) {
+  border-color: var(--amber-dark);
+  box-shadow: 0 0 0 1px var(--amber-dark);
+}
+.theme-option:has(input:focus-visible) { outline: 3px solid var(--amber-dark); outline-offset: 2px; }
+.theme-option__radio { position: absolute; opacity: 0; pointer-events: none; }
+.theme-option__swatch {
+  display: flex;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 40px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--hairline-strong);
+}
+.theme-option__swatch i { flex: 1; display: block; }
+.theme-option__text { display: grid; gap: 2px; }
+.theme-option__text b { font-size: var(--type-body); }
+.theme-option__text small { font-size: var(--type-caption); color: var(--muted); }
+
+:root[data-theme="sand"] {
+  color-scheme: light;
+  --ink-shell: #1f2a2b;
+  --warn-ground: #f9ebe7;
+  --health-ground: #e1f1ee;
+  --warn-ground-press: #f5ddd6;
+  --amber-text: #8a5200;
+  --amber-soft-text: #6b4a1a;
+  --ribbon-ink: #b73a28;
+  --ink-shell-rgb: 31 42 43;
+  --teal-top: #fbf4e6;
+  --teal-glass-rgb: 246 236 216;
+  --teal-panel-rgb: 246 236 216;
+  --teal-deep: #efe3c9;
+  --teal-panel: #f6ecd8;
+  --teal-card: #fbf4e6;
+  --paper: #f6ecd8;
+  --paper-deep: #efe3c9;
+  --surface: #fbf4e6;
+  --ink: #1f2a2b;
+  --ink-soft: #33403f;
+  --muted: #5b5645;
+  --hairline: #dccfae;
+  --hairline-strong: #a89972;
+  --coral-strong: #b73a28;
+  --violet: #5b3fc4;
+  --violet-strong: #4b32a8;
+  --leaf: #2a7030;
+  --leaf-strong: #2a7030;
+  --amber-dark: #8a5200;
+  --teal: #0f766e;
+  --danger: #b3261e;
+  --shadow-card: 0 4px 12px rgba(84, 62, 24, 0.14);
+  --shadow-lift: 0 10px 24px rgba(84, 62, 24, 0.22);
+}
+:root[data-theme="midnight"] {
+  --teal-top: #000;
+  --teal-glass-rgb: 0 0 0;
+  --teal-panel-rgb: 7 9 15;
+  --teal-deep: #000;
+  --teal-panel: #07090f;
+  --teal-card: #0f1420;
+  --paper: #07090f;
+  --paper-deep: #000;
+  --surface: #0f1420;
+  --ink: #e8ecf5;
+  --ink-shell: #e8ecf5;
+  --ink-shell-rgb: 232 236 245;
+  --ink-soft: #d3d9e8;
+  --muted: #a4adc2;
+  --hairline: #1f2740;
+  --hairline-strong: #3b4666;
+}
+:root[data-theme="forest"] {
+  --teal-top: #0b1a12;
+  --teal-glass-rgb: 8 22 15;
+  --teal-panel-rgb: 18 38 28;
+  --teal-deep: #0b1a12;
+  --teal-panel: #12261c;
+  --teal-card: #183326;
+  --paper: #12261c;
+  --paper-deep: #0b1a12;
+  --surface: #183326;
+  --ink: #efe8d2;
+  --muted: #bdbf9f;
+  --hairline: #2b4a39;
+  --hairline-strong: #476b55;
+}
+:root[data-theme="dusk"] {
+  --teal-top: #151126;
+  --teal-glass-rgb: 18 14 34;
+  --teal-panel-rgb: 31 26 51;
+  --teal-deep: #151126;
+  --teal-panel: #1f1a33;
+  --teal-card: #271f42;
+  --paper: #1f1a33;
+  --paper-deep: #151126;
+  --surface: #271f42;
+  --ink: #f1e9f5;
+  --ink-shell: #f1e9f5;
+  --ink-shell-rgb: 241 233 245;
+  --muted: #c3b6da;
+  --hairline: #3a3160;
+  --hairline-strong: #5b4f8f;
+}
+
+/* =====================================================================
+   Bold layer (Dec 4, 2026, owner: large changes, not iterations).
+   Rounder, airier and more focused: a floating island tab bar, a
+   hero Now card with a glow and a big title, section titles that
+   stop shouting, a full width segmented day switch, and a softer
+   card language (elevation instead of outlines). Tokens only, so it
+   works in every palette.
+   ===================================================================== */
+:root {
+  --radius-card: 26px;
+  --radius-control: 16px;
+}
+
+/* Floating island tab bar: detached, pill shaped, glass. */
+.tab-bar {
+  width: calc(100% - 24px);
+  margin-bottom: 8px;
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.16);
+  border-radius: 30px;
+  overflow: hidden;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38), 0 2px 0 rgb(var(--ink-shell-rgb) / 0.06) inset;
+}
+.tab-bar__link {
+  margin: 5px 3px;
+  border-radius: 24px;
+  min-height: 58px;
+}
+.tab-bar__link--active {
+  box-shadow: none;
+  background: rgba(255, 184, 77, 0.2);
+}
+:root[data-theme="sand"] .tab-bar__link--active { background: rgba(183, 58, 40, 0.12); }
+
+/* Hero Now card. */
+.today-header {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.12);
+  border-radius: 30px;
+  padding: var(--space-5);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 184, 77, 0.22), transparent 60%),
+    linear-gradient(160deg, var(--surface), var(--paper-deep));
+  box-shadow: var(--shadow-lift);
+}
+.today-header__row:first-child .today-header__text {
+  font-size: var(--type-screen);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.today-header__row:first-child .today-header__label {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 184, 77, 0.16);
+}
+:root[data-theme="sand"] .today-header__row:first-child .today-header__label { background: rgba(138, 82, 0, 0.12); }
+.today-header__progress { height: 8px; margin-top: var(--space-3); }
+.today-header__action { min-height: 52px; font-size: var(--type-body); }
+.today-header__row:not(:first-child) { border-top: 0; padding-top: 0; }
+
+/* Section titles stop shouting: small overlines, not shouted headings. */
+.today-shell > h2,
+.today-shell > h3,
+.today-shell .swap-deck__heading,
+.today-shell .today-section__title {
+  font-size: var(--type-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* The day view switch is one full width segmented control. */
+.day-view__toggle {
+  display: flex;
+  width: 100%;
+  padding: 4px;
+  gap: 4px;
+  background: var(--paper-deep);
+  border-radius: var(--radius-pill);
+}
+.day-view__toggle-btn {
+  flex: 1;
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+}
+
+/* Cards: elevation, not outlines. */
+.card,
+.expansion,
+.journey__stop,
+.hub-card,
+.settings-card {
+  border-radius: var(--radius-card);
+}
+.card:not(.today-shell *) {
+  border-color: rgb(var(--ink-shell-rgb) / 0.08);
+  box-shadow: var(--shadow-card);
+}
+
+/* Kit becomes a 2 x 2 launcher: icon tiles, not four paragraphs. The
+   tile count collapses to one column when text size grows. */
+main:has(> .hub-card--tasks) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-3);
+}
+.hub-card--tasks,
+.hub-card--documents,
+.hub-card--essentials,
+.hub-card--money,
+.hub-card--guide {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  background:
+    radial-gradient(120% 80% at 0 0, rgba(255, 184, 77, 0.14), transparent 60%),
+    linear-gradient(165deg, var(--surface), var(--paper-deep));
+}
+.hub-card--tasks::before,
+.hub-card--documents::before,
+.hub-card--essentials::before,
+.hub-card--money::before,
+.hub-card--guide::before {
+  content: '';
+  width: 52px;
+  height: 52px;
+  border-radius: 18px;
+  background-color: var(--amber-text);
+  box-shadow: 0 0 0 10px rgba(255, 184, 77, 0.12);
+  -webkit-mask: var(--hub-icon) center / 30px 30px no-repeat;
+  mask: var(--hub-icon) center / 30px 30px no-repeat;
+  margin-bottom: var(--space-3);
+}
+:root[data-theme="sand"] .hub-card--tasks::before,
+:root[data-theme="sand"] .hub-card--documents::before,
+:root[data-theme="sand"] .hub-card--essentials::before,
+:root[data-theme="sand"] .hub-card--money::before,
+.hub-card--guide::before { box-shadow: 0 0 0 10px rgba(138, 82, 0, 0.1); }
+.hub-card--tasks { --hub-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11'/%3E%3Cpath d='M3.5 6l1.5 1.5L7 5M3.5 12l1.5 1.5L7 11M3.5 18l1.5 1.5L7 17'/%3E%3C/svg%3E"); }
+.hub-card--documents { --hub-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z'/%3E%3Cpath d='M14 6v12' stroke-dasharray='2 2'/%3E%3C/svg%3E"); }
+.hub-card--essentials { --hub-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z'/%3E%3Cpath d='M12 9v6M9 12h6'/%3E%3C/svg%3E"); }
+.hub-card--money,
+.hub-card--guide { --hub-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.7-2.5 1.8 0 2.6 5 1.2 5 3.8 0 1.1-1.1 1.9-2.5 1.9-1.1 0-2-.4-2.6-1.3M12 6.5V8M12 16v1.5'/%3E%3C/svg%3E"); }
+
+.hub-card--tasks > h2,
+.hub-card--documents > h2,
+.hub-card--essentials > h2,
+.hub-card--money > h2,
+.hub-card--guide > h2 { margin: 0; font-size: var(--type-title); }
+.hub-card--tasks > p.muted,
+.hub-card--documents > p.muted,
+.hub-card--essentials > p.muted,
+.hub-card--money > p.muted,
+.hub-card--guide > p.muted {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--type-caption);
+}
+.hub-card--tasks > p:last-child,
+.hub-card--documents > p:last-child,
+.hub-card--essentials > p:last-child,
+.hub-card--money > p:last-child,
+.hub-card--guide > p:last-child { margin: auto 0 0; padding-top: var(--space-2); }
+.hub-card--tasks a.button,
+.hub-card--documents a.button,
+.hub-card--essentials a.button,
+.hub-card--money a.button,
+.hub-card--guide a.button {
+  width: 100%;
+  justify-content: space-between;
+  font-size: var(--type-caption);
+  padding: 8px 12px;
+}
+
+/* Readiness: a meter, what still needs you first, the proven rest folded. */
+.readiness-meter {
+  display: block;
+  height: 8px;
+  margin: var(--space-3) 0;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--ink-shell-rgb) / 0.14);
+  overflow: hidden;
+}
+.readiness-meter__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--leaf-strong), var(--amber-bright));
+}
+.readiness-done { margin-top: var(--space-2); }
+.readiness-done > summary {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--leaf-strong);
+  cursor: pointer;
+}
+
+/* Import hub: the AI path first, the paste box second. */
+.import-hub { display: grid; gap: var(--space-4); }
+.import-hub h3 { margin: 0 0 var(--space-2); font-size: var(--type-body); }
+.import-hub__ai {
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 184, 77, 0.16), transparent 60%),
+    var(--surface);
+  border: 1px solid var(--hairline);
+}
+.import-hub__prompts { display: grid; gap: var(--space-2); }
+.import-hub__copied { min-height: 1.2em; margin: var(--space-2) 0 0; }
+.import-hub textarea { width: 100%; box-sizing: border-box; border-radius: var(--radius-control); }
+.import-hub__file-label { display: inline-flex; align-items: center; min-height: var(--tap-min); cursor: pointer; }
+.import-hub__tips > summary { min-height: var(--tap-min); display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.import-hub .warn:empty { display: none; }
+.import-hub__file-label:focus-within { outline: 3px solid var(--amber-text); outline-offset: 2px; }
+.import-preview { list-style: none; padding: 0; margin: var(--space-3) 0; display: grid; gap: var(--space-2); max-height: 38vh; overflow: auto; }
+.import-preview li { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: rgb(var(--ink-shell-rgb) / 0.06); font-size: var(--type-caption); }
+
+/* Map mode: the map is the stage, the day is a three stop bottom sheet. */
+.day-view--map-on .day-view__map-pane {
+  position: fixed;
+  inset: 0 0 0 0;
+  z-index: 30;
+  margin: 0;
+}
+.day-view--map-on .day-view__map-mount { height: 100%; min-height: 0; }
+.day-view--map-on .day-view__content {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0 auto;
+  max-width: 560px;
+  height: 76vh;
+  max-height: 76vh;
+  z-index: 35;
+  overflow-y: auto;
+  padding: 0 var(--space-4) calc(var(--tab-bar-reserve) + var(--space-4));
+  box-sizing: border-box;
+  border-radius: 28px 28px 0 0;
+  background: var(--paper);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.14);
+  border-bottom: 0;
+  box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.4);
+  transform: translateY(var(--sheet-y, 52%));
+  transition: transform var(--motion-base) var(--spring);
+  overscroll-behavior: contain;
+}
+.day-view--map-on .day-view__content.sheet--dragging { transition: none; }
+.day-view__sheet-handle {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+  cursor: grab;
+  touch-action: none;
+}
+.day-view__sheet-handle::before {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--ink-shell-rgb) / 0.4);
+}
+.day-view__sheet-handle:focus-visible { outline: 3px solid var(--amber-text); outline-offset: -3px; }
+#app:has(.day-view--map-on) .today-quickbar { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .day-view--map-on .day-view__content { transition: none; }
+}
+.day-view--map-on .day-view__content { display: block; }
+.day-view--map-on .day-view__map-pane { background: var(--paper-deep); }
+.day-view--map-on .day-map { height: 100%; border-radius: 0; padding: 0; background: transparent; box-sizing: border-box; display: flex; flex-direction: column; }
+.day-view--map-on .day-map__canvas { height: calc(100% - 0px); min-height: 100vh; border-radius: 0; flex: 1 1 auto; }
+.day-view--map-on .day-map__legs,
+.day-view--map-on .day-map__corridor { display: none; }
+.day-view__sheet-handle { background: transparent; border-radius: 28px 28px 0 0; box-shadow: none; }
+
+/* Screen to screen: a soft cross fade with a small rise; the tab bar
+   holds still across it. */
+.tab-bar { view-transition-name: tabbar; }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: vt-out 140ms ease-out both; }
+  ::view-transition-new(root) { animation: vt-in 260ms var(--spring) both; }
+  @keyframes vt-out { to { opacity: 0; } }
+  @keyframes vt-in { from { opacity: 0; transform: translateY(14px); } }
+}
+
+/* ---------- Trip identity tint (core/trip-tint.ts, ui/trip-tint-mount.ts) ----------
+   --trip-accent and --trip-accent-soft are set on the app root for a
+   trip's screens, fitted to the active palette so the accent clears
+   4.5 to 1 as text on the paper, surface and deep grounds. Every use
+   below falls back to the existing amber, so a screen without a tint
+   looks exactly as it did. */
+
+/* The hero Now card takes a soft halo of the trip's color. */
+.next-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -18px 30px rgba(96, 26, 2, 0.28),
+    0 14px 30px rgba(110, 32, 4, 0.45),
+    0 0 0 1px color-mix(in srgb, var(--trip-accent, transparent) 45%, transparent),
+    0 0 36px color-mix(in srgb, var(--trip-accent, transparent) 28%, transparent);
+}
+
+/* The active tab is a pill in the trip's color, plus the top rule. */
+.tab-bar__link--active {
+  color: var(--trip-accent, var(--amber-bright));
+  box-shadow: none;
+  background: var(--trip-accent-soft, rgba(255, 184, 77, 0.2));
+  border-radius: 24px;
+}
+
+/* Elapsed progress on a stop and the packing line carry the tint. */
+.journey--ts .journey__fill {
+  background: var(--trip-accent, rgba(255, 122, 77, 0.9));
+}
+
+.packing__progress {
+  color: var(--trip-accent, var(--muted));
+}
+
+/* ---------- Skeleton, empty and offline states (ui/states.ts) ---------- */
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+  margin: 8px 0;
+}
+
+.skeleton__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skeleton__row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+}
+
+.skeleton--line .skeleton__row {
+  padding: 12px 18px;
+}
+
+.skeleton__bar {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(
+    100deg,
+    var(--hairline) 30%,
+    var(--hairline-strong) 50%,
+    var(--hairline) 70%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton__bar--lead {
+  width: 28%;
+}
+
+.skeleton__bar--wide {
+  width: 82%;
+  height: 16px;
+}
+
+.skeleton__bar--short {
+  width: 55%;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton__bar {
+    animation: none;
+    background: var(--hairline);
+  }
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 20px 12px 8px;
+}
+
+.empty-state__title {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: var(--type-heading, 20px);
+}
+
+.empty-state__body {
+  margin: 0;
+  max-width: 30ch;
+  color: var(--muted);
+}
+
+.empty-state__action {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  text-decoration: none;
+}
+
+.es-art {
+  display: block;
+  color: var(--trip-accent, var(--amber-bright));
+}
+
+.es-art__line {
+  stroke: currentColor;
+}
+
+.es-art__fill {
+  fill: var(--trip-accent-soft, var(--surface));
+  stroke: none;
+}
+
+.vault-empty-art,
+.day-list__empty-art {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.day-list__empty-art svg,
+.vault-empty-art svg {
+  width: 96px;
+  height: 77px;
+}
+
+.checks-empty {
+  list-style: none;
+}
+
+/* The offline chip is a quiet status pinned above the tab bar. */
+.offline-chip {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tab-bar-reserve) + 4px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 12px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: var(--type-label);
+  font-weight: 700;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.offline-chip__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.offline-chip__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.journey__empty-art {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.journey__empty-art svg {
+  width: 96px;
+  height: 77px;
+}
+
+/* ---------- Ticket wallet (stack of passes and the full screen pass) ----------
+   Palette able: every color is a token. The pass ground is the one
+   deliberately fixed pair, defined once here so a palette can restate it:
+   scanners read dark marks on a white field, so the ground stays white
+   with near black text in every palette. */
+:root {
+  --pass-ground: #ffffff;
+  --pass-ground-ink: #14110d;
+}
+
+.wallet {
+  margin: 8px 0 24px;
+}
+
+.wallet__lead {
+  margin: 0 0 14px;
+}
+
+.wallet__stack {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wallet__slot {
+  position: relative;
+  margin: 0;
+}
+
+/* Later cards tuck over the lower edge of the one before: the overlap shows
+   each card's top strip, like a wallet. The last card shows in full. */
+.wallet__slot + .wallet__slot {
+  margin-top: -34px;
+}
+
+.wallet-pass {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 148px;
+  padding: 14px 16px 46px;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--hairline-strong);
+  border-left-width: 6px;
+  border-left-color: var(--muted);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  position: relative;
+  animation: wallet-rise 360ms ease-out both;
+  animation-delay: var(--wallet-delay, 0ms);
+}
+
+.wallet-pass[data-kind="flight"] { border-left-color: var(--violet); }
+.wallet-pass[data-kind="hotel"] { border-left-color: var(--amber-dark); }
+.wallet-pass[data-kind="tour"] { border-left-color: var(--leaf); }
+.wallet-pass[data-kind="transport"] { border-left-color: var(--teal); }
+
+.wallet-pass:focus-visible,
+.wallet-sheet__close:focus-visible,
+.wallet-sheet__keep:focus-visible {
+  outline: 3px solid var(--amber-dark);
+  outline-offset: 2px;
+}
+
+.wallet-pass__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.wallet-pass__kind {
+  font-size: var(--type-label);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wallet-pass__when {
+  font-size: var(--type-caption);
+  font-weight: 700;
+  color: var(--amber-dark);
+  text-align: right;
+}
+
+.wallet-pass__title {
+  font-size: var(--type-title);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.wallet-pass__foot {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.wallet-pass__ref-label {
+  font-size: var(--type-micro);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wallet-pass__ref {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--type-body);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+
+.wallet-pass__cta {
+  margin-left: auto;
+  font-size: var(--type-caption);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.wallet__empty {
+  padding: 20px 4px;
+}
+
+.wallet__empty-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.wallet-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  color: var(--ink);
+  animation: wallet-sheet-in 260ms ease-out both;
+}
+
+.wallet-sheet__bar {
+  display: flex;
+}
+
+.wallet-sheet__close {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.wallet-sheet__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wallet-sheet__kind {
+  font-size: var(--type-label);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wallet-sheet__title {
+  margin: 0;
+  font-size: var(--type-title);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.wallet-sheet__when {
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: 700;
+  color: var(--amber-dark);
+}
+
+.wallet-sheet__ref {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 0 0;
+}
+
+.wallet-sheet__ref-label {
+  font-size: var(--type-micro);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wallet-sheet__ref-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--type-title);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.wallet-sheet__ground {
+  flex: 1 1 auto;
+  min-height: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: var(--pass-ground);
+  color: var(--pass-ground-ink);
+  border-radius: var(--radius-card);
+}
+
+.wallet-sheet__image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.wallet-sheet__pdf {
+  width: 100%;
+  min-height: 60vh;
+}
+
+.wallet-sheet__fallback,
+.wallet-sheet__status {
+  text-align: center;
+  margin: 0;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+.wallet-sheet__note {
+  margin: 12px 0;
+}
+
+.wallet-sheet__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wallet-sheet__original-slot:empty {
+  display: none;
+}
+
+.wallet-sheet__original {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.wallet-sheet__switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wallet-sheet__step {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.wallet-sheet__position {
+  font-size: var(--type-caption);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.wallet-sheet__keep {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  min-height: 44px;
+  padding: 8px 14px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--hairline-strong);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.wallet-sheet__keep:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+
+.wallet-sheet__keep-label {
+  font-weight: 700;
+}
+
+.wallet-sheet__keep-hint {
+  grid-column: 1 / -1;
+  font-size: var(--type-caption);
+}
+
+.wallet-sheet__keep-hint:empty {
+  display: none;
+}
+
+.wallet-sheet__keep-track {
+  grid-row: 1;
+  grid-column: 2;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--hairline-strong);
+  transition: background 160ms ease;
+}
+
+.wallet-sheet__keep-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 160ms ease;
+}
+
+.wallet-sheet__keep[data-on="true"] .wallet-sheet__keep-track {
+  background: var(--leaf);
+}
+
+.wallet-sheet__keep[data-on="true"] .wallet-sheet__keep-track::after {
+  transform: translateX(20px);
+}
+
+@keyframes wallet-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes wallet-sheet-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet-pass,
+  .wallet-sheet {
+    animation: none;
+  }
+  .wallet-sheet__keep-track,
+  .wallet-sheet__keep-track::after {
+    transition: none;
+  }
+}
+
+.hub-card--guide { --hub-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z'/%3E%3Cpath d='M5 17a3 3 0 0 1 3-3h11M9 8h6'/%3E%3C/svg%3E"); }
+.guide__section { padding: var(--space-3) var(--space-4); margin-bottom: var(--space-3); }
+.guide__summary { display: flex; justify-content: space-between; align-items: center; min-height: var(--tap-min); font-weight: 800; cursor: pointer; }
+.guide__count { min-width: 1.6rem; text-align: center; border-radius: var(--radius-pill); background: rgb(var(--ink-shell-rgb) / 0.12); font-size: var(--type-caption); padding: 2px 8px; }
+.guide__hint { margin: 0 0 var(--space-2); font-size: var(--type-caption); }
+.guide__note { padding: var(--space-3) 0; border-top: 1px solid var(--hairline); }
+.guide__title { margin: 0; font-size: var(--type-body); }
+.guide__place { margin-left: var(--space-2); font-size: var(--type-caption); font-weight: 700; color: var(--amber-text); }
+.guide__body { white-space: pre-wrap; margin: var(--space-1) 0; }
+.guide__actions { display: flex; gap: var(--space-2); margin: var(--space-2) 0 0; flex-wrap: wrap; }
+.guide__form { display: grid; gap: var(--space-2); padding-top: var(--space-2); }
+.guide__form input, .guide__form textarea { width: 100%; box-sizing: border-box; }
+
+/* ==== Map, in the app's own colours =================================
+   The tiles are recoloured with the palette (a tint over a quiet,
+   desaturated base) so the map reads as part of the app and shows the
+   shape of the day rather than every street label. Tokens per palette;
+   Sand is the only light one. */
+:root {
+  --map-tile-filter: invert(1) grayscale(1) brightness(0.7) contrast(0.62) sepia(1) hue-rotate(140deg) saturate(0.9);
+  --map-tint: #2a8f8a;
+  --map-tint-alpha: 0.5;
+  --map-ground: #0b2831;
+  --map-route: var(--amber-bright, #ffb84d);
+  --map-route-casing: rgb(8 31 40 / 0.85);
+  --map-pin: #ffb84d;
+  --map-pin-ink: #0b2831;
+  --map-pin-fixed: #f3e9d2;
+  --map-pin-fixed-ink: #0b2831;
+  --map-pin-ring: #0b2831;
+}
+:root[data-theme="sand"] {
+  --map-tile-filter: grayscale(0.75) sepia(0.5) brightness(1.1) contrast(0.68) saturate(0.85);
+  --map-tint: #d8a566;
+  --map-tint-alpha: 0.32;
+  --map-ground: #efe3c9;
+  --map-route: #b73a28;
+  --map-route-casing: rgb(255 250 238 / 0.95);
+  --map-pin: #b73a28;
+  --map-pin-ink: #fff8ef;
+  --map-pin-fixed: #1f2a2b;
+  --map-pin-fixed-ink: #fff8ef;
+  --map-pin-ring: #fff8ef;
+}
+:root[data-theme="midnight"] { --map-ground: #050608; --map-tile-filter: invert(1) grayscale(1) brightness(0.58) contrast(0.62) sepia(1) hue-rotate(185deg) saturate(0.35); --map-route-casing: rgb(0 0 0 / 0.85); --map-pin-ring: #000; --map-pin-ink: #000; --map-pin-fixed-ink: #000; }
+:root[data-theme="forest"] { --map-tile-filter: invert(1) grayscale(1) brightness(0.68) contrast(0.62) sepia(1) hue-rotate(75deg) saturate(0.8); --map-ground: #0e2a20; --map-pin-ring: #0e2a20; --map-pin-ink: #0e2a20; --map-pin-fixed-ink: #0e2a20; --map-route-casing: rgb(8 30 22 / 0.85); }
+:root[data-theme="dusk"] { --map-tile-filter: invert(1) grayscale(1) brightness(0.68) contrast(0.62) sepia(1) hue-rotate(235deg) saturate(0.7); --map-ground: #1b1633; --map-pin-ring: #1b1633; --map-pin-ink: #1b1633; --map-pin-fixed-ink: #1b1633; --map-route-casing: rgb(22 16 48 / 0.85); }
+
+.day-view--map-on .day-map__canvas { background: var(--map-ground); }
+.day-view--map-on .day-map .leaflet-tile-pane { filter: var(--map-tile-filter); }
+.day-view--map-on .day-map .leaflet-overlay-pane svg path.day-map-route-casing { stroke: var(--map-route-casing); stroke-opacity: 1; }
+.day-view--map-on .day-map .leaflet-overlay-pane svg path.day-map-route { stroke: var(--map-route); stroke-opacity: 1; }
+.day-view--map-on .day-map .leaflet-overlay-pane svg path.day-map-route--straight { stroke-dasharray: 2 9; }
+.day-view--map-on .day-map-pin {
+  width: 30px; height: 30px;
+  background: var(--map-pin); color: var(--map-pin-ink);
+  border: 3px solid var(--map-pin-ring);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.35);
+  font-size: var(--type-label); font-weight: 800;
+}
+.day-view--map-on .day-map-pin--fixed { background: var(--map-pin-fixed); color: var(--map-pin-fixed-ink); }
+.day-view--map-on .day-map-pin--selected {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 5px rgb(var(--ink-shell-rgb) / 0.28), 0 4px 14px rgb(0 0 0 / 0.4);
+}
+.day-view--map-on .day-map-leg-label {
+  background: rgb(var(--teal-glass-rgb) / 0.82);
+  color: var(--ink-shell);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.18);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  font-weight: 700;
+}
+.day-view--map-on .day-map .leaflet-top,
+.day-view--map-on .day-map .leaflet-bottom { z-index: 500; }
+.day-view--map-on .day-map .leaflet-bar { border: 0; box-shadow: none; display: grid; gap: 8px; }
+.day-view--map-on .day-map .leaflet-bar a {
+  width: 44px; height: 44px; line-height: 42px; border-radius: 50% !important;
+  background: rgb(var(--teal-glass-rgb) / 0.86); color: var(--ink-shell);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.2);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  font-size: var(--type-title);
+}
+.day-view--map-on .day-map .leaflet-bar a:hover { background: rgb(var(--teal-glass-rgb) / 0.95); color: var(--ink-shell); }
+.day-view--map-on .day-map .leaflet-top.leaflet-right { margin: calc(env(safe-area-inset-top, 0px) + 14px) 10px 0 0; }
+.day-view--map-on .day-map .leaflet-control-attribution {
+  background: rgb(var(--teal-glass-rgb) / 0.7); color: rgb(var(--ink-shell-rgb) / 0.7);
+  font-size: var(--type-micro); padding: 1px 6px; border-radius: 8px; margin: 0 0 6px 6px;
+}
+.day-view--map-on .day-map .leaflet-control-attribution a { color: inherit; }
+
+/* The sheet digest: one idea, three densities. */
+.map-digest { display: block; padding: 0 0 var(--space-3); }
+.map-digest__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.map-digest__eyebrow { margin: 0; font-size: var(--type-caption); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber-text); }
+.map-digest__title { margin: 2px 0 0; font-family: var(--font-display, inherit); font-size: var(--type-title); line-height: 1.15; color: var(--ink-shell); }
+.map-digest__close {
+  flex: none; min-height: 44px; padding: 0 var(--space-3);
+  border-radius: var(--radius-pill); border: 1px solid rgb(var(--ink-shell-rgb) / 0.22);
+  background: transparent; color: var(--ink-shell); font: inherit; font-size: var(--type-label); font-weight: 600;
+}
+.map-digest__meta { margin: var(--space-1) 0 var(--space-3); font-size: var(--type-label); color: rgb(var(--ink-shell-rgb) / 0.78); }
+.map-digest ol { list-style: none; margin: 0; padding: 0; }
+.map-digest__strip { display: flex; gap: var(--space-2); overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.map-digest__strip::-webkit-scrollbar { display: none; }
+.map-digest__chip, .map-digest__row {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%;
+  min-height: 44px; border: 1px solid rgb(var(--ink-shell-rgb) / 0.16);
+  background: rgb(var(--ink-shell-rgb) / 0.06); color: var(--ink-shell);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.map-digest__chip { width: auto; flex: none; max-width: 210px; padding: 4px var(--space-3) 4px 6px; border-radius: var(--radius-pill); }
+.map-digest__row { padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); border-radius: var(--radius-control); margin-bottom: var(--space-2); }
+.map-digest__chip.is-selected, .map-digest__row.is-selected { border-color: var(--amber-text); background: rgb(var(--ink-shell-rgb) / 0.13); }
+.map-digest__num {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--map-pin); color: var(--map-pin-ink); font-size: var(--type-label); font-weight: 800;
+}
+.is-fixed > .map-digest__num { background: var(--map-pin-fixed); color: var(--map-pin-fixed-ink); }
+.map-digest__name { font-size: var(--type-label); font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-digest__body { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.map-digest__row .map-digest__name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.map-digest__sub { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
+.map-digest__when { font-size: var(--type-caption); color: rgb(var(--ink-shell-rgb) / 0.72); white-space: nowrap; }
+.map-digest__chip .map-digest__when { display: none; }
+.map-digest__leg { font-size: var(--type-caption); color: var(--amber-text); white-space: nowrap; }
+
+/* Density by snap: peek is the strip, half is the list, full is the day. */
+.day-view--map-on .day-view__content[data-snap="peek"] > :not(.day-view__sheet-handle):not(.map-digest),
+.day-view--map-on .day-view__content[data-snap="half"] > :not(.day-view__sheet-handle):not(.map-digest) { display: none; }
+.day-view--map-on .day-view__content[data-snap="peek"] .map-digest__list,
+.day-view--map-on .day-view__content[data-snap="half"] .map-digest__strip,
+.day-view--map-on .day-view__content[data-snap="peek"] .map-digest__close { display: none; }
+.day-view--map-on .day-view__content[data-snap="full"] .map-digest { display: none; }
+.day-view--map-on .day-view__content { background: var(--paper); }
+.day-view--map-on .day-view__content { border-color: rgb(var(--ink-shell-rgb) / 0.12); box-shadow: 0 -10px 36px rgb(0 0 0 / 0.28); }
+
+.guide__source { margin: var(--space-1) 0 0; font-size: var(--type-caption); color: var(--amber-text); }
+
+.import-hub__badge {
+  display: inline-block; vertical-align: middle; margin-left: var(--space-2);
+  padding: 2px var(--space-2); border-radius: var(--radius-pill);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.3);
+  font-size: var(--type-micro); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.import-hub__badge--best { background: var(--amber-bright, #ffb84d); color: #1a1205; border-color: transparent; }
+.import-hub__beta { margin-top: var(--space-3); }
+.import-hub__beta > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+.settings-card--data .data-erase { margin-top: var(--space-3); display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.settings-card--data .data-erase .warn { flex-basis: 100%; margin: 0; }
+.settings-card--data .data-erase button { min-height: 44px; }
