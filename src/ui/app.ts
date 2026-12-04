@@ -213,6 +213,7 @@ import {
 } from './journey';
 import { mountDayView, mount as mountDayList } from './day-list';
 import { mountGalleryImport } from './gallery-import';
+import { readPkpass } from '../parse/pkpass';
 import { PluginMediaLibrary } from '../services/media-library';
 import { setOfflineTilesFromPack } from './offline-tiles';
 import { checkFlights, configuredFlightStatusProvider } from '../services/flight-status';
@@ -3345,7 +3346,7 @@ export class App {
       trip.id +
       '">' +
       s.parseButton +
-      '</button></p>' +
+      '</button> <label class="btn-tertiary pkpass-pick">Add a wallet pass<input type="file" id="pkpass-input" accept=".pkpass,application/vnd.apple.pkpass" class="sr-only" data-trip="' + trip.id + '" /></label></p>' +
       '<div id="parse-out">' +
       (this.parseOutcome && (this.parseTripId === null || this.parseTripId === trip.id)
         ? this.parsed.length || this.parsedExtras.length
@@ -10139,6 +10140,28 @@ export class App {
   // ---------- Actions ----------
 
   private bindCommon(): void {
+    const pkInput = this.root.querySelector<HTMLInputElement>('#pkpass-input');
+    pkInput?.addEventListener('change', () => {
+      const file = pkInput.files?.[0];
+      const tripId = pkInput.dataset.trip ?? null;
+      pkInput.value = '';
+      if (!file) return;
+      void (async () => {
+        const found = await readPkpass(new Uint8Array(await file.arrayBuffer()));
+        const out = this.root.querySelector('#parse-out');
+        if (found.length === 0) {
+          if (out) out.textContent = 'That pass has no flight or event this app can read. You can paste its details instead.';
+          return;
+        }
+        this.parseOutcome = { bookings: found, extras: [], tierUsed: 1, notes: [] };
+        this.parsed = found;
+        this.parsedExtras = [];
+        this.parsedSourceText = '';
+        this.parseTripId = tripId;
+        await this.render();
+      })();
+    });
+
     this.root.querySelectorAll('[data-action]').forEach((el) => {
       el.addEventListener('click', (ev) => {
         const target = ev.currentTarget as HTMLElement;
