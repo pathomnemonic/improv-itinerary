@@ -13510,3 +13510,85 @@ textarea {
     transition: width var(--motion-slow) var(--spring);
   }
 }
+
+/* =====================================================================
+   Modern chrome (Dec 4, 2026). Frosted bars, calmer edges, a press you can
+   feel, tighter display type. Visual only: every height, inset and
+   position the layout tests pin is unchanged.
+   ===================================================================== */
+
+/* The tab bar is glass over the content scrolling under it. The pinned
+   geometry (flush, fixed, the 3px top indicator on the link) stays. */
+.tab-bar {
+  background: rgba(8, 31, 40, 0.82);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border-top: 1px solid rgba(243, 233, 210, 0.14);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.28);
+}
+.tab-bar__link {
+  transition:
+    color var(--motion-fast) var(--spring),
+    background-color var(--motion-fast) var(--spring);
+}
+.tab-bar__link--active {
+  background: linear-gradient(180deg, rgba(255, 184, 77, 0.16), rgba(255, 184, 77, 0) 72%);
+}
+
+/* The Today quickbar: three quiet glass chips instead of a bordered
+   box of bordered buttons. Same 44px targets, same sticky clearance. */
+.today-quickbar {
+  background: rgba(8, 31, 40, 0.8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgba(243, 233, 210, 0.1);
+  border-bottom-color: rgba(243, 233, 210, 0.18);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+.today-quickbar__btn {
+  border: 0;
+  border-radius: var(--radius-control);
+  background: rgba(243, 233, 210, 0.08);
+  font-size: var(--type-caption);
+  gap: var(--space-2);
+}
+.today-quickbar__btn svg {
+  width: 16px;
+  height: 16px;
+  color: var(--amber-bright);
+}
+
+/* A press you can feel: controls give a little under the thumb. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled),
+  a.button,
+  .section-strip__link,
+  .today-quickbar__btn,
+  .trip-row__link {
+    transition: transform var(--press-dur) var(--spring);
+  }
+  button:not(:disabled):active,
+  a.button:active,
+  .section-strip__link:active,
+  .today-quickbar__btn:active,
+  .trip-row__link:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Display type sits a little tighter, as large type should. */
+h1,
+h2 {
+  letter-spacing: -0.015em;
+}
+
+/* The stuck day heading is glass too, so the day shows through it. */
+.journey--ts .journey__dayhead.dayhead--compact,
+.today-shell .journey__dayhead.dayhead--compact {
+  background: rgba(8, 31, 40, 0.8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgba(243, 233, 210, 0.1);
+  border-radius: var(--radius-control);
+}
