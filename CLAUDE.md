@@ -14,7 +14,7 @@ A travel itinerary app: anchors, bookings, and a bench of optional Ideas; decisi
 
 ## Commands
 
-- Tests: `npx vitest run` (5,160 tests, 364 files, all passing on Dec 4, 2026)
+- Tests: `npx vitest run` (about 5,170 tests, 365 files, all passing on Dec 4, 2026)
 - Types: `npx tsc --noEmit` (strict, clean at import)
 - Build: `npm run build`
 
@@ -30,9 +30,9 @@ Drafts, NOT wired and NOT applied anywhere: `src/services/auth.ts`, `supabase-cl
 
 Spec only (designed, not coded): the full D3 visual rebuild of Today and the other screens (the four direction D components exist and are mounted, but the phase 1 shell still carries the old list under them; the spec's build order step 1 is the real Today rebuild); in app ticket rendering and the wallet view; the infographic edition; the itinerary builder; photos on items and the album builder; just in time surfacing; the generated readiness checklist; learn the trip; tonight near you; group trips; disruption reflow; bank connection; import routes beyond paste and parse. Known component gaps include journey hero photo source, path curvature, backpacker animation, and the emergency contacts store.
 
-## Open conflict, settle first
+## Schema shape and booking fields (settled)
 
-Leg 1's schema uses uuid primary keys and created_by as a uuid referencing auth.users. Leg 2's sync store assumes text ids with a payload jsonb remote shape, and the app model uses client generated string ids with createdBy as a plain string ('maya'). These cannot both be right. Suggested order: settle the schema shape first, then add BookingDetails train and event fields (stations, coach and seat, venue, section and row: the parser already extracts them and cannot store them), then wire leg 2 sync, then the UI rebuild.
+The schema shape conflict is settled: see `docs/decisions/0001-schema-shape.md` (ACCEPTED Nov 28, 2026; the app model's client generated string ids and plain string `createdBy` are the truth, and remote records ride in a payload). `BookingDetails` already stores the train and event fields the parser extracts (`serviceNumber`, `fromName`, `toName`, `venue`, `coach`, `seat`, `section`, `row`), and `tests/booking-train-event-fields.test.ts` pins parse, storage round trip, and exclusion from share and export editions. Parsers can emit empty strings for fields a source does not state; treat `''` as empty. What remains is wiring leg 2 sync (`src/services/supabase-store.ts`, still a draft, nothing applied to the live project), then the UI rebuild. Work plan and who builds what: `docs/next-iteration-plan-2026-12-04.md`.
 
 ## Rules
 
