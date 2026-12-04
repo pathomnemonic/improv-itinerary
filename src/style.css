@@ -14817,3 +14817,138 @@ a,
 img {
   -webkit-touch-callout: none;
 }
+
+/* =====================================================================
+   App skin (Dec 5): the Today screen as one flat surface.
+   Titles drop the book serif for the phone's own sans in a heavy weight,
+   the stacked cards lose their gradients and drop shadows, the tab bar
+   docks to the screen edge instead of floating, and the quickbar is a
+   plain strip. Earlier rules above still set geometry; this block only
+   removes what read as a styled web page.
+   ===================================================================== */
+:root {
+  --font-display:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto,
+    Inter, "Helvetica Neue", Arial, sans-serif;
+}
+.journey__day-title,
+.next-card__destination,
+.today-header__row:first-child .today-header__text {
+  letter-spacing: -0.02em;
+  font-weight: 800;
+}
+
+/* One surface, not a card holding cards. */
+.card.today-shell {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
+}
+.today-header {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--space-3) var(--space-1) var(--space-4);
+}
+.today-header__row--next .today-header__text,
+.today-header__row--next .today-header__label {
+  font-size: var(--type-caption);
+  color: var(--muted);
+}
+.today-shell .expansion,
+.today-shell .today-checks,
+.today-shell .tomorrow-pack,
+.today-shell .leg-card,
+.today-shell .disruption,
+.today-shell .jit-card,
+.today-shell .stay-longer,
+.today-shell .journey__stop,
+.today-shell .journey__branch,
+.today-shell .evening-recap {
+  box-shadow: none;
+}
+.journey__hero {
+  box-shadow: none;
+  border-radius: var(--radius-card);
+}
+
+/* The quickbar is a strip with one hairline under it. */
+.today-quickbar {
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  box-shadow: none;
+}
+.today-quickbar__btn {
+  background: none;
+}
+
+/* The tab bar docks to the bottom edge, full width, one hairline above. */
+.tab-bar {
+  width: 100%;
+  margin-bottom: 0;
+  border: 0;
+  border-top: 1px solid var(--hairline-strong);
+  border-radius: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+.tab-bar__link {
+  margin: 0;
+  border-radius: 0;
+  min-height: 56px;
+}
+.tab-bar__link--active,
+:root[data-theme="sand"] .tab-bar__link--active {
+  background: none;
+}
+
+/* App skin, second pass: legible strips and chips, sentence case titles. */
+.today-quickbar {
+  background: color-mix(in srgb, var(--paper) 97%, transparent);
+}
+.today-quickbar__btn {
+  color: var(--ink-shell);
+}
+.today-shell > h2,
+.today-shell > h3,
+.today-shell .swap-deck__heading,
+.today-shell .today-section__title {
+  font-size: var(--type-title);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--ink-shell);
+}
+/* The pill's ground is a fixed dark teal in every palette, so its text
+   is a fixed light cream (Sand's --ink-shell is dark and was unreadable). */
+.journey__gap-pill:not([hidden]) {
+  color: #f6ecd8;
+  box-shadow: none;
+}
+.journey__gap-btn {
+  color: var(--amber-text);
+  background: rgb(var(--ink-shell-rgb) / 0.06);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: none;
+}
+
+section.today-shell > h2,
+section.today-shell > h3 {
+  text-transform: none;
+  letter-spacing: -0.01em;
+  color: var(--ink-shell);
+}
+.card.today-shell > h3:has(+ #today-next-detail) {
+  color: var(--muted);
+}
