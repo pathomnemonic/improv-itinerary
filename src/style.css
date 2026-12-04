@@ -2373,7 +2373,9 @@ button.expansion__join {
 .today-checks__meta {
   font-size: var(--type-caption);
   font-weight: 600;
-  color: #5a7a76;
+  /* The due date of a check with a deadline. #5a7a76 on the card's
+     #123a46 measured 2.61 to 1; the muted ink is 6.37. */
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -6373,7 +6375,9 @@ section.today-shell > h3 {
 }
 
 .journey--ts .journey__kind {
-  color: #bc5a1e !important;
+  /* #bc5a1e on the cream stop card was 3.97 to 1 at 11px; #9c4416 is
+     5.63. */
+  color: #9c4416 !important;
 }
 
 .journey--ts .journey__pill {
@@ -6734,8 +6738,9 @@ section.today-shell > h3 {
   text-transform: uppercase;
   /* Iteration 16: darkened with the deepened ground (#bc5a1e to
      #ac531b) so the label's ratio holds at 4.14 to 1, above its
-     previous 4.01 to 1 on the lighter ground. */
-  color: #ac531b;
+     previous 4.01 to 1 on the lighter ground. Iteration 4.5 floor:
+     #9c4416 is 5.10 to 1 on the same ground. */
+  color: #9c4416;
   margin: 0 0 8px;
 }
 
@@ -13003,7 +13008,10 @@ input.switch::after {
   --violet-strong: #5f3df5;
   --leaf: #7fb069;
   --leaf-strong: #2a7030;
-  --amber-dark: #9a6a00;
+  /* Amber text on the cream cards: #9a6a00 was 3.95 to 1 on the export
+     card (13px times and labels). #7d5500 holds 4.72 or better on every
+     cream ground these scopes use. */
+  --amber-dark: #7d5500;
   --teal: #0f766e;
   --danger: #b3261e;
   --shadow-card: 0 5px 14px rgba(60, 40, 10, 0.1);

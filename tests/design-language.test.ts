@@ -195,3 +195,45 @@ describe('design language: shape, motion and tap tokens exist', () => {
     expect(17 + 2 * Number((pad as RegExpMatchArray)[1])).toBeGreaterThanOrEqual(44);
   });
 });
+
+// Small text reads at 4.5 to 1 or better on the ground it sits on. These
+// are the cases measured in the rendered app that fell short.
+describe('design language: small text contrast', () => {
+  function lastBody(selector: string): string {
+    let last = '';
+    let from = 0;
+    for (;;) {
+      const i = css.indexOf('\n' + selector + ' {', from);
+      if (i < 0) return last;
+      last = css.slice(i, css.indexOf('}', i));
+      from = i + 1;
+    }
+  }
+  const colorOf = (selector: string): string => {
+    const m = lastBody(selector).match(/(?<![-a-z])color:\s*(#[0-9a-fA-F]{6})/);
+    expect(m, selector).not.toBeNull();
+    return (m as RegExpMatchArray)[1];
+  };
+
+  it('the Idea kind label on the cream stop card', () => {
+    expect(contrast(colorOf('.journey--ts .journey__kind'), '#f7efdb')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the stay longer label on its cream ground', () => {
+    expect(contrast(colorOf('.today-shell .stay-longer > :first-child'), '#f3e3c4')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('amber text inside the cream scopes holds on every cream ground they use', () => {
+    const scope = css.match(/\.export-card \{([\s\S]*?)\n\}/g)?.pop() as string;
+    const amber = scope.match(/--amber-dark:\s*(#[0-9a-fA-F]{6})/);
+    expect(amber).not.toBeNull();
+    for (const ground of ['#faeed9', '#f7e9d0', '#f2e1c2', '#f3e3c4', '#e9d8b6']) {
+      expect(contrast((amber as RegExpMatchArray)[1], ground), ground).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('the check due date is muted ink, not a dim teal, on the dark card', () => {
+    expect(lastBody('.today-checks__meta')).toMatch(/color:\s*var\(--muted\);/);
+    expect(contrast('#c9ba97', '#123a46')).toBeGreaterThanOrEqual(4.5);
+  });
+});
