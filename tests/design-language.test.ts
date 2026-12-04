@@ -141,6 +141,8 @@ describe('design language: type ladder', () => {
     // scaling on every role.
     for (const name of [
       '--type-display',
+      '--type-screen',
+      '--type-callout',
       '--type-title',
       '--type-body',
       '--type-button',
@@ -293,5 +295,20 @@ describe('design language: one selected state for pill controls', () => {
     const toggle = css.slice(css.indexOf('.day-view__toggle-btn.day-view__toggle-btn--active {'));
     expect(toggle.slice(0, toggle.indexOf('}'))).toContain('color: #241a08;');
     expect(contrast('#241a08', '#ffb84d')).toBeGreaterThanOrEqual(9);
+  });
+});
+
+describe('design language: titles and figures follow the text size', () => {
+  it('every h1 is the screen title token, not a px size', () => {
+    const h1 = css.slice(css.indexOf('\nh1 {'));
+    expect(h1.slice(0, h1.indexOf('}'))).toContain('font-size: var(--type-screen);');
+    expect(css).toMatch(/--type-screen:\s*1\.5rem;/);
+  });
+
+  it('the emergency number figure is the callout token', () => {
+    const rules = [...css.matchAll(/\n\.essentials-safety__number-value \{([^}]*)\}/g)].map((m) => m[1]);
+    expect(rules.some((r) => r.includes('font-size: var(--type-callout);'))).toBe(true);
+    expect(rules.some((r) => /font-size:\s*\d+px/.test(r))).toBe(false);
+    expect(css).toMatch(/--type-callout:\s*1\.375rem;/);
   });
 });
