@@ -11937,12 +11937,13 @@ a.where-am-i__action {
    warning's reason line is long by design and never clipped). The
    action keeps the horizon action's treatment and 44px target. */
 .today-header {
-  border-radius: 10px;
-  background: var(--hairline);
-  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid rgba(243, 233, 210, 0.14);
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-2);
   box-sizing: border-box;
 }
 .today-header[hidden] {
@@ -11953,25 +11954,54 @@ a.where-am-i__action {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px 10px;
-  font-size: var(--type-caption);
-  color: #1f1a2e;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--type-body);
+  color: var(--ink-soft);
 }
 .today-header__label {
   font-weight: 700;
   flex: 0 0 4.5rem;
+  color: var(--muted);
+  font-size: var(--type-caption);
 }
 .today-header__text {
   flex: 1 1 12rem;
   overflow-wrap: break-word;
 }
+/* The first fact is the hero (Now, or Next before the day starts):
+   its label becomes an amber eyebrow and its text the largest thing
+   in the card. The facts after it are quiet lines under a hairline. */
+.today-header__row:first-child {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.today-header__row:first-child .today-header__label {
+  flex: none;
+  color: var(--amber-bright);
+  font-size: var(--type-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.today-header__row:first-child .today-header__text {
+  flex: none;
+  font-size: var(--type-title);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.today-header__row:not(:first-child) {
+  border-top: 1px solid rgba(243, 233, 210, 0.12);
+  padding-top: var(--space-2);
+}
 .today-header__action {
+  flex: 1 1 100%;
   min-height: 44px;
   padding: 10px 14px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(31, 26, 46, 0.45);
-  background: rgba(253, 245, 236, 0.55);
-  color: #1f1a2e;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid rgba(243, 233, 210, 0.45);
+  background: transparent;
+  color: var(--ink);
   font-weight: 700;
   cursor: pointer;
 }
