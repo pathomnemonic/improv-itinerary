@@ -1,7 +1,7 @@
 -- Deleting your app data must not delete a shared trip for its other members.
--- delete_my_app_data now hands each owned trip that has other members to the
--- longest standing other member (editors first, then user id for a stable
--- pick) and deletes only trips with no other members. Applied live on the
+-- delete_my_app_data now hands each owned trip that has other members to
+-- another member (editors first, then user id for a stable pick; trip_members
+-- keeps no joined date) and deletes only trips with no other members. Applied live on the
 -- daybench schema 2026-12-04 and round trip verified in a rolled back
 -- transaction (shared trip transferred, solo trip deleted, memberships gone).
 --
