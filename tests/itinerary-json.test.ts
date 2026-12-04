@@ -59,7 +59,12 @@ describe('the prompt example is a valid import', () => {
   });
   it('keeps types, times, booking fields, cost and the choice', () => {
     if (!result.ok) throw new Error('parse failed');
-    const [flight, stay, , , idea, choice] = result.plan.days[0].entries;
+    const entries = result.plan.days[0].entries;
+    const named = (t: string) => entries.find((e) => 'item' in e && e.item.title.startsWith(t))!;
+    const flight = named('Flight');
+    const stay = named('Check in');
+    const idea = named('Sunset');
+    const choice = entries.find((e) => 'choice' in e)!;
     expect('item' in flight && flight.item.type).toBe('booking');
     expect('item' in flight && flight.item.startMin).toBe(8 * 60 + 40);
     expect('item' in flight && flight.item.booking?.flightNumber).toBe('ZZ 204');

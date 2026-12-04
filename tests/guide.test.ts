@@ -105,3 +105,35 @@ describe('nothing gets lost', () => {
     }
   });
 });
+
+describe('the prompt asks the AI to do the discovery work', () => {
+  it('covers the bench, decisions, backups, checks, cutoffs, rest, assumptions and a self check', async () => {
+    const { itineraryPromptText } = await import('../src/parse/itinerary-json');
+    for (const mode of ['plan', 'convert'] as const) {
+      const t = itineraryPromptText(mode);
+      for (const w of ['THE BENCH', '5 to 8 ideas', 'BACKUP PLANS', 'DECISIONS', 'CHECKS (the readiness list)', 'cutoffs', '"rest"', 'bestOn', 'ASSUMPTIONS', 'Assumptions I made', 'nothing overlaps', 'Verify:'])
+        expect(t).toContain(w);
+    }
+    expect(itineraryPromptText('convert')).toContain('Suggested:');
+    expect(itineraryPromptText('plan')).toContain('up to six short questions');
+  });
+  it('reads cutoffs, rest and bestOn forgivingly', async () => {
+    const { parseItineraryJson } = await import('../src/parse/itinerary-json');
+    const r = parseItineraryJson(JSON.stringify({
+      startDate: '2027-05-14', endDate: '2027-05-14',
+      days: [{ date: '2027-05-14', rest: [{ start: '4 pm', end: '6:30 pm' }, { start: 'bad' }], items: [
+        { type: 'booking', title: 'Tour', booking: { kind: 'tour', cutoffs: [{ label: 'Pay by', at: '2027-05-10 09:00' }, { label: 'x', at: 'soon' }, { at: '2027-05-01' }] } },
+        { type: 'idea', title: 'Museum', idea: { bestOn: 'Closed Mondays' } },
+      ] }],
+    }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const d = r.plan.days[0];
+    expect(d.rest).toEqual([{ startMin: 960, endMin: 1110, label: '' }]);
+    expect(r.plan.warnings.join(' ')).toContain('rest block');
+    const tour = d.entries[0];
+    expect('item' in tour && tour.item.booking?.cutoffs).toEqual([{ label: 'Pay by', at: '2027-05-10T09:00' }]);
+    const m = d.entries[1];
+    expect('item' in m && m.item.bestOn).toBe('Closed Mondays');
+  });
+});

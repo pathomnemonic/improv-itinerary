@@ -48,7 +48,7 @@ function itemFrom(
       provider: plan.booking.provider,
       reference: plan.booking.reference,
       address: plan.booking.address,
-      cutoffs: [],
+      cutoffs: plan.booking.cutoffs.map((c) => ({ label: c.label, atISO: c.at })),
     };
     if (plan.booking.flightNumber) booking.flightNumber = plan.booking.flightNumber;
     if (plan.booking.fromCode) booking.fromCode = plan.booking.fromCode;
@@ -63,6 +63,8 @@ function itemFrom(
     kind === 'bench' && (plan.weather || plan.energy)
       ? { ...(plan.weather ? { weather: plan.weather } : {}), ...(plan.energy ? { energy: plan.energy } : {}) }
       : null;
+  const benchConditions =
+    kind === 'bench' && plan.bestOn ? { ...(conditions ?? {}), dayOfWeek: plan.bestOn } : conditions;
   return {
     id: newId('item'),
     tripId: trip.id,
@@ -75,7 +77,7 @@ function itemFrom(
     durationMin: plan.durationMin,
     daypart: plan.daypart,
     leaveByBufferMin: null,
-    conditions,
+    conditions: benchConditions,
     booking,
     branchId: null,
     branchOptionId: null,
@@ -136,7 +138,13 @@ export async function applyImportPlan(
       title: day.title || planDay.title,
       note: [day.note, planDay.note].filter(Boolean).join('\n'),
     };
-    if (next.title !== day.title || next.note !== day.note) await repo.saveDay(next);
+    if (planDay.rest.length > 0) {
+      next.protectedGaps = [
+        ...(day.protectedGaps ?? []),
+        ...planDay.rest.map((r) => ({ startMin: r.startMin, endMin: r.endMin, ...(r.label ? { label: r.label } : {}) })),
+      ];
+    }
+    if (next.title !== day.title || next.note !== day.note || planDay.rest.length > 0) await repo.saveDay(next);
     result.days += 1;
     let order = 0;
     for (const entry of planDay.entries) {

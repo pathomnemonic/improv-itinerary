@@ -12,3 +12,22 @@ One JSON document carries a whole trip. The app gives travelers a prompt (Import
 ## Destination knowledge (guide sections)
 
 The prompt asks the AI to fill the Guide for every country and city in the trip from its own knowledge, even when the traveler never mentioned it: `emergency` (numbers), `safety` (crimes and scams), `health`, `money`, `connectivity`, `getting-around`, `customs`, `practical` (plugs, holidays), `arrival` (entry rules). Each note carries `place`. Imported notes are stored with `source: "ai"` and the Guide labels them "Written by your AI" until the traveler edits them. The app's own Essentials data remains the offline baseline; these notes extend it for places it does not cover.
+
+## What the prompt asks the AI to find (Dec 5)
+
+Beyond converting the traveler's plan, the prompt makes the AI do the discovery work, and every piece lands in an existing home:
+
+| Asked of the AI | Format | Lands in |
+|---|---|---|
+| 5 to 8 bench ideas per destination, varied (rain, low effort, free, evening), each with duration, cost, place, a "Why:" reason | `idea` items, `idea.weather`, `idea.energy`, `idea.bestOn` | The bench; `bestOn` shows as "best on" and is stored in the item's conditions |
+| Rain alternatives for weather dependent plans, dropped options | `idea` with `weather: rain`; `status: dropped` | Bench; Backup plans |
+| Open decisions with trade offs | `choice` entries | Decision branches |
+| Readiness checklist with deadlines from the trip dates | `checks` | Checks |
+| Booking deadlines (check in closes, free cancellation ends) | `booking.cutoffs` | `BookingDetails.cutoffs` (bookings are only ever flagged with them) |
+| Deliberate empty time | `day.rest` | Day protected gaps (suggestions and reflow never fill them) |
+| Real transfers with duration and cost range | `anchor` with `cost.max` | Day plan, Money range |
+| Tailored packing | `packing` | Packing |
+| Destination knowledge | `guide` | Guide (AI written label) |
+| What it assumed | guide note "Assumptions I made" | Guide, Other notes |
+
+In convert mode the AI must not change the traveler's plans; everything it adds is an `idea`, a check, a note or packing, and idea notes start with "Suggested:". The prompt ends with a self check (nothing lost, nothing overlapping, nothing scheduled on a closed day, every deadline before its date).

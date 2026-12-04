@@ -21,25 +21,30 @@ describe('applyImportPlan', () => {
     const res = await applyImportPlan(repo, plan(), 'tester');
     expect(res.trip.title).toBe('Lisbon long weekend');
     expect(res.days).toBe(1);
-    expect(res.bookings).toBe(1);
+    expect(res.bookings).toBe(2);
     expect(res.choices).toBe(1);
     const days = await repo.listDays(res.trip.id);
     expect(days).toHaveLength(4);
     const day = days.find((d) => d.date === '2027-05-14')!;
     expect(day.title).toBe('Arrival and Alfama');
     const items = await repo.listItems(day.id);
-    const flight = items.find((i) => i.kind === 'booking')!;
+    const flight = items.find((i) => i.kind === 'booking' && i.booking?.subtype === 'flight')!;
     expect(flight.startMin).toBe(520);
     expect(flight.booking?.flightNumber).toBe('ZZ 204');
     const stay = items.find((i) => i.title.startsWith('Check in'))!;
-    expect(stay.kind).toBe('anchor');
+    expect(stay.kind).toBe('booking');
+    expect(stay.booking?.cutoffs).toEqual([{ label: 'Free cancellation ends', atISO: '2027-05-07' }]);
+    expect(flight.booking?.cutoffs).toEqual([{ label: 'Online check in closes', atISO: '2027-05-14T06:40' }]);
+    expect(day.protectedGaps).toEqual([{ startMin: 990, endMin: 1110, label: 'Nap or a slow walk' }]);
+    const azulejo = items.find((i) => i.title.startsWith('Museu'))!;
+    expect(azulejo.conditions).toEqual({ weather: 'rain', energy: 'low', dayOfWeek: 'Tue to Sun, closed Mondays' });
     expect(stay.costAmount).toBe(340);
     expect(stay.costCurrency).toBe('EUR');
     const branchItems = items.filter((i) => i.branchId);
     expect(branchItems).toHaveLength(2);
     expect(new Set(branchItems.map((i) => i.branchOptionId)).size).toBe(2);
     const bench = items.filter((i) => i.kind === 'bench');
-    expect(bench).toHaveLength(2);
+    expect(bench).toHaveLength(3);
     expect(bench.every((i) => i.startMin === null)).toBe(true);
   });
 
@@ -47,7 +52,7 @@ describe('applyImportPlan', () => {
     const first = await applyImportPlan(repo, plan(), 'tester');
     const again = await applyImportPlan(
       repo,
-      { ...plan(), startDate: '2027-05-13', days: [{ date: '2027-05-13', title: 'Early', note: '', entries: [] }], ideas: [] },
+      { ...plan(), startDate: '2027-05-13', days: [{ date: '2027-05-13', title: 'Early', note: '', entries: [], rest: [] }], ideas: [] },
       'tester',
       first.trip,
     );
@@ -63,18 +68,18 @@ describe('the handbook round trip', () => {
     if (!r.ok) throw new Error('example failed');
     expect(r.plan.warnings).toEqual([]);
     const res = await applyImportPlan(repo, r.plan, 'tester');
-    expect(res.checks).toBe(2);
+    expect(res.checks).toBe(4);
     expect(res.packing).toBe(3);
-    expect(res.guide).toBe(12);
+    expect(res.guide).toBe(13);
     expect(res.contacts).toBe(1);
     expect(res.backups).toBe(1);
     const tripId = res.trip.id;
     const notes = await repo.listGuideNotes(tripId);
-    expect(notes.map((n) => n.section).sort()).toEqual(['arrival', 'connectivity', 'customs', 'emergency', 'getting-around', 'health', 'health', 'money', 'other', 'people', 'practical', 'safety']);
+    expect(notes.map((n) => n.section).sort()).toEqual(['arrival', 'connectivity', 'customs', 'emergency', 'getting-around', 'health', 'health', 'money', 'other', 'other', 'people', 'practical', 'safety']);
     // The traveler's own notes (a person, a leftover) are not labelled AI written.
-    expect(notes.filter((n) => n.source === 'ai')).toHaveLength(10);
+    expect(notes.filter((n) => n.source === 'ai')).toHaveLength(11);
     expect(notes.find((n) => n.section === 'people')?.title).toContain('Ines');
-    expect(notes.find((n) => n.section === 'other')?.body).toContain('18:00');
+    expect(notes.filter((n) => n.section === 'other').map((n) => n.body).join(' ')).toContain('18:00');
     expect((await repo.listPackingItems(tripId)).map((p) => p.label)).toEqual(['Passport', 'Plug adapter', 'Light rain jacket']);
     expect(await repo.listEmergencyContacts(tripId)).toHaveLength(1);
     const day = (await repo.listDays(tripId)).find((d) => d.date === '2027-05-14')!;
