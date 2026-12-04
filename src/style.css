@@ -4271,6 +4271,16 @@ a.button {
   margin: 0;
 }
 
+.album__credit a {
+  /* The Source link is a 12px line of caption text measuring
+     37 by 12: padding lifts the hit area to the 44px minimum in
+     both dimensions, the equal negative margins keep the
+     caption's layout exactly where it was (Dec 4, 2026 audit). */
+  display: inline-block;
+  padding: 16px 4px;
+  margin: -16px -4px;
+}
+
 /* A background that cannot load leaves the place accent band
    behind: the same four gradients the journey hero wears, so a day
    page read offline still leads with the place's colors and its
@@ -9833,8 +9843,11 @@ main.trip-hub .card ul.plain.hub-links li a::after {
   color: var(--role-review);
   margin-left: var(--space-2);
   /* A 17px line of text: padding lifts the hit area, the equal
-     negative margin keeps the card's layout. */
+     negative margin keeps the card's layout. A short label like
+     Wallet still measured only 41px wide, under the 44px floor,
+     so the width reads the tap token too (Dec 4, 2026 audit). */
   display: inline-block;
+  min-width: var(--tap-min);
   padding: 14px 0;
   margin-top: -14px;
   margin-bottom: -14px;

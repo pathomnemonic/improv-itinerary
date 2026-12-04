@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  OSRM_DEFAULT_BASE_URL,
   OsrmRouter,
   OsrmTravelTimeProvider,
   benchTravelMinutes,
@@ -65,6 +66,15 @@ function makeItem(overrides: Partial<Item> = {}): Item {
     ...overrides,
   };
 }
+
+describe('OSRM default base URL', () => {
+  it('defaults to the FOSSGIS routing server, never the OSRM demo server', () => {
+    // router.project-osrm.org is a development demo with no production
+    // standing; the shipped default is routing.openstreetmap.de, which
+    // speaks the identical OSRM API under FOSSGIS fair use terms.
+    expect(OSRM_DEFAULT_BASE_URL).toBe('https://routing.openstreetmap.de/routed-car');
+  });
+});
 
 describe('OsrmRouter', () => {
   it('returns the routed duration in minutes from a known OSRM payload', async () => {
