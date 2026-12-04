@@ -1249,6 +1249,7 @@ export function mountDayView(
       mapRoute = null;
       mapStopsKey = key;
       mapHandle = mountDayMap(mapMountEl, mapOptionsFor(stops, null));
+      if (lastVisible) mapHandle.setBottomInset(lastVisible);
     } else if (key !== mapStopsKey) {
       mapRoute = null;
       mapStopsKey = key;
@@ -1331,6 +1332,7 @@ export function mountDayView(
   sheetHandle.setAttribute('aria-label', 'Resize the day panel');
   let sheetCtl: SheetHandle | null = null;
   let chromeInSheet = false;
+  let lastVisible = 0;
 
   // The sheet's digest: what the map day needs at each snap, so the
   // information compresses instead of being clipped. Peek shows the
@@ -1413,7 +1415,10 @@ export function mountDayView(
     const sheetOn = mapOn && !!state.map && typeof content.insertBefore === 'function';
     if (sheetOn) {
       if (!sheetCtl) {
-        sheetCtl = attachSheetDrag(content, sheetHandle, 'half', 252);
+        sheetCtl = attachSheetDrag(content, sheetHandle, 'half', 252, (_name, visible) => {
+          lastVisible = visible;
+          mapHandle?.setBottomInset(visible);
+        });
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => sheetCtl?.snap(sheetCtl.current()));
       }
       chromeInSheet = true;

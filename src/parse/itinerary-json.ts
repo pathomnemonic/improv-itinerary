@@ -83,6 +83,9 @@ export interface PlanGuideNote {
   title: string;
   body: string;
   place: string;
+  // 'traveler' when the note came from the traveler's own material,
+  // 'ai' (the default) when the AI wrote it from general knowledge.
+  origin: 'ai' | 'traveler';
 }
 
 export interface PlanContact {
@@ -440,7 +443,14 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
     const sec = str(raw.section).toLowerCase().replace(/\s+/g, '-');
     const section: GuideSection = isGuideSection(sec) ? sec : 'other';
     if (!isGuideSection(sec)) warnings.push('The guide note "' + title + '" has an unknown section ("' + str(raw.section) + '"), so it went under Other notes.');
-    guide.push({ section, title, body: str(pick(raw, 'body', 'notes', 'text')), place: str(raw.place) });
+    guide.push({ section, title, body: str(pick(raw, 'body', 'notes', 'text')), place: str(raw.place), origin: str(raw.origin).toLowerCase() === 'traveler' ? 'traveler' : 'ai' });
+  }
+  // Anything the AI could not place anywhere else: kept, never dropped.
+  for (const raw of Array.isArray(root.leftovers) ? root.leftovers : Array.isArray(root.unplaced) ? root.unplaced : []) {
+    const text = isObj(raw) ? str(pick(raw, 'text', 'body', 'note')) : str(raw);
+    if (!text) continue;
+    const about = isObj(raw) ? str(pick(raw, 'about', 'title', 'place')) : '';
+    guide.push({ section: 'other', title: about || 'From your original itinerary', body: text, place: '', origin: 'traveler' });
   }
   const contacts: PlanContact[] = [];
   for (const raw of Array.isArray(root.contacts) ? root.contacts : Array.isArray(root.emergencyContacts) ? root.emergencyContacts : []) {
@@ -602,7 +612,11 @@ export const ITINERARY_JSON_EXAMPLE = `{
     { "section": "health", "title": "Health basics", "place": "Portugal", "body": "Tap water is safe. EU health card covers EU citizens; others need insurance. Pharmacies (farmacia, green cross) give first advice." },
     { "section": "customs", "title": "Tipping and dining", "place": "Portugal", "body": "Tipping is small: round up or leave 5 to 10 percent. Bread and olives on the table are charged if you eat them." },
     { "section": "practical", "title": "Plugs and holidays", "place": "Portugal", "body": "Type F plug, 230 V. Public holidays in this window: 25 April (before the trip), 1 May." },
-    { "section": "arrival", "title": "Entry", "place": "Portugal", "body": "Check the entry rule for your passport before you fly; many passports get 90 days visa free in the Schengen area." }
+    { "section": "arrival", "title": "Entry", "place": "Portugal", "body": "Check the entry rule for your passport before you fly; many passports get 90 days visa free in the Schengen area." },
+    { "section": "people", "origin": "traveler", "title": "Ines (host in Alfama)", "place": "Lisbon", "body": "Meets us at the door at 15:00. Speaks English and Spanish. Allergic to cats." }
+  ],
+  "leftovers": [
+    { "about": "Parking", "text": "Original note: the rental car must be back by 18:00 on the last day." }
   ],
   "contacts": [
     { "name": "Sample Contact", "relationship": "Sibling", "phone": "+351 210 000 000" }
@@ -622,6 +636,8 @@ const RULES = [
   '"checks" are tasks with a deadline (visas, check ins, printouts). "packing" is a list of strings. "contacts" are emergency contacts with a phone number.',
   '"guide" notes hold practical knowledge that is not a plan item. "section" is one of: emergency, safety, health, money, connectivity, getting-around, arrival, customs, practical, stay, people, other. If something has no field, put it in a guide note instead of leaving it out.',
   'DESTINATION KNOWLEDGE: for EVERY country in the trip (and for each city where it differs), add guide notes from your own general knowledge even if the traveler never mentioned them, with "place" set to the country or city. Cover: "emergency" (the police, ambulance and fire numbers, the general emergency number, whether English is spoken, tourist police if any); "safety" (the crimes and scams that actually target visitors there, which areas or times need care, and what to do); "health" (water safety, recommended vaccines or health risks, pharmacies, what insurance to carry); "money" (currency, cards versus cash, ATM tips, tipping norms); "connectivity" (SIM or eSIM options, roaming); "getting-around" (the local transport apps and cards, taxi and ride apps, airport transfers); "customs" (etiquette, dress, laws visitors break by accident); "practical" (plug type and voltage, opening hours, public holidays that fall during the trip); "arrival" (entry rule for the traveler\'s passport if known, arrival forms). One note per topic, each under 400 characters, plain sentences, no markdown.',
+  'NOTHING GETS LOST. Everything the traveler gave you must end up somewhere in this file. A note about a place goes in that item\'s or day\'s "notes", or in a guide note with "place" set. A note about a person (a host, guide, friend, driver) goes in a "people" guide note titled with their name, with their details in the body. Preferences, reasons, warnings, links, phone numbers, opening hours, prices, packing thoughts: put them with the thing they belong to. Mark any guide note that comes from the traveler\'s own material with "origin": "traveler". Anything you truly cannot place goes in the top level "leftovers" list as {"about": "short label", "text": "the original words"}. Do not summarise away detail: copy it.',
+  'Before you reply, check your work: go through the traveler\'s material line by line and confirm each name, time, number, note and link appears somewhere in your JSON. Add what is missing, then reply.',
   'Be honest about what you know. Only state numbers, prices and rules you are confident of. Never invent a phone number, address or price. If a rule or price changes often, say so in the note ("verify before you go"). If you are not sure of something, leave it out rather than guess. The app labels these notes as AI written so the traveler checks them.',
 ];
 

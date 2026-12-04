@@ -42,7 +42,7 @@ export interface SheetHandle {
   destroy: () => void;
 }
 
-export function attachSheetDrag(sheet: HTMLElement, handle: HTMLElement, initial: SnapName = 'half', peekHeight = 168): SheetHandle {
+export function attachSheetDrag(sheet: HTMLElement, handle: HTMLElement, initial: SnapName = 'half', peekHeight = 168, onSnap?: (name: SnapName, visiblePx: number) => void): SheetHandle {
   let current: SnapName = initial;
   let dragging = false;
   let startY = 0;
@@ -55,7 +55,10 @@ export function attachSheetDrag(sheet: HTMLElement, handle: HTMLElement, initial
   const snap = (name: SnapName): void => {
     current = name;
     sheet.dataset.snap = name;
-    apply(offsets()[name]);
+    const o = offsets();
+    apply(o[name]);
+    const h = (sheet.getBoundingClientRect?.().height ?? 0) || sheet.offsetHeight || 0;
+    onSnap?.(name, Math.max(0, h - o[name]));
     handle.setAttribute('aria-valuetext', name === 'full' ? 'Fully open' : name === 'half' ? 'Half open' : 'Peeking');
   };
   const down = (e: PointerEvent): void => {

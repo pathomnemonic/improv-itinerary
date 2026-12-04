@@ -13972,8 +13972,8 @@ main:has(> .hub-card--tasks) {
   bottom: 0;
   margin: 0 auto;
   max-width: 560px;
-  height: 82vh;
-  max-height: 82vh;
+  height: 76vh;
+  max-height: 76vh;
   z-index: 35;
   overflow-y: auto;
   padding: 0 var(--space-4) calc(var(--tab-bar-reserve) + var(--space-4));
@@ -14760,3 +14760,13 @@ main:has(> .hub-card--tasks) {
 .day-view--map-on .day-view__content { border-color: rgb(var(--ink-shell-rgb) / 0.12); box-shadow: 0 -10px 36px rgb(0 0 0 / 0.28); }
 
 .guide__source { margin: var(--space-1) 0 0; font-size: var(--type-caption); color: var(--amber-text); }
+
+.import-hub__badge {
+  display: inline-block; vertical-align: middle; margin-left: var(--space-2);
+  padding: 2px var(--space-2); border-radius: var(--radius-pill);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.3);
+  font-size: var(--type-micro); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.import-hub__badge--best { background: var(--amber-bright, #ffb84d); color: #1a1205; border-color: transparent; }
+.import-hub__beta { margin-top: var(--space-3); }
+.import-hub__beta > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }

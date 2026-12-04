@@ -1439,7 +1439,7 @@ export class App {
       // own title, dates, and days, so this path asks for none of
       // them: paste or pick the file, review once, import.
       '<div class="home-create__path"><button class="btn-secondary" data-action="doc-import-open">Import from document</button>' +
-      '<span class="muted home-create__note">Already have the trip in a doc? Its dates and days come from the document.</span></div></div></section>' +
+      '<span class="muted home-create__note">Best with your own AI (recommended, most accurate): copy our prompt, paste its reply. Plain documents also work (beta).</span></div></div></section>' +
       '<div class="sheet" id="trip-sheet" hidden><div class="sheet__scrim" data-sheet-close></div><div class="sheet__panel" role="dialog" aria-modal="true" aria-label="' +
       s.newTrip +
       '"><div class="sheet__handle" aria-hidden="true"></div><h2>' +
@@ -1616,7 +1616,8 @@ export class App {
     const entryCount = parsed.days.reduce((n, d) => n + d.items.length, 0);
     const notedDayCount = parsed.days.filter((d) => d.notes.length > 0).length;
     let out =
-      '<section class="card doc-import"><h2>Import this trip?</h2>' +
+      '<section class="card doc-import"><h2>Import this trip? <span class="import-hub__badge">Beta</span></h2>' +
+      '<p class="muted">Read straight from a document, so some notes and details may be missing. For the most complete import, run it through your AI with our prompt and paste the reply.</p>' +
       '<p><strong>' +
       esc(parsed.title) +
       '</strong><br/><span class="muted">' +

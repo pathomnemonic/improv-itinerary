@@ -95,3 +95,13 @@ describe('AI written notes', () => {
     expect(itineraryPromptText('convert')).toContain('DESTINATION KNOWLEDGE');
   });
 });
+
+describe('nothing gets lost', () => {
+  it('the prompt tells the AI where every kind of leftover goes', async () => {
+    const { itineraryPromptText } = await import('../src/parse/itinerary-json');
+    for (const mode of ['plan', 'convert'] as const) {
+      const t = itineraryPromptText(mode);
+      for (const w of ['NOTHING GETS LOST', 'leftovers', '"people" guide note', 'origin', 'line by line']) expect(t).toContain(w);
+    }
+  });
+});

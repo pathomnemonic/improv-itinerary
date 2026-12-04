@@ -17,21 +17,23 @@ function esc(s: string): string {
 export function importHubHtml(): string {
   return (
     '<div class="import-hub">' +
-    '<section class="import-hub__ai"><h3>Use your own AI</h3>' +
-    '<p class="muted">Plan with ChatGPT, Claude, Gemini or any AI you like. Copy our prompt into it, then paste its answer here. It comes back in a shape this app reads exactly.</p>' +
+    '<section class="import-hub__ai"><h3>Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
+    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI you like. Copy our prompt into it, add your plan or answer its questions, then paste its reply below. The reply comes back in a shape this app reads exactly, so nothing from your old itinerary gets lost: people, place notes, links and even things we did not plan a field for are kept.</p>' +
     '<div class="import-hub__prompts">' +
     '<button type="button" class="btn-secondary" data-import-prompt="plan">Copy prompt: plan a new trip</button>' +
     '<button type="button" class="btn-secondary" data-import-prompt="convert">Copy prompt: convert my plan</button>' +
     '</div><p class="import-hub__copied muted" id="import-copied" role="status"></p></section>' +
-    '<section class="import-hub__paste"><h3>Paste the answer or a document</h3>' +
+    '<section class="import-hub__paste"><h3>Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
-    '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI answer, a Google Doc, an artifact, or any itinerary text"></textarea>' +
-    '<p class="import-hub__file"><label class="btn-tertiary import-hub__file-label">Or open a file<input type="file" id="doc-import-file" accept=".json,.txt,.md,.html,.htm,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
+    '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
+    '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +
+    '<p class="muted">Pasting a document, a Google Doc, a Muse page or any itinerary text straight into the box above also works, but it is in beta: it finds dates, bookings and places, and can miss notes and details. For the most complete import, run it through your AI with our prompt first.</p>' +
+    '<p class="import-hub__file"><label class="btn-tertiary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.txt,.md,.html,.htm,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
     '<details class="import-hub__tips"><summary>Where does my itinerary live?</summary><ul class="plain">' +
     '<li><b>Google Docs:</b> File, Download, Plain text (or select all, copy, paste).</li>' +
     '<li><b>Muse, Notion, other AI pages:</b> copy the page text, or save the page as HTML and open the file.</li>' +
     '<li><b>A chat with an AI:</b> use the prompt above, or paste the chat as it is.</li>' +
-    '</ul></details></section>' +
+    '</ul></details></details></section>' +
     '<p><button type="button" class="btn-primary" id="doc-import-review">Review the import</button></p>' +
     '<p id="doc-import-error" class="warn" role="alert"></p>' +
     '<div id="import-hub-review" hidden></div></div>'

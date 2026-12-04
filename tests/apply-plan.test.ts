@@ -65,13 +65,16 @@ describe('the handbook round trip', () => {
     const res = await applyImportPlan(repo, r.plan, 'tester');
     expect(res.checks).toBe(2);
     expect(res.packing).toBe(3);
-    expect(res.guide).toBe(10);
+    expect(res.guide).toBe(12);
     expect(res.contacts).toBe(1);
     expect(res.backups).toBe(1);
     const tripId = res.trip.id;
     const notes = await repo.listGuideNotes(tripId);
-    expect(notes.map((n) => n.section).sort()).toEqual(['arrival', 'connectivity', 'customs', 'emergency', 'getting-around', 'health', 'health', 'money', 'practical', 'safety']);
-    expect(notes.every((n) => n.source === 'ai')).toBe(true);
+    expect(notes.map((n) => n.section).sort()).toEqual(['arrival', 'connectivity', 'customs', 'emergency', 'getting-around', 'health', 'health', 'money', 'other', 'people', 'practical', 'safety']);
+    // The traveler's own notes (a person, a leftover) are not labelled AI written.
+    expect(notes.filter((n) => n.source === 'ai')).toHaveLength(10);
+    expect(notes.find((n) => n.section === 'people')?.title).toContain('Ines');
+    expect(notes.find((n) => n.section === 'other')?.body).toContain('18:00');
     expect((await repo.listPackingItems(tripId)).map((p) => p.label)).toEqual(['Passport', 'Plug adapter', 'Light rain jacket']);
     expect(await repo.listEmergencyContacts(tripId)).toHaveLength(1);
     const day = (await repo.listDays(tripId)).find((d) => d.date === '2027-05-14')!;

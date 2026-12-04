@@ -128,6 +128,9 @@ export function buildDayMapModel(
 
 export interface DayMapAdapterHandle {
   update: (model: DayMapModel) => void;
+  /** The part of the map the sheet covers, in px: the route is
+   *  re-fitted into the strip that is still visible. */
+  setBottomInset?: (px: number) => void;
   destroy: () => void;
 }
 
@@ -188,6 +191,16 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
     L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
     L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
     let layer: import('leaflet').LayerGroup | null = null;
+    let bottomInset = 230;
+    let lastPoints: LatLng[] = [];
+    const fit = (): void => {
+      if (lastPoints.length === 0) return;
+      map.invalidateSize();
+      map.fitBounds(
+        L.latLngBounds(lastPoints.map((p) => [p.lat, p.lng] as [number, number])),
+        { paddingTopLeft: [40, 64], paddingBottomRight: [40, bottomInset + 24], maxZoom: 15, animate: true },
+      );
+    };
     const render = (m: DayMapModel): void => {
       if (layer) {
         layer.remove();
@@ -231,16 +244,17 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
         marker.addTo(layer);
       }
       layer.addTo(map);
-      if (m.linePoints.length > 0) {
-        map.fitBounds(
-          L.latLngBounds(m.linePoints.map((p) => [p.lat, p.lng] as [number, number])),
-          { paddingTopLeft: [40, 72], paddingBottomRight: [40, 230], maxZoom: 15 },
-        );
-      }
+      lastPoints = m.linePoints;
+      fit();
     };
     render(model);
     return {
       update: (m) => render(m),
+      setBottomInset: (px) => {
+        if (Math.abs(px - bottomInset) < 2) return;
+        bottomInset = px;
+        fit();
+      },
       destroy: () => {
         map.remove();
       },
@@ -270,6 +284,8 @@ export interface DayMapOptions {
 
 export interface DayMapHandle {
   update: (next: DayMapOptions) => void;
+  /** How much of the map the bottom sheet covers right now. */
+  setBottomInset: (px: number) => void;
   setSelected: (itemId: string | null) => void;
   destroy: () => void;
 }
@@ -283,6 +299,7 @@ export function mountDayMap(
   let destroyed = false;
   let adapter: DayMapAdapterHandle | null = null;
   let adapterFailed = false;
+  let inset = 230;
 
   const root = document.createElement('section');
   root.className = 'day-map';
@@ -380,6 +397,7 @@ export function mountDayMap(
     }
     if (handle) {
       adapter = handle;
+      adapter.setBottomInset?.(inset);
       fallbackEl.replaceChildren();
       adapter.update(buildDayMapModel(state.stops, state.route, state.selectedItemId));
     } else {
@@ -393,6 +411,10 @@ export function mountDayMap(
       if (destroyed) return;
       state = { ...next };
       render();
+    },
+    setBottomInset(px) {
+      inset = px;
+      adapter?.setBottomInset?.(px);
     },
     setSelected(itemId) {
       if (destroyed) return;
