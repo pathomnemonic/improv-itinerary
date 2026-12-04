@@ -237,3 +237,61 @@ describe('design language: small text contrast', () => {
     expect(contrast('#c9ba97', '#123a46')).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+// A finger needs 44px. Each of these measured under it in the rendered app.
+describe('design language: tap floor', () => {
+  const rule = (selector: string): string => {
+    let last = '';
+    let from = 0;
+    for (;;) {
+      const i = css.indexOf('\n' + selector + ' {', from);
+      if (i < 0) return last;
+      last = css.slice(i, css.indexOf('}', i));
+      from = i + 1;
+    }
+  };
+
+  it('anchors styled as buttons share the button floor', () => {
+    expect(rule('a.button')).toMatch(/min-height:\s*var\(--tap-min\);/);
+  });
+
+  it('the controls that measured short now read the tap token', () => {
+    for (const selector of ['.highlights__promote', '.journey__credit-summary', '.money__expense-member label']) {
+      expect(rule(selector), selector).toMatch(/min-height:\s*var\(--tap-min\);/);
+    }
+  });
+
+  it('a one line share row is at least 44px: 22px line plus the row padding', () => {
+    const pad = rule('.share-section').match(/padding:\s*var\(--space-(\d)\) 0;/);
+    expect(pad).not.toBeNull();
+    const px = Number(({ 1: 4, 2: 8, 3: 12, 4: 16 } as Record<string, number>)[(pad as RegExpMatchArray)[1]]);
+    expect(Math.floor(15 * 1.45) + 2 * px).toBeGreaterThanOrEqual(44);
+  });
+
+  it('text links lift their hit area with padding and take the space back', () => {
+    // [selector, the measured height of the link's own line of text]
+    const links: [string, number][] = [
+      ['.hub-card__extra-link', 17],
+      ['.lifeline__download,\n.lifeline__download-text', 20],
+      ['.city-note-pin__more a', 20],
+    ];
+    for (const [selector, line] of links) {
+      const body = rule(selector);
+      const pad = body.match(/padding:\s*(\d+)px 0;/);
+      expect(pad, selector).not.toBeNull();
+      expect(line + 2 * Number((pad as RegExpMatchArray)[1]), selector).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
+
+describe('design language: one selected state for pill controls', () => {
+  it('the section chip is selected the way the day view toggle is: bright amber, dark words', () => {
+    const chip = css.slice(css.indexOf('\n.section-strip__link--active {'));
+    const chipBody = chip.slice(0, chip.indexOf('}'));
+    expect(chipBody).toContain('background: var(--amber-bright);');
+    expect(chipBody).toContain('color: #241a08;');
+    const toggle = css.slice(css.indexOf('.day-view__toggle-btn.day-view__toggle-btn--active {'));
+    expect(toggle.slice(0, toggle.indexOf('}'))).toContain('color: #241a08;');
+    expect(contrast('#241a08', '#ffb84d')).toBeGreaterThanOrEqual(9);
+  });
+});

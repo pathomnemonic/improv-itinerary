@@ -324,9 +324,13 @@ header nav button {
 }
 
 .section-strip__link--active {
-  background: #b3541e;
-  border-color: #b3541e;
-  color: #fdf5ec;
+  /* One selected state for pill controls: the day view toggle's bright
+     amber fill with dark words (9.96 to 1). The chip was a burnt orange
+     left from the light scheme, a third selected treatment beside the
+     toggle's amber and the tab bar's amber underline. */
+  background: var(--amber-bright);
+  border-color: var(--amber-bright);
+  color: #241a08;
 }
 
 /* ---------- Generic cards, lists, forms ---------- */
@@ -3421,7 +3425,12 @@ button.expansion__join {
    country pins, stay longer, builder ---------- */
 
 a.button {
-  display: inline-block;
+  /* The tap floor <button> has had since the accessibility pass: an
+     anchor styled as a button measured 38px. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
   cursor: pointer;
   font-size: var(--type-button);
   font-weight: 700;
@@ -8368,7 +8377,8 @@ h1,
 .journey__credit-summary {
   display: flex;
   gap: var(--space-2);
-  align-items: baseline;
+  align-items: center;
+  min-height: var(--tap-min);
   cursor: pointer;
   list-style: none;
 }
@@ -9726,6 +9736,29 @@ main.trip-hub .card ul.plain.hub-links li a::after {
   font-weight: 700;
   color: var(--role-review);
   margin-left: var(--space-2);
+  /* A 17px line of text: padding lifts the hit area, the equal
+     negative margin keeps the card's layout. */
+  display: inline-block;
+  padding: 14px 0;
+  margin-top: -14px;
+  margin-bottom: -14px;
+}
+.money__expense-member label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+}
+.lifeline__download,
+.lifeline__download-text {
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
+}
+.city-note-pin__more a {
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
 }
 
 /* --- Tasks page (renderChecks) ----------------------------------------
@@ -10694,7 +10727,9 @@ a.where-am-i__action {
 .share-section {
   font-size: var(--type-body);
   line-height: 1.45;
-  padding: var(--space-1) 0;
+  /* A one line row measured 34px. 12px above and below a 22px line is
+     46px, the whole row is the label's hit area. */
+  padding: var(--space-3) 0;
 }
 .share-section__label {
   font-weight: 700;
@@ -11615,7 +11650,7 @@ a.where-am-i__action {
   text-decoration: underline;
   text-underline-offset: 3px;
   padding: 6px 8px;
-  min-height: 36px;
+  min-height: var(--tap-min);
 }
 .highlights__promote:hover {
   color: var(--ink);
