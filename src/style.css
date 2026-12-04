@@ -8882,6 +8882,22 @@ ul.plain > li.trip-row {
   margin-top: 0;
   white-space: nowrap;
 }
+/* Two rows, not three (Dec 4, 2026): the date and the time span share
+   the top row, the title takes the second. Less chrome stuck over a
+   956px screen. Source order is unchanged, so reading order is too. */
+.dayhead--compact .journey__dayhead-date,
+.dayhead--compact .day-list__dayhead-date {
+  order: 1;
+}
+.dayhead--compact .journey__dayhead-span,
+.dayhead--compact .day-list__dayhead-span {
+  order: 2;
+  margin-left: auto;
+}
+.dayhead--compact .journey__dayhead-main,
+.dayhead--compact .day-list__dayhead-main {
+  order: 3;
+}
 
 /* --- Trip covers (item 3) ----------------------------------------------
    One shared cover aspect ratio on every trip card; a real ledger
