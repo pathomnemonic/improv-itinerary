@@ -64,3 +64,10 @@ Still open for the fleet (unchanged from above, plus):
 - The Trip tab shows two filled primaries (Add companion, Create a share link) and long empty-state paragraphs; give it the same quiet treatment.
 - Today still shows three filled coral controls at 9:20 (the header action and one per swap deck). One per deck is the deck's own primary; decide whether to demote the second deck.
 - Build the plan in the app shell for the watch bridge (zone, hide titles, real leave by, help card), then the native watch app.
+
+## Progress, Dec 4 (palettes and bold layer)
+
+- Color schemes are an app setting (Settings > Appearance, `src/ui/theme-settings.ts`): Match my phone (default; Sand by day, Lagoon at night), Lagoon, Sand (light), Midnight (true black), Forest, Dusk. Palettes are token override blocks at the end of `src/style.css`; teal and cream literals became tokens first (`--ink-shell`, `--on-deep`, `--teal-top`, `--warn-ground`, `--health-ground`, `--amber-text`). The audit takes `THEME=`; CI audits every palette.
+- Default decision: follow the phone. A travel app is read in glare and in the dark; a fixed dark default fails the first, a fixed light one the second.
+- Bold layer: floating island tab bar, hero Now card, segmented day switch, rounder cards, Kit as a launcher grid, readiness meter with proven items folded.
+- Open: light-theme pass on the cream preservation cards (they stay cream in Sand), the Trip tab (companions form leads), Home cover height, a no-flash boot (set `data-theme` from an inline script in index.html).

@@ -2974,39 +2974,55 @@ export class App {
         rawReadiness.filter((e) => e.state === 'manual').map((e) => e.id),
       );
       const readinessEntries = resolveDepartureReadiness(rawReadiness, manualDone);
+      const readinessRow = (entry: (typeof readinessEntries)[number]): string => {
+        const mark = entry.state === 'done' ? '✓ ' : entry.state === 'open' ? '○ ' : '· ';
+        const toggle = manualIds.has(entry.id)
+          ? ' <button class="btn-tertiary" data-action="readiness-toggle" data-trip="' +
+            trip.id +
+            '" data-entry="' +
+            esc(entry.id) +
+            '" data-done="' +
+            (entry.state === 'done' ? '0' : '1') +
+            '">' +
+            (entry.state === 'done' ? 'Undo' : 'Mark done') +
+            '</button>'
+          : '';
+        return (
+          '<li>' +
+          mark +
+          esc(entry.label) +
+          (entry.evidence ? ' <span class="muted">' + esc(entry.evidence) + '</span>' : '') +
+          toggle +
+          '</li>'
+        );
+      };
+      // What still needs you leads; what is already proven folds away.
+      const pending = readinessEntries.filter((e) => e.state !== 'done');
+      const proven = readinessEntries.filter((e) => e.state === 'done');
+      const pct = readinessEntries.length
+        ? Math.round((proven.length / readinessEntries.length) * 100)
+        : 100;
       readinessHtml =
         '<section class="card departure-readiness"><h2>Before you go</h2>' +
         '<p class="muted">' +
         esc(readinessSummary(readinessEntries)) +
-        '. Items tick themselves off when the trip data proves them.</p><ul class="plain">' +
-        readinessEntries
-          .map((entry) => {
-            const mark =
-              entry.state === 'done' ? '✓ ' : entry.state === 'open' ? '○ ' : '· ';
-            const toggle = manualIds.has(entry.id)
-              ? ' <button class="btn-tertiary" data-action="readiness-toggle" data-trip="' +
-                  trip.id +
-                  '" data-entry="' +
-                  esc(entry.id) +
-                  '" data-done="' +
-                  (entry.state === 'done' ? '0' : '1') +
-                  '">' +
-                  (entry.state === 'done' ? 'Undo' : 'Mark done') +
-                  '</button>'
-                : '';
-            return (
-              '<li>' +
-              mark +
-              esc(entry.label) +
-              (entry.evidence
-                ? ' <span class="muted">' + esc(entry.evidence) + '</span>'
-                : '') +
-              toggle +
-              '</li>'
-            );
-          })
-          .join('') +
-        '</ul></section>';
+        '. Items tick themselves off when the trip data proves them.</p>' +
+        '<span class="readiness-meter" role="progressbar" aria-label="Ready for the trip" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+        pct +
+        '"><span class="readiness-meter__fill" style="width:' +
+        pct +
+        '%"></span></span>' +
+        (pending.length
+          ? '<ul class="plain">' + pending.map(readinessRow).join('') + '</ul>'
+          : '') +
+        (proven.length
+          ? '<details class="readiness-done"><summary>Ready (' +
+            proven.length +
+            ')</summary><ul class="plain">' +
+            proven.map(readinessRow).join('') +
+            '</ul></details>'
+          : '') +
+        '</section>';
     }
     // The trip's offline pack: status and the download/remove
     // actions. Opening a pack is a local read (services/offline-
