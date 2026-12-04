@@ -32,6 +32,7 @@ import {
 import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { aiPromptText } from '../parse/ai-prompt';
+import { importHubHtml, wireImportHub } from './import-hub';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
 import { timeOfDayBand } from './today-tint';
 import {
@@ -1441,12 +1442,8 @@ export class App {
       '</button></p></div><p><button type="button" class="btn-secondary" data-sheet-close>' +
       s.cancel +
       '</button></p></div></div>' +
-      '<div class="sheet" id="doc-import-sheet" hidden><div class="sheet__scrim" data-doc-sheet-close></div><div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Import from document"><div class="sheet__handle" aria-hidden="true"></div><h2>Import from document</h2>' +
-      '<p class="muted">Paste your itinerary document, or pick the file you exported from it. The trip title, dates, and days are read from the document itself: there is nothing to type.</p>' +
-      '<p><input type="file" id="doc-import-file" accept=".txt,.md,.html,.htm,text/plain,text/html" /></p>' +
-      '<label>Document text <textarea id="doc-import-text" rows="9" placeholder="Paste the whole itinerary document here"></textarea></label>' +
-      '<p><button type="button" class="btn-primary" id="doc-import-review">Review the import</button></p>' +
-      '<p id="doc-import-error" class="warn"></p>' +
+      '<div class="sheet" id="doc-import-sheet" hidden><div class="sheet__scrim" data-doc-sheet-close></div><div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Import a trip"><div class="sheet__handle" aria-hidden="true"></div><h2>Import a trip</h2>' +
+      importHubHtml() +
       '<p><button type="button" class="btn-secondary" data-doc-sheet-close>' +
       s.cancel +
       '</button></p></div></div></main>';
@@ -1516,40 +1513,30 @@ export class App {
     this.root.querySelectorAll('[data-doc-sheet-close]').forEach((el) => {
       el.addEventListener('click', closeDocSheet);
     });
-    const docFile = this.root.querySelector('#doc-import-file') as HTMLInputElement | null;
-    const docText = this.root.querySelector('#doc-import-text') as HTMLTextAreaElement | null;
-    docFile?.addEventListener('change', () => {
-      const file = docFile.files?.[0];
-      if (!file) return;
-      void file.text().then((text) => {
-        // The picked file's text lands in the box, so what will be
-        // read is exactly what the traveler sees.
-        if (docText) docText.value = text;
-      });
-    });
     const docError = this.root.querySelector('#doc-import-error') as HTMLElement | null;
-    this.root.querySelector('#doc-import-review')?.addEventListener('click', () => {
-      const text = docText?.value ?? '';
-      if (!text.trim()) {
-        if (docError) {
-          docError.textContent = 'Paste the document text, or pick its file first.';
+    wireImportHub(this.root, {
+      repo: this.repo,
+      author: AUTHOR,
+      onImported: (tripId) => {
+        closeDocSheet();
+        location.hash = '#/trip/' + tripId;
+      },
+      onOtherText: (text) => {
+        const parsed = parseItineraryDocument(text);
+        if (!parsed.startDate || !parsed.endDate) {
+          // The dates are the document's to give: with none readable
+          // there is nothing to import, and the sheet says so plainly
+          // instead of asking the traveler to type them.
+          if (docError) {
+            docError.textContent =
+              'No trip dates were found in that text, so nothing was imported. It needs a date range or dated day headings. Tip: copy our prompt above into your AI and paste its answer here.';
+          }
+          return;
         }
-        return;
-      }
-      const parsed = parseItineraryDocument(text);
-      if (!parsed.startDate || !parsed.endDate) {
-        // The dates are the document's to give: with none readable
-        // there is nothing to import, and the sheet says so plainly
-        // instead of asking the traveler to type them.
-        if (docError) {
-          docError.textContent =
-            'No trip dates were found in that document, so nothing was imported. The document needs its date range or dated day headings.';
-        }
-        return;
-      }
-      this.docImport = parsed;
-      closeDocSheet();
-      void this.render();
+        this.docImport = parsed;
+        closeDocSheet();
+        void this.render();
+      },
     });
   }
 

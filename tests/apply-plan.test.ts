@@ -1,0 +1,58 @@
+// Writing an import plan into the repo. Fictional data.
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Repo } from '../src/services/repo';
+import { MemoryStore } from '../src/services/store';
+import { ITINERARY_JSON_EXAMPLE, parseItineraryJson } from '../src/parse/itinerary-json';
+import { applyImportPlan } from '../src/parse/apply-plan';
+
+let repo: Repo;
+beforeEach(() => {
+  repo = new Repo(new MemoryStore());
+});
+
+function plan() {
+  const r = parseItineraryJson(ITINERARY_JSON_EXAMPLE);
+  if (!r.ok) throw new Error('example failed');
+  return r.plan;
+}
+
+describe('applyImportPlan', () => {
+  it('creates the trip, its days, entries, bookings, a branch and the bench', async () => {
+    const res = await applyImportPlan(repo, plan(), 'tester');
+    expect(res.trip.title).toBe('Lisbon long weekend');
+    expect(res.days).toBe(1);
+    expect(res.bookings).toBe(1);
+    expect(res.choices).toBe(1);
+    const days = await repo.listDays(res.trip.id);
+    expect(days).toHaveLength(4);
+    const day = days.find((d) => d.date === '2027-05-14')!;
+    expect(day.title).toBe('Arrival and Alfama');
+    const items = await repo.listItems(day.id);
+    const flight = items.find((i) => i.kind === 'booking')!;
+    expect(flight.startMin).toBe(520);
+    expect(flight.booking?.flightNumber).toBe('ZZ 204');
+    const stay = items.find((i) => i.title.startsWith('Check in'))!;
+    expect(stay.kind).toBe('anchor');
+    expect(stay.costAmount).toBe(340);
+    expect(stay.costCurrency).toBe('EUR');
+    const branchItems = items.filter((i) => i.branchId);
+    expect(branchItems).toHaveLength(2);
+    expect(new Set(branchItems.map((i) => i.branchOptionId)).size).toBe(2);
+    const bench = items.filter((i) => i.kind === 'bench');
+    expect(bench).toHaveLength(2);
+    expect(bench.every((i) => i.startMin === null)).toBe(true);
+  });
+
+  it('imports into an existing trip and widens its range', async () => {
+    const first = await applyImportPlan(repo, plan(), 'tester');
+    const again = await applyImportPlan(
+      repo,
+      { ...plan(), startDate: '2027-05-13', days: [{ date: '2027-05-13', title: 'Early', note: '', entries: [] }], ideas: [] },
+      'tester',
+      first.trip,
+    );
+    expect(again.trip.id).toBe(first.trip.id);
+    expect(again.trip.startDate).toBe('2027-05-13');
+    expect((await repo.listDays(first.trip.id)).some((d) => d.date === '2027-05-13')).toBe(true);
+  });
+});
