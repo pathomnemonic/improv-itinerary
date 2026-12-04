@@ -33,6 +33,7 @@ import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { aiPromptText } from '../parse/ai-prompt';
 import { importHubHtml, wireImportHub } from './import-hub';
+import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
 import { timeOfDayBand } from './today-tint';
 import { icon } from './icons';
@@ -98,7 +99,7 @@ import {
   nowMinutes,
   todayIso,
 } from '../core/time';
-import type { Branch, Check, Companion, Day, EmergencyContact, Item, ShareLink, Trip, VoteChoice } from '../core/types';
+import type { Branch, Check, Companion, Day, EmergencyContact, GuideNote, Item, ShareLink, Trip, VoteChoice } from '../core/types';
 import { newId } from '../core/types';
 import {
   OWNER_COMPANION_ID,
@@ -1213,6 +1214,8 @@ export class App {
       await this.renderDiscover(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'packing') {
       await this.renderPacking(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'guide') {
+      await this.renderGuide(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'kit') {
       await this.renderKit(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'trip') {
@@ -3600,6 +3603,13 @@ export class App {
         'Emergency numbers, safety and scam notes, health, and the offline survival guide for the places on this trip.',
         '',
         'essentials',
+      ) +
+      section(
+        '#/trip/' + trip.id + '/guide',
+        'Guide',
+        'Money and cards, SIM and data, health and insurance, getting around, stay life and arrival notes for this trip.',
+        '',
+        'guide',
       ) +
       section(
         '#/trip/' + trip.id + '/money',
@@ -7827,6 +7837,59 @@ export class App {
         }),
       );
     }
+  }
+
+  // ---------- Guide view ----------
+
+  // The trip's practical notes (core/guide.ts): money, SIM and data,
+  // health and insurance, getting around, stay life, arrival, people.
+  // Local only, like packing.
+  private async renderGuide(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const notes = await this.repo.listGuideNotes(tripId);
+    this.root.innerHTML =
+      '<header><a href="#/trip/' + esc(trip.id) + '/kit">Back to Kit</a><h1>Guide</h1></header>' +
+      '<main><p class="muted">Notes that belong to the trip but are not plans: how money works, SIM and data, insurance, getting around, stay life. Kept on this device only and never shared.</p>' +
+      '<div id="guide-mount"></div></main>' +
+      this.tabBar(trip.id, 'kit');
+    const el = this.root.querySelector('#guide-mount');
+    if (!el) return;
+    this.mounts.push(
+      mountGuide(el as HTMLElement, {
+        notes,
+        onSave: (d) => {
+          void (async () => {
+            const current = await this.repo.listGuideNotes(tripId);
+            const existing = d.id ? current.find((n) => n.id === d.id) : undefined;
+            const note: GuideNote = existing
+              ? { ...existing, section: d.section, title: d.title, body: d.body, place: d.place }
+              : {
+                  id: newId('guide'),
+                  tripId,
+                  section: d.section,
+                  title: d.title,
+                  body: d.body,
+                  place: d.place,
+                  sortOrder: (current.filter((n) => n.section === d.section).length + 1) * 10,
+                  createdBy: AUTHOR,
+                  createdAtISO: new Date().toISOString(),
+                };
+            await this.repo.saveGuideNote(note);
+            await this.render();
+          })();
+        },
+        onRemove: (id) => {
+          void (async () => {
+            await this.repo.removeGuideNote(id);
+            await this.render();
+          })();
+        },
+      }),
+    );
   }
 
   // ---------- Packing view ----------

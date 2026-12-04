@@ -183,6 +183,12 @@ export interface BookingDetails {
   // only when a confirmation states them (tier 1) or the traveler
   // enters them; absent when neither does, never inferred.
   arrival?: ArrivalDetails;
+  // The airline's ticket number (flights), as printed. Private: bookings
+  // never reach a share or an edition, and this field is no exception.
+  ticketNumber?: string;
+  // How it was paid, as a label the traveler would recognize ("Wise
+  // debit", "Amex ending 1234"). Never a full card number.
+  paidWith?: string;
 }
 
 export interface Item {
@@ -224,6 +230,10 @@ export interface Item {
   status: ItemStatus;
   sortOrder: number;
   costAmount: number | null;
+  // The top of a price range when the cost is a range (a transfer that
+  // costs 8 to 12, a day's food). costAmount is then the low end. Absent
+  // or null for an exact price.
+  costMaxAmount?: number | null;
   costCurrency: string | null;
   createdBy: string;
   visibility: Visibility;
@@ -411,6 +421,34 @@ export interface Expense {
 // packed once, checked off by hand, and reused across trips as a
 // template (see UI-SPEC.md, "Homes for the handbook content"). Packing
 // records are local only (out of the sync order, like companions).
+// A trip level guide note: practical knowledge the traveler keeps with
+// the trip that is not a plan item. Sections: how money works here,
+// getting connected, health and insurance, stay life, getting around,
+// people, and anything else. Local only (never synced, never in a share
+// or an edition), because it can hold policy numbers and phone numbers.
+export type GuideSection =
+  | 'money'
+  | 'connectivity'
+  | 'health'
+  | 'stay'
+  | 'getting-around'
+  | 'arrival'
+  | 'people'
+  | 'other';
+
+export interface GuideNote {
+  id: string;
+  tripId: string;
+  section: GuideSection;
+  title: string;
+  body: string;
+  // The place the note is about ('' for the whole trip): a country or city.
+  place: string;
+  sortOrder: number;
+  createdBy: string;
+  createdAtISO: string;
+}
+
 export interface PackingItem {
   id: string;
   tripId: string;

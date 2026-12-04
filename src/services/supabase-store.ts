@@ -106,6 +106,8 @@ const TABLES: Record<CollectionName, string> = {
   // core/packing.ts), so packingItems is likewise absent from
   // SYNC_ORDER and this mapping is never used by the sync loops.
   packingItems: 'packing_items',
+  // Guide notes can hold policy and phone numbers: local only, never synced.
+  guideNotes: 'guide_notes',
   // Evening recap records (journal line and recap photo pick) are local
   // only for now, like the packing checklist: absent from SYNC_ORDER and
   // this mapping is never used by the sync loops.
@@ -154,6 +156,7 @@ const LOCAL_ONLY: ReadonlySet<CollectionName> = new Set<CollectionName>([
   'expenses',
   'emergencyContacts',
   'packingItems',
+  'guideNotes',
   'recaps',
   'undoEntries',
   'fieldConfirmations',

@@ -3,6 +3,7 @@
 
 import type { Store } from './store';
 import type { VaultService } from './vault';
+import { guideNoteFromRecord, sortGuideNotes } from '../core/guide';
 import {
   attachPhoto,
   attachPhotoToSuggestedItem,
@@ -38,6 +39,7 @@ import type {
   Day,
   DayRecapRecord,
   EmergencyContact,
+  GuideNote,
   Expense,
   Item,
   ItemEvent,
@@ -627,6 +629,25 @@ export class Repo {
   private async syncPackingTemplate(tripId: string): Promise<void> {
     const items = await this.listPackingItems(tripId);
     await this.savePackingTemplate(templateLabelsFromItems(items));
+  }
+
+  // Guide notes (core/guide.ts): local only, trip scoped.
+  async saveGuideNote(note: GuideNote): Promise<void> {
+    await this.store.put('guideNotes', note);
+  }
+
+  async listGuideNotes(tripId: string): Promise<GuideNote[]> {
+    const stored = await this.store.allByTrip<GuideNote>('guideNotes', tripId);
+    const notes: GuideNote[] = [];
+    for (const record of stored) {
+      const note = guideNoteFromRecord(record);
+      if (note) notes.push(note);
+    }
+    return sortGuideNotes(notes);
+  }
+
+  async removeGuideNote(id: string): Promise<void> {
+    await this.store.remove('guideNotes', id);
   }
 
   async savePackingItem(item: PackingItem): Promise<void> {
