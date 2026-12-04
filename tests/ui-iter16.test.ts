@@ -191,7 +191,10 @@ describe('paper ladder deepening (iteration 16, set Q finding 10)', () => {
       ['muted on peek', '#635844', '#e9d8b6', '#6b6252', '#f0e6d8'],
       ['muted on stay ground', '#635844', '#f3e3c4', '#6b6252', '#f7f0e2'],
       ['accent on its tint', tokenValue('--change-accent'), '#ede0f9', '#9333ea', '#ede0f9'],
-      ['stay label on stay ground', '#ac531b', '#f3e3c4', '#bc5a1e', '#f7f0e2'],
+      // Superseded upward by the design language pass: the label was
+      // #ac531b at 4.14 to 1 here and is #9c4416 at 5.10 to 1, clear of
+      // the 4.5 floor for 12px text. The old pairing stays as the floor.
+      ['stay label on stay ground', '#9c4416', '#f3e3c4', '#bc5a1e', '#f7f0e2'],
     ];
     for (const [name, fg, bg, oldFg, oldBg] of preservedPairs) {
       expect(contrastRatio(fg, bg), name).toBeGreaterThanOrEqual(contrastRatio(oldFg, oldBg));
@@ -220,7 +223,7 @@ describe('paper ladder deepening (iteration 16, set Q finding 10)', () => {
     // The last .today-shell .stay-longer rule is the card rule;
     // an earlier one only sets its ink color on the shell.
     expect(ruleLastFor('.today-shell .stay-longer')).toContain('background: #f3e3c4');
-    expect(rule('.today-shell .stay-longer > :first-child')).toContain('color: #ac531b');
+    expect(rule('.today-shell .stay-longer > :first-child')).toContain('color: #9c4416');
   });
 
   it('does not weaken the fork deck separation steps', () => {

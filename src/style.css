@@ -106,6 +106,17 @@
      Values are the old px sizes divided by 16, so the rendered
      size at the default root is unchanged. */
   --type-display: 2.125rem;
+  /* Two steps the rendered app already used as literal px, which
+     ignore the platform text size: the screen title (every h1, 24px)
+     and the callout figure (the emergency numbers, 22px). They are rem
+     here, same size at the default root. */
+  --type-screen: 1.5rem;
+  --type-callout: 1.375rem;
+  /* Typed fields: never below 16px at the default root. WebKit zooms
+     the page when a field under 16px takes focus and does not zoom
+     back, which in the iOS wrapper means every form jumps. rem, so it
+     still follows the text size. */
+  --type-field: 1rem;
   --type-title: 1.125rem;
   --type-body: 0.9375rem;
   --type-button: 0.875rem;
@@ -173,7 +184,7 @@ body {
 /* ---------- Type scale ---------- */
 
 h1 {
-  font-size: 24px;
+  font-size: var(--type-screen);
   font-weight: 850;
   line-height: 1.15;
   margin: 6px 0 10px;
@@ -324,9 +335,13 @@ header nav button {
 }
 
 .section-strip__link--active {
-  background: #b3541e;
-  border-color: #b3541e;
-  color: #fdf5ec;
+  /* One selected state for pill controls: the day view toggle's bright
+     amber fill with dark words (9.96 to 1). The chip was a burnt orange
+     left from the light scheme, a third selected treatment beside the
+     toggle's amber and the tab bar's amber underline. */
+  background: var(--amber-bright);
+  border-color: var(--amber-bright);
+  color: #241a08;
 }
 
 /* ---------- Generic cards, lists, forms ---------- */
@@ -2373,7 +2388,9 @@ button.expansion__join {
 .today-checks__meta {
   font-size: var(--type-caption);
   font-weight: 600;
-  color: #5a7a76;
+  /* The due date of a check with a deadline. #5a7a76 on the card's
+     #123a46 measured 2.61 to 1; the muted ink is 6.37. */
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -3147,7 +3164,7 @@ button.expansion__join {
 }
 
 .essentials-safety__number-value {
-  font-size: 22px;
+  font-size: var(--type-callout);
   font-weight: 850;
   letter-spacing: 0.5px;
   color: var(--coral-strong);
@@ -3419,7 +3436,12 @@ button.expansion__join {
    country pins, stay longer, builder ---------- */
 
 a.button {
-  display: inline-block;
+  /* The tap floor <button> has had since the accessibility pass: an
+     anchor styled as a button measured 38px. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
   cursor: pointer;
   font-size: var(--type-button);
   font-weight: 700;
@@ -6373,7 +6395,9 @@ section.today-shell > h3 {
 }
 
 .journey--ts .journey__kind {
-  color: #bc5a1e !important;
+  /* #bc5a1e on the cream stop card was 3.97 to 1 at 11px; #9c4416 is
+     5.63. */
+  color: #9c4416 !important;
 }
 
 .journey--ts .journey__pill {
@@ -6734,8 +6758,9 @@ section.today-shell > h3 {
   text-transform: uppercase;
   /* Iteration 16: darkened with the deepened ground (#bc5a1e to
      #ac531b) so the label's ratio holds at 4.14 to 1, above its
-     previous 4.01 to 1 on the lighter ground. */
-  color: #ac531b;
+     previous 4.01 to 1 on the lighter ground. Iteration 4.5 floor:
+     #9c4416 is 5.10 to 1 on the same ground. */
+  color: #9c4416;
   margin: 0 0 8px;
 }
 
@@ -7584,6 +7609,21 @@ section.today-shell > h3 {
   --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
   --spring-dur: 300ms;
   --press-dur: 160ms;
+  /* Motion durations by name (docs/design-language.md): a press, a
+     state change, an entrance. The two above are the same values under
+     their original names. */
+  --motion-fast: var(--press-dur);
+  --motion-base: var(--spring-dur);
+  --motion-slow: 480ms;
+  /* Shape ladder: --radius-card (20px) is declared with the shadows.
+     Panels inside a card, controls, and chips take the next steps
+     down; a pill is always 999px. */
+  --radius-panel: var(--card-head-radius);
+  --radius-control: 12px;
+  --radius-chip: 8px;
+  --radius-pill: 999px;
+  /* The least size of anything a finger must hit. */
+  --tap-min: 44px;
 }
 
 /* Display face on the titles that carry a place or a trip. */
@@ -8010,18 +8050,20 @@ ul.plain > li.trip-row {
 :root {
   /* Type roles (the panel's six): display is the serif, reserved
      for trip names and day titles; every other role is the UI sans. */
-  --type-heading: 18px;
-  --type-subheading: 15px;
-  --type-overline: 11px;
+  --type-heading: var(--type-title);
+  --type-subheading: var(--type-body);
+  --type-overline: var(--type-micro);
   /* One time pill everywhere: the journey pill and the Plan row
      time take this fill, never a per kind color. */
   --pill-bg: #155e63;
   --pill-ink: #f3e9d2;
-  /* Button roles (iteration 4): primary is the filled teal, danger
+  /* Button roles (iteration 4): primary is the filled coral, danger
      is red text only with no fill and no border at rest, secondary
      the quiet outline, tertiary bare text. */
-  --btn-primary-bg: var(--teal);
-  --btn-primary-bg-hover: #0b5f57;
+  --action-fill: #b73a28;
+  --action-fill-hover: #9d2f20;
+  --btn-primary-bg: var(--action-fill);
+  --btn-primary-bg-hover: var(--action-fill-hover);
   --btn-danger-ink: var(--danger);
   --btn-danger-border: transparent;
   /* The compact quickbar's geometry lives at the variables' one
@@ -8346,7 +8388,8 @@ h1,
 .journey__credit-summary {
   display: flex;
   gap: var(--space-2);
-  align-items: baseline;
+  align-items: center;
+  min-height: var(--tap-min);
   cursor: pointer;
   list-style: none;
 }
@@ -9690,7 +9733,7 @@ main.trip-hub .card ul.plain.hub-links li a::after {
 .hub-card a.button {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-bg);
-  color: var(--role-paper);
+  color: #f3e9d2;
   font-size: var(--type-button);
   font-weight: 800;
   box-shadow: 0 6px 14px rgba(194, 65, 45, 0.32);
@@ -9704,6 +9747,29 @@ main.trip-hub .card ul.plain.hub-links li a::after {
   font-weight: 700;
   color: var(--role-review);
   margin-left: var(--space-2);
+  /* A 17px line of text: padding lifts the hit area, the equal
+     negative margin keeps the card's layout. */
+  display: inline-block;
+  padding: 14px 0;
+  margin-top: -14px;
+  margin-bottom: -14px;
+}
+.money__expense-member label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+}
+.lifeline__download,
+.lifeline__download-text {
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
+}
+.city-note-pin__more a {
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
 }
 
 /* --- Tasks page (renderChecks) ----------------------------------------
@@ -10672,7 +10738,9 @@ a.where-am-i__action {
 .share-section {
   font-size: var(--type-body);
   line-height: 1.45;
-  padding: var(--space-1) 0;
+  /* A one line row measured 34px. 12px above and below a 22px line is
+     46px, the whole row is the label's hit area. */
+  padding: var(--space-3) 0;
 }
 .share-section__label {
   font-weight: 700;
@@ -11593,7 +11661,7 @@ a.where-am-i__action {
   text-decoration: underline;
   text-underline-offset: 3px;
   padding: 6px 8px;
-  min-height: 36px;
+  min-height: var(--tap-min);
 }
 .highlights__promote:hover {
   color: var(--ink);
@@ -12034,7 +12102,10 @@ a.where-am-i__action {
    the amber Place this one): the class names the role, the
    component names the kind.
 
-   primary (.btn-primary): the filled teal. The single next step
+   primary (.btn-primary): the filled coral (--action-fill, cream
+   words 4.77 to 1; the fill moved from teal to coral when the dark
+   unification made the teal token a text color, and every button
+   reading --btn-primary-bg followed it). The single next step
    a screen or a box exists to offer: a form's submit, a review's
    Apply, the guided creation path on Home, and the applied
    review's pinned Undo, which is the one action that box exists
@@ -12065,7 +12136,7 @@ a.where-am-i__action {
    the armed fill is a second step, not the resting treatment.
 
    The startup ground is the one other dress: its primary wears
-   the same teal token through .startup__btn-primary, and its
+   the same --btn-primary-bg token through .startup__btn-primary, and its
    quiet action (.startup__btn-quiet) wears an amber outline
    pill, because bare text on that dark ground read as a caption
    and not as a button (iteration 7). The roles are the same;
@@ -12076,7 +12147,7 @@ a.where-am-i__action {
   border-color: var(--btn-primary-bg);
   color: #f3e9d2;
   font-weight: 800;
-  box-shadow: 0 6px 14px rgba(15, 118, 110, 0.32);
+  box-shadow: 0 6px 14px rgba(183, 58, 40, 0.32);
 }
 .btn-primary:hover {
   background: var(--btn-primary-bg-hover);
@@ -12665,7 +12736,10 @@ section.today-shell > h3:has(+ #today-next-detail) {
 :focus-visible {
   outline: 3px solid var(--violet);
   outline-offset: 2px;
-  border-radius: 6px;
+  /* No border-radius here. The ring follows the element's own corners
+     in every engine the app ships on; a radius set on :focus-visible
+     reshapes the element itself, so a keyboard focused pill chip
+     snapped from 999px to a 6px near square. */
 }
 
 /* Accessibility: text scaling. The type tokens are rem based, so
@@ -12828,6 +12902,12 @@ section.today-shell > h3:has(+ #today-next-detail) {
    not the light ground's burnt orange. */
 header > a {
   color: var(--amber-soft);
+  /* A 17px line of text is not a tap target. The padding lifts the hit
+     area to the 44px floor (17 + 2 x 14 = 45) and the negative margin
+     takes the same space back, so no screen's header moves. */
+  display: inline-block;
+  padding: 14px 0;
+  margin: -14px 0;
 }
 
 /* The day view toggle's selected segment was ink filled with
@@ -12902,6 +12982,19 @@ input.switch:checked {
   border-color: rgba(255, 138, 112, 0.5);
 }
 
+/* The health notes' panel is the teal counterpart of the red
+   surfaces above, and the unification missed it: it kept the pale
+   --teal-tint wash (#ddeeed) under the flipped cream ink, so the
+   health advice on the safety screen measured 1.01 to 1 and could
+   not be read at all. Deep teal green ground: ink 8.96, muted 5.64,
+   the teal bullet 4.77 (pinned in tests/design-language.test.ts).
+   A hairline carries the edge so the panel is not separated from
+   the card by color alone. */
+.essentials-safety__group--health .essentials-safety__list {
+  background: #0d4540;
+  border: 1px solid rgba(60, 191, 174, 0.35);
+}
+
 /* The branch choice panels were translucent cream over the light
    ground. Over the dark ground they are the panel teal at near
    full strength inside the same amber frame, and the branch label
@@ -12964,11 +13057,39 @@ input.switch::after {
   --violet-strong: #5f3df5;
   --leaf: #7fb069;
   --leaf-strong: #2a7030;
-  --amber-dark: #9a6a00;
+  /* Amber text on the cream cards: #9a6a00 was 3.95 to 1 on the export
+     card (13px times and labels). #7d5500 holds 4.72 or better on every
+     cream ground these scopes use. */
+  --amber-dark: #7d5500;
   --teal: #0f766e;
   --danger: #b3261e;
   --shadow-card: 0 5px 14px rgba(60, 40, 10, 0.1);
   --shadow-lift: 0 10px 24px rgba(60, 40, 10, 0.16);
+  /* The role layer is re declared here, and the card sets its own
+     text color. Both are required, and both were missing:
+     1. A custom property resolves where it is declared, so
+        --role-ink: var(--ink) on :root froze at the dark scheme's
+        cream and never followed the --ink restored above. Every
+        rule that took a role (the export card's head gradient and
+        title, the share labels and hints) kept the dark ground's
+        values on a cream card: a cream title on a pale gradient,
+        pale tan labels on cream (measured 1.0 to 1.6 to 1).
+     2. Text that names no color inherits the computed color of the
+        nearest ancestor, which is the body's cream, not the
+        restored ink. Setting color here makes the card read as
+        the paper it is. */
+  --role-action: var(--coral-strong);
+  --role-booking: var(--violet);
+  --role-booking-strong: var(--violet-strong);
+  --role-fixed: var(--leaf-strong);
+  --role-choice-dark: var(--amber-dark);
+  --role-review: var(--teal);
+  --role-danger: var(--danger);
+  --role-ink: var(--ink);
+  --role-muted: var(--muted);
+  --role-surface: var(--surface);
+  --role-paper: var(--paper);
+  color: var(--ink);
 }
 
 /* The Today checks status pill is a pale ground floating on the
@@ -12984,4 +13105,13 @@ input.switch::after {
    values exactly as before. */
 .change-review[data-state='applied'] .change-review__state {
   color: var(--teal);
+}
+
+/* Typed fields take --type-field (16px). They were --type-body (15px),
+   under the size at which WebKit stops zooming the page on focus.
+   Heights stay at the 44px floor. */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+select,
+textarea {
+  font-size: var(--type-field);
 }
