@@ -179,3 +179,14 @@ On an item card, More, Find a photo asks api.openverse.org for a few Creative Co
 - Money: split, settle up, FX and budget existed. Restyled the totals; removed the repeated summary.
 - Calendar and widgets: ICS export, import and sync, and the glance widget bridge exist; the native widget builds are Orion's.
 - Album: found photos now carry their credit and licence in the album.
+
+## Integrations: what is built vs what needs native or backend (Dec 2026)
+
+Built in the web layer and tested: Openverse and Commons photos, gallery review (one time scan per trip, EXIF matching), .pkpass import, .eml import, flight status notice, offline map tiles, screen brightness boost for tickets, share target (bookings, itinerary documents, and place links saved as bench ideas).
+
+Needs Orion:
+- Native `TripMediaLibrary` plugin: `requestPermission()`, `list({from, to, limit})`, `read({id})`. The app falls back to a file picker without it.
+- Native screen brightness plugin (community ScreenBrightness).
+- Flight status endpoint behind `VITE_FLIGHT_STATUS_URL`.
+- Native share extension for files and images (the web share target covers text and links only).
+- Privacy page: mention Openverse, flight status and the media library scan.

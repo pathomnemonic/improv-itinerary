@@ -31,6 +31,7 @@ import {
 } from '../parse/doc-import';
 import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
+import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
 import { aiPromptText } from '../parse/ai-prompt';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
 import { importHubHtml, wireImportHub } from './import-hub';
@@ -765,6 +766,7 @@ export class App {
   // The shared text a share target arrival was already parsed for, so a
   // re-render of the receive route does not parse the same share twice.
   private shareParsedKey = '';
+  private shareIdea: SharedPlaceIdea | null = null;
   private anchorFormDay: string | null = null;
   // What the traveler typed into a day's add box, kept across the re
   // render that opening the anchor form causes, so the title they typed
@@ -9861,6 +9863,7 @@ export class App {
       }
     }
     const trips = await this.repo.listTrips();
+    this.shareIdea = content ? placeIdeaFromShare(content) : null;
     // The share view shows the same review flags as the trip page
     // (without trip context, so no already on trip flags): a shared
     // train or event says here, not only later, that it cannot be
@@ -9984,6 +9987,12 @@ export class App {
       (content && looksLikeItineraryDocument(this.parsedSourceText)
         ? '<section class="card share-target__doc"><p>This looks like a whole itinerary document, not a single booking.</p>' +
           '<p><button class="btn-primary" data-action="share-doc-import">Import it as a new trip</button></p></section>'
+        : '') +
+      (content && trips.length && placeIdeaFromShare(content)
+        ? '<section class="card share-target__idea"><p>This looks like a place. Save it as an idea and decide the day later.</p>' +
+          '<p><select id="share-idea-trip" aria-label="Trip">' +
+          trips.map((t) => '<option value="' + esc(t.id) + '">' + esc(t.title) + '</option>').join('') +
+          '</select> <button class="btn-primary" data-action="share-idea">Save as an idea</button></p></section>'
         : '') +
       (trips.length
         ? '<section class="card share-target__trips"><h2 class="share-target__trips-title">Pick a trip</h2><ul class="plain">' +
@@ -10656,6 +10665,24 @@ export class App {
     if (action === 'doc-import-cancel') {
       this.docImport = null;
       await this.render();
+      return;
+    }
+    if (action === 'share-idea') {
+      const idea = this.shareIdea;
+      const tripId = (this.root.querySelector('#share-idea-trip') as HTMLSelectElement | null)?.value;
+      if (!idea || !tripId) return;
+      const days = await this.repo.listDays(tripId);
+      if (!days.length) return;
+      const dayId = days[0].id;
+      const existing = await this.repo.listItems(dayId);
+      const sortOrder = existing.reduce((m, i) => Math.max(m, i.sortOrder), 0) + 1;
+      const item = benchItemForCandidate(
+        { name: idea.name, gloss: idea.url, estimatedDurationMin: 90 } as Parameters<typeof benchItemForCandidate>[0],
+        { tripId, dayId, createdBy: AUTHOR, sortOrder },
+      );
+      await this.repo.saveItem(item);
+      await this.repo.logEvent(tripId, item.id, 'created', 'Saved from a share');
+      location.hash = '#/trip/' + tripId;
       return;
     }
     if (action === 'share-doc-import') {
