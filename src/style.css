@@ -14786,3 +14786,34 @@ main:has(> .hub-card--tasks) {
 }
 .import-hub__field select option { color: #1a1205; }
 .import-hub__hint { margin: var(--space-2) 0 0; }
+
+/* App feel (Dec 5). Browser behaviours that give a web page away:
+   the grey tap flash, long press menus and text selection on controls,
+   rubber banding the whole page, animated jumps on scroll, and the
+   phone inflating text on rotation. Body copy, notes and inputs stay
+   selectable so references can still be copied. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-behavior: auto;
+}
+html,
+body {
+  overscroll-behavior-y: none;
+}
+button,
+summary,
+nav,
+label,
+[role="button"],
+[role="tab"],
+.tab-bar {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+a,
+img {
+  -webkit-touch-callout: none;
+}
