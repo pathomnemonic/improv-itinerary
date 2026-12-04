@@ -9,11 +9,12 @@ A travel itinerary app: anchors, bookings, and a bench of optional Ideas; decisi
 ## Start here
 
 - The internal working documents (`UI-SPEC.md`, `BUILDLOG.md`, `docs/panel/`, `docs/traceability.md`, `mockups/`) were removed from this repo on Dec 3, 2026 because they carried the owner's real trip and name; they live in an archive outside the repo. The confirmed UI direction they held: journey path day view, card deck swap slots, the walking backpacker, progress fills, type aware expansions, ticket wallet, Essentials, export editions, the itinerary builder. `mockups/ui-direction-d3.html` was the current visual direction (D and D2 superseded).
+- `docs/design-language.md` is the design truth for all UI: color roles, type, space, shape, motion, and the anatomy every screen is built from. Read it before building or changing any UI, and check a slice with `tools/design-audit.mjs` (it measures the rendered app; the unit tests only read the stylesheet). `docs/orion-major-fixes-2026-12-03.md` is the open list of larger fixes. `docs/watch-companion.md` is the watch companion decision, design and fleet build list (core in `src/core/watch.ts`; native watch app not built).
 - `src/core/types.ts` is the data model truth. Do not invent fields; models have repeatedly tried. If a feature needs a new field, that is a deliberate model change, made once, in types.ts, with tests updated.
 
 ## Commands
 
-- Tests: `npx vitest run` (326 tests, 28 files, all passing at import)
+- Tests: `npx vitest run` (5,160 tests, 364 files, all passing on Dec 4, 2026)
 - Types: `npx tsc --noEmit` (strict, clean at import)
 - Build: `npm run build`
 
