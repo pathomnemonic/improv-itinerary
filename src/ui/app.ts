@@ -6793,6 +6793,7 @@ export class App {
         // Ideas, and placing one selects that option.
         const deck = branchDeckInput(items, branch);
         const slot = document.createElement('div');
+        slot.className = 'decks__branch';
         decksEl.appendChild(slot);
         this.mounts.push(
           mountSwapDeck(slot, {

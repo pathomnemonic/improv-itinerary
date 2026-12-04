@@ -15230,3 +15230,30 @@ main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
 .checks-packing-card > p.muted {
   display: none;
 }
+
+/* Journey view: each idea and each choice appears once. The journey
+   already shows the choice with its options and each gap's ideas; the
+   "No set time" list and the choice's own swap deck said it all again.
+   The open time deck stays as the one place to place an idea. */
+.today-shell:has(.journey--ts) .journey__anytime,
+.today-shell:has(.journey--ts) #today-decks > .decks__branch {
+  display: none;
+}
+.today-shell h3:has(+ #today-decks:not(:has(> :not(.decks__branch)))) {
+  display: none;
+}
+
+/* The empty "No set time" heading goes with its list. */
+.today-shell:has(.journey--ts) .journey__anytime-head,
+.today-shell:has(.journey--ts) .journey__anytime-caption {
+  display: none;
+}
+/* The sticky day strip is one line: the day's name and its hours.
+   The date is already on the day header above it. */
+.today-shell .journey__dayhead.dayhead--compact .journey__dayhead-date {
+  display: none;
+}
+.today-shell .journey__dayhead.dayhead--compact {
+  justify-content: space-between;
+  align-items: center;
+}
