@@ -315,7 +315,7 @@ header nav button {
 .section-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   margin: 4px 0 16px;
 }
@@ -324,12 +324,16 @@ header nav button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 7px 13px;
+  /* Tighter, at caption scale (Dec 4, 2026): the four chips of the Plan
+     strip fit on one line at the default text size instead of leaving
+     "Discover" alone on a second row. At larger text sizes the strip
+     still wraps, so nothing is hidden. */
+  padding: 7px 9px;
   background: var(--surface);
   border: 1.5px solid var(--hairline-strong);
   border-radius: 999px;
   color: var(--ink);
-  font-size: var(--type-button);
+  font-size: var(--type-caption);
   font-weight: 700;
   text-decoration: none;
 }
