@@ -5191,9 +5191,18 @@ export class App {
         : '') +
       '<div id="today-collab"></div>' +
       '<div id="today-checks"></div>' +
+      // Recap, tomorrow's pack and tonight sit behind one fold: they
+      // matter later in the day, and open by default only from the
+      // evening on. The lifeline stays outside it, always in view.
+      '<details class="today-more"' +
+      (now >= 18 * 60 ? ' open' : '') +
+      '><summary>' +
+      s.tonightAndTomorrow +
+      '</summary>' +
       '<div id="today-recap"></div>' +
       '<div id="today-pack"></div>' +
       '<div id="today-tonight"></div>' +
+      '</details>' +
       '<div id="today-lifeline"></div>' +
       '</section></main>' +
       this.tabBar(trip.id, 'today');

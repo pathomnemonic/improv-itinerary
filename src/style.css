@@ -13145,3 +13145,45 @@ select,
 textarea {
   font-size: var(--type-field);
 }
+
+/* Today rebuild (Dec 4, 2026): the fold over the evening recap, the
+   tomorrow pack and tonight. A summary row at the 44px floor, in the
+   section's own caption register, with a chevron that turns. */
+.today-more {
+  margin: var(--space-4) 0;
+}
+.today-more > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid rgba(243, 233, 210, 0.14);
+  color: var(--ink);
+  font-size: var(--type-button);
+  font-weight: 700;
+  cursor: pointer;
+}
+.today-more > summary::-webkit-details-marker {
+  display: none;
+}
+.today-more > summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform var(--motion-base) var(--spring);
+}
+.today-more[open] > summary::after {
+  transform: rotate(-135deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-more > summary::after {
+    transition: none;
+  }
+}
