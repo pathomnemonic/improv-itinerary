@@ -4249,8 +4249,17 @@ function transportInstantUtc(
   // exactly never resolves, so this cannot invent an instant.
   const words = city.split(/\s+/);
   for (let n = words.length - 1; n >= 1; n--) {
-    const utc = localToUtcForCity(words.slice(0, n).join(' '), dateIso, minutes);
+    const prefix = words.slice(0, n).join(' ');
+    const utc = localToUtcForCity(prefix, dateIso, minutes);
     if (utc) return utc;
+    // A place printed with its region ("Narsarsuaq, Greenland")
+    // leaves the comma on the town's own prefix; a trailing comma
+    // or full stop is punctuation, never part of a city name.
+    const bare = prefix.replace(/[,\s.]+$/, '');
+    if (bare !== prefix && bare !== '') {
+      const bareUtc = localToUtcForCity(bare, dateIso, minutes);
+      if (bareUtc) return bareUtc;
+    }
   }
   return null;
 }
@@ -4296,22 +4305,38 @@ function parseFerrySingleLeg(text: string, reference: string): ParsedTransport[]
   const start = lines.findIndex((l) => /\bferja\b|\bferry\b/i.test(l));
   if (start < 0) return [];
   const section = lines.slice(start).join('\n');
+  // The route may also print as a markdown table cell
+  // (`| **Route** | A → B |`): label optionally bold, separator
+  // `|` or `:` (table paste Fix C, Dec 3, 2026).
   const route = section.match(
-    /^\s*(?:rutan|route)\s*:\s*(.+?)\s*(?:→|->)\s*(.+?)\s*$/im,
+    /^\s*\|?\s*\*{0,2}\s*(?:rutan|route)\s*\*{0,2}\s*(?:\||:)\s*(.+?)\s*(?:→|->)\s*(.+?)\s*\|?\s*$/im,
   );
   if (!route) return [];
   const dates = findDates(section, numericDateOrderFor(text));
   if (dates.length === 0) return [];
-  const dep = section.match(
-    /(?:fráferð|departure|departs|depart)\s*:\s*(\d{1,2}:\d{2})/i,
-  );
+  // Departure may likewise print as a table cell, whose value can
+  // carry its date before the time (`20 Mar 2026, 22:00`); the
+  // date itself is read by findDates above, so the cell reader
+  // skips everything in the cell up to its first time.
+  const dep =
+    section.match(/(?:fráferð|departure|departs|depart)\s*:\s*(\d{1,2}:\d{2})/i) ??
+    section.match(
+      /\|\s*\*{0,2}\s*(?:fráferð|departure|departs|depart)\s*\*{0,2}\s*\|\s*[^|\n]*?(\d{1,2}:\d{2})/i,
+    );
   if (!dep) return [];
   const departMin = labelToMinutes(dep[1]);
   if (departMin === null) return [];
-  const arr = section.match(/(?:koma|arrival|arrives)\s*:\s*(\d{1,2}:\d{2})/i);
+  const arr =
+    section.match(/(?:koma|arrival|arrives)\s*:\s*(\d{1,2}:\d{2})/i) ??
+    section.match(
+      /\|\s*\*{0,2}\s*(?:koma|arrival|arrives|arrive)\s*\*{0,2}\s*\|\s*[^|\n]*?(\d{1,2}:\d{2})/i,
+    );
   const arriveMin = arr ? labelToMinutes(arr[1]) : null;
-  const fromName = route[1].trim();
-  const toName = route[2].trim().replace(/[.\s]+$/, '');
+  // A table route cell may qualify an endpoint with its pier in
+  // parentheses (`Ísafjörður (Sundahöfn Pier)`); the pier is not
+  // part of the place name the leg stores or resolves a zone by.
+  const fromName = route[1].trim().replace(/\s*\([^)]*\)\s*$/, '');
+  const toName = route[2].trim().replace(/\s*\([^)]*\)\s*$/, '').replace(/[.\s]+$/, '');
   const dateIso = dates[0];
   const vessel = lines[start].match(/M\/F\s+\S+/);
   // The arrival instant is converted from the arrival date the leg
