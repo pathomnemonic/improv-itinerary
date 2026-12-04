@@ -110,6 +110,7 @@ export const EXPANSION_STRINGS = {
   meetingPoint: 'Meeting point',
   yourPhotos: 'Your photos',
   addPhoto: 'Add a photo',
+  findPhoto: 'Find a photo',
   directions: 'Directions',
   more: 'More',
   removePhotoAria: (name: string) => 'Remove photo ' + name,
@@ -1367,6 +1368,8 @@ export interface ExpansionOptions {
   directionsUrl?: string | null;
   /** Attaches a photo the traveler picked to this item. */
   onAttachPhoto?: (item: Item, file: File) => void;
+  /** Opens the open licence photo finder for this item. */
+  onFindPhoto?: (item: Item) => void;
   /** Removes one of the traveler's own photos from this item. */
   onRemovePhoto?: (item: Item, photoId: string) => void;
   /** Trip comments on this block (collaboration foundation, parity
@@ -2547,6 +2550,16 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
       attachButton = attach;
       if (!state.nextAction) body.appendChild(attach);
     }
+    let findButton: HTMLButtonElement | null = null;
+    if (state.onFindPhoto) {
+      const find = document.createElement('button');
+      find.type = 'button';
+      find.className = 'expansion__attach';
+      find.dataset.action = 'find-photo';
+      find.textContent = S.findPhoto;
+      findButton = find;
+      if (!state.nextAction) body.appendChild(find);
+    }
 
     // The card closes with the Done and Remove pair, as the mockup's
     // expanded card does (parity round 2, Nov 29, 2026: round 1 left
@@ -2650,6 +2663,7 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
         overflow.className =
           'expansion__overflow' + (overflowOpen ? ' expansion__overflow--open' : '');
         if (attachButton) overflow.appendChild(attachButton);
+        if (findButton) overflow.appendChild(findButton);
         if (state.onDrop) overflow.appendChild(buildDropButton());
         actions.appendChild(overflow);
       } else if (state.onDrop) {
@@ -2668,7 +2682,7 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
         note.textContent = S.removeBookingNote;
         body.appendChild(note);
       }
-    } else if (state.nextAction && attachButton) {
+    } else if (state.nextAction && (attachButton || findButton)) {
       const actions = document.createElement('div');
       actions.className = 'expansion__actions';
       const more = document.createElement('button');
@@ -2685,7 +2699,8 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
       const overflow = document.createElement('div');
       overflow.className =
         'expansion__overflow' + (overflowOpen ? ' expansion__overflow--open' : '');
-      overflow.appendChild(attachButton);
+      if (attachButton) overflow.appendChild(attachButton);
+      if (findButton) overflow.appendChild(findButton);
       actions.appendChild(overflow);
       body.appendChild(actions);
     }
@@ -2779,6 +2794,8 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
       pickerItem = state.item;
       pickerCallback = state.onAttachPhoto ?? null;
       photoInput?.click();
+    } else if (button.dataset.action === 'find-photo') {
+      state.onFindPhoto?.(state.item);
     } else if (button.dataset.action === 'remove-photo' && button.dataset.photo) {
       state.onRemovePhoto?.(state.item, button.dataset.photo);
     }

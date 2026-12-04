@@ -278,6 +278,7 @@ import {
 } from '../core/readiness-gen';
 import { mount as mountLegCard } from './leg-card';
 import { cityForDay, evaluateJit, type JitCityNote } from '../core/jit';
+import { mountPhotoFinder } from './photo-finder';
 import { deviceZone, utcToLocalInZone } from '../core/tz';
 import { cityNotePinHtml, cityNotePins, type CityNotePin } from './city-note-pin';
 import {
@@ -6253,6 +6254,21 @@ export class App {
               await loadOwnPhotos();
             }
           })();
+        },
+        onFindPhoto: (it: Item) => {
+          detailEl.parentElement?.querySelector('.photo-finder')?.remove();
+          const city = cityForDay(day, items)?.city.trim() ?? '';
+          mountPhotoFinder(detailEl, {
+            query: (it.title + ' ' + city).trim(),
+            search: (q) => this.repo.findOpenPhotos(q, (u) => fetch(u)),
+            pick: (c) => this.repo.addOpenPhoto(it, c, (u) => fetch(u)),
+            onDone: () => {
+              void (async () => {
+                await this.refreshItemPhotos(trip.id);
+                if (seqNow === this.renderSeq) await this.render();
+              })();
+            },
+          });
         },
         onRemovePhoto: (_it: Item, photoId: string) => {
           void (async () => {

@@ -4,6 +4,7 @@
 import type { Store } from './store';
 import type { VaultService } from './vault';
 import { guideNoteFromRecord, sortGuideNotes } from '../core/guide';
+import { addOpenversePhoto, searchOpenversePhotos, type PhotoCandidate } from './openverse-photos';
 import { addCommonsPhotos, pendingCommonsPhotos, type CommonsRunResult, type FetchLike } from './commons-photos';
 import {
   attachPhoto,
@@ -716,6 +717,14 @@ export class Repo {
     opts: { limit?: number; onProgress?: (done: number, total: number) => void } = {},
   ): Promise<CommonsRunResult> {
     return addCommonsPhotos({ store: this.store, fetchFn }, tripId, items, opts);
+  }
+
+  async findOpenPhotos(query: string, fetchFn: FetchLike): Promise<PhotoCandidate[] | 'network'> {
+    return searchOpenversePhotos(query, fetchFn);
+  }
+
+  async addOpenPhoto(item: Item, candidate: PhotoCandidate, fetchFn: FetchLike) {
+    return addOpenversePhoto({ store: this.store, fetchFn }, item, candidate);
   }
 
   async listPhotosForItem(itemId: string): Promise<PhotoRecord[]> {

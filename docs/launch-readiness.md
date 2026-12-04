@@ -162,3 +162,8 @@ No real traveler data in any test; use the fictional samples only.
 ## For Orion: Commons photos and the privacy page (Dec 5)
 
 The app can now download place photos the traveler's AI pointed to. This is a network call the privacy page and store privacy answers must mention: when the traveler taps "Download photos", the device contacts `commons.wikimedia.org` and `upload.wikimedia.org` (Wikimedia sees the device's IP address and the file requested; nothing about the trip, the traveler or any account is sent). Photos are stored on the device only and are removed by "Erase this device". No change to the backend or schema. Licences accepted: CC0, public domain, CC BY, CC BY-SA, always shown with the author credit. If the store listing says the app makes no network calls without sync, correct that line.
+
+
+## Find a photo (Openverse), for Orion's privacy page
+
+On an item card, More, Find a photo asks api.openverse.org for a few Creative Commons photographs (CC0, public domain, CC BY, CC BY-SA only), shows them, and saves the one the traveler taps into the device photo cache with its credit and source link. Only the item title and city leave the device, and only when the traveler taps. Hosts contacted: api.openverse.org, and the image host a candidate lives on (Flickr or Wikimedia). The privacy page should name these beside the Commons line. Code: `src/services/openverse-photos.ts`, `src/ui/photo-finder.ts`.

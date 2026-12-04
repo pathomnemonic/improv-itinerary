@@ -15359,3 +15359,63 @@ main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
 .journey--ts article.journey__stop > .journey__photo-band .journey__photo-img {
   object-position: center 40%;
 }
+
+/* Find a photo: candidates as a two column grid of whole photos. */
+.photo-finder {
+  margin: 8px 16px 16px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+}
+.photo-finder__head {
+  margin: 0 0 4px;
+  font-weight: 700;
+  font-size: var(--type-body);
+}
+.photo-finder__status {
+  margin: 0 0 8px;
+  font-size: var(--type-small);
+}
+.photo-finder__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.photo-finder__pick {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  min-height: 44px;
+}
+.photo-finder__pick img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+}
+.photo-finder__credit {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--type-micro);
+  color: var(--ink-soft);
+}
+
+/* The open More list takes its own full width row under Done and More,
+   so the buttons keep their height instead of stretching beside it. */
+.expansion--next-action .expansion__actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.expansion--next-action .expansion__actions > .expansion__overflow--open {
+  flex: 1 0 100%;
+}
+.expansion--next-action .expansion__overflow .expansion__attach,
+.expansion--next-action .expansion__overflow .btn-drop {
+  width: 100%;
+  margin: 0;
+}
