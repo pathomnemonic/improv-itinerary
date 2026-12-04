@@ -13413,3 +13413,14 @@ textarea {
     }
   }
 }
+
+/* Discover (Dec 4, 2026): twelve filled coral "Add to day" buttons made
+   twelve primaries in one scroll. A repeated row action is quiet: an
+   amber outline (the choice role), the fill kept for the screen's one
+   real action. */
+.discover__card .btn-primary.discover__add-day {
+  background: transparent;
+  color: var(--amber-bright);
+  border: 1.5px solid var(--amber-bright);
+  box-shadow: none;
+}
