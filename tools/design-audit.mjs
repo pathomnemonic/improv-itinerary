@@ -29,7 +29,7 @@
        && cp dist-seed/seed.html .ci-serve/ && cp -r dist-seed/assets/. .ci-serve/assets/
      node tools/design-audit.mjs
    Env: SERVE_DIR (default .ci-serve), OUT (default design-audit-out),
-        ROUTES (comma list, default all), STRICT=1 to exit 1 on any tap
+        ROUTES (comma list, default all), TEXT_SCALE (default 1; 2 = 200 percent text), STRICT=1 to exit 1 on any tap
         target under 44px or any horizontal overflow. */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -51,10 +51,16 @@ const ALL_ROUTES = [
   'today', '', 'checks', 'vault', 'wrapped', 'essentials', 'exports', 'money',
   'album', 'trails', 'learn', 'highlights', 'discover', 'packing', 'kit', 'trip',
 ];
+// TEXT_SCALE=2 reproduces the 200 percent platform text size.
+const TEXT_SCALE = Number(process.env.TEXT_SCALE || 1);
 const ROUTES = process.env.ROUTES ? process.env.ROUTES.split(',') : ALL_ROUTES;
-// The type token sizes at the default root: display, title, body, button,
-// caption, label, micro. 16px is the browser default for unstyled text.
-const SCALE_PX = [34, 18, 15, 14, 13, 12, 11];
+// The type token sizes at the default root: display, screen, callout, title,
+// body, button, caption, label, micro. 16px is the browser default for
+// unstyled text and is deliberately not on the list: text at 16px has no
+// role. (Typed fields are 16px too, but they carry a value, not a text node.)
+// At TEXT_SCALE=2 the list doubles, so an element that stays at its old
+// size is one whose size ignores the platform text setting (a px literal).
+const SCALE_PX = [34, 24, 22, 18, 15, 14, 13, 12, 11];
 fs.mkdirSync(OUT, { recursive: true });
 
 const MIME = {
@@ -173,7 +179,12 @@ for (const route of ROUTES) {
   const hash = '#/trip/' + TRIP + (route ? '/' + route : '');
   await page.goto(BASE + hash, { waitUntil: 'load' });
   await page.waitForTimeout(1800);
-  report[route || '(plan)'] = await page.evaluate(measure, SCALE_PX);
+  if (TEXT_SCALE !== 1) {
+    // The platform text setting changes the root font size; the type tokens are rem.
+    await page.evaluate((px) => { document.documentElement.style.fontSize = px + 'px'; }, 16 * TEXT_SCALE);
+    await page.waitForTimeout(500);
+  }
+  report[route || '(plan)'] = await page.evaluate(measure, SCALE_PX.map((v) => v * TEXT_SCALE));
   await page.screenshot({ path: path.join(OUT, (route || 'plan') + '.png'), fullPage: true }).catch(() => {});
 }
 fs.writeFileSync(path.join(OUT, 'design-audit.json'), JSON.stringify(report, null, 1));
