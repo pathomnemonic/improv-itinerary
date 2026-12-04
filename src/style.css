@@ -15172,3 +15172,61 @@ main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
   display: inline-flex;
   align-items: center;
 }
+
+.import-hub__tips {
+  margin: var(--space-2) 0;
+}
+.import-hub__tips > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--amber-text);
+  cursor: pointer;
+}
+.import-hub__tip-list {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-5);
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Tasks: the tab strip above already says "Tasks", so the card does not
+   repeat it, and each task is a row, not a box inside a box. */
+.checks-card > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.checks-card,
+.checks-packing-card {
+  overflow: visible;
+}
+.checks-row {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--hairline);
+  padding: var(--space-3) 0;
+}
+.checks-row:last-child {
+  border-bottom: 0;
+}
+
+.import-hub__tips > summary {
+  justify-content: space-between;
+}
+.import-hub__tips > summary::after {
+  content: "\203A";
+  font-size: var(--type-title);
+  transition: transform var(--motion-fast) var(--spring);
+}
+.import-hub__tips[open] > summary::after {
+  transform: rotate(90deg);
+}
+.checks-packing-card > p.muted {
+  display: none;
+}

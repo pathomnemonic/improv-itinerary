@@ -32,7 +32,15 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
   return (
     '<div class="import-hub' + (add ? ' import-hub--add' : '') + '">' +
     '<section class="import-hub__ai"><h3>Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
-    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI you like. Copy our prompt into it, add your plan or answer its questions, then paste its reply below. The reply comes back in a shape this app reads exactly, so nothing from your old itinerary gets lost: people, place notes, links and even things we did not plan a field for are kept.</p>' +
+    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI you like. Copy our prompt, give it your plan, then paste its reply below. Nothing from your old itinerary gets lost: people, place notes, links and extras are kept.</p>' +
+    '<details class="import-hub__tips"><summary>Which AI, and which settings?</summary>' +
+    '<ul class="import-hub__tip-list">' +
+    '<li><b>Use the strongest model you have.</b> Pick the most capable option in the app (often called Thinking, Extended or Pro), not a fast or mini one. This is a long, careful job.</li>' +
+    '<li><b>Turn on web search.</b> The AI can then check opening hours and give you real links instead of guessing.</li>' +
+    '<li><b>Start a fresh chat</b> and paste our prompt first. Attach files or screenshots instead of pasting them if your AI allows it.</li>' +
+    '<li><b>Paid plans give longer replies.</b> If the reply stops early, the app tells you and gives you a message that asks for the rest.</li>' +
+    '<li><b>Read the warnings.</b> Anything the AI was unsure of is marked, and the app lists what to double check before you rely on it.</li>' +
+    '</ul><p class="muted">This is our current advice. We are still testing which AIs and settings do best.</p></details>' +
     (add ? '' : '<details class="import-hub__brief" open><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
     '<p class="muted">Fill in what you know. Your AI then builds the whole trip in one reply instead of interviewing you, and anything you leave blank it assumes and tells you.</p>' +
     '<div class="import-hub__fields">' +

@@ -137,3 +137,16 @@ changes `supabase/schema.sql`.
 - Dec 5: first version. Claude finished the in repo items above.
 - Dec 5 (later): split agreed with Orion; history purge noted; share and
   export pin for the handbook fields added; ready for Orion to land and build.
+
+## Which AI and which settings (hypothesis, Orion to test) — Dec 5
+
+The import screen now carries this advice (Import hub, "Which AI, and which settings?"). It is a hypothesis from general knowledge, not a measured result. Test it before the store listing repeats it.
+
+Hypothesis: the best results come from (1) the most capable model in each AI app (thinking, extended or pro modes), (2) web search switched on (real links, checked opening hours), (3) a fresh chat with our prompt pasted first and files attached, (4) a paid tier for long replies.
+
+Suggested test, per AI (ChatGPT, Claude, Gemini, at least one other), per setting (fast model, strong model, strong model with web search):
+1. Plan mode with the brief filled in (Lisbon and Porto, 7 days), and convert mode with the fictional sample trip plus three fictional confirmation emails.
+2. Score each reply: parses first time (yes/no and warnings), complete (`partial` null), links that load and are official (count good, dead, invented), invented references or prices (must be zero), notes kept from the material (spot check ten), times that do not overlap, whether it interviewed instead of replying.
+3. Record the result by model and setting in this file, then update the advice text in `src/ui/import-hub.ts` to match the evidence.
+
+No real traveler data in any test; use the fictional samples only.
