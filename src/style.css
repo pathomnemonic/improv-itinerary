@@ -8020,8 +8020,10 @@ ul.plain > li.trip-row {
   /* Button roles (iteration 4): primary is the filled teal, danger
      is red text only with no fill and no border at rest, secondary
      the quiet outline, tertiary bare text. */
-  --btn-primary-bg: var(--teal);
-  --btn-primary-bg-hover: #0b5f57;
+  --action-fill: #b73a28;
+  --action-fill-hover: #9d2f20;
+  --btn-primary-bg: var(--action-fill);
+  --btn-primary-bg-hover: var(--action-fill-hover);
   --btn-danger-ink: var(--danger);
   --btn-danger-border: transparent;
   /* The compact quickbar's geometry lives at the variables' one
@@ -9690,7 +9692,7 @@ main.trip-hub .card ul.plain.hub-links li a::after {
 .hub-card a.button {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-bg);
-  color: var(--role-paper);
+  color: #f3e9d2;
   font-size: var(--type-button);
   font-weight: 800;
   box-shadow: 0 6px 14px rgba(194, 65, 45, 0.32);
@@ -12034,7 +12036,10 @@ a.where-am-i__action {
    the amber Place this one): the class names the role, the
    component names the kind.
 
-   primary (.btn-primary): the filled teal. The single next step
+   primary (.btn-primary): the filled coral (--action-fill, cream
+   words 4.77 to 1; the fill moved from teal to coral when the dark
+   unification made the teal token a text color, and every button
+   reading --btn-primary-bg followed it). The single next step
    a screen or a box exists to offer: a form's submit, a review's
    Apply, the guided creation path on Home, and the applied
    review's pinned Undo, which is the one action that box exists
@@ -12065,7 +12070,7 @@ a.where-am-i__action {
    the armed fill is a second step, not the resting treatment.
 
    The startup ground is the one other dress: its primary wears
-   the same teal token through .startup__btn-primary, and its
+   the same --btn-primary-bg token through .startup__btn-primary, and its
    quiet action (.startup__btn-quiet) wears an amber outline
    pill, because bare text on that dark ground read as a caption
    and not as a button (iteration 7). The roles are the same;
@@ -12076,7 +12081,7 @@ a.where-am-i__action {
   border-color: var(--btn-primary-bg);
   color: #f3e9d2;
   font-weight: 800;
-  box-shadow: 0 6px 14px rgba(15, 118, 110, 0.32);
+  box-shadow: 0 6px 14px rgba(183, 58, 40, 0.32);
 }
 .btn-primary:hover {
   background: var(--btn-primary-bg-hover);

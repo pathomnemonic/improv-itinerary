@@ -88,3 +88,41 @@ function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+// One primary. Cream words on the primary fill must read, in every state,
+// on every surface that takes the token. The fill was the brightened text
+// teal (#3cbfae) under cream words, 1.88 to 1, on Home's lead action and
+// the Vault's Unlock; its hover state was a dark green, so the coral
+// buttons changed color family under the finger.
+describe('design language: one primary action fill', () => {
+  const tokenOf = (name: string): string => {
+    const m = css.match(new RegExp('^\\s*' + name + ':\\s*(#[0-9a-fA-F]{6});', 'm'));
+    expect(m, name).not.toBeNull();
+    return (m as RegExpMatchArray)[1];
+  };
+
+  it('--btn-primary-bg reads --action-fill, hover reads --action-fill-hover', () => {
+    expect(css).toMatch(/--btn-primary-bg:\s*var\(--action-fill\);/);
+    expect(css).toMatch(/--btn-primary-bg-hover:\s*var\(--action-fill-hover\);/);
+  });
+
+  it('cream words pass AA on the fill and on its hover', () => {
+    expect(contrast('#f3e9d2', tokenOf('--action-fill'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#f3e9d2', tokenOf('--action-fill-hover'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the hover is the same family and darker than the rest fill', () => {
+    expect(luminance(tokenOf('--action-fill-hover'))).toBeLessThan(luminance(tokenOf('--action-fill')));
+  });
+
+  it('every rule that fills with the token pairs it with cream words, never the dark ground', () => {
+    const bad: string[] = [];
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const body = m[2];
+      if (!/background:\s*var\(--btn-primary-bg(?:-hover)?\)/.test(body)) continue;
+      const color = body.match(/(?<![-a-z])color:\s*([^;]+);/);
+      if (color && !/#f3e9d2/i.test(color[1])) bad.push(m[1].trim().split('\n').pop() + ' -> ' + color[1]);
+    }
+    expect(bad).toEqual([]);
+  });
+});
