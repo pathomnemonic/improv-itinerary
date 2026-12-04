@@ -126,3 +126,72 @@ describe('design language: one primary action fill', () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe('design language: type ladder', () => {
+  const declared = (name: string): string => {
+    const m = css.match(new RegExp('^\\s*' + name + ':\\s*([^;]+);', 'm'));
+    expect(m, name).not.toBeNull();
+    return (m as RegExpMatchArray)[1].trim();
+  };
+
+  it('every type token follows the platform text size: rem or an alias of one', () => {
+    // A px token ignores the platform text size. The role names added in
+    // the iteration 4 layer were px copies of the rem ladder; they are
+    // aliases now, so a traveler at 200 percent text gets the same
+    // scaling on every role.
+    for (const name of [
+      '--type-display',
+      '--type-title',
+      '--type-body',
+      '--type-button',
+      '--type-label',
+      '--type-caption',
+      '--type-micro',
+      '--type-heading',
+      '--type-subheading',
+      '--type-overline',
+    ]) {
+      expect(declared(name), name).toMatch(/^(\d*\.?\d+rem|var\(--type-[a-z]+\))$/);
+    }
+  });
+
+  it('the role names alias the ladder at their old rendered sizes', () => {
+    expect(declared('--type-heading')).toBe('var(--type-title)');
+    expect(declared('--type-subheading')).toBe('var(--type-body)');
+    expect(declared('--type-overline')).toBe('var(--type-micro)');
+    expect(declared('--type-title')).toBe('1.125rem'); // 18px
+    expect(declared('--type-body')).toBe('0.9375rem'); // 15px
+    expect(declared('--type-micro')).toBe('0.6875rem'); // 11px
+  });
+});
+
+describe('design language: shape, motion and tap tokens exist', () => {
+  it('declares the named ladders the design language tells slices to use', () => {
+    for (const name of [
+      '--radius-card',
+      '--radius-panel',
+      '--radius-control',
+      '--radius-chip',
+      '--radius-pill',
+      '--motion-fast',
+      '--motion-base',
+      '--motion-slow',
+      '--tap-min',
+    ]) {
+      expect(css, name).toMatch(new RegExp('^\\s*' + name + ':', 'm'));
+    }
+    expect(css).toMatch(/--tap-min:\s*44px;/);
+  });
+
+  it('the back link reaches the tap floor without moving the header', () => {
+    const rules = [...css.matchAll(/\nheader > a \{([^}]*)\}/g)].map((m) => m[1]);
+    const last = rules[rules.length - 1];
+    // 17px of text line plus two paddings must reach 44px, and the
+    // matching negative margin takes the space back.
+    const pad = last.match(/padding:\s*(\d+)px 0;/);
+    const mar = last.match(/margin:\s*-(\d+)px 0;/);
+    expect(pad && mar).not.toBeNull();
+    expect(Number((pad as RegExpMatchArray)[1])).toBe(Number((mar as RegExpMatchArray)[1]));
+    expect(17 + 2 * Number((pad as RegExpMatchArray)[1])).toBeGreaterThanOrEqual(44);
+  });
+});
