@@ -343,6 +343,14 @@ export class LockingVaultService implements LockableVaultService {
     return doc;
   }
 
+  vaultRecoveryInfo(): import('./vault').VaultRecoveryInfo | null {
+    // Exempt from the lock, like storageStatus: the signal carries no
+    // document data (reason, time, length, quarantine path only), and
+    // a locked vault is exactly when startup needs to read it.
+    const info = this.inner.vaultRecoveryInfo?.() ?? null;
+    return info ? { ...info } : null;
+  }
+
   async storageStatus(): Promise<StorageStatus> {
     return this.inner.storageStatus();
   }

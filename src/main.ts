@@ -60,6 +60,12 @@ async function boot(): Promise<void> {
     persist: true,
   });
   await store.init();
+  // The one read of the store recovery signal (recoveryInfo caller
+  // fix, spec 2.1): held for the rest of boot and passed to the App
+  // at its construction below, so a store that started empty (or
+  // could not write back) can say so on the trips home and in
+  // Settings instead of showing a silent empty app.
+  const recovery = store.recoveryInfo();
 
   // Account sync wiring (decision 0001). The gate starts with the toggle
   // off, so until the persisted Settings toggle is loaded the repository
@@ -129,6 +135,10 @@ async function boot(): Promise<void> {
     pushShare,
     collab,
     createFeedbackService(client),
+    // ecbFetcher keeps its default; the trailing argument is the
+    // recovery signal read once, right after store.init() above.
+    undefined,
+    recovery,
   );
   app.start();
 }

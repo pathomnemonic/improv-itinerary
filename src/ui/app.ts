@@ -1,4 +1,5 @@
 import type { Repo } from '../services/repo';
+import type { SqliteRecoveryInfo } from '../services/store';
 import type { ParseService, ParseOutcome } from '../services/parse';
 import type { LocateService, NotifyService } from '../services/capabilities';
 import {
@@ -671,6 +672,16 @@ export class App {
   // what ties a torn multi booking paste's halves together). In
   // memory only, in the buildBenchNotice style.
   private parseChangedNotice: { tripId: string; line: string; details: string[] } | null = null;
+  // The store recovery signal, read once by main.ts right after
+  // store.init() and passed in at construction (recoveryInfo caller
+  // fix, spec 2.2): non null only when the store started empty
+  // because its persisted bytes were unreadable, or opened fine but
+  // could not write back. Session only, in the parseChangedNotice
+  // style: dismissal below writes nothing to the store, and the
+  // Settings copy stays for the whole session even after the home
+  // card is dismissed.
+  private recoveryNotice: SqliteRecoveryInfo | null = null;
+  private recoveryNoticeDismissed = false;
   // A changed confirmation the traveler applied from the review whose
   // new times move the rest of its day later: the disruption replan
   // computed for it, waiting as a change review beside the parse
@@ -972,6 +983,7 @@ export class App {
     collab: CollaborationService | null = null,
     feedback: FeedbackService | null = null,
     ecbFetcher: EcbFetcher = fetchEcbText,
+    recovery: SqliteRecoveryInfo | null = null,
   ) {
     this.root = root;
     this.repo = repo;
@@ -984,6 +996,51 @@ export class App {
     this.collab = collab;
     this.feedback = feedback;
     this.ecbFetcher = ecbFetcher;
+    this.recoveryNotice = recovery;
+  }
+
+  // The recovery notice card (spec 2.3), built once for both
+  // render paths that show it (trips home and Settings) so the two
+  // copies can never drift. Existing card/notice classes only, a
+  // real heading element, no pure white surface. This must never
+  // throw: callers also guard, and on any failure the surfaces
+  // render without the card.
+  private recoveryNoticeHtml(): string {
+    const info = this.recoveryNotice;
+    if (!info) return '';
+    const when = new Date(info.quarantinedAtISO).toLocaleString();
+    const size = info.byteLength + (info.byteLength === 1 ? ' byte' : ' bytes');
+    if (info.reason === 'persist-failed') {
+      return (
+        '<section class="card recovery-notice import-notice"><h2>Your trips are safe, but saving ran into a problem.</h2>' +
+        '<p>Your data opened fine and everything is here. Writing it back failed, usually meaning the device is out of storage, at ' +
+        esc(when) +
+        '. New changes may not be saved until there is room.</p>' +
+        '<p><button class="btn-tertiary" data-action="recovery-dismiss">Dismiss</button></p></section>'
+      );
+    }
+    return (
+      '<section class="card recovery-notice import-notice"><h2>Your saved trips could not be read.</h2>' +
+      '<p>The saved trip data on this device was damaged and could not be opened, so the app started empty. The damaged data was set aside, not deleted, at ' +
+      esc(when) +
+      ' (' +
+      esc(size) +
+      ').</p>' +
+      '<p>If you were signed in with sync on, your synced trips will come back on their own. Trips and details that only lived on this device cannot be brought back from inside the app yet.</p>' +
+      '<p>The app works normally now.</p>' +
+      '<p><button class="btn-secondary" disabled>Restore from a backup file</button> <span class="muted">Backup restore is not available yet.</span></p>' +
+      '<p><button class="btn-tertiary" data-action="recovery-dismiss">Dismiss</button></p></section>'
+    );
+  }
+
+  // Guarded accessor for the two render paths: a notice render
+  // failure must never break startup or the surface itself.
+  private safeRecoveryNoticeHtml(): string {
+    try {
+      return this.recoveryNoticeHtml();
+    } catch {
+      return '';
+    }
   }
 
   // The lazy place enrichment service, built on first use: its
@@ -1333,6 +1390,7 @@ export class App {
       '</h1><a class="icon-btn" href="#/settings" aria-label="Settings" title="Settings">' +
       GEAR +
       '</a></header><main>' +
+      (this.recoveryNoticeDismissed ? '' : this.safeRecoveryNoticeHtml()) +
       (this.docImport ? this.docImportReviewHtml(this.docImport) : '') +
       '<section class="card"><h2>' +
       s.trips +
@@ -1820,6 +1878,7 @@ export class App {
       '<header class="settings-head"><a href="#/">' +
       s.appName +
       '</a><h1>Settings</h1></header><main class="settings-page">' +
+      this.safeRecoveryNoticeHtml() +
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
@@ -9766,6 +9825,13 @@ export class App {
     }
     if (action === 'parse-changed-dismiss') {
       this.parseChangedNotice = null;
+      await this.render();
+      return;
+    }
+    if (action === 'recovery-dismiss') {
+      // Session only: the home card clears, the Settings copy stays
+      // (it reads the field, not this flag), and nothing is written.
+      this.recoveryNoticeDismissed = true;
       await this.render();
       return;
     }

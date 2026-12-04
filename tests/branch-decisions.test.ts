@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   branchDecisionFor,
+  firstBranchPrompt,
   freshUnresolvedBranch,
   unresolvedBranchDecisions,
 } from '../src/core/branch-decisions';
@@ -320,6 +321,79 @@ describe('suggested option', () => {
       });
     const items = [bookingFor('bk_a', 'opt_a', 1), bookingFor('bk_b', 'opt_b', 2)];
     expect(branchDecisionFor(day, branch(), items)!.suggestion).toBeNull();
+  });
+});
+
+describe('squeeze suggestion reads the other branches selections (round 2 item 22)', () => {
+  // First branch: opt_a carries two timed anchors, opt_b one. Second
+  // branch: opt_x carries four timed anchors, opt_y one. While the
+  // second branch is unresolved every one of its options shows, so
+  // the day under opt_a carries 2 + 4 + 1 = 7 timed items (a squeeze)
+  // while opt_b carries 1 + 4 + 1 = 6 (no squeeze): a squeeze
+  // suggestion for opt_b. Once the second branch is resolved to
+  // opt_y, the day carries 3 timed items under opt_a and 2 under
+  // opt_b, neither squeezes, and there is no suggestion to make.
+  const first = (): Branch =>
+    branch({
+      options: [
+        { id: 'opt_a', label: 'Long harbor day' },
+        { id: 'opt_b', label: 'Short harbor stop' },
+      ],
+    });
+  const second = (selectedOptionId: string | null): Branch =>
+    branch({
+      id: 'br_2',
+      label: 'Evening market plan',
+      options: [
+        { id: 'opt_x', label: 'Market marathon' },
+        { id: 'opt_y', label: 'One market stop' },
+      ],
+      selectedOptionId,
+    });
+  const items: Item[] = [
+    item({ id: 'a1', kind: 'anchor', startMin: 600, endMin: 630, sortOrder: 1, branchId: 'br_1', branchOptionId: 'opt_a' }),
+    item({ id: 'a2', kind: 'anchor', startMin: 640, endMin: 670, sortOrder: 2, branchId: 'br_1', branchOptionId: 'opt_a' }),
+    item({ id: 'b1', kind: 'anchor', startMin: 600, endMin: 630, sortOrder: 3, branchId: 'br_1', branchOptionId: 'opt_b' }),
+    item({ id: 'x1', kind: 'anchor', startMin: 1080, endMin: 1110, sortOrder: 4, branchId: 'br_2', branchOptionId: 'opt_x' }),
+    item({ id: 'x2', kind: 'anchor', startMin: 1120, endMin: 1150, sortOrder: 5, branchId: 'br_2', branchOptionId: 'opt_x' }),
+    item({ id: 'x3', kind: 'anchor', startMin: 1160, endMin: 1190, sortOrder: 6, branchId: 'br_2', branchOptionId: 'opt_x' }),
+    item({ id: 'x4', kind: 'anchor', startMin: 1200, endMin: 1230, sortOrder: 7, branchId: 'br_2', branchOptionId: 'opt_x' }),
+    item({ id: 'y1', kind: 'anchor', startMin: 1080, endMin: 1110, sortOrder: 8, branchId: 'br_2', branchOptionId: 'opt_y' }),
+  ];
+
+  it('yields the squeeze suggestion while the second branch is unresolved', () => {
+    const d = branchDecisionFor(day, first(), items, [first(), second(null)])!;
+    expect(d.suggestion?.optionId).toBe('opt_b');
+    expect(d.suggestion?.reason).toContain('without a squeeze');
+    expect(d.suggestion?.reason).toContain('Long harbor day');
+  });
+
+  it('yields no squeeze suggestion when the second branch is resolved to the option that unsqueezes the day', () => {
+    const d = branchDecisionFor(day, first(), items, [first(), second('opt_y')])!;
+    expect(d.suggestion).toBeNull();
+  });
+
+  it('threads the selections through unresolvedBranchDecisions', () => {
+    const unresolved = unresolvedBranchDecisions(day, items, [first(), second(null)]);
+    expect(unresolved.find((d) => d.branchId === 'br_1')?.suggestion?.optionId).toBe('opt_b');
+    const resolved = unresolvedBranchDecisions(day, items, [first(), second('opt_y')]);
+    expect(resolved.map((d) => d.branchId)).toEqual(['br_1']);
+    expect(resolved[0].suggestion).toBeNull();
+  });
+
+  it('threads the selections through firstBranchPrompt', () => {
+    const now = { dateISO: '2025-05-09', min: 1200 };
+    const unresolved = firstBranchPrompt(day, [first(), second(null)], items, now)!;
+    expect(unresolved.branchId).toBe('br_1');
+    expect(unresolved.decision?.suggestion?.optionId).toBe('opt_b');
+    const resolved = firstBranchPrompt(day, [first(), second('opt_y')], items, now)!;
+    expect(resolved.branchId).toBe('br_1');
+    expect(resolved.decision?.suggestion).toBeNull();
+  });
+
+  it('without the day branches, the suggestion is the unresolved reading, as before', () => {
+    const d = branchDecisionFor(day, first(), items)!;
+    expect(d.suggestion?.optionId).toBe('opt_b');
   });
 });
 

@@ -509,3 +509,151 @@ describe('installs wedged by the old behaviour', () => {
     expect(client.rows('items')).toEqual([]);
   });
 });
+
+describe('a deleted fixture stays deleted through sync', () => {
+  type Fixture = ReturnType<typeof buildDemoFixture>;
+
+  async function deleteFixture(store: SupabaseStore, fixture: Fixture): Promise<void> {
+    for (const day of fixture.days) await store.remove('days', day.id);
+    for (const branch of fixture.branches) await store.remove('branches', branch.id);
+    for (const item of fixture.items) await store.remove('items', item.id);
+    for (const check of fixture.checks) await store.remove('checks', check.id);
+    await store.remove('trips', fixture.trip.id);
+  }
+
+  function seedRemoteFixtureCopy(client: FakeSupabaseClient, fixture: Fixture): void {
+    const tripRemoteId = toRemoteId(fixture.trip.id);
+    client.applyUpsert(
+      'trips',
+      {
+        id: tripRemoteId,
+        trip_id: tripRemoteId,
+        payload: { ...(fixture.trip as unknown as Record<string, unknown>) },
+        updated_at: '2027-03-12T00:00:00.000Z',
+        updated_by: USER_A.id,
+        deleted: false,
+      },
+      false,
+    );
+    const item = fixture.items[0];
+    client.applyUpsert(
+      'items',
+      {
+        id: toRemoteId(item.id),
+        trip_id: tripRemoteId,
+        payload: { ...(item as unknown as Record<string, unknown>) },
+        updated_at: '2027-03-12T00:00:00.000Z',
+        updated_by: USER_A.id,
+        deleted: false,
+      },
+      false,
+    );
+  }
+
+  it('syncing against a pre exclusion remote copy does not restore a deleted fixture', async () => {
+    const client = new FakeSupabaseClient();
+    const b = await makeAccount(client, USER_B);
+    const fixture = buildDemoFixture();
+    await importFixture(b.repo, fixture);
+    await deleteFixture(b.remote, fixture);
+    expect(await b.repo.getTrip('trip-lisbon-demo')).toBeNull();
+
+    seedRemoteFixtureCopy(client, fixture);
+    await b.remote.syncNow();
+
+    expect(b.remote.currentStatus()).toBe('idle');
+    expect(b.remote.pendingOutboxCount()).toBe(0);
+    expect(await b.repo.getTrip('trip-lisbon-demo')).toBeNull();
+    expect(await b.repo.listTripItems('trip-lisbon-demo')).toEqual([]);
+  });
+
+  it('a restart with a fresh sync store over the same data still does not restore it', async () => {
+    const client = new FakeSupabaseClient();
+    const local = new MemoryStore();
+    await local.init();
+    const persistence = new MemorySyncState();
+    const fixture = buildDemoFixture();
+
+    const auth1 = new FakeAuthService(USER_B);
+    const store1 = new SupabaseStore({
+      local,
+      client: client as unknown as SupabaseClient,
+      auth: auth1,
+      persistence,
+      debounceMs: 0,
+      retryMs: 5,
+    });
+    await store1.init();
+    auth1.setUser(USER_B);
+    const repo1 = new Repo(store1);
+    await importFixture(repo1, fixture);
+    await deleteFixture(store1, fixture);
+    expect(await repo1.getTrip('trip-lisbon-demo')).toBeNull();
+    await store1.close();
+
+    seedRemoteFixtureCopy(client, fixture);
+
+    // The restart: a new SupabaseStore over the same local store and
+    // the same persisted sync state. Its fixture id set is rebuilt
+    // from scratch, so only the known ids backstop and the marker
+    // check on the pulled payload stand between the remote copy and
+    // a resurrection.
+    const auth2 = new FakeAuthService(USER_B);
+    const store2 = new SupabaseStore({
+      local,
+      client: client as unknown as SupabaseClient,
+      auth: auth2,
+      persistence,
+      debounceMs: 0,
+      retryMs: 5,
+    });
+    await store2.init();
+    auth2.setUser(USER_B);
+    const repo2 = new Repo(store2);
+    await store2.syncNow();
+
+    expect(store2.currentStatus()).toBe('idle');
+    expect(await repo2.getTrip('trip-lisbon-demo')).toBeNull();
+    expect(await repo2.listTripItems('trip-lisbon-demo')).toEqual([]);
+    await store2.close();
+  });
+
+  it('the legacy unmarked Southeast Asia fixture stays deleted the same way', async () => {
+    const client = new FakeSupabaseClient();
+    const b = await makeAccount(client, USER_B);
+    // The shape that shipped before the fixture marker existed: the
+    // old Southeast Asia demo trip, no marker on the record. Only the
+    // KNOWN_FIXTURE_TRIP_IDS backstop names it.
+    const legacyTrip: Trip = {
+      id: 'trip-se-asia',
+      title: 'Southeast Asia and India',
+      startDate: '2026-12-27',
+      endDate: '2027-01-18',
+      destinations: ['Bangkok'],
+      createdBy: 'traveller',
+      createdAtISO: '2026-11-28T00:00:00Z',
+    };
+    await b.local.put('trips', legacyTrip);
+    await b.remote.remove('trips', 'trip-se-asia');
+    expect(await b.repo.getTrip('trip-se-asia')).toBeNull();
+
+    const tripRemoteId = toRemoteId('trip-se-asia');
+    client.applyUpsert(
+      'trips',
+      {
+        id: tripRemoteId,
+        trip_id: tripRemoteId,
+        payload: { ...(legacyTrip as unknown as Record<string, unknown>) },
+        updated_at: '2027-03-12T00:00:00.000Z',
+        updated_by: USER_A.id,
+        deleted: false,
+      },
+      false,
+    );
+    await b.remote.syncNow();
+
+    expect(b.remote.currentStatus()).toBe('idle');
+    expect(b.remote.pendingOutboxCount()).toBe(0);
+    expect(await b.repo.getTrip('trip-se-asia')).toBeNull();
+  });
+});

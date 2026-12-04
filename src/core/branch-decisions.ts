@@ -193,6 +193,7 @@ function suggestionFor(
   branch: Branch,
   dayItems: Item[],
   options: BranchDecisionOption[],
+  otherSelections?: ReadonlyMap<string, string | null>,
 ): BranchSuggestion | null {
   if (options.length < 2) return null;
 
@@ -211,8 +212,17 @@ function suggestionFor(
   }
 
   // Signal 2: squeeze under derive's capacity rules, as compareBranch
-  // already computes them per option.
-  const comparison = compareBranch(day, branch, dayItems, []);
+  // already computes them per option. The day's other branches count
+  // with their recorded selections when the caller supplies them: an
+  // unresolved branch shows every option, so treating a resolved one
+  // the same way would keep a squeeze the resolution already removed.
+  const comparison = compareBranch(
+    day,
+    branch,
+    dayItems,
+    [],
+    otherSelections ? { otherSelections: new Map(otherSelections) } : {},
+  );
   const warningByOption = new Map(comparison.options.map((o) => [o.optionId, o.overloadWarning] as const));
   const unsqueezed = options.filter((o) => warningByOption.get(o.optionId) === null);
   const squeezed = options.filter((o) => warningByOption.get(o.optionId) != null);
@@ -230,12 +240,30 @@ function suggestionFor(
   return null;
 }
 
-/** One unresolved branch on the day, or null when it is already resolved. */
-export function branchDecisionFor(day: Day, branch: Branch, items: Item[]): BranchDecision | null {
+/** One unresolved branch on the day, or null when it is already resolved.
+ *  When the caller holds the day's full branch list it passes it as
+ *  dayBranches, so the squeeze signal reads the other branches' recorded
+ *  selections instead of treating every one of them as unresolved.
+ *  Without it, no other selections are known and the behaviour is the
+ *  same as before. */
+export function branchDecisionFor(
+  day: Day,
+  branch: Branch,
+  items: Item[],
+  dayBranches?: readonly Branch[],
+): BranchDecision | null {
   if (branch.dayId !== day.id || branch.tripId !== day.tripId) {
     throw new Error('Branch does not belong to this day.');
   }
   if (branch.selectedOptionId !== null) return null;
+  const otherSelections = new Map<string, string | null>();
+  for (const other of dayBranches ?? []) {
+    if (other.id === branch.id) continue;
+    if (other.dayId !== day.id || other.tripId !== day.tripId) continue;
+    if (other.selectedOptionId !== null) {
+      otherSelections.set(other.id, other.selectedOptionId);
+    }
+  }
   const dayItems = items.filter((i) => onDay(i, day));
   const options = branch.options.map((option) => ({
     optionId: option.id,
@@ -253,7 +281,7 @@ export function branchDecisionFor(day: Day, branch: Branch, items: Item[]): Bran
     decideByOverdue: moment !== null && moment.dateISO < day.date,
     decideByLabel: moment === null ? null : decideByLabelFor(day, moment),
     options,
-    suggestion: suggestionFor(day, branch, dayItems, options),
+    suggestion: suggestionFor(day, branch, dayItems, options, otherSelections),
   };
 }
 
@@ -415,7 +443,7 @@ export function firstBranchPrompt(
     reversible,
     refusalReason,
     decision:
-      branch.selectedOptionId === null ? branchDecisionFor(day, branch, items) : null,
+      branch.selectedOptionId === null ? branchDecisionFor(day, branch, items, branches) : null,
   };
 }
 
@@ -425,6 +453,6 @@ export function unresolvedBranchDecisions(day: Day, items: Item[], branches: Bra
     .filter((b) => b.dayId === day.id && b.tripId === day.tripId)
     .slice()
     .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id))
-    .map((b) => branchDecisionFor(day, b, items))
+    .map((b) => branchDecisionFor(day, b, items, branches))
     .filter((d): d is BranchDecision => d !== null);
 }

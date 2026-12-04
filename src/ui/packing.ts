@@ -41,6 +41,12 @@ export interface PackingHandle {
 export function mount(container: HTMLElement, options: PackingOptions): PackingHandle {
   let state = options;
   let destroyed = false;
+  // The add draft: while the traveler is typing a label, re renders
+  // (for example after a toggle or a remove) must not clobber what
+  // they typed. Same idiom as the evening recap journal draft: the
+  // draft is captured on every input event, restored on rebuild, and
+  // cleared only when an add succeeds.
+  let addDraft = '';
 
   const root = document.createElement('section');
   root.className = 'packing';
@@ -125,20 +131,43 @@ export function mount(container: HTMLElement, options: PackingOptions): PackingH
       const input = document.createElement('input');
       input.className = 'packing__input';
       input.setAttribute('placeholder', S.addPlaceholder);
+      input.value = addDraft;
+      input.addEventListener('input', () => {
+        addDraft = input.value;
+      });
       const add = document.createElement('button');
       add.type = 'button';
       add.className = 'btn-primary packing__add-button';
       add.dataset.action = 'packing-add';
       add.textContent = S.addLabel;
-      add.addEventListener('click', () => {
-        const label = input.value.trim();
+      const submitAdd = (): void => {
+        if (add.disabled) return;
+        const raw = input.value;
+        const label = raw.trim();
         if (label === '') return;
         // Duplicate guard: clear the input and disable the button
         // immediately so a second tap before the host's update()
         // re-render cannot submit the same label again.
         input.value = '';
+        addDraft = '';
         add.disabled = true;
-        onAdd(label);
+        try {
+          onAdd(label);
+        } catch {
+          // The host failed and did not re-render (a re-render would
+          // have rebuilt this control anyway): restore the draft so
+          // the label is not lost, and re-enable the button so this
+          // render still has a working submission path.
+          input.value = raw;
+          addDraft = raw;
+          add.disabled = false;
+        }
+      };
+      add.addEventListener('click', submitAdd);
+      input.addEventListener('keydown', (event) => {
+        if ((event as KeyboardEvent).key !== 'Enter') return;
+        (event as KeyboardEvent).preventDefault?.();
+        submitAdd();
       });
       row.append(input, add);
       root.appendChild(row);

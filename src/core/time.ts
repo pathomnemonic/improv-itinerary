@@ -282,7 +282,8 @@ export function parseDateText(text: string, order?: NumericDateOrder | null): st
     const year = parseInt(roman[3], 10);
     const day = parseInt(roman[1], 10);
     if (month && validCalendarDate(year, month, day)) return isoDate(year, month, day);
-    return null;
+    // An invalid Roman date does not end the search: the same string
+    // may also carry a numeric or named date below.
   }
   // The second separator may be a space ("28/3 2025", a ferry
   // timetable's same day line): the first separator still has to

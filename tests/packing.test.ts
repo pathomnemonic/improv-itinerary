@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_PACKING_LABELS,
   PACKING_BUDGET_KG,
@@ -9,6 +9,8 @@ import {
 import type { PackingItem } from '../src/core/types';
 import { MemoryStore } from '../src/services/store';
 import { Repo } from '../src/services/repo';
+import { mount } from '../src/ui/packing';
+import { FakeElement, installFakeDocument } from './fake-dom';
 
 // Packing: the trip level checklist in its own collection, separate
 // from checks. Seeding happens on the first open only; every seeded
@@ -149,5 +151,104 @@ describe('packing repo', () => {
     const other = await repo.ensurePackingList('trip_2', 'user_1');
     expect(other.every((i) => i.tripId === 'trip_2')).toBe(true);
     expect((await repo.listPackingItems('trip_1')).length).toBe(DEFAULT_PACKING_LABELS.length);
+  });
+});
+
+describe('packing view: add input draft, failure, and Enter', () => {
+  beforeAll(() => {
+    installFakeDocument();
+  });
+
+  function byClass(root: FakeElement, className: string): FakeElement[] {
+    const found: FakeElement[] = [];
+    const walk = (el: FakeElement): void => {
+      if ((el.className ?? '').split(' ').includes(className)) found.push(el);
+      for (const child of el.children) walk(child);
+    };
+    walk(root);
+    return found;
+  }
+
+  function inputOf(container: FakeElement): FakeElement {
+    return byClass(container, 'packing__input')[0];
+  }
+
+  function addButtonOf(container: FakeElement): FakeElement {
+    return byClass(container, 'packing__add-button')[0];
+  }
+
+  function type(container: FakeElement, text: string): void {
+    const input = inputOf(container);
+    input.value = text;
+    input.dispatch('input', {});
+  }
+
+  it('preserves the unsaved add draft across an update() re-render', () => {
+    const container = new FakeElement('div');
+    const opts = { items: [], onAdd: () => {} };
+    const handle = mount(container as unknown as HTMLElement, opts);
+    type(container, 'Rain cover');
+    handle.update(opts);
+    expect(inputOf(container).value).toBe('Rain cover');
+    handle.destroy();
+  });
+
+  it('a failed onAdd leaves the button enabled and the text intact, and a retry works', () => {
+    const calls: string[] = [];
+    const container = new FakeElement('div');
+    mount(container as unknown as HTMLElement, {
+      items: [],
+      onAdd: (label: string) => {
+        calls.push(label);
+        throw new Error('host failed');
+      },
+    });
+    type(container, 'Rain cover');
+    addButtonOf(container).dispatch('click', {});
+    expect(calls).toEqual(['Rain cover']);
+    expect(addButtonOf(container).disabled).toBe(false);
+    expect(inputOf(container).value).toBe('Rain cover');
+    // The restored draft is a live draft: submitting again retries.
+    addButtonOf(container).dispatch('click', {});
+    expect(calls).toEqual(['Rain cover', 'Rain cover']);
+    expect(addButtonOf(container).disabled).toBe(false);
+    expect(inputOf(container).value).toBe('Rain cover');
+  });
+
+  it('Enter in the add input submits through the same add path, other keys do not', () => {
+    const calls: string[] = [];
+    const container = new FakeElement('div');
+    mount(container as unknown as HTMLElement, {
+      items: [],
+      onAdd: (label: string) => calls.push(label),
+    });
+    type(container, '  Rain cover  ');
+    inputOf(container).dispatch('keydown', { key: 'a' });
+    expect(calls).toEqual([]);
+    inputOf(container).dispatch('keydown', { key: 'Enter', preventDefault: () => {} });
+    expect(calls).toEqual(['Rain cover']);
+    expect(inputOf(container).value).toBe('');
+  });
+
+  it('a successful add still clears the input and cannot double-submit on a fast second tap', () => {
+    const calls: string[] = [];
+    const container = new FakeElement('div');
+    const opts = { items: [], onAdd: (label: string) => calls.push(label) };
+    const handle = mount(container as unknown as HTMLElement, opts);
+    type(container, 'Rain cover');
+    const add = addButtonOf(container);
+    add.dispatch('click', {});
+    expect(calls).toEqual(['Rain cover']);
+    expect(inputOf(container).value).toBe('');
+    expect(add.disabled).toBe(true);
+    // Fast second tap (and an Enter) before the host re-renders:
+    // neither may submit the same label again.
+    add.dispatch('click', {});
+    inputOf(container).dispatch('keydown', { key: 'Enter', preventDefault: () => {} });
+    expect(calls).toEqual(['Rain cover']);
+    // The draft was cleared on success, so a re-render stays empty.
+    handle.update(opts);
+    expect(inputOf(container).value).toBe('');
+    handle.destroy();
   });
 });

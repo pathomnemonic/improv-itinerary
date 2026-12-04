@@ -50,8 +50,26 @@ export interface StorageStatus {
   quotaBytes: number | null;
 }
 
+/** Recovery signal an engine can surface when it met stored metadata
+ *  it could not use and fell back (for the native engine: a torn
+ *  index, see NativeVaultRecoveryInfo in vault-native.ts, whose shape
+ *  this generalises). Carries no document content: reason, detection
+ *  time, torn text length, and the quarantine copy's path once one
+ *  was written. Null means no recovery happened. */
+export interface VaultRecoveryInfo {
+  reason: string;
+  detectedAtISO: string;
+  byteLength: number;
+  quarantinePath: string | null;
+}
+
 export interface VaultService {
   attach(file: Blob, input: AttachInput): Promise<VaultDocument>;
+  // Optional: services over an engine that can detect a torn store
+  // surface its recovery signal here, so a caller (startup, Settings)
+  // can say the vault started empty and why, instead of the documents
+  // silently vanishing. Absent or null both mean no recovery to report.
+  vaultRecoveryInfo?(): VaultRecoveryInfo | null;
   list(query: VaultQuery): Promise<VaultDocument[]>;
   open(id: string): Promise<Blob>;
   delete(id: string): Promise<void>;
@@ -80,6 +98,9 @@ export interface StoredBlob {
 }
 
 export interface VaultEngine {
+  // Optional recovery signal (see VaultRecoveryInfo). Engines that
+  // cannot detect a torn store omit it; readers treat that as null.
+  recoveryInfo?(): VaultRecoveryInfo | null;
   // Writes metadata and bytes together. Atomic where the engine allows it.
   put(doc: VaultDocument, data: StoredBlob): Promise<void>;
   get(id: string): Promise<{ doc: VaultDocument; data: StoredBlob } | null>;
@@ -387,6 +408,11 @@ export class EngineVaultService implements VaultService {
     // been linked to a different item: its linkedItemId names where it
     // belongs now, whatever its original itemId says.
     return docs.find((d) => d.itemId === itemId && (d.linkedItemId == null || d.linkedItemId === itemId)) ?? null;
+  }
+
+  vaultRecoveryInfo(): VaultRecoveryInfo | null {
+    const info = this.engine.recoveryInfo?.() ?? null;
+    return info ? { ...info } : null;
   }
 
   async storageStatus(): Promise<StorageStatus> {
