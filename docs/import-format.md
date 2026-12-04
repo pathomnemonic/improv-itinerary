@@ -44,3 +44,10 @@ The app never reads the traveler's own material. For a trip planned somewhere el
 - Long trips: if the AI cannot finish, it sets `"complete": false` and `"stoppedAt"`. The app imports what arrived, shows a "only part of the trip" banner and offers the "ask for the rest" message (`continueText`).
 - Merging more: `#/trip/:id/import` (the "Add from your AI" card on the Trip hub) imports a second reply into the same trip. It only adds; existing entries are kept.
 - The Beta "Import from document" path (tier 1 rules parser) is the only place the app parses material itself.
+
+## Links, photos and running out of room (Dec 5)
+
+- **Links.** The prompt asks for official and map links, written as full `https` addresses inside `notes` (items) or `body` (guide notes). No field was added: the app turns an address in a guide note into a labelled tap target ("Open in Maps", or the site name). Map links use `https://www.google.com/maps/search/?api=1&query=PLACE+CITY`, which always resolve. The AI must never invent a link; with no browsing it gives only addresses it is certain of.
+- **Photos are last and optional.** A final `PHOTOS` rule asks, only when everything else is done and the AI can browse, for one `Photo: <link to an openly licensed page>` line (Wikimedia Commons preferred) on the main places. The app does not load or embed images from these links; they are plain links, so no third party sees the traveler's device and the licence stays with the source.
+- **Weaker AIs.** `IF YOU ARE RUNNING OUT OF ROOM` gives the drop order: days and bookings first, then checks, decisions and ideas, then guide notes (emergency and safety first), then links, then photos. A reply that stops uses `complete: false`.
+- **Loose answers.** The intake form accepts loose text ("two weeks in the summer", "12/8 to 12/13"). The plan prompt tells the AI to pick concrete dates and record the choice in a guide note titled "What I assumed".

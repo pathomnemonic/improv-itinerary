@@ -18,13 +18,13 @@ export const strings = {
   addParsedButton: 'Add these bookings to this trip',
   icsPrompt: 'Or import a calendar file',
   icsNote:
-    'Pick an .ics file exported from your calendar. Its events are offered here one by one, and nothing is added until you accept an event.',
+    'Pick a calendar .ics file. Nothing is added until you accept each event.',
   icsAddButton: 'Add',
   icsSkipButton: 'Dismiss',
   icsAllHandled: 'Every event from that file has been handled.',
   connectTitle: 'Connect a calendar or email account',
   connectNote:
-    'Not connected yet. When this lands it will be read only and revocable: calendar events and email confirmations are proposed in this same review queue, never copied silently, and only the proposals are kept. Until then, paste a confirmation, import a calendar file, or share one here from your mail or browser.',
+    'Not connected yet. For now, paste a confirmation or import a calendar file.',
   shareTargetTitle: 'Add to a trip',
   shareTargetNote:
     'You shared this with Improv Itinerary. Pick the trip it belongs to: what was found in your booking confirmation waits there in the review queue, and nothing is added until you confirm it there.',

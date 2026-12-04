@@ -86,3 +86,20 @@ describe('link labels', () => {
     expect(linkLabel('not a url')).toBe('not a url');
   });
 });
+
+describe('priorities and photos in the prompt', () => {
+  it('puts photos last and optional, and tells weaker AIs what to drop first', () => {
+    const t = itineraryPromptText('plan');
+    expect(t).toContain('IF YOU ARE RUNNING OUT OF ROOM');
+    expect(t.indexOf('then links, then photos')).toBeGreaterThan(-1);
+    expect(t).toContain('PHOTOS (last, optional)');
+    expect(t).toContain('leave photos out completely');
+    // Photos are the final rule, after notes and guide rules.
+    expect(t.indexOf('PHOTOS (last, optional)')).toBeGreaterThan(t.indexOf('LINKS.'));
+  });
+  it('reads a loose brief generously and records the assumption', () => {
+    const t = itineraryPromptText('plan', 'When and how long: two weeks in the summer');
+    expect(t).toContain('12/8 to 12/13');
+    expect(t).toContain('What I assumed');
+  });
+});

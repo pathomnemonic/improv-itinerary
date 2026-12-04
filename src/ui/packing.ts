@@ -11,7 +11,7 @@ import { PACKING_BUDGET_KG, packingProgress, sortPackingItems } from '../core/pa
 export const PACKING_STRINGS = {
   heading: 'Packing',
   budget: (kg: number) => 'Light packing budget: ' + kg + ' kg',
-  note: 'Packed once, separate from Tasks. This list is a template: it carries to your next trip as the starting list.',
+  note: 'Packed once, separate from Tasks. Carries to your next trip.',
   progress: (packed: number, total: number) =>
     total === 0 ? 'Nothing on the list yet.' : packed + ' of ' + total + ' packed',
   allPacked: 'Everything is packed.',

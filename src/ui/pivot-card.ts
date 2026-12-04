@@ -74,7 +74,7 @@ import type { Branch, Item } from '../core/types';
  * here is exactly the settled path and nothing else.
  */
 export const PIVOT_CONTRACT_LINE =
-  'When the forecast settles, the app picks the side that fits and tells you. Pick a side yourself any time to lock it.';
+  'The app picks the side that fits once the forecast settles. You can pick any time.';
 
 /**
  * The Choice details lines: the four automation questions the

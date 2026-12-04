@@ -139,8 +139,8 @@ describe('iteration 7 shell: the home creation paths say how they differ', () =>
     // New trip opens the short form sheet; the step by step path
     // links to the guided builder. The notes state exactly that.
     expect(app).toContain('home-create__note');
-    expect(app).toContain('Just a title and dates. Starts blank.');
-    expect(app).toContain('Pick cities and places. Days laid out for you.');
+    expect(app).toContain('Just a title and dates.');
+    expect(app).toContain('Pick cities and places.');
     expect(ruleFor('.home-create__note')).toContain('font-size: var(--type-caption)');
   });
 });

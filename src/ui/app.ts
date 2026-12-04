@@ -1423,7 +1423,7 @@ export class App {
       '<section class="card"><h2>' +
       s.trips +
       '</h2>' +
-      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { href: '#/build' })) +
+      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { showAction: false })) +
       // The two ways in differ, and the screen says how (iteration
       // 7, shell leg): New trip opens a short form and starts a
       // blank trip; the step by step path is the guided builder,
@@ -1432,17 +1432,18 @@ export class App {
       // path the secondary (iteration 8, shell and review leg):
       // the guided builder is the product's distinctive promise,
       // so the filled style sits on it, not on the blank start.
-      '<div class="home-create"><div class="home-create__path"><button class="btn-secondary" data-action="new-trip-open">' +
+      '<div class="home-create">' +
+      // The AI route leads: it is the most accurate way to get a whole
+      // trip, so it carries the primary treatment (Dec 5, 2026). It
+      // opens the import sheet, where the traveler plans a new trip or
+      // converts one they already have.
+      '<div class="home-create__path home-create__path--lead"><button class="btn-primary" data-action="doc-import-open">Plan or import with your AI</button>' +
+      '<span class="muted home-create__note">Your AI builds the whole trip. Recommended.</span></div>' +
+      '<div class="home-create__path"><a class="button btn-secondary" href="#/build">Build step by step</a>' +
+      '<span class="muted home-create__note">Pick cities and places.</span></div>' +
+      '<div class="home-create__path"><button class="btn-secondary" data-action="new-trip-open">' +
       s.newTrip +
-      '</button><span class="muted home-create__note">Just a title and dates. Starts blank.</span></div>' +
-      '<div class="home-create__path"><a class="button btn-primary" href="#/build">Build a trip step by step</a>' +
-      '<span class="muted home-create__note">Pick cities and places. Days laid out for you.</span></div>' +
-      // The third way in: the traveler already has the trip written
-      // down (their itinerary document). The document carries its
-      // own title, dates, and days, so this path asks for none of
-      // them: paste or pick the file, review once, import.
-      '<div class="home-create__path"><button class="btn-secondary" data-action="doc-import-open">Import a trip</button>' +
-      '<span class="muted home-create__note">From your own AI. Recommended.</span></div></div></section>' +
+      '</button><span class="muted home-create__note">Just a title and dates.</span></div></div></section>' +
       '<div class="sheet" id="trip-sheet" hidden><div class="sheet__scrim" data-sheet-close></div><div class="sheet__panel" role="dialog" aria-modal="true" aria-label="' +
       s.newTrip +
       '"><div class="sheet__handle" aria-hidden="true"></div><h2>' +
@@ -1904,9 +1905,8 @@ export class App {
       body +
       '</section>' +
       '<section class="card settings-card settings-card--pacing"><h2>Travel pacing</h2>' +
-      '<p class="muted">How much breathing room leave by times build in. ' +
-      'This scales the buffer part of a leave by time; travel time and your bookings never change. ' +
-      'Stored on this device only.</p>' +
+      '<p class="muted">How much breathing room leave by times include. ' +
+      'Bookings and travel time never change.</p>' +
       '<div class="pacing-options">' +
       pacingRadios +
       '</div>' +
@@ -3082,7 +3082,7 @@ export class App {
           '">Download again</button> <button class="btn-tertiary" data-action="offline-pack-remove" data-trip="' +
           trip.id +
           '">Remove pack</button></p>'
-        : '<p class="muted">Download this trip, its place details, and the map of its area, so the plan works in full with no signal.</p>' +
+        : '<p class="muted">Save this trip and its map for no signal.</p>' +
           (vaultDocs.length > 0
             ? '<p class="muted">Documents to include:</p>' +
               vaultDocs
@@ -3370,11 +3370,11 @@ export class App {
       '<p><button class="btn-secondary" data-action="export-calendar" data-trip="' +
       trip.id +
       '">Export this trip as a calendar file (.ics)</button></p>' +
-      '<p class="muted">The file carries a steady identity for each stop, so importing it again updates the same events instead of adding copies.</p>' +
+      '<p class="muted">Importing it again updates events instead of duplicating them.</p>' +
       '<p><button class="btn-secondary" data-action="export-expenses" data-trip="' +
       trip.id +
       '">Export shared expenses as CSV</button></p>' +
-      '<p class="muted">One row per person\'s share of each shared expense, with home currency amounts where an ECB rate converts them. Trips with no shared expenses export just the header row.</p>' +
+      '<p class="muted">One row per person per shared expense.</p>' +
       '</section>' +
       '<section class="card"><h2>' +
       s.connectTitle +
@@ -3617,35 +3617,35 @@ export class App {
       section(
         '#/trip/' + trip.id + '/checks',
         s.tasks,
-        'Tasks with deadlines, the entry requirements whose windows open as the trip approaches, the travel checklists the itinerary generates, and the packing list.',
+        'Deadlines, entry rules and packing.',
         ' <a class="hub-card__extra-link" href="#/trip/' + trip.id + '/packing">' + s.packing + '</a>',
         'tasks',
       ) +
       section(
         '#/trip/' + trip.id + '/vault',
         s.documents,
-        'Tickets and boarding passes, kept in the app and shown in the app, with a backup plan on every booking.',
+        'Tickets and passes, kept offline.',
         ' <a class="hub-card__extra-link" href="#/trip/' + trip.id + '/wallet">Wallet</a>',
         'documents',
       ) +
       section(
         '#/trip/' + trip.id + '/essentials',
         s.essentials,
-        'Emergency numbers, safety and scam notes, health, and the offline survival guide for the places on this trip.',
+        'Emergency numbers and safety notes.',
         '',
         'essentials',
       ) +
       section(
         '#/trip/' + trip.id + '/guide',
         'Guide',
-        'Money and cards, SIM and data, health and insurance, getting around, stay life and arrival notes for this trip.',
+        'Money, SIM, health and local know-how.',
         '',
         'guide',
       ) +
       section(
         '#/trip/' + trip.id + '/money',
         s.money,
-        'Totals per currency, what is still due at properties, and splitting costs with the group.',
+        'Totals, what is due, and splitting costs.',
         '',
         'money',
       ) +
@@ -7915,7 +7915,7 @@ export class App {
     const notes = await this.repo.listGuideNotes(tripId);
     this.root.innerHTML =
       '<header><a href="#/trip/' + esc(trip.id) + '/kit">Back to Kit</a><h1>Guide</h1></header>' +
-      '<main><p class="muted">Notes that belong to the trip but are not plans: how money works, SIM and data, insurance, getting around, stay life. Kept on this device only and never shared.</p>' +
+      '<main><p class="muted">Local know-how for this trip. Stays on this device.</p>' +
       '<div id="guide-mount"></div></main>' +
       this.tabBar(trip.id, 'kit');
     const el = this.root.querySelector('#guide-mount');
@@ -9280,7 +9280,7 @@ export class App {
       '">Add expense</button></p>';
     if (companions.length === 0) {
       out +=
-        '<p class="muted">Add the people travelling with you on the Trip tab to split expenses with them; until then expenses split with just you.</p>';
+        '<p class="muted">Add travellers on the Trip tab to split costs.</p>';
     }
     if (expenses.length > 0) {
       out +=
@@ -9329,7 +9329,7 @@ export class App {
     let out = '<section class="card money__budget"><h2>Budget</h2>';
     if (budget.homeCurrency === null) {
       out +=
-        '<p class="muted">Choose your home currency under Exchange rates above to total the budget in one currency. Until then, amounts are shown in the currencies they were recorded in.</p>';
+        '<p class="muted">Pick a home currency above to total in one currency.</p>';
     }
     out +=
       '<h3>Day by day</h3><ul class="plain money__budget-days">' +

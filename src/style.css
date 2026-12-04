@@ -15279,3 +15279,36 @@ main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
   justify-content: space-between;
   align-items: center;
 }
+
+/* Home: the AI route is the big button, full width; the two other ways
+   in sit side by side under it. */
+.home-create__path--lead {
+  flex: 1 0 100%;
+}
+.home-create__path--lead > button {
+  width: 100%;
+  min-height: 52px;
+}
+.home-create__path:not(.home-create__path--lead) {
+  flex: 1 1 0;
+}
+
+/* The older "plan it with your own AI" block on the trip hub is the
+   same route as the Import hub's, with an older prompt: one AI route. */
+.ai-prompt {
+  display: none;
+}
+.home-create__path--lead {
+  order: -1;
+}
+.home-create__path:not(.home-create__path--lead) {
+  order: 0;
+}
+#app:has(.home-head) .home-create__path:nth-child(2):not(.home-create__path--lead) {
+  grid-column: auto;
+  grid-row: auto;
+}
+#app:has(.home-head) .home-create__path--lead {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}

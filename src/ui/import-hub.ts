@@ -42,18 +42,18 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<li><b>Read the warnings.</b> Anything the AI was unsure of is marked, and the app lists what to double check before you rely on it.</li>' +
     '</ul><p class="muted">This is our current advice. We are still testing which AIs and settings do best.</p></details>' +
     (add ? '' : '<details class="import-hub__brief" open><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
-    '<p class="muted">Fill in what you know. Your AI then builds the whole trip in one reply instead of interviewing you, and anything you leave blank it assumes and tells you.</p>' +
+    '<p class="muted">Write it however you like: loose, short, half finished. Your AI works out the details and builds the whole trip in one reply instead of interviewing you. Anything you leave blank it assumes and tells you.</p>' +
     '<div class="import-hub__fields">' +
-    field('where', 'Where to', 'Lisbon and Porto') +
-    field('when', 'When and how long', 'May 14 to 21, 2027, or about a week in May') +
-    field('who', 'Who is going', '2 adults, one of us walks slowly') +
-    field('passport', 'Passport', 'Canada') +
-    field('budget', 'Budget', 'Mid range, about 150 EUR a day each') +
+    field('where', 'Where to', 'Lisbon and Porto, or just somewhere warm in southern Europe') +
+    field('when', 'When and how long', 'Two weeks in the summer, or 12/8 to 12/13, or the long weekend in May') +
+    field('who', 'Who is going', 'Me and my partner, one of us walks slowly') +
+    field('passport', 'Passport', 'Canadian, or UK and Irish') +
+    field('budget', 'Budget', 'Not too expensive, or about 150 EUR a day each') +
     '<label class="import-hub__field"><span>Pace</span><select name="pace" data-brief="pace"><option value="">No preference</option><option value="slow">Slow</option><option value="balanced">Balanced</option><option value="packed">Packed</option></select></label>' +
-    field('loves', 'What you love', 'food markets, viewpoints, old trams', true) +
-    field('avoid', 'What to avoid', 'crowds, early mornings', true) +
-    field('booked', 'Already booked', 'Flight ZZ 204, 14 May 08:40 to 12:05. Hotel Sample Guesthouse, 14 to 17 May, confirmation ABC123. You can paste confirmation emails here.', true, 4) +
-    field('extra', 'Anything else', 'Celebrating an anniversary on the 16th', true) +
+    field('loves', 'What you love', 'good food, viewpoints, anything with a view of the water', true) +
+    field('avoid', 'What to avoid', 'crowds, early mornings, long drives', true) +
+    field('booked', 'Already booked', 'Flight lands Friday morning, hotel booked for 3 nights. Or paste a confirmation email here as is.', true, 4) +
+    field('extra', 'Anything else', 'It is our anniversary, we hate rushing, no seafood', true) +
     '</div></details>') +
     '<p class="muted import-hub__convert-hint"><b>Planned it somewhere else?</b> Copy the convert prompt, then paste your itinerary, notes and booking emails into your AI right after it, or attach your files (PDFs and screenshots work too). Your AI reads all of it; this app only reads its reply.</p>' +
         '<div class="import-hub__prompts">' +

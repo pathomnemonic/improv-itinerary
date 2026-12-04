@@ -285,11 +285,12 @@ describe('the button system and home hierarchy in the sources (iteration 8)', ()
     expect(pair?.[1]).toContain('margin-top: var(--space-4)');
   });
 
-  it('puts the primary treatment on the guided creation path and the secondary on the blank one', () => {
+  it('puts the primary treatment on the AI path and the secondary on the guided and blank ones', () => {
     expect(app).toContain('<button class="btn-secondary" data-action="new-trip-open">');
-    expect(app).toContain('<a class="button btn-primary" href="#/build">Build a trip step by step</a>');
-    expect(app).toContain('Just a title and dates. Starts blank.');
-    expect(app).toContain('Pick cities and places. Days laid out for you.');
+    expect(app).toContain('<button class="btn-primary" data-action="doc-import-open">Plan or import with your AI</button>');
+    expect(app).toContain('<a class="button btn-secondary" href="#/build">Build step by step</a>');
+    expect(app).toContain('Just a title and dates.');
+    expect(app).toContain('Pick cities and places.');
   });
 
   it('gives an anchor wearing the primary the role fill, not the surface fill', () => {

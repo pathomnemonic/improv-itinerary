@@ -18,7 +18,7 @@ export interface DataSettingsDeps {
 export const DATA_STRINGS = {
   heading: 'Your data',
   intro:
-    'Everything you plan lives on this device unless you turned sync on. You can erase it here at any time.',
+    'Your plans live on this device unless sync is on. Erase them any time.',
   eraseDevice: 'Erase everything on this device',
   eraseDeviceWarn:
     'This erases every trip, document, setting and saved file on this device. It cannot be undone. If sync is on, your account copy is not touched.',

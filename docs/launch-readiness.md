@@ -150,3 +150,11 @@ Suggested test, per AI (ChatGPT, Claude, Gemini, at least one other), per settin
 3. Record the result by model and setting in this file, then update the advice text in `src/ui/import-hub.ts` to match the evidence.
 
 No real traveler data in any test; use the fictional samples only.
+
+
+## Answers from Orion, Dec 5 (recorded)
+
+- `delete_my_app_data` migration reviewed, applied to the live project and verified with a two person round trip: it deletes the caller's own Improv data and leaves the account and everyone else's data untouched. The in app button works against the live backend.
+- Scan: the fixed scanner with its allow list is on main and the CI job passes (tree and full history). This branch merged main on Dec 5 and `scripts/scan-personal.sh` reports SCAN CLEAN.
+- Privacy, terms and listing drafts are now Orion's.
+- Open, with the owner: which contact email the app shows, and how far account deletion should go on the shared project.
