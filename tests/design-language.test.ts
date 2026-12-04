@@ -332,3 +332,15 @@ describe('design language: focus', () => {
     expect(last[1]).toContain('outline-offset: 2px;');
   });
 });
+
+describe('design language: typed fields', () => {
+  it('are never under 16px, so WebKit does not zoom the page on focus', () => {
+    expect(css).toMatch(/--type-field:\s*1rem;/);
+    const i = css.lastIndexOf("input:not([type='checkbox'])");
+    expect(i).toBeGreaterThan(0);
+    const body = css.slice(i, css.indexOf('}', i));
+    expect(body).toContain('select,');
+    expect(body).toContain('textarea');
+    expect(body).toContain('font-size: var(--type-field);');
+  });
+});

@@ -112,6 +112,11 @@
      here, same size at the default root. */
   --type-screen: 1.5rem;
   --type-callout: 1.375rem;
+  /* Typed fields: never below 16px at the default root. WebKit zooms
+     the page when a field under 16px takes focus and does not zoom
+     back, which in the iOS wrapper means every form jumps. rem, so it
+     still follows the text size. */
+  --type-field: 1rem;
   --type-title: 1.125rem;
   --type-body: 0.9375rem;
   --type-button: 0.875rem;
@@ -13100,4 +13105,13 @@ input.switch::after {
    values exactly as before. */
 .change-review[data-state='applied'] .change-review__state {
   color: var(--teal);
+}
+
+/* Typed fields take --type-field (16px). They were --type-body (15px),
+   under the size at which WebKit stops zooming the page on focus.
+   Heights stay at the 44px floor. */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+select,
+textarea {
+  font-size: var(--type-field);
 }
