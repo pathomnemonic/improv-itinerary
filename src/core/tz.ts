@@ -359,6 +359,13 @@ export const CITY_ZONES: Record<string, string> = {
   Kochi: 'Asia/Kolkata',
   Agatti: 'Asia/Kolkata',
   Padum: 'Asia/Kolkata',
+  // The table paste ferry endpoints (Fix C, Dec 3, 2026): the
+  // Ísafjörður to Narsarsuaq sailing names its ports as places,
+  // not airport codes, so the towns carry the same zones their
+  // codes do above (IFJ keeps Reykjavík's clock, UAK keeps
+  // Nuuk's).
+  'Ísafjörður': 'Atlantic/Reykjavik',
+  Narsarsuaq: 'America/Nuuk',
 };
 export function zoneForCity(cityName: string): string | null {
   const key = cityName.trim().toLowerCase();
