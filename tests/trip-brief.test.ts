@@ -67,3 +67,22 @@ describe('plans that already exist elsewhere', () => {
     expect(whole.ok && whole.plan.partial).toBe(null);
   });
 });
+
+describe('links in the prompt', () => {
+  it('asks the AI for real, tappable links and forbids invented ones', () => {
+    const text = itineraryPromptText('plan');
+    expect(text).toContain('LINKS.');
+    expect(text).toContain('https://www.google.com/maps/search/?api=1&query=');
+    expect(text).toContain('Never invent a link');
+    expect(text).toContain('If you can browse the web');
+  });
+});
+
+import { linkLabel } from '../src/ui/linked-text';
+describe('link labels', () => {
+  it('names a link by its site, and maps links as Open in Maps', () => {
+    expect(linkLabel('https://www.google.com/maps/search/?api=1&query=Museu+Lisbon')).toBe('Open in Maps');
+    expect(linkLabel('https://www.example.test/tickets/abc')).toBe('example.test');
+    expect(linkLabel('not a url')).toBe('not a url');
+  });
+});

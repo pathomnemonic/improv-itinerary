@@ -1441,8 +1441,8 @@ export class App {
       // down (their itinerary document). The document carries its
       // own title, dates, and days, so this path asks for none of
       // them: paste or pick the file, review once, import.
-      '<div class="home-create__path"><button class="btn-secondary" data-action="doc-import-open">Import from document</button>' +
-      '<span class="muted home-create__note">Best with your own AI (recommended, most accurate): copy our prompt, paste its reply. Plain documents also work (beta).</span></div></div></section>' +
+      '<div class="home-create__path"><button class="btn-secondary" data-action="doc-import-open">Import a trip</button>' +
+      '<span class="muted home-create__note">From your own AI. Recommended.</span></div></div></section>' +
       '<div class="sheet" id="trip-sheet" hidden><div class="sheet__scrim" data-sheet-close></div><div class="sheet__panel" role="dialog" aria-modal="true" aria-label="' +
       s.newTrip +
       '"><div class="sheet__handle" aria-hidden="true"></div><h2>' +

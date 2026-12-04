@@ -14952,3 +14952,223 @@ section.today-shell > h3 {
 .card.today-shell > h3:has(+ #today-next-detail) {
   color: var(--muted);
 }
+
+/* Links inside notes: a quiet tap target, not a raw address. */
+.linked-text__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--ink-shell-rgb) / 0.07);
+  color: var(--amber-text);
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.linked-text__link::after {
+  content: "\2197";
+}
+.guide__body {
+  white-space: pre-line;
+}
+
+/* Ideas for a gap, as plain chips (replaces the thought clouds: the
+   scalloped, bobbing shapes read as decoration, not as something to
+   tap). Same markup and words; the shape, shadow and motion are gone.
+   Each chip is a tap target that opens the ideas for the gap. */
+.journey__gap .journey__clouds {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0 var(--space-2);
+}
+.journey__gap .journey__cloud {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: none;
+  padding: 0 var(--space-4);
+  min-height: 44px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  opacity: 1;
+  animation: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.journey__gap .journey__cloud::before {
+  content: "+";
+  margin-right: var(--space-2);
+  color: var(--amber-text);
+  font-weight: 800;
+  font-size: var(--type-body);
+}
+.journey__gap .journey__cloud-svg,
+.journey__gap .journey__cloud-dot {
+  display: none;
+}
+.journey__gap .journey__cloud-text {
+  position: static;
+  padding: 0;
+  font-size: var(--type-body);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  color: var(--ink-shell);
+  text-shadow: none;
+}
+.journey__gap .journey__cloud:active {
+  background: rgb(var(--ink-shell-rgb) / 0.08);
+}
+.journey__gap .journey__cloud,
+.journey__gap .journey__cloud--main {
+  margin: 0;
+  left: auto;
+  right: auto;
+  align-self: stretch;
+}
+
+/* The sticky day header is one solid strip: nothing scrolls visibly
+   through it, and it carries a hairline instead of a boxed card. */
+.today-shell .journey__dayhead.dayhead--compact,
+.today-shell .day-list__dayhead.dayhead--compact {
+  background: var(--paper);
+  border-radius: 0;
+  border-bottom: 1px solid var(--hairline);
+  box-shadow: none;
+  padding: var(--space-2) var(--space-3);
+}
+
+/* =====================================================================
+   App skin, pass three (Dec 5): say it once per screen.
+   ===================================================================== */
+
+/* Trip cards sit on a photo under a dark scrim in every palette, so
+   their words are light in every palette (Sand's ink is dark and made
+   the titles unreadable). */
+.trip-row__link,
+.trip-row__title,
+.trip-row__sample {
+  color: #fffaf0;
+}
+.trip-row__meta,
+.trip-row__chevron {
+  color: rgb(255 250 240 / 0.9);
+}
+.trip-row__sample {
+  border-color: rgb(255 250 240 / 0.55);
+}
+
+/* Today: the header's "Next" paragraph said what the Up next card
+   directly below it says again, in a long sentence. The card keeps it. */
+.today-header__row--next {
+  display: none;
+}
+
+/* Trip hub: the search field is labelled by its placeholder and its
+   results appear under it, so the label and the "Type to search" hint
+   are not repeated. They stay in the page for screen readers. */
+.search__label,
+.search__empty:not(.search__empty--no-results) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Kit: one list of rows instead of tiles. Each row is icon, title and
+   one line of description, with the whole row tappable; the "Open X"
+   button that repeated the title becomes the chevron. */
+main:has(> .hub-card--tasks) {
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  padding: 0;
+}
+main:has(> .hub-card--tasks) > .hub-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  min-height: 64px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+main:has(> .hub-card--tasks) > .hub-card + .hub-card {
+  border-top: 1px solid var(--hairline);
+}
+main:has(> .hub-card--tasks) > .hub-card::before {
+  grid-row: 1 / span 3;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-radius: 12px;
+  box-shadow: none;
+  -webkit-mask-size: 26px 26px;
+  mask-size: 26px 26px;
+}
+main:has(> .hub-card--tasks) > .hub-card > h2 {
+  grid-column: 2;
+  font-size: var(--type-body);
+}
+main:has(> .hub-card--tasks) > .hub-card > p.muted {
+  grid-column: 2;
+  -webkit-line-clamp: 2;
+  font-size: var(--type-caption);
+}
+main:has(> .hub-card--tasks) > .hub-card > p:last-child {
+  display: contents;
+}
+main:has(> .hub-card--tasks) > .hub-card a.button {
+  position: static;
+  grid-column: 3;
+  grid-row: 1 / span 3;
+  width: 32px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: var(--type-micro);
+  color: transparent;
+  overflow: hidden;
+  white-space: nowrap;
+}
+main:has(> .hub-card--tasks) > .hub-card a.button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+main:has(> .hub-card--tasks) > .hub-card a.button::after {
+  content: "\203A";
+  position: absolute;
+  right: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: var(--type-title);
+  color: var(--muted);
+}
+main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
+  position: relative;
+  grid-column: 2;
+  justify-self: start;
+  font-size: var(--type-caption);
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}

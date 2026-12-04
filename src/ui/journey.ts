@@ -2328,7 +2328,20 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       const clouds = document.createElement('div');
       clouds.className = 'journey__clouds';
       for (const [i, idea] of ideas.slice(0, 3).entries()) {
-        clouds.appendChild(thoughtCloud(idea, i));
+        const chip = thoughtCloud(idea, i);
+        // Each idea is a tap target that opens the ideas for this gap.
+        if (state.onIdeas) {
+          chip.setAttribute('role', 'button');
+          chip.tabIndex = 0;
+          chip.addEventListener('click', () => state.onIdeas?.());
+          chip.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              state.onIdeas?.();
+            }
+          });
+        }
+        clouds.appendChild(chip);
       }
       box.appendChild(clouds);
     }
