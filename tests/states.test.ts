@@ -145,7 +145,9 @@ describe('offline chip', () => {
 
 describe('tint stylesheet wiring', () => {
   it('uses tokens and the tint with fallbacks, never a new hex color in the added rules', () => {
-    const added = css.slice(css.indexOf('/* ---------- Trip identity tint'));
+    const from = css.indexOf('/* ---------- Trip identity tint');
+    const to = css.indexOf('/* ---------- Ticket wallet (stack of passes');
+    const added = css.slice(from, to > from ? to : undefined);
     expect(added).toContain('var(--trip-accent');
     expect(added).toContain('var(--trip-accent-soft');
     const noComments = added.replace(/\/\*[\s\S]*?\*\//g, '');

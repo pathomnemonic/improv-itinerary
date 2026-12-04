@@ -71,3 +71,10 @@ Still open for the fleet (unchanged from above, plus):
 - Default decision: follow the phone. A travel app is read in glare and in the dark; a fixed dark default fails the first, a fixed light one the second.
 - Bold layer: floating island tab bar, hero Now card, segmented day switch, rounder cards, Kit as a launcher grid, readiness meter with proven items folded.
 - Open: light-theme pass on the cream preservation cards (they stay cream in Sand), the Trip tab (companions form leads), Home cover height, a no-flash boot (set `data-theme` from an inline script in index.html).
+
+## Progress, Dec 4 (second pass)
+
+- Import hub (docs/import-format.md): one JSON format for whole trips, prompts to give the traveler's own AI (plan, convert), tolerant reader, importer, review screen. Not yet: import into an existing trip from the UI, .docx, cloud fallback for undated free text.
+- Map mode is a full screen map with the day in a three stop bottom sheet (`src/ui/sheet-drag.ts`). Map tiles could not be judged in the offline harness.
+- Screen transitions (View Transitions API, reduced motion respected). Trip tint, skeleton, empty and offline states, one icon set (subagent, merged). Ticket wallet: stack of passes and full screen pass (subagent, merged); real device checks for Wake Lock and PDF embedding on Android remain.
+- Not done: a custom typeface and icon family beyond the icon module, native Live Activities, widgets and watch app (need native work), onboarding that builds the first trip, shared element transitions for the stop to detail view.
