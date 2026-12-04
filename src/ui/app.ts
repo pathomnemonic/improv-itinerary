@@ -2966,6 +2966,22 @@ export class App {
     const vaultDocs = await Promise.resolve()
       .then(() => this.vault.list({ tripId: trip.id }))
       .catch(() => []);
+    // Backup plans: what the traveler dropped lives here instead of being
+    // deleted, with a way to put each back. Shown only when there is one.
+    const droppedItems = allItems.filter((i) => i.status === 'dropped');
+    const backupHtml = droppedItems.length
+      ? '<section class="card backup-plans"><h2>Backup plans</h2><p class="muted">Dropped from the plan, kept here. Put one back if the day changes.</p><ul class="plain">' +
+        droppedItems
+          .map((i) => {
+            const day = days.find((d) => d.id === i.dayId);
+            return (
+              '<li><span>' + esc(i.title) + (day ? ' <span class="muted">' + esc(dateLabel(day.date)) + '</span>' : '') +
+              '</span> <button class="btn-tertiary" data-action="restore-item" data-trip="' + esc(trip.id) + '" data-item="' + esc(i.id) + '" aria-label="Put back ' + esc(i.title) + '">Put back</button></li>'
+            );
+          })
+          .join('') +
+        '</ul></section>'
+      : '';
     let readinessHtml = '';
     if (isReadinessWindow(trip, todayIso())) {
       const manualDone = await this.repo.readinessManualDone(trip.id);
@@ -3295,6 +3311,7 @@ export class App {
       calSyncHtml +
       readinessHtml +
       offlinePackHtml +
+      backupHtml +
       albumBanner +
       cards.join('') +
       '<div class="plan-tools"><h2 class="plan-tools__title">Add to this trip</h2>' +
@@ -9247,7 +9264,14 @@ export class App {
       '<li><span class="money__budget-label">' +
       esc(label) +
       '</span> <span class="money__budget-planned">Planned ' +
-      esc(side(bucket.plannedCents, bucket.unconvertedPlanned)) +
+      esc(
+        bucket.plannedCents !== null &&
+          bucket.plannedMaxCents !== null &&
+          bucket.plannedMaxCents > bucket.plannedCents &&
+          bucket.unconvertedPlanned.length === 0
+          ? formatCents(bucket.plannedCents) + ' to ' + formatCents(bucket.plannedMaxCents) + ' ' + (homeCurrency ?? '')
+          : side(bucket.plannedCents, bucket.unconvertedPlanned),
+      ) +
       '</span> · <span class="money__budget-spent">Spent ' +
       esc(side(bucket.spentCents, bucket.unconvertedSpent)) +
       '</span></li>'
@@ -10378,6 +10402,15 @@ export class App {
     }
     if (action === 'offline-pack-remove' && data.trip) {
       await this.repo.offlinePacks().removePack(data.trip);
+      await this.render();
+      return;
+    }
+    if (action === 'restore-item' && data.trip && data.item) {
+      const item = await this.repo.getItem(data.item);
+      if (item && item.status === 'dropped') {
+        await this.repo.saveItem({ ...item, status: 'planned' });
+        await this.repo.logEvent(data.trip, item.id, 'restored', 'Put back from backup plans');
+      }
       await this.render();
       return;
     }

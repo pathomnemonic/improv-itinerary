@@ -986,7 +986,13 @@ function setTextWithLinks(el: HTMLElement, text: string): void {
 export function costLabel(item: Item): string | null {
   const amount = item.costAmount;
   if (typeof amount !== 'number' || !Number.isFinite(amount)) return null;
-  const text = amount.toFixed(2);
+  const max = item.costMaxAmount;
+  // A range reads "8.00 to 12.00 EUR"; a max at or below the low end is
+  // not a range and is ignored.
+  const text =
+    typeof max === 'number' && Number.isFinite(max) && max > amount
+      ? amount.toFixed(2) + ' to ' + max.toFixed(2)
+      : amount.toFixed(2);
   const currency = (item.costCurrency ?? '').trim().toUpperCase();
   return currency ? text + ' ' + currency : text;
 }
@@ -1504,6 +1510,8 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
       if (booking && booking.reference) {
         rows.push({ label: S.reference, value: booking.reference, action: 'reference' });
       }
+      if (booking && booking.ticketNumber) rows.push({ label: 'Ticket number', value: booking.ticketNumber });
+      if (booking && booking.paidWith) rows.push({ label: 'Paid with', value: booking.paidWith });
     };
     const pushCutoffs = (list: BookingCutoff[], flightBooking?: BookingDetails): void => {
       for (const cutoff of list)

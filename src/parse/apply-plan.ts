@@ -7,7 +7,9 @@
 // without the review screen having shown the plan first.
 
 import type { Repo } from '../services/repo';
-import type { Branch, BookingDetails, Day, Item, Trip } from '../core/types';
+import type { Branch, BookingDetails, Check, Day, GuideNote, Item, Trip } from '../core/types';
+import { buildEmergencyContact, isDialablePhone } from '../core/emergency-contacts';
+import { buildPackingItemsFromLabels } from '../core/packing';
 import { newId } from '../core/types';
 import { addDays, daysBetween } from '../core/time';
 import { dayForDate } from './apply';
@@ -20,6 +22,11 @@ export interface PlanImportResult {
   bookings: number;
   ideas: number;
   choices: number;
+  checks: number;
+  packing: number;
+  guide: number;
+  contacts: number;
+  backups: number;
 }
 
 const MAX_DAYS = 366;
@@ -46,6 +53,8 @@ function itemFrom(
     if (plan.booking.flightNumber) booking.flightNumber = plan.booking.flightNumber;
     if (plan.booking.fromCode) booking.fromCode = plan.booking.fromCode;
     if (plan.booking.toCode) booking.toCode = plan.booking.toCode;
+    if (plan.booking.ticketNumber) booking.ticketNumber = plan.booking.ticketNumber;
+    if (plan.booking.paidWith) booking.paidWith = plan.booking.paidWith;
   }
   const notes = [plan.place && kind !== 'booking' ? 'Where: ' + plan.place : '', plan.notes]
     .filter(Boolean)
@@ -70,9 +79,10 @@ function itemFrom(
     booking,
     branchId: null,
     branchOptionId: null,
-    status: 'planned',
+    status: plan.dropped ? 'dropped' : 'planned',
     sortOrder: order,
     costAmount: plan.costAmount,
+    ...(plan.costMaxAmount !== null ? { costMaxAmount: plan.costMaxAmount } : {}),
     costCurrency: plan.costCurrency,
     createdBy,
     visibility: 'private',
@@ -115,7 +125,7 @@ export async function applyImportPlan(
     }
   }
 
-  const result: PlanImportResult = { trip, days: 0, entries: 0, bookings: 0, ideas: 0, choices: 0 };
+  const result: PlanImportResult = { trip, days: 0, entries: 0, bookings: 0, ideas: 0, choices: 0, checks: 0, packing: 0, guide: 0, contacts: 0, backups: 0 };
   let firstDay: Day | null = null;
 
   for (const planDay of plan.days) {
@@ -136,6 +146,7 @@ export async function applyImportPlan(
         await repo.saveItem(item);
         await repo.logEvent(trip.id, item.id, 'created', 'Imported from an itinerary');
         result.entries += 1;
+        if (item.status === 'dropped') result.backups += 1;
         if (item.kind === 'booking') result.bookings += 1;
         if (item.kind === 'bench') result.ideas += 1;
         continue;
@@ -175,6 +186,60 @@ export async function applyImportPlan(
       await repo.logEvent(trip.id, item.id, 'created', 'Imported from an itinerary');
       result.ideas += 1;
     }
+  }
+
+  for (const c of plan.checks) {
+    const day = c.date ? await dayForDate(repo, trip, c.date) : null;
+    const check: Check = {
+      id: newId('check'),
+      tripId: trip.id,
+      dayId: day ? day.id : null,
+      itemId: null,
+      title: c.title,
+      deadline: c.deadline,
+      done: false,
+      createdBy,
+      createdAtISO: now,
+    };
+    await repo.saveCheck(check);
+    result.checks += 1;
+  }
+
+  if (plan.packing.length > 0) {
+    const have = await repo.listPackingItems(trip.id);
+    const labels = plan.packing.filter((l) => !have.some((h) => h.label.toLowerCase() === l.toLowerCase()));
+    const base = have.reduce((m, i) => Math.max(m, i.sortOrder), 0);
+    for (const item of buildPackingItemsFromLabels(trip.id, labels, createdBy)) {
+      await repo.savePackingItem({ ...item, sortOrder: base + item.sortOrder });
+      result.packing += 1;
+    }
+  }
+
+  const existingGuide = await repo.listGuideNotes(trip.id);
+  let gOrder = existingGuide.reduce((m, n) => Math.max(m, n.sortOrder), 0);
+  for (const g of plan.guide) {
+    gOrder += 10;
+    const note: GuideNote = {
+      id: newId('guide'),
+      tripId: trip.id,
+      section: g.section,
+      title: g.title,
+      body: g.body,
+      place: g.place,
+      sortOrder: gOrder,
+      createdBy,
+      createdAtISO: now,
+    };
+    await repo.saveGuideNote(note);
+    result.guide += 1;
+  }
+
+  for (const c of plan.contacts) {
+    if (!isDialablePhone(c.phone)) continue;
+    await repo.saveEmergencyContact(
+      buildEmergencyContact({ tripId: trip.id, name: c.name, phone: c.phone, relationship: c.relationship, email: c.email, createdBy }),
+    );
+    result.contacts += 1;
   }
   return result;
 }

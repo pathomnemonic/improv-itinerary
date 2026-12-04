@@ -49,3 +49,35 @@ describe('guide notes', () => {
     expect(await repo.listGuideNotes('t1')).toEqual([]);
   });
 });
+
+import { buildBudgetView } from '../src/core/budget';
+import { costLabel } from '../src/ui/expansion';
+import type { Item, Trip } from '../src/core/types';
+
+describe('cost ranges', () => {
+  const trip: Trip = { id: 't1', title: 'T', startDate: '2027-05-14', endDate: '2027-05-15', destinations: [], createdBy: 'x', createdAtISO: '2027-01-01T00:00:00Z' };
+  function item(over: Partial<Item>): Item {
+    return {
+      id: 'i', tripId: 't1', dayId: 'd1', kind: 'anchor', title: 'Transfer', notes: '', startMin: 600, endMin: null, durationMin: null,
+      leaveByBufferMin: null, conditions: null, booking: null, branchId: null, branchOptionId: null, status: 'planned', sortOrder: 1,
+      costAmount: 8, costCurrency: 'EUR', createdBy: 'x', visibility: 'private', createdAtISO: '2027-01-01T00:00:00Z', ...over,
+    };
+  }
+  it('labels a range and ignores a max at or below the low end', () => {
+    expect(costLabel(item({ costMaxAmount: 12 }))).toBe('8.00 to 12.00 EUR');
+    expect(costLabel(item({ costMaxAmount: 8 }))).toBe('8.00 EUR');
+    expect(costLabel(item({}))).toBe('8.00 EUR');
+  });
+  it('rolls the top of every range into the planned maximum', () => {
+    const view = buildBudgetView({
+      trip,
+      days: [{ id: 'd1', tripId: 't1', date: '2027-05-14', title: '', note: '' }],
+      items: [item({ costMaxAmount: 12 }), item({ id: 'j', costAmount: 20, costCurrency: 'EUR' })],
+      expenses: [],
+      homeCurrency: 'EUR',
+      rates: null,
+    } as never);
+    expect(view.totals.plannedCents).toBe(2800);
+    expect(view.totals.plannedMaxCents).toBe(3200);
+  });
+});

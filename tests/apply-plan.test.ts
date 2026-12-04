@@ -56,3 +56,31 @@ describe('applyImportPlan', () => {
     expect((await repo.listDays(first.trip.id)).some((d) => d.date === '2027-05-13')).toBe(true);
   });
 });
+
+describe('the handbook round trip', () => {
+  it('lands tasks, packing, guide notes, contacts, backups, ranges and booking extras', async () => {
+    const r = parseItineraryJson(ITINERARY_JSON_EXAMPLE);
+    if (!r.ok) throw new Error('example failed');
+    expect(r.plan.warnings).toEqual([]);
+    const res = await applyImportPlan(repo, r.plan, 'tester');
+    expect(res.checks).toBe(2);
+    expect(res.packing).toBe(3);
+    expect(res.guide).toBe(4);
+    expect(res.contacts).toBe(1);
+    expect(res.backups).toBe(1);
+    const tripId = res.trip.id;
+    expect((await repo.listGuideNotes(tripId)).map((n) => n.section)).toEqual(['money', 'connectivity', 'health', 'getting-around']);
+    expect((await repo.listPackingItems(tripId)).map((p) => p.label)).toEqual(['Passport', 'Plug adapter', 'Light rain jacket']);
+    expect(await repo.listEmergencyContacts(tripId)).toHaveLength(1);
+    const day = (await repo.listDays(tripId)).find((d) => d.date === '2027-05-14')!;
+    const items = await repo.listItems(day.id);
+    const transfer = items.find((i) => i.title.startsWith('Airport'))!;
+    expect(transfer.costAmount).toBe(2);
+    expect(transfer.costMaxAmount).toBe(4);
+    expect(items.find((i) => i.title.includes('Sintra'))!.status).toBe('dropped');
+    const flight = items.find((i) => i.kind === 'booking')!;
+    expect(flight.booking?.paidWith).toBe('Travel debit card');
+    const checks = await repo.listChecks(tripId);
+    expect(checks.some((c) => c.title.startsWith('Online check in') && c.dayId === day.id)).toBe(true);
+  });
+});

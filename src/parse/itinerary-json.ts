@@ -16,6 +16,8 @@
 // back into their AI.
 
 import { addDays, labelToMinutes, monthNumber, validCalendarDate } from '../core/time';
+import type { GuideSection } from '../core/types';
+import { isGuideSection } from '../core/guide';
 
 export const IMPORT_FORMAT = 'improv-itinerary';
 export const IMPORT_VERSION = 1;
@@ -32,6 +34,8 @@ export interface PlanBooking {
   flightNumber: string;
   fromCode: string;
   toCode: string;
+  ticketNumber: string;
+  paidWith: string;
 }
 
 export interface PlanItem {
@@ -44,7 +48,10 @@ export interface PlanItem {
   place: string;
   notes: string;
   costAmount: number | null;
+  costMaxAmount: number | null;
   costCurrency: string | null;
+  // 'dropped' puts the entry on the backup plans list instead of the day.
+  dropped: boolean;
   booking: PlanBooking | null;
   weather: 'rain' | 'dry' | 'any' | null;
   energy: 'low' | 'high' | 'any' | null;
@@ -65,6 +72,26 @@ export interface PlanDay {
   entries: PlanEntry[];
 }
 
+export interface PlanCheck {
+  title: string;
+  deadline: string;
+  date: string | null;
+}
+
+export interface PlanGuideNote {
+  section: GuideSection;
+  title: string;
+  body: string;
+  place: string;
+}
+
+export interface PlanContact {
+  name: string;
+  relationship: string;
+  phone: string;
+  email: string;
+}
+
 export interface ImportPlan {
   title: string;
   startDate: string;
@@ -72,6 +99,10 @@ export interface ImportPlan {
   destinations: string[];
   days: PlanDay[];
   ideas: PlanItem[];
+  checks: PlanCheck[];
+  packing: string[];
+  guide: PlanGuideNote[];
+  contacts: PlanContact[];
   warnings: string[];
 }
 
@@ -256,6 +287,8 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
   const costObj = isObj(raw.cost) ? raw.cost : null;
   const amountRaw = costObj ? costObj.amount : pick(raw, 'costAmount', 'price');
   const amount = typeof amountRaw === 'number' && Number.isFinite(amountRaw) && amountRaw >= 0 ? amountRaw : null;
+  const maxRaw = costObj ? pick(costObj, 'max', 'to') : pick(raw, 'costMaxAmount');
+  const amountMax = typeof maxRaw === 'number' && Number.isFinite(maxRaw) && amount !== null && maxRaw > amount ? maxRaw : null;
   const currencyRaw = costObj ? costObj.currency : pick(raw, 'costCurrency', 'currency');
   const currency = /^[A-Za-z]{3}$/.test(str(currencyRaw)) ? str(currencyRaw).toUpperCase() : null;
 
@@ -276,6 +309,8 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
       flightNumber: str(pick(b, 'flightNumber', 'flight')),
       fromCode: str(pick(b, 'fromCode', 'from')).toUpperCase().slice(0, 4),
       toCode: str(pick(b, 'toCode', 'to')).toUpperCase().slice(0, 4),
+      ticketNumber: str(pick(b, 'ticketNumber', 'ticket')),
+      paidWith: str(pick(b, 'paidWith', 'card', 'payment')),
     };
   }
   const idea = isObj(raw.idea) ? raw.idea : raw;
@@ -289,7 +324,9 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
     place,
     notes,
     costAmount: amount,
+    costMaxAmount: amountMax,
     costCurrency: amount !== null ? currency : null,
+    dropped: ['dropped', 'backup'].includes(str(pick(raw, 'status')).toLowerCase()),
     booking,
     weather: type === 'idea' ? oneOf(idea.weather, ['rain', 'dry', 'any'] as const) : null,
     energy: type === 'idea' ? oneOf(idea.energy, ['low', 'high', 'any'] as const) : null,
@@ -375,6 +412,48 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
     if (item) ideas.push(item);
   }
 
+  const checks: PlanCheck[] = [];
+  for (const raw of Array.isArray(root.checks) ? root.checks : Array.isArray(root.tasks) ? root.tasks : []) {
+    if (!isObj(raw)) continue;
+    const title = str(pick(raw, 'title', 'name'));
+    const deadline = normalizeDate(pick(raw, 'deadline', 'due', 'date'));
+    if (!title) continue;
+    if (!deadline) {
+      warnings.push('A task ("' + title + '") has no readable deadline and was skipped.');
+      continue;
+    }
+    checks.push({ title, deadline, date: normalizeDate(raw.day) });
+  }
+  const packing: string[] = [];
+  for (const raw of Array.isArray(root.packing) ? root.packing : []) {
+    const label = isObj(raw) ? str(pick(raw, 'label', 'title', 'name')) : str(raw);
+    if (label) packing.push(label);
+  }
+  const guide: PlanGuideNote[] = [];
+  for (const raw of Array.isArray(root.guide) ? root.guide : []) {
+    if (!isObj(raw)) continue;
+    const title = str(pick(raw, 'title', 'name'));
+    if (!title) {
+      warnings.push('A guide note had no title and was skipped.');
+      continue;
+    }
+    const sec = str(raw.section).toLowerCase().replace(/\s+/g, '-');
+    const section: GuideSection = isGuideSection(sec) ? sec : 'other';
+    if (!isGuideSection(sec)) warnings.push('The guide note "' + title + '" has an unknown section ("' + str(raw.section) + '"), so it went under Other notes.');
+    guide.push({ section, title, body: str(pick(raw, 'body', 'notes', 'text')), place: str(raw.place) });
+  }
+  const contacts: PlanContact[] = [];
+  for (const raw of Array.isArray(root.contacts) ? root.contacts : Array.isArray(root.emergencyContacts) ? root.emergencyContacts : []) {
+    if (!isObj(raw)) continue;
+    const name = str(raw.name);
+    const phone = str(raw.phone);
+    if (!name || !phone) {
+      warnings.push('An emergency contact needs a name and a phone number, so one was skipped.');
+      continue;
+    }
+    contacts.push({ name, phone, relationship: str(raw.relationship), email: str(raw.email) });
+  }
+
   days.sort((a, b) => a.date.localeCompare(b.date));
   // Two entries for one date merge, keeping order.
   const merged: PlanDay[] = [];
@@ -423,9 +502,9 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
     .map(str)
     .filter(Boolean);
   const title = str(pick(tripObj, 'title', 'name')) || (destinations[0] ? 'Trip to ' + destinations[0] : 'Imported trip');
-  if (merged.length === 0 && ideas.length === 0) warnings.push('The file lists no days and no ideas, so the trip will be empty.');
+  if (merged.length === 0 && ideas.length === 0 && guide.length === 0) warnings.push('The file lists no days and no ideas, so the trip will be empty.');
 
-  return { ok: true, plan: { title, startDate, endDate, destinations, days: merged, ideas, warnings } };
+  return { ok: true, plan: { title, startDate, endDate, destinations, days: merged, ideas, checks, packing, guide, contacts, warnings } };
 }
 
 // Does the text look like this format, before a full read? Used by
@@ -460,7 +539,8 @@ export const ITINERARY_JSON_EXAMPLE = `{
           "title": "Flight ZZ 204 to Lisbon",
           "start": "08:40",
           "end": "12:05",
-          "booking": { "kind": "flight", "provider": "Sample Air", "reference": "", "flightNumber": "ZZ 204", "from": "KEF", "to": "LIS" },
+          "booking": { "kind": "flight", "provider": "Sample Air", "reference": "", "ticketNumber": "", "paidWith": "Travel debit card", "flightNumber": "ZZ 204", "from": "KEF", "to": "LIS" },
+          "cost": { "amount": 210, "currency": "EUR" },
           "notes": "Chosen so the first afternoon stays free."
         },
         {
@@ -469,6 +549,20 @@ export const ITINERARY_JSON_EXAMPLE = `{
           "start": "15:00",
           "place": "Rua de Exemplo 12, Alfama",
           "cost": { "amount": 340, "currency": "EUR" }
+        },
+        {
+          "type": "anchor",
+          "title": "Airport to Alfama by metro and tram",
+          "start": "13:00",
+          "durationMin": 60,
+          "cost": { "amount": 2, "max": 4, "currency": "EUR" },
+          "notes": "Metro to Baixa, then tram 28 or a short walk. A taxi is about 15 to 20 EUR."
+        },
+        {
+          "type": "anchor",
+          "title": "Day trip to Sintra",
+          "status": "dropped",
+          "notes": "Dropped to keep the first days light. Put it back if the weather is great."
         },
         {
           "type": "idea",
@@ -492,17 +586,35 @@ export const ITINERARY_JSON_EXAMPLE = `{
   ],
   "ideas": [
     { "title": "Tile museum", "durationMin": 90, "idea": { "weather": "rain", "energy": "low" }, "notes": "Good rainy day backup." }
+  ],
+  "checks": [
+    { "title": "Check passport is valid for 6 months after the trip", "deadline": "2027-04-30" },
+    { "title": "Online check in for ZZ 204", "deadline": "2027-05-13", "day": "2027-05-14" }
+  ],
+  "packing": ["Passport", "Plug adapter", "Light rain jacket"],
+  "guide": [
+    { "section": "money", "title": "Cards and cash", "place": "Portugal", "body": "Cards work almost everywhere. Withdraw cash from bank ATMs only." },
+    { "section": "connectivity", "title": "eSIM", "body": "Install an EU data eSIM before the flight." },
+    { "section": "health", "title": "Travel insurance", "body": "Policy details and the claims phone number go here." },
+    { "section": "getting-around", "title": "Trams and metro", "place": "Lisbon", "body": "Buy a rechargeable card at any metro station." }
+  ],
+  "contacts": [
+    { "name": "Sample Contact", "relationship": "Sibling", "phone": "+351 210 000 000" }
   ]
 }`;
 
 const RULES = [
-  'Reply with ONE JSON object inside a single ```json code block. No text before or after it.',
+  'Reply with ONE JSON object inside a single code block marked json. No text before or after it.',
   'Dates are YYYY-MM-DD. Times are 24 hour HH:MM in the local time of the place. Leave a time out if it is not known; never guess one.',
   '"type" is one of: "booking" (something already paid or reserved: flights, stays, tours, trains), "anchor" (a fixed plan with a time that is not a booking), "idea" (optional, nice to have, not committed), or "choice" (a decision between 2 or more options for the same slot).',
   'Put each idea the traveler has not committed to under "idea" items on a day, or in the top level "ideas" list if it belongs to no particular day.',
   'Never invent booking references, confirmation numbers, prices or links. Use "" for a reference you do not have. Only put a cost when it was stated.',
   'Use "notes" for the reason behind a choice, tips and alternatives you weighed. Keep each note under 300 characters.',
   'Every day between startDate and endDate that has anything planned gets a "days" entry. Order items by time.',
+  'Prices: "cost": {"amount": 8, "max": 12, "currency": "EUR"} when the price is a range (amount is the low end). A booking may carry "ticketNumber" and "paidWith" (a label like "Amex ending 1234", never a full card number).',
+  'An item that was considered and dropped keeps its place with "status": "dropped" (it goes to the backup plans list). Never delete anything.',
+  '"checks" are tasks with a deadline (visas, check ins, printouts). "packing" is a list of strings. "contacts" are emergency contacts with a phone number.',
+  '"guide" notes hold practical knowledge that is not a plan item. "section" is one of: money, connectivity, health, getting-around, stay, arrival, people, other. If something has no field, put it in a guide note instead of leaving it out.',
 ];
 
 export function itineraryPromptText(mode: PromptMode = 'plan'): string {

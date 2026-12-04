@@ -58,6 +58,10 @@ export function planReviewHtml(plan: ImportPlan): string {
     li(bookings, 'booking', 'bookings') +
     li(choices, 'decision to make', 'decisions to make') +
     li(plan.ideas.length, 'idea on the bench', 'ideas on the bench') +
+    (plan.checks.length ? li(plan.checks.length, 'task with a deadline', 'tasks with deadlines') : '') +
+    (plan.packing.length ? li(plan.packing.length, 'packing item', 'packing items') : '') +
+    (plan.guide.length ? li(plan.guide.length, 'guide note', 'guide notes') : '') +
+    (plan.contacts.length ? li(plan.contacts.length, 'emergency contact', 'emergency contacts') : '') +
     '</ul>' +
     '<ol class="import-preview">' +
     plan.days
