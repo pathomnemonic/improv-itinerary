@@ -12,3 +12,4 @@ dist-seed
 .ci-serve
 ui-captures
 tools/capture/node_modules
+.claude/worktrees/
