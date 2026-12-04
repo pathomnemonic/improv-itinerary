@@ -6,6 +6,7 @@
 // a file, and the app routes the text by what it looks like.
 
 import type { Repo } from '../services/repo';
+import { EMPTY_BRIEF, SEND_NOW_TEXT, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
 import { itineraryPromptText, looksLikeItineraryJson, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan } from '../parse/apply-plan';
 import { dateLabel } from '../core/time';
@@ -14,15 +15,42 @@ function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function field(name: keyof TripBrief, label: string, placeholder: string, multi = false, rows = 2): string {
+  const id = 'brief-' + name;
+  return (
+    '<label class="import-hub__field" for="' + id + '"><span>' + esc(label) + '</span>' +
+    (multi
+      ? '<textarea id="' + id + '" data-brief="' + name + '" rows="' + rows + '" placeholder="' + esc(placeholder) + '"></textarea>'
+      : '<input id="' + id + '" data-brief="' + name + '" type="text" placeholder="' + esc(placeholder) + '" />') +
+    '</label>'
+  );
+}
+
 export function importHubHtml(): string {
   return (
     '<div class="import-hub">' +
     '<section class="import-hub__ai"><h3>Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
     '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI you like. Copy our prompt into it, add your plan or answer its questions, then paste its reply below. The reply comes back in a shape this app reads exactly, so nothing from your old itinerary gets lost: people, place notes, links and even things we did not plan a field for are kept.</p>' +
+    '<details class="import-hub__brief" open><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
+    '<p class="muted">Fill in what you know. Your AI then builds the whole trip in one reply instead of interviewing you, and anything you leave blank it assumes and tells you.</p>' +
+    '<div class="import-hub__fields">' +
+    field('where', 'Where to', 'Lisbon and Porto') +
+    field('when', 'When and how long', 'May 14 to 21, 2027, or about a week in May') +
+    field('who', 'Who is going', '2 adults, one of us walks slowly') +
+    field('passport', 'Passport', 'Canada') +
+    field('budget', 'Budget', 'Mid range, about 150 EUR a day each') +
+    '<label class="import-hub__field"><span>Pace</span><select name="pace" data-brief="pace"><option value="">No preference</option><option value="slow">Slow</option><option value="balanced">Balanced</option><option value="packed">Packed</option></select></label>' +
+    field('loves', 'What you love', 'food markets, viewpoints, old trams', true) +
+    field('avoid', 'What to avoid', 'crowds, early mornings', true) +
+    field('booked', 'Already booked', 'Flight ZZ 204, 14 May 08:40 to 12:05. Hotel Sample Guesthouse, 14 to 17 May, confirmation ABC123. You can paste confirmation emails here.', true, 4) +
+    field('extra', 'Anything else', 'Celebrating an anniversary on the 16th', true) +
+    '</div></details>' +
     '<div class="import-hub__prompts">' +
     '<button type="button" class="btn-secondary" data-import-prompt="plan">Copy prompt: plan a new trip</button>' +
     '<button type="button" class="btn-secondary" data-import-prompt="convert">Copy prompt: convert my plan</button>' +
-    '</div><p class="import-hub__copied muted" id="import-copied" role="status"></p></section>' +
+    '<button type="button" class="btn-tertiary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
+    '</div><p class="muted import-hub__hint">If your AI starts chatting or asking questions instead of sending the file, copy the line above and paste it in.</p>' +
+    '<p class="import-hub__copied muted" id="import-copied" role="status"></p></section>' +
     '<section class="import-hub__paste"><h3>Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
@@ -120,19 +148,47 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
   const review = root.querySelector('#import-hub-review') as HTMLElement | null;
   const form = root.querySelector('.import-hub') as HTMLElement | null;
 
+  // The trip brief: a draft kept on this device, folded into the plan prompt.
+  const store = (() => {
+    try {
+      return globalThis.localStorage ?? null;
+    } catch {
+      return null;
+    }
+  })();
+  const brief: TripBrief = loadBrief(store);
+  const briefEls = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-brief]');
+  briefEls.forEach((el) => {
+    const key = el.dataset.brief as keyof TripBrief;
+    el.value = brief[key] ?? EMPTY_BRIEF[key];
+    el.addEventListener('input', () => {
+      (brief[key] as string) = el.value;
+      saveBrief(store, brief);
+    });
+  });
+  const promptFor = (mode: PromptMode): string =>
+    itineraryPromptText(mode, mode === 'plan' && briefHasContent(brief) ? briefText(brief) : undefined);
+  root.querySelector('[data-import-sendnow]')?.addEventListener('click', () => {
+    void copyText(SEND_NOW_TEXT).then((ok) => {
+      if (copied) copied.textContent = ok ? 'Copied. Paste it into the same chat, then paste its reply below.' : SEND_NOW_TEXT;
+    });
+  });
+
   root.querySelectorAll<HTMLElement>('[data-import-prompt]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mode = (btn.dataset.importPrompt === 'convert' ? 'convert' : 'plan') as PromptMode;
-      void copyText(itineraryPromptText(mode)).then((ok) => {
+      void copyText(promptFor(mode)).then((ok) => {
         if (!copied) return;
         if (ok) {
           copied.textContent =
             mode === 'plan'
-              ? 'Copied. Paste it into your AI, answer its questions, then paste its reply below.'
+              ? briefHasContent(brief)
+                ? 'Copied with your trip brief. Paste it into your AI. It should answer with the finished file in one reply; paste that reply below.'
+                : 'Copied. Paste it into your AI, answer its questions, then paste its reply below.'
               : 'Copied. Paste it into your AI, then paste your plan after it, and paste its reply below.';
         } else if (text) {
           // No clipboard access: show the prompt so it can be copied by hand.
-          text.value = itineraryPromptText(mode);
+          text.value = promptFor(mode);
           text.select();
           copied.textContent = 'Select all and copy this prompt, then replace it with your AI reply.';
         }

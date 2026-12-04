@@ -709,9 +709,11 @@ const RULES = [
   'Before you reply, check your work: go through the traveler\'s material line by line and confirm each name, time, number, note and link appears somewhere in your JSON. Then check the plan itself: nothing overlaps, every transfer has time, nothing is scheduled on a day it is closed, every deadline is before its trip date. Fix what is wrong, then reply.',
 ];
 
-export function itineraryPromptText(mode: PromptMode = 'plan'): string {
+export function itineraryPromptText(mode: PromptMode = 'plan', briefLines?: string): string {
   const intro =
-    mode === 'plan'
+    mode === 'plan' && briefLines
+      ? "I'm planning a trip and I'll use an app called Improv Itinerary to carry it. My trip brief is below. Do NOT interview me: build the whole trip now from the brief and reply in the exact format below, in this one message. Where the brief says not stated, make a sensible assumption and record it. Also find the optional ideas, the decisions worth making, the deadlines and the local knowledge I will need.\n\nTRIP BRIEF\n" + briefLines
+      : mode === 'plan'
       ? "I'm planning a trip and I'll use an app called Improv Itinerary to carry it. First ask me up to six short questions in one message: where and when, who is going (ages, anyone with limited mobility), which passport I hold, my pace and budget, what I love and what I want to avoid, and what I have already booked. If I skip a question, make a sensible assumption and tell me which. Then build the whole trip, and also find the optional ideas, the decisions worth making, the deadlines and the local knowledge I will need. Reply in the exact format below."
       : "Below this message I'll paste an itinerary I already have (a document, notes, or another AI's answer). Convert it into the exact format below. Keep everything in it: do not change, drop or reorder my plans, and put anything you cannot place where the NOTHING GETS LOST rule says. Then add what is missing around it, clearly as suggestions: optional ideas on the bench (start each note with \"Suggested:\"), backup plans for weather, the readiness checks with deadlines, booking cutoffs, packing, and the destination knowledge. Suggestions are only ever \"idea\" items, never plans I did not choose. If dates are missing, ask me.";
   return [

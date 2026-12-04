@@ -31,3 +31,7 @@ Beyond converting the traveler's plan, the prompt makes the AI do the discovery 
 | What it assumed | guide note "Assumptions I made" | Guide, Other notes |
 
 In convert mode the AI must not change the traveler's plans; everything it adds is an `idea`, a check, a note or packing, and idea notes start with "Suggested:". The prompt ends with a self check (nothing lost, nothing overlapping, nothing scheduled on a closed day, every deadline before its date).
+
+## Planning a new trip without an interview
+
+The Import sheet has a short trip brief (where, when, who, passport, budget, pace, loves, avoid, already booked, anything else), saved as a draft on this device only. When it has any content, "Copy prompt: plan a new trip" folds it into the prompt, which tells the AI not to interview the traveler and to reply with the finished file in one message, assuming and recording anything left blank. With an empty brief the older interview prompt is used. A "Copy: ask my AI to send the file now" button covers the case where the chat wanders, and "Copy the fix request" covers a reply the importer rejects. Code: `src/parse/trip-brief.ts`, `src/ui/import-hub.ts`.
