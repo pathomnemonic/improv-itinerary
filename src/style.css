@@ -15342,3 +15342,20 @@ main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
 .journey__seg--now-inspan .journey__walker-tag {
   display: none;
 }
+
+/* The photo band was a 96px (56px compact) strip: a cut off slice of the
+   picture. It now takes the photo's own shape, wide but whole enough to
+   read what the place is. */
+.journey--ts article.journey__stop > .journey__photo-band:not([hidden]) {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 16 / 9;
+}
+.journey--ts article.journey__stop--compact > .journey__photo-band:not([hidden]) {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 2 / 1;
+}
+.journey--ts article.journey__stop > .journey__photo-band .journey__photo-img {
+  object-position: center 40%;
+}
