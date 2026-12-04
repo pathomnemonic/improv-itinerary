@@ -2,7 +2,7 @@
 
 Shared status between the review agent (Claude) and Orion. Update the table
 and the log below when something changes, so both sides read the same state.
-Owner: the owner. Branch: `claude/amazing-brown-tkzqui`.
+Owner: the app owner. Branch: `claude/amazing-brown-tkzqui`.
 
 ## Corrections to the first assessment
 
