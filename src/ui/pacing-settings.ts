@@ -1,0 +1,38 @@
+// Traveler pacing preference: a device local setting only (ideal form
+// round 1, proposal 28). It scales the buffer component of every leave
+// by computation (core/leaveby.ts scaleBufferMinutes); it is not trip
+// model, never syncs, and never enters a share or edition payload.
+//
+// Storage follows the Now mode pattern in ui/now-screen.ts: one
+// localStorage record, try/catch throughout, and a device that refuses
+// storage simply keeps the default (balanced, which reproduces the
+// pre pacing leave by numbers exactly).
+
+import { isPacing, type Pacing } from '../core/leaveby';
+
+export const PACING_SETTINGS_KEY = 'improv-itinerary.pacing';
+
+export const DEFAULT_PACING: Pacing = 'balanced';
+
+export function readPacing(): Pacing {
+  try {
+    const store = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!store) return DEFAULT_PACING;
+    const raw = store.getItem(PACING_SETTINGS_KEY);
+    if (!raw) return DEFAULT_PACING;
+    const parsed = JSON.parse(raw) as { pacing?: unknown };
+    return isPacing(parsed.pacing) ? parsed.pacing : DEFAULT_PACING;
+  } catch {
+    return DEFAULT_PACING;
+  }
+}
+
+export function setPacing(pacing: Pacing): void {
+  try {
+    const store = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!store) return;
+    store.setItem(PACING_SETTINGS_KEY, JSON.stringify({ pacing }));
+  } catch {
+    // A device that refuses storage simply keeps the default.
+  }
+}

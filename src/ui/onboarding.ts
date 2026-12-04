@@ -1,0 +1,197 @@
+// First run walkthrough (product layer, item 4): three screens in
+// the app's own voice and design language, shown once on a fresh
+// install, skippable at every step, and replayable from Settings.
+// The seen marker is a device local localStorage record in the
+// pacing settings pattern: it never syncs and never rides a share
+// payload. Versioned, so a future walkthrough revision can show
+// itself once more by bumping ONBOARDING_VERSION.
+
+export const ONBOARDING_KEY = 'improv-itinerary.onboarding';
+export const ONBOARDING_VERSION = 1;
+
+export interface OnboardingSlide {
+  id: 'plan' | 'improvise' | 'bench';
+  title: string;
+  body: string;
+}
+
+export const ONBOARDING_SLIDES: OnboardingSlide[] = [
+  {
+    id: 'plan',
+    title: 'Plan the days',
+    body: 'Paste a booking confirmation or build a day by hand. Flights, stays, and plans land on one timeline, in the place’s own time zone, with the gaps left honest.',
+  },
+  {
+    id: 'improvise',
+    title: 'When plans shift',
+    body: 'A delay, a closure, a slow morning. The app reworks the rest of the day around what changed and shows you the new shape before anything moves. Nothing changes without your say.',
+  },
+  {
+    id: 'bench',
+    title: 'Keep a bench',
+    body: 'Ideas you might do sit on the bench, ready to swap in when a gap opens or the weather turns. Nothing on the bench is a promise; everything on it is an option.',
+  },
+];
+
+
+/** A small drawn motif per slide: the idea in one picture, so the
+ *  first screen is not a card of words. Decorative (aria-hidden); the
+ *  title and body carry the meaning. Colors come from the role tokens
+ *  in the stylesheet (currentColor and the --ob-* custom properties). */
+const ONBOARDING_ART: Record<string, string> = {
+  plan:
+    '<svg viewBox="0 0 220 160" fill="none" aria-hidden="true">' +
+    '<path d="M60 20 C60 60 160 60 160 100 S60 120 60 140" class="ob-path"/>' +
+    '<circle cx="60" cy="20" r="8" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="160" cy="100" r="8" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="60" cy="140" r="8" class="ob-node ob-node--fixed"/>' +
+    '<rect x="78" y="34" width="62" height="14" rx="7" class="ob-chip"/>' +
+    '<rect x="98" y="93" width="44" height="14" rx="7" class="ob-chip"/>' +
+    '<rect x="80" y="141" width="54" height="14" rx="7" class="ob-chip"/></svg>',
+  improvise:
+    '<svg viewBox="0 0 220 160" fill="none" aria-hidden="true">' +
+    '<path d="M110 14 V50 M110 50 C60 62 60 98 110 110 M110 50 C160 62 160 98 110 110 M110 110 V146" class="ob-path"/>' +
+    '<circle cx="110" cy="14" r="8" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="110" cy="146" r="8" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="62" cy="80" r="9" class="ob-node ob-node--choice"/>' +
+    '<circle cx="158" cy="80" r="9" class="ob-node ob-node--ghost"/></svg>',
+  bench:
+    '<svg viewBox="0 0 220 160" fill="none" aria-hidden="true">' +
+    '<rect x="34" y="52" width="76" height="88" rx="14" class="ob-card ob-card--a" transform="rotate(-8 72 96)"/>' +
+    '<rect x="72" y="40" width="76" height="88" rx="14" class="ob-card ob-card--b" transform="rotate(2 110 84)"/>' +
+    '<rect x="110" y="30" width="76" height="88" rx="14" class="ob-card ob-card--c" transform="rotate(9 148 74)"/>' +
+    '<rect x="126" y="46" width="44" height="10" rx="5" class="ob-chip"/></svg>',
+};
+
+interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+function defaultStorage(): StorageLike | null {
+  try {
+    return (globalThis as { localStorage?: Storage }).localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** True exactly when this install has not finished or skipped the
+ *  current walkthrough version. A device that refuses storage is
+ *  treated as having seen it: re showing on every launch would be
+ *  worse than never showing. A stored value that no longer parses
+ *  is a different case from a refusal (pass 3 slice 14 finding 5):
+ *  the record is corrupt, not absent, so the walkthrough shows and
+ *  finishing or skipping it rewrites the record with valid JSON.
+ *  Treating corruption as "seen" hid the first run experience
+ *  permanently, with no recovery path. */
+export function shouldShowOnboarding(storage: StorageLike | null = defaultStorage()): boolean {
+  if (!storage) return false;
+  let raw: string | null;
+  try {
+    raw = storage.getItem(ONBOARDING_KEY);
+  } catch {
+    // Storage itself refused: treated as having seen it, per above.
+    return false;
+  }
+  if (!raw) return true;
+  let parsed: { version?: unknown } | null;
+  try {
+    parsed = JSON.parse(raw) as { version?: unknown } | null;
+  } catch {
+    return true;
+  }
+  if (!parsed || typeof parsed !== 'object') return true;
+  return parsed.version !== ONBOARDING_VERSION;
+}
+
+export function markOnboardingSeen(storage: StorageLike | null = defaultStorage()): void {
+  if (!storage) return;
+  try {
+    storage.setItem(
+      ONBOARDING_KEY,
+      JSON.stringify({ version: ONBOARDING_VERSION, seenAtISO: new Date().toISOString() }),
+    );
+  } catch {
+    // Nothing to record on a device that refuses storage.
+  }
+}
+
+function esc(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/** One slide of the walkthrough, with its position, a Next or Done
+ *  action, and a Skip that is always present. Every control is a
+ *  real button with a text label. */
+export function onboardingSlideHtml(index: number): string {
+  const slide = ONBOARDING_SLIDES[Math.min(Math.max(index, 0), ONBOARDING_SLIDES.length - 1)];
+  const last = index >= ONBOARDING_SLIDES.length - 1;
+  const dots = ONBOARDING_SLIDES.map(
+    (s, i) =>
+      '<span class="onboarding__dot' +
+      (i === index ? ' onboarding__dot--on' : '') +
+      '" aria-hidden="true"></span>',
+  ).join('');
+  return (
+    '<main class="onboarding" data-slide="' +
+    slide.id +
+    '" aria-label="Welcome to Improv Itinerary">' +
+    '<p class="onboarding__brand">Improv Itinerary</p>' +
+    '<div class="onboarding__art">' +
+    (ONBOARDING_ART[slide.id] ?? '') +
+    '</div>' +
+    '<section class="card onboarding__card">' +
+    '<p class="onboarding__step">Step ' +
+    (index + 1) +
+    ' of ' +
+    ONBOARDING_SLIDES.length +
+    '</p>' +
+    '<h1 class="onboarding__title">' +
+    esc(slide.title) +
+    '</h1>' +
+    '<p class="onboarding__body">' +
+    esc(slide.body) +
+    '</p>' +
+    '<div class="onboarding__dots" aria-hidden="true">' +
+    dots +
+    '</div>' +
+    '<p class="onboarding__actions">' +
+    (last
+      ? '<button type="button" class="btn-primary" data-onboarding="done">Start planning</button>'
+      : '<button type="button" class="btn-primary" data-onboarding="next">Next</button>') +
+    ' <button type="button" class="btn-secondary" data-onboarding="skip">Skip the tour</button>' +
+    '</p>' +
+    '</section></main>'
+  );
+}
+
+/** Wire a rendered walkthrough. onFinish runs once, when the
+ *  traveler finishes or skips; the caller marks the tour seen and
+ *  routes home. */
+export function wireOnboarding(
+  root: HTMLElement,
+  state: { index: number },
+  onFinish: () => void,
+): void {
+  const render = (): void => {
+    root.innerHTML = onboardingSlideHtml(state.index);
+    attach(root);
+  };
+  const attach = (host: HTMLElement): void => {
+    host.querySelector('[data-onboarding="next"]')?.addEventListener('click', () => {
+      state.index += 1;
+      render();
+    });
+    for (const action of ['done', 'skip']) {
+      host
+        .querySelector('[data-onboarding="' + action + '"]')
+        ?.addEventListener('click', onFinish);
+    }
+  };
+  render();
+}

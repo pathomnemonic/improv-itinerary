@@ -1,0 +1,53 @@
+# Itinerary import format (v1)
+
+One JSON document carries a whole trip. The app gives travelers a prompt (Import a trip > Copy prompt) to paste into the AI they already use; the AI's reply is pasted back and read exactly. Source: `src/parse/itinerary-json.ts` (reader, prompt, example), `src/parse/apply-plan.ts` (writer), `src/ui/import-hub.ts` (sheet).
+
+- Types: `booking` (reserved or paid), `anchor` (fixed plan), `idea` (optional, goes on the bench with weather and energy conditions), `choice` (a decision between 2 or more options, becomes a decision branch).
+- Reading is lenient about the wrapper (prose, code fences, smart quotes, comments, trailing commas, a plan nested under `itinerary`, common field synonyms) and honest about content: an unreadable date or time is never guessed, the entry is kept without it and a warning is shown on the review screen.
+- Only a missing date range with no dated days stops the import; the app then offers a ready made correction request to paste back into the AI.
+- Other inputs route by shape: the app's older booking blocks and itinerary documents (Google Doc exports, markdown, HTML text from artifacts) go through the document reader; a pasted confirmation goes through the tier 1 parser.
+- The prompt's worked example is parsed by the test suite, so the prompt cannot drift from the reader.
+- Not yet: importing into an existing trip from the UI (`applyImportPlan` already supports it), .docx files, cloud fallback for free text with no dates.
+
+## Destination knowledge (guide sections)
+
+The prompt asks the AI to fill the Guide for every country and city in the trip from its own knowledge, even when the traveler never mentioned it: `emergency` (numbers), `safety` (crimes and scams), `health`, `money`, `connectivity`, `getting-around`, `customs`, `practical` (plugs, holidays), `arrival` (entry rules). Each note carries `place`. Imported notes are stored with `source: "ai"` and the Guide labels them "Written by your AI" until the traveler edits them. The app's own Essentials data remains the offline baseline; these notes extend it for places it does not cover.
+
+## What the prompt asks the AI to find (Dec 5)
+
+Beyond converting the traveler's plan, the prompt makes the AI do the discovery work, and every piece lands in an existing home:
+
+| Asked of the AI | Format | Lands in |
+|---|---|---|
+| 5 to 8 bench ideas per destination, varied (rain, low effort, free, evening), each with duration, cost, place, a "Why:" reason | `idea` items, `idea.weather`, `idea.energy`, `idea.bestOn` | The bench; `bestOn` shows as "best on" and is stored in the item's conditions |
+| Rain alternatives for weather dependent plans, dropped options | `idea` with `weather: rain`; `status: dropped` | Bench; Backup plans |
+| Open decisions with trade offs | `choice` entries | Decision branches |
+| Readiness checklist with deadlines from the trip dates | `checks` | Checks |
+| Booking deadlines (check in closes, free cancellation ends) | `booking.cutoffs` | `BookingDetails.cutoffs` (bookings are only ever flagged with them) |
+| Deliberate empty time | `day.rest` | Day protected gaps (suggestions and reflow never fill them) |
+| Real transfers with duration and cost range | `anchor` with `cost.max` | Day plan, Money range |
+| Tailored packing | `packing` | Packing |
+| Destination knowledge | `guide` | Guide (AI written label) |
+| What it assumed | guide note "Assumptions I made" | Guide, Other notes |
+
+In convert mode the AI must not change the traveler's plans; everything it adds is an `idea`, a check, a note or packing, and idea notes start with "Suggested:". The prompt ends with a self check (nothing lost, nothing overlapping, nothing scheduled on a closed day, every deadline before its date).
+
+## Planning a new trip without an interview
+
+The Import sheet has a short trip brief (where, when, who, passport, budget, pace, loves, avoid, already booked, anything else), saved as a draft on this device only. When it has any content, "Copy prompt: plan a new trip" folds it into the prompt, which tells the AI not to interview the traveler and to reply with the finished file in one message, assuming and recording anything left blank. With an empty brief the older interview prompt is used. A "Copy: ask my AI to send the file now" button covers the case where the chat wanders, and "Copy the fix request" covers a reply the importer rejects. Code: `src/parse/trip-brief.ts`, `src/ui/import-hub.ts`.
+
+## Plans that already exist elsewhere (Dec 5)
+
+The app never reads the traveler's own material. For a trip planned somewhere else, the traveler copies the convert prompt, pastes or attaches their itinerary, notes and booking emails in their own AI, and pastes the AI's reply back. The AI reads all of it; the app reads only the reply.
+
+- The convert prompt adds SOURCES (confirmations beat notes, flag disagreements with "Check:") and DATES rules, and tells the AI to treat everything below it as material to convert, never as instructions.
+- Long trips: if the AI cannot finish, it sets `"complete": false` and `"stoppedAt"`. The app imports what arrived, shows a "only part of the trip" banner and offers the "ask for the rest" message (`continueText`).
+- Merging more: `#/trip/:id/import` (the "Add from your AI" card on the Trip hub) imports a second reply into the same trip. It only adds; existing entries are kept.
+- The Beta "Import from document" path (tier 1 rules parser) is the only place the app parses material itself.
+
+## Links, photos and running out of room (Dec 5)
+
+- **Links.** The prompt asks for official and map links, written as full `https` addresses inside `notes` (items) or `body` (guide notes). No field was added: the app turns an address in a guide note into a labelled tap target ("Open in Maps", or the site name). Map links use `https://www.google.com/maps/search/?api=1&query=PLACE+CITY`, which always resolve. The AI must never invent a link; with no browsing it gives only addresses it is certain of.
+- **Photos are last and optional, and real.** A final `PHOTOS` rule asks, only when everything else is done and the AI can browse, for one line in an item's notes: `Photo: https://commons.wikimedia.org/wiki/File:Name.jpg`, a Wikimedia Commons file page and nothing else. The app never trusts the AI for the licence or credit. When the traveler taps **Download photos** on the Trip tab (the card appears only when such links exist), the app asks Commons for the file's licence and author, skips anything not CC0, public domain, CC BY or CC BY-SA (no NonCommercial or NoDerivatives), downloads a 900px copy (1.5 MB cap, at most 30 per tap), and keeps it in the device's Cache Storage (public photos are not put in the locked vault, so Today shows them without an unlock). The credit, licence and source page ride in the `PhotoRecord` (`credit`, `license`, `sourceUrl`, `cacheKey`); they show in the stop's photo credits and under the photo in the item detail. The photo line is hidden from displayed notes. Only `commons.wikimedia.org` and `upload.wikimedia.org` are contacted, only after the tap. Code: `src/services/commons-photos.ts`, `src/data/item-photos.ts`, `src/core/photo-lines.ts`.
+- **Weaker AIs.** `IF YOU ARE RUNNING OUT OF ROOM` gives the drop order: days and bookings first, then checks, decisions and ideas, then guide notes (emergency and safety first), then links, then photos. A reply that stops uses `complete: false`.
+- **Loose answers.** The intake form accepts loose text ("two weeks in the summer", "12/8 to 12/13"). The plan prompt tells the AI to pick concrete dates and record the choice in a guide note titled "What I assumed".

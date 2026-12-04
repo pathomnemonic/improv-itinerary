@@ -1,0 +1,494 @@
+// Framework free view for the documents vault.
+
+import type { Day, Item } from '../core/types';
+import type { StorageStatus, VaultDocument, VaultService } from '../services/vault';
+import { isVaultLockedError, type LockableVaultService } from '../services/vault-lock';
+import { emptyArt } from './states';
+import { WALLET_STRINGS, nonTicketDocuments, walletEntries } from './wallet';
+
+export const VAULT_STRINGS = {
+  heading: 'Documents',
+  attach: 'Attach document',
+  loading: 'Loading documents…',
+  empty: 'No documents yet.',
+  open: 'Open',
+  openDocument: 'Open document',
+  delete: 'Delete',
+  confirmDelete: 'Delete {name} from this device?',
+  savedOffline: 'Saved offline',
+  savedOfflineHint: 'These documents stay available without a connection.',
+  notPersisted: 'Saved on this device',
+  notPersistedHint: 'The browser may clear these documents if storage runs low.',
+  statusUnavailable: 'Offline status unavailable',
+  attachFailed: 'Could not save the document.',
+  attachPartial: 'Saved {saved} of {total} documents. Could not save: {names}.',
+  openFailed: 'Could not open the document.',
+  deleteFailed: 'Could not delete the document.',
+  loadFailed: 'Could not load documents.',
+  lockedHeading: 'Documents are locked',
+  lockedHint: 'Your documents are encrypted on this device. Unlock to view them.',
+  unlockBiometric: 'Unlock with biometrics',
+  unlock: 'Unlock',
+  lock: 'Lock',
+  unlockUnavailable: 'Biometric unlock is not available on this device.',
+  unlockFailed: 'Could not unlock the documents.',
+  sizeUnits: ['B', 'KB', 'MB', 'GB'],
+} as const;
+
+export interface VaultViewOptions {
+  createdBy?: string;
+  // When set, attachments link to this day or item and the list filters to it.
+  dayId?: string;
+  itemId?: string;
+  // When set (the trip level Documents view), ticket type documents
+  // are grouped into the wallet section above the list, each row
+  // opening its booking's in app ticket view; the list below keeps
+  // only the documents that are not tickets.
+  walletItems?: readonly Item[];
+  walletDays?: readonly Day[];
+}
+
+export interface VaultView {
+  refresh(): Promise<void>;
+  destroy(): void;
+}
+
+export function formatSize(bytes: number): string {
+  const units = VAULT_STRINGS.sizeUnits;
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const shown = unit === 0 || value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+  return shown + ' ' + units[unit];
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+export function mount(
+  container: HTMLElement,
+  vault: VaultService,
+  tripId: string,
+  options: VaultViewOptions = {},
+): VaultView {
+  let destroyed = false;
+  // Locking is optional: plain VaultService callers keep the original
+  // view, a LockableVaultService gets the lock screen and Lock button.
+  const lockable: LockableVaultService | null =
+    typeof (vault as LockableVaultService).isUnlocked === 'function' &&
+    typeof (vault as LockableVaultService).unlock === 'function'
+      ? (vault as LockableVaultService)
+      : null;
+  const root = el('section', 'vault');
+  const header = el('div', 'vault-header');
+  const heading = el('h2', 'vault-heading', VAULT_STRINGS.heading);
+  const status = el('span', 'vault-status');
+  status.setAttribute('aria-live', 'polite');
+  const lockButton = el('button', 'vault-lock', VAULT_STRINGS.lock);
+  lockButton.type = 'button';
+  lockButton.hidden = true;
+  header.append(heading, status, lockButton);
+  const lockScreen = el('div', 'vault-locked');
+  lockScreen.hidden = true;
+  const lockedHeading = el('p', 'vault-locked-heading', VAULT_STRINGS.lockedHeading);
+  const lockedHint = el('p', 'vault-locked-hint', VAULT_STRINGS.lockedHint);
+  const unlockButton = el('button', 'vault-unlock', VAULT_STRINGS.unlockBiometric);
+  unlockButton.type = 'button';
+  const unlockNote = el('p', 'vault-unlock-note', '');
+  unlockNote.hidden = true;
+  lockScreen.append(lockedHeading, lockedHint, unlockButton, unlockNote);
+  const input = el('input');
+  input.type = 'file';
+  input.multiple = true;
+  input.hidden = true;
+  const attachButton = el('button', 'vault-attach', VAULT_STRINGS.attach);
+  attachButton.type = 'button';
+  const error = el('p', 'vault-error');
+  error.setAttribute('role', 'alert');
+  error.hidden = true;
+  const walletSection = el('section', 'vault-wallet');
+  walletSection.hidden = true;
+  const list = el('ul', 'vault-list');
+
+  root.append(header, lockScreen, attachButton, input, error, walletSection, list);
+  container.replaceChildren(root);
+
+  // --- fix/vault-attach-busy-guard: single in-progress flag ---
+  // One flag guards every attach entry point (the header button and
+  // the empty state's attachFirst alike). While a batch runs, all
+  // attach triggers are disabled or ignored, and the flag, the button
+  // state, and the input reset are owned by the single running batch.
+  let attachInProgress = false;
+
+  function renderLocked(): void {
+    lockScreen.hidden = false;
+    attachButton.hidden = true;
+    walletSection.hidden = true;
+    list.replaceChildren();
+    lockButton.hidden = true;
+    status.textContent = '';
+    showError(null);
+    unlockButton.textContent = VAULT_STRINGS.unlockBiometric;
+    unlockNote.hidden = true;
+    if (lockable) {
+      void lockable
+        .biometricAvailable()
+        .then((available) => {
+          if (destroyed || lockable.isUnlocked() || available) return;
+          // Honest label: no biometric check will run on this device.
+          unlockButton.textContent = VAULT_STRINGS.unlock;
+          unlockNote.textContent = VAULT_STRINGS.unlockUnavailable;
+          unlockNote.hidden = false;
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  function renderUnlockedChrome(): void {
+    lockScreen.hidden = true;
+    attachButton.hidden = false;
+    lockButton.hidden = !lockable;
+  }
+
+  function showError(message: string | null): void {
+    error.textContent = message ?? '';
+    error.hidden = message === null;
+  }
+
+  function renderStatus(s: StorageStatus | null): void {
+    // The state class is assigned through className, not classList:
+    // the whole class is derived from the state, so one assignment
+    // keeps the pill and its state from ever drifting apart.
+    let stateClass = 'vault-status';
+    if (!s || !s.supported) {
+      status.textContent = VAULT_STRINGS.statusUnavailable;
+      status.title = '';
+      stateClass += ' is-unavailable';
+    } else if (s.persisted) {
+      status.textContent = VAULT_STRINGS.savedOffline;
+      status.title = VAULT_STRINGS.savedOfflineHint;
+      stateClass += ' is-persisted';
+    } else {
+      status.textContent = VAULT_STRINGS.notPersisted;
+      status.title = VAULT_STRINGS.notPersistedHint;
+      stateClass += ' is-not-persisted';
+    }
+    status.className = stateClass;
+  }
+
+  // Synchronise the disabled state of every attach trigger that
+  // currently exists in the DOM with the attachInProgress flag.
+  function syncAttachDisabled(): void {
+    attachButton.disabled = attachInProgress;
+    // The empty state's attachFirst button is re-created on every
+    // renderList call, so we find whatever instance is live now.
+    const attachFirst = list.querySelector('.vault-attach-first') as HTMLButtonElement | null;
+    if (attachFirst) attachFirst.disabled = attachInProgress;
+  }
+
+  function renderList(docs: VaultDocument[]): void {
+    let rest = docs;
+    if (options.walletItems) {
+      const entries = walletEntries(docs, options.walletItems, options.walletDays ?? []);
+      rest = nonTicketDocuments(docs, options.walletItems);
+      renderWallet(entries);
+    } else {
+      walletSection.hidden = true;
+      walletSection.replaceChildren();
+    }
+    if (rest.length === 0) {
+      if (docs.length === 0) {
+        // The empty state carries its first action beside the
+        // explanation: attaching the first document, through the
+        // same file input as the header's Attach button.
+        const empty = el('li', 'vault-empty');
+        const art = el('span', 'vault-empty-art');
+        art.innerHTML = emptyArt('no-documents');
+        const text = el('span', 'vault-empty-text', VAULT_STRINGS.empty);
+        const attachFirst = el('button', 'vault-attach-first', VAULT_STRINGS.attach);
+        attachFirst.type = 'button';
+        attachFirst.addEventListener('click', () => input.click());
+        empty.append(art, text, attachFirst);
+        list.replaceChildren(empty);
+      } else {
+        list.replaceChildren();
+      }
+      // Keep every freshly rendered attach trigger in sync with
+      // the in-progress flag (the attachFirst button just created
+      // must be disabled when a batch is already running).
+      syncAttachDisabled();
+      return;
+    }
+    list.replaceChildren(...rest.map(renderRow));
+    syncAttachDisabled();
+  }
+
+  // The wallet section: one row per ticket, its booking named, and the
+  // primary action opening the booking's in app ticket view (the same
+  // renderTicket route the booking expansion uses). Opening the raw
+  // document and deleting it stay available as secondary actions, so
+  // no vault capability is lost by the grouping. An unlinked ticket
+  // has no booking to render a pass from, so its primary action opens
+  // the document itself.
+  function renderWallet(entries: ReturnType<typeof walletEntries>): void {
+    walletSection.replaceChildren();
+    walletSection.hidden = false;
+    const heading = el('h3', 'vault-wallet-heading', WALLET_STRINGS.heading);
+    if (entries.length === 0) {
+      // The wallet section keeps its home on the Documents page even
+      // before the first ticket lands: an empty state in place, so
+      // the traveler learns where passes will live.
+      const empty = el('p', 'vault-wallet-empty', WALLET_STRINGS.empty);
+      walletSection.append(heading, empty);
+      return;
+    }
+    const rows = el('ul', 'vault-wallet-list');
+    for (const entry of entries) {
+      const row = el('li', 'vault-wallet-row');
+      row.dataset.id = entry.doc.id;
+      const name = el('span', 'vault-wallet-name', entry.doc.name);
+      const booking = el(
+        'span',
+        'vault-wallet-booking',
+        entry.item ? entry.item.title : WALLET_STRINGS.noBooking,
+      );
+      row.append(name, booking);
+      if (entry.item) {
+        // The pass action names the pass itself: a flight booking's
+        // pass is its boarding pass, every other booking's is its
+        // ticket. Never a generic Open where a pass is meant.
+        const open = el(
+          'a',
+          'vault-wallet-open',
+          entry.item.booking?.subtype === 'flight'
+            ? WALLET_STRINGS.openBoardingPass
+            : WALLET_STRINGS.openTicket,
+        );
+        open.setAttribute(
+          'href',
+          '#/trip/' + tripId + '/ticket/' + entry.item.id,
+        );
+        row.append(open);
+      }
+      const openButton = el('button', 'vault-open', VAULT_STRINGS.openDocument);
+      openButton.type = 'button';
+      openButton.addEventListener('click', () => void openDoc(entry.doc));
+      const deleteButton = el('button', 'vault-delete', VAULT_STRINGS.delete);
+      deleteButton.type = 'button';
+      deleteButton.addEventListener('click', () => void deleteDoc(entry.doc));
+      row.append(openButton, deleteButton);
+      rows.append(row);
+    }
+    walletSection.append(heading, rows);
+  }
+
+  function renderRow(doc: VaultDocument): HTMLLIElement {
+    const row = el('li', 'vault-row');
+    row.dataset.id = doc.id;
+    const name = el('span', 'vault-name', doc.name);
+    const size = el('span', 'vault-size', formatSize(doc.sizeBytes));
+
+    const openButton = el('button', 'vault-open', VAULT_STRINGS.open);
+    openButton.type = 'button';
+    openButton.addEventListener('click', () => void openDoc(doc));
+
+    const deleteButton = el('button', 'vault-delete', VAULT_STRINGS.delete);
+    deleteButton.type = 'button';
+    deleteButton.addEventListener('click', () => void deleteDoc(doc));
+
+    row.append(name, size, openButton, deleteButton);
+    return row;
+  }
+
+  // Refresh generation: a refresh that resolves after a newer one
+  // started (the Lock button fires its own) must not render over
+  // the newer state.
+  let refreshGen = 0;
+
+  async function refresh(): Promise<void> {
+    if (destroyed) return;
+    if (lockable && !lockable.isUnlocked()) {
+      renderLocked();
+      return;
+    }
+    renderUnlockedChrome();
+    const gen = ++refreshGen;
+    try {
+      const [docs, s] = await Promise.all([
+        vault.list({ tripId, dayId: options.dayId, itemId: options.itemId }),
+        vault.storageStatus().catch(() => null),
+      ]);
+      if (destroyed || gen !== refreshGen) return;
+      // A lock that landed while this fetch was in flight wins:
+      // the documents it fetched are metadata a locked view must
+      // never show (slice 14b claim 1). The locking service also
+      // rechecks and throws on this path; this guard covers a
+      // lockable view over a service that does not.
+      if (lockable && !lockable.isUnlocked()) {
+        renderLocked();
+        return;
+      }
+      // FIX: clear any standing load error on success so a stale
+      // "Could not load documents." never sits beside a fresh list.
+      // Only the load error is cleared: a fresher outcome line (an
+      // attach result set just before this refresh) must stand.
+      if (error.textContent === VAULT_STRINGS.loadFailed) showError(null);
+      renderList(docs);
+      renderStatus(s);
+    } catch (err) {
+      if (destroyed || gen !== refreshGen) return;
+      // FIX: clear the previous list and wallet so stale rows with
+      // live controls never stand beside a load-failure error.
+      list.replaceChildren();
+      walletSection.hidden = true;
+      walletSection.replaceChildren();
+      if (isVaultLockedError(err)) renderLocked();
+      else showError(VAULT_STRINGS.loadFailed);
+    }
+  }
+
+  async function unlockVault(): Promise<void> {
+    if (!lockable) return;
+    showError(null);
+    unlockButton.disabled = true;
+    try {
+      await lockable.unlock();
+    } catch {
+      showError(VAULT_STRINGS.unlockFailed);
+    } finally {
+      unlockButton.disabled = false;
+    }
+    await refresh();
+  }
+
+  async function attachFiles(files: FileList): Promise<void> {
+    // fix/vault-attach-busy-guard: if a batch is already running,
+    // ignore this call entirely – the input's change handler or
+    // a second click must not start a competing batch.
+    if (attachInProgress) return;
+    attachInProgress = true;
+    showError(null);
+    syncAttachDisabled();
+    const batch = Array.from(files);
+    let saved = 0;
+    let locked = false;
+    const failedNames: string[] = [];
+    try {
+      // One file's failure never abandons the rest of the batch
+      // (slice 14b claim 5): every file is attempted, and the
+      // outcome is reported per file below.
+      for (const file of batch) {
+        try {
+          await vault.attach(file, {
+            tripId,
+            dayId: options.dayId ?? null,
+            itemId: options.itemId ?? null,
+            createdBy: options.createdBy ?? 'local',
+          });
+          saved++;
+        } catch (err) {
+          // A locked vault is not a per file failure: the batch is
+          // reported as a lock below, not as files that failed.
+          if (isVaultLockedError(err)) locked = true;
+          else failedNames.push(file.name);
+        }
+      }
+    } finally {
+      attachInProgress = false;
+      syncAttachDisabled();
+      input.value = '';
+      // The honest outcome line goes up before the refresh: the
+      // refresh renders the saved files into the list, and its own
+      // error handling (a load failure, a lock) replaces this
+      // message when a fresher fact exists.
+      if (locked) {
+        renderLocked();
+      } else if (failedNames.length > 0) {
+        showError(
+          batch.length === 1
+            ? VAULT_STRINGS.attachFailed
+            : VAULT_STRINGS.attachPartial
+                .replace('{saved}', String(saved))
+                .replace('{total}', String(batch.length))
+                .replace('{names}', failedNames.join(', ')),
+        );
+      }
+      await refresh();
+    }
+  }
+
+  async function openDoc(doc: VaultDocument): Promise<void> {
+    showError(null);
+    try {
+      const blob = await vault.open(doc.id);
+      const url = URL.createObjectURL(blob);
+      const link = el('a');
+      link.href = url;
+      // The download carries the document's stored name: without it a
+      // saved copy lands under the blob URL's opaque name.
+      link.download = doc.name;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      showError(VAULT_STRINGS.openFailed);
+    }
+  }
+
+  // --- code review pass 3, slice 17, finding 2: delete guard ---
+  // A delete in flight leaves its button live (the list re renders
+  // only when the refresh after the delete lands), so a double tap
+  // used to run deleteDoc twice: a second confirm, and a second
+  // delete call whose failure could surface deleteFailed right after
+  // the first delete had already succeeded. One in flight set guards
+  // every delete entry point, mirroring the attach guard above.
+  const deletionsInFlight = new Set<string>();
+
+  async function deleteDoc(doc: VaultDocument): Promise<void> {
+    if (deletionsInFlight.has(doc.id)) return;
+    if (!window.confirm(VAULT_STRINGS.confirmDelete.replace('{name}', doc.name))) return;
+    deletionsInFlight.add(doc.id);
+    showError(null);
+    try {
+      await vault.delete(doc.id);
+    } catch {
+      showError(VAULT_STRINGS.deleteFailed);
+    } finally {
+      deletionsInFlight.delete(doc.id);
+    }
+    await refresh();
+  }
+
+  unlockButton.addEventListener('click', () => void unlockVault());
+  lockButton.addEventListener('click', () => {
+    lockable?.lock();
+    void refresh();
+  });
+  attachButton.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => {
+    if (input.files && input.files.length > 0) void attachFiles(input.files);
+  });
+
+  list.replaceChildren(el('li', 'vault-loading', VAULT_STRINGS.loading));
+  void refresh();
+
+  return {
+    refresh,
+    destroy(): void {
+      destroyed = true;
+      container.replaceChildren();
+    },
+  };
+}

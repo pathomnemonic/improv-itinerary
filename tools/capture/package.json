@@ -1,0 +1,8 @@
+{
+  "name": "improv-capture-tools",
+  "private": true,
+  "description": "Playwright pin for tools/capture-seven.mjs, kept out of the app bundle. Installed by the UI iteration workflow with: npm --prefix tools/capture install",
+  "dependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

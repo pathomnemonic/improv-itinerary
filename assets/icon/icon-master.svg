@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Improv Itinerary app icon, master.
+       The mark: a bold winding dashed path (the improvised journey) in warm
+       paper cream on the app's coral Next card gradient (#FF8A5C to #FF5E7A),
+       one sunny amber swap node on the path, ending at a cream location pin
+       (the fixed anchor). No text; thick strokes stay legible at 48px.
+       Full bleed square: store launchers apply their own rounded mask. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF8A5C"/>
+      <stop offset="1" stop-color="#FF5E7A"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <path d="M180 830 C330 790 350 660 480 640 C640 615 835 655 848 505 C856 415 790 402 700 402"
+        fill="none" stroke="#FFF8F1" stroke-width="64" stroke-linecap="round"
+        stroke-dasharray="112 72"/>
+  <circle cx="848" cy="505" r="54" fill="#FFC53D" stroke="#FFF8F1" stroke-width="18"/>
+  <path d="M700 402 C662 322 608 288 608 216 A92 92 0 1 1 792 216 C792 288 738 322 700 402 Z"
+        fill="#FFF8F1"/>
+  <circle cx="700" cy="216" r="40" fill="#FF5E7A"/>
+</svg>

@@ -1,0 +1,266 @@
+// The import hub: one sheet for every way a trip arrives. The best
+// path is "use my own AI": the traveler copies the app's prompt into
+// the AI they already use, and pastes the reply back, which arrives in
+// one unified format (parse/itinerary-json.ts). The same box also
+// takes a pasted document, a Google Doc export, an artifact's text or
+// a file, and the app routes the text by what it looks like.
+
+import type { Repo } from '../services/repo';
+import { emlToText, looksLikeEml } from '../parse/eml';
+import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
+import type { Trip } from '../core/types';
+import { itineraryPromptText, looksLikeItineraryJson, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
+import { applyImportPlan } from '../parse/apply-plan';
+import { dateLabel } from '../core/time';
+
+function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function field(name: keyof TripBrief, label: string, placeholder: string, multi = false, rows = 2): string {
+  const id = 'brief-' + name;
+  return (
+    '<label class="import-hub__field" for="' + id + '"><span>' + esc(label) + '</span>' +
+    (multi
+      ? '<textarea id="' + id + '" data-brief="' + name + '" rows="' + rows + '" placeholder="' + esc(placeholder) + '"></textarea>'
+      : '<input id="' + id + '" data-brief="' + name + '" type="text" placeholder="' + esc(placeholder) + '" />') +
+    '</label>'
+  );
+}
+
+export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
+  const add = !!opts.addToTrip;
+  return (
+    '<div class="import-hub' + (add ? ' import-hub--add' : '') + '">' +
+    '<section class="import-hub__ai"><h3>Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
+    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI you like. Copy our prompt, give it your plan, then paste its reply below. Nothing from your old itinerary gets lost: people, place notes, links and extras are kept.</p>' +
+    '<details class="import-hub__tips"><summary>Which AI, and which settings?</summary>' +
+    '<ul class="import-hub__tip-list">' +
+    '<li><b>Use the strongest model you have.</b> Pick the most capable option in the app (often called Thinking, Extended or Pro), not a fast or mini one. This is a long, careful job.</li>' +
+    '<li><b>Turn on web search.</b> The AI can then check opening hours and give you real links instead of guessing.</li>' +
+    '<li><b>Start a fresh chat</b> and paste our prompt first. Attach files or screenshots instead of pasting them if your AI allows it.</li>' +
+    '<li><b>Paid plans give longer replies.</b> If the reply stops early, the app tells you and gives you a message that asks for the rest.</li>' +
+    '<li><b>Read the warnings.</b> Anything the AI was unsure of is marked, and the app lists what to double check before you rely on it.</li>' +
+    '</ul><p class="muted">This is our current advice. We are still testing which AIs and settings do best.</p></details>' +
+    (add ? '' : '<details class="import-hub__brief" open><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
+    '<p class="muted">Write it however you like: loose, short, half finished. Your AI works out the details and builds the whole trip in one reply instead of interviewing you. Anything you leave blank it assumes and tells you.</p>' +
+    '<div class="import-hub__fields">' +
+    field('where', 'Where to', 'Lisbon and Porto, or just somewhere warm in southern Europe') +
+    field('when', 'When and how long', 'Two weeks in the summer, or 12/8 to 12/13, or the long weekend in May') +
+    field('who', 'Who is going', 'Me and my partner, one of us walks slowly') +
+    field('passport', 'Passport', 'Canadian, or UK and Irish') +
+    field('budget', 'Budget', 'Not too expensive, or about 150 EUR a day each') +
+    '<label class="import-hub__field"><span>Pace</span><select name="pace" data-brief="pace"><option value="">No preference</option><option value="slow">Slow</option><option value="balanced">Balanced</option><option value="packed">Packed</option></select></label>' +
+    field('loves', 'What you love', 'good food, viewpoints, anything with a view of the water', true) +
+    field('avoid', 'What to avoid', 'crowds, early mornings, long drives', true) +
+    field('booked', 'Already booked', 'Flight lands Friday morning, hotel booked for 3 nights. Or paste a confirmation email here as is.', true, 4) +
+    field('extra', 'Anything else', 'It is our anniversary, we hate rushing, no seafood', true) +
+    '</div></details>') +
+    '<p class="muted import-hub__convert-hint"><b>Planned it somewhere else?</b> Copy the convert prompt, then paste your itinerary, notes and booking emails into your AI right after it, or attach your files (PDFs and screenshots work too). Your AI reads all of it; this app only reads its reply.</p>' +
+        '<div class="import-hub__prompts">' +
+    (add ? '' : '<button type="button" class="btn-secondary" data-import-prompt="plan">Copy prompt: plan a new trip</button>') +
+    '<button type="button" class="btn-secondary" data-import-prompt="convert">Copy prompt: convert my plan</button>' +
+    '<button type="button" class="btn-tertiary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
+    '</div><p class="muted import-hub__hint">If your AI starts chatting or asking questions instead of sending the file, copy the line above and paste it in.</p>' +
+    '<p class="import-hub__copied muted" id="import-copied" role="status"></p></section>' +
+    '<section class="import-hub__paste"><h3>Paste the AI reply here</h3>' +
+    '<label class="sr-only" for="doc-import-text">Paste here</label>' +
+    '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
+    '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +
+    '<p class="muted">Pasting a document, a Google Doc, a Muse page or any itinerary text straight into the box above also works, but it is in beta: it finds dates, bookings and places, and can miss notes and details. For the most complete import, run it through your AI with our prompt first.</p>' +
+    '<p class="import-hub__file"><label class="btn-tertiary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
+    '<details class="import-hub__tips"><summary>Where does my itinerary live?</summary><ul class="plain">' +
+    '<li><b>Google Docs:</b> File, Download, Plain text (or select all, copy, paste).</li>' +
+    '<li><b>A booking email:</b> save it from your mail app (an .eml file) and open it here.</li>' +
+    '<li><b>Muse, Notion, other AI pages:</b> copy the page text, or save the page as HTML and open the file.</li>' +
+    '<li><b>A chat with an AI:</b> use the prompt above, or paste the chat as it is.</li>' +
+    '</ul></details></details></section>' +
+    '<p><button type="button" class="btn-primary" id="doc-import-review">Review the import</button></p>' +
+    '<p id="doc-import-error" class="warn" role="alert"></p>' +
+    '<div id="import-hub-review" hidden></div></div>'
+  );
+}
+
+export function planReviewHtml(plan: ImportPlan, addToTrip = false): string {
+  const entries = plan.days.reduce((n, d) => n + d.entries.length, 0);
+  const bookings = plan.days.reduce((n, d) => n + d.entries.filter((e) => 'item' in e && e.item.type === 'booking').length, 0);
+  const choices = plan.days.reduce((n, d) => n + d.entries.filter((e) => 'choice' in e).length, 0);
+  const li = (n: number, one: string, many: string): string => '<li>' + n + ' ' + (n === 1 ? one : many) + '</li>';
+  return (
+    '<section class="card doc-import"><h2>' + (addToTrip ? 'Add this to your trip?' : 'Import this trip?') + '</h2>' +
+    (plan.partial ? '<p class="warn" role="status">Your AI only finished part of this trip. Import it, then <button type="button" class="btn-tertiary" data-copy-rest>copy the message that asks for the rest</button> and add its reply on the next screen.</p>' : '') +
+    '<p><strong>' +
+    esc(plan.title) +
+    '</strong><br/><span class="muted">' +
+    esc(dateLabel(plan.startDate)) +
+    ' to ' +
+    esc(dateLabel(plan.endDate)) +
+    (plan.destinations.length ? ' · ' + esc(plan.destinations.join(', ')) : '') +
+    '</span></p><ul class="plain doc-import__found">' +
+    li(plan.days.length, 'day planned', 'days planned') +
+    li(entries, 'entry', 'entries') +
+    li(bookings, 'booking', 'bookings') +
+    li(choices, 'decision to make', 'decisions to make') +
+    li(plan.ideas.length, 'idea on the bench', 'ideas on the bench') +
+    (plan.checks.length ? li(plan.checks.length, 'task with a deadline', 'tasks with deadlines') : '') +
+    (plan.packing.length ? li(plan.packing.length, 'packing item', 'packing items') : '') +
+    (plan.guide.length ? li(plan.guide.length, 'guide note', 'guide notes') : '') +
+    (plan.contacts.length ? li(plan.contacts.length, 'emergency contact', 'emergency contacts') : '') +
+    '</ul>' +
+    '<ol class="import-preview">' +
+    plan.days
+      .map(
+        (d) =>
+          '<li><b>' +
+          esc(dateLabel(d.date)) +
+          (d.title ? ' · ' + esc(d.title) : '') +
+          '</b><span class="muted">' +
+          esc(
+            d.entries
+              .map((e) => ('item' in e ? e.item.title : e.choice.label + ' (choose one)'))
+              .slice(0, 4)
+              .join(', ') + (d.entries.length > 4 ? ', and ' + (d.entries.length - 4) + ' more' : ''),
+          ) +
+          '</span></li>',
+      )
+      .join('') +
+    '</ol>' +
+    (plan.warnings.length
+      ? '<h3>Check these</h3><ul class="plain doc-import__notes">' + plan.warnings.map((w) => '<li class="muted">' + esc(w) + '</li>').join('') + '</ul>'
+      : '') +
+    '<p><button class="btn-primary" data-action="plan-import-confirm">' + (addToTrip ? 'Add to trip' : 'Import ' + esc(plan.title)) +
+    '</button> <button class="btn-secondary" data-action="plan-import-back">Back</button></p></section>'
+  );
+}
+
+export interface ImportHubDeps {
+  repo: Repo;
+  author: string;
+  // Text that is not this app's own format goes to the document reader.
+  onOtherText: (text: string) => void;
+  // After an import: where to go.
+  onImported: (tripId: string) => void;
+  // Add mode: the reply is merged into this trip; its plans are kept.
+  existing?: Trip;
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    const nav = globalThis.navigator as unknown as { clipboard?: { writeText(t: string): Promise<void> } };
+    if (!nav.clipboard) return false;
+    await nav.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
+  const text = root.querySelector('#doc-import-text') as HTMLTextAreaElement | null;
+  const file = root.querySelector('#doc-import-file') as HTMLInputElement | null;
+  const err = root.querySelector('#doc-import-error') as HTMLElement | null;
+  const copied = root.querySelector('#import-copied') as HTMLElement | null;
+  const review = root.querySelector('#import-hub-review') as HTMLElement | null;
+  const form = root.querySelector('.import-hub') as HTMLElement | null;
+
+  // The trip brief: a draft kept on this device, folded into the plan prompt.
+  const store = (() => {
+    try {
+      return globalThis.localStorage ?? null;
+    } catch {
+      return null;
+    }
+  })();
+  const brief: TripBrief = loadBrief(store);
+  const briefEls = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-brief]');
+  briefEls.forEach((el) => {
+    const key = el.dataset.brief as keyof TripBrief;
+    el.value = brief[key] ?? EMPTY_BRIEF[key];
+    el.addEventListener('input', () => {
+      (brief[key] as string) = el.value;
+      saveBrief(store, brief);
+    });
+  });
+  const promptFor = (mode: PromptMode): string =>
+    itineraryPromptText(mode, mode === 'plan' && briefHasContent(brief) ? briefText(brief) : undefined);
+  root.querySelector('[data-import-sendnow]')?.addEventListener('click', () => {
+    void copyText(SEND_NOW_TEXT).then((ok) => {
+      if (copied) copied.textContent = ok ? 'Copied. Paste it into the same chat, then paste its reply below.' : SEND_NOW_TEXT;
+    });
+  });
+
+  root.querySelectorAll<HTMLElement>('[data-import-prompt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = (btn.dataset.importPrompt === 'convert' ? 'convert' : 'plan') as PromptMode;
+      void copyText(promptFor(mode)).then((ok) => {
+        if (!copied) return;
+        if (ok) {
+          copied.textContent =
+            mode === 'plan'
+              ? briefHasContent(brief)
+                ? 'Copied with your trip brief. Paste it into your AI. It should answer with the finished file in one reply; paste that reply below.'
+                : 'Copied. Paste it into your AI, answer its questions, then paste its reply below.'
+              : 'Copied. Paste it into your AI, then paste your itinerary, notes and emails after it (or attach your files), and paste its reply below.';
+        } else if (text) {
+          // No clipboard access: show the prompt so it can be copied by hand.
+          text.value = promptFor(mode);
+          text.select();
+          copied.textContent = 'Select all and copy this prompt, then replace it with your AI reply.';
+        }
+      });
+    });
+  });
+
+  file?.addEventListener('change', () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    void f.text().then((t) => {
+      // A saved email is read into its text first, so a confirmation
+      // dragged out of a mail app imports like pasted text.
+      if (text) text.value = looksLikeEml(t) ? emlToText(t) : t;
+    });
+  });
+
+  root.querySelector('#doc-import-review')?.addEventListener('click', () => {
+    const raw = text?.value ?? '';
+    if (err) err.textContent = '';
+    if (!raw.trim()) {
+      if (err) err.textContent = 'Paste the text first, or open a file.';
+      return;
+    }
+    if (!looksLikeItineraryJson(raw)) {
+      deps.onOtherText(raw);
+      return;
+    }
+    const result = parseItineraryJson(raw);
+    if (!result.ok) {
+      if (err) {
+        err.innerHTML =
+          esc(result.error) +
+          ' Ask your AI to fix it with this message: <button type="button" class="btn-tertiary" data-copy-fix>Copy the fix request</button>';
+        err.querySelector('[data-copy-fix]')?.addEventListener('click', () => void copyText(result.fixRequest));
+      }
+      return;
+    }
+    const plan = result.plan;
+    if (!review || !form) return;
+    review.innerHTML = planReviewHtml(plan, !!deps.existing);
+    review.querySelector('[data-copy-rest]')?.addEventListener('click', () => void copyText(continueText(plan.partial ?? '')));
+    review.hidden = false;
+    form.querySelectorAll<HTMLElement>('.import-hub__ai, .import-hub__paste, #doc-import-review').forEach((n) => (n.hidden = true));
+    review.querySelector('[data-action="plan-import-back"]')?.addEventListener('click', () => {
+      review.hidden = true;
+      form.querySelectorAll<HTMLElement>('.import-hub__ai, .import-hub__paste, #doc-import-review').forEach((n) => (n.hidden = false));
+    });
+    review.querySelector('[data-action="plan-import-confirm"]')?.addEventListener('click', (ev) => {
+      (ev.currentTarget as HTMLButtonElement).disabled = true;
+      void applyImportPlan(deps.repo, plan, deps.author, deps.existing).then(
+        (res) => deps.onImported(res.trip.id),
+        (e) => {
+          review.hidden = true;
+          if (err) err.textContent = 'The import failed: ' + (e instanceof Error ? e.message : 'unknown error');
+        },
+      );
+    });
+  });
+}

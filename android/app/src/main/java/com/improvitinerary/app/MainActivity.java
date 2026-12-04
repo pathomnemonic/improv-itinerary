@@ -1,0 +1,40 @@
+package com.improvitinerary.app;
+
+import android.content.Intent;
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        // App local plugin: the phone's on device model (Gemini Nano via
+        // ML Kit) behind the OnDeviceAI bridge the web layer calls.
+        registerPlugin(OnDeviceAIPlugin.class);
+        // App local plugin: the downloaded bundled small model
+        // (LiteRT-LM) behind the BundledModelAI bridge, for phones
+        // without a system model.
+        registerPlugin(BundledModelAIPlugin.class);
+        // App local plugin: the home screen widget's refresh and
+        // clear nudge behind the WidgetBridge bridge.
+        registerPlugin(WidgetBridgePlugin.class);
+        // App local plugin: the one time per trip photo library scan
+        // behind the TripMediaLibrary bridge (gallery import).
+        registerPlugin(TripMediaLibraryPlugin.class);
+        // App local plugin: the drain for the native share inbox
+        // (files and images other apps share into this one).
+        registerPlugin(ShareInboxPlugin.class);
+        super.onCreate(savedInstanceState);
+        // A share that cold started the app: deposit it before the web
+        // layer's first drain of the share inbox.
+        ShareInboxStore.deposit(this, getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // A share that arrived while the app was running (singleTask
+        // routes it here): deposit it the same way.
+        ShareInboxStore.deposit(this, intent);
+        setIntent(intent);
+    }
+}

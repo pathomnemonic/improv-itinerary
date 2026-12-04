@@ -1,0 +1,44 @@
+// Haptic feedback for primary confirmations, over @capacitor/haptics.
+// Native only: on the web build this is a no op, so the browser
+// behavior is unchanged. A haptic is decoration on an action that
+// has already been decided, so a failure here never surfaces and
+// never blocks the confirmation itself.
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
+
+export type ImpactFn = (style: ImpactStyle) => Promise<void>;
+
+const defaultImpact: ImpactFn = async (style) => {
+  await Haptics.impact({ style });
+};
+
+export class CapacitorHapticsService {
+  private readonly isNative: () => boolean;
+  private readonly impactFn: ImpactFn;
+
+  constructor(
+    isNative: () => boolean = () => Capacitor.isNativePlatform(),
+    impactFn: ImpactFn = defaultImpact,
+  ) {
+    this.isNative = isNative;
+    this.impactFn = impactFn;
+  }
+
+  /** One medium impact: the primary confirmation buzz. */
+  async confirm(): Promise<void> {
+    if (!this.isNative()) return;
+    try {
+      await this.impactFn(ImpactStyle.Medium);
+    } catch {
+      // Haptics are best effort; a missing Taptic engine or a
+      // platform quirk must never break the action it decorates.
+    }
+  }
+}
+
+const shared = new CapacitorHapticsService();
+
+/** Fire the primary confirmation haptic (change review Apply). */
+export function primaryConfirmHaptic(): Promise<void> {
+  return shared.confirm();
+}

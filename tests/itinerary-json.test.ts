@@ -1,0 +1,138 @@
+// The unified itinerary import: messy AI replies in, a clean plan out,
+// and the prompt's own example proven against the reader. Fictional data.
+import { describe, expect, it } from 'vitest';
+import {
+  ITINERARY_JSON_EXAMPLE,
+  extractJsonText,
+  itineraryPromptText,
+  looksLikeItineraryJson,
+  normalizeDate,
+  normalizeTime,
+  parseItineraryJson,
+} from '../src/parse/itinerary-json';
+
+describe('extracting JSON from a chatty reply', () => {
+  it('finds a fenced block among prose', () => {
+    const reply = 'Sure! Here is your plan:\n```json\n{"days": []}\n```\nHave a great trip!';
+    expect(JSON.parse(extractJsonText(reply) as string)).toEqual({ days: [] });
+  });
+  it('repairs smart quotes, comments and trailing commas', () => {
+    const reply = '{ “trip”: {"title": "A",}, // note\n "days": [ ], }'.replace('“trip”', '"trip"');
+    const text = extractJsonText(reply.replace(/"trip"/, '“trip”'));
+    expect(JSON.parse(text as string).trip.title).toBe('A');
+  });
+  it('ignores braces inside strings', () => {
+    const t = extractJsonText('x {"a": "}{", "b": 1} y');
+    expect(JSON.parse(t as string)).toEqual({ a: '}{', b: 1 });
+  });
+  it('returns null with no object', () => {
+    expect(extractJsonText('no json here')).toBeNull();
+  });
+});
+
+describe('field readers', () => {
+  it('reads common date spellings and rejects invalid ones', () => {
+    expect(normalizeDate('2027-5-4')).toBe('2027-05-04');
+    expect(normalizeDate('14 May 2027')).toBe('2027-05-14');
+    expect(normalizeDate('May 14th, 2027')).toBe('2027-05-14');
+    expect(normalizeDate('2027-02-30')).toBeNull();
+    expect(normalizeDate('soon')).toBeNull();
+  });
+  it('reads 24 hour, am pm and h forms', () => {
+    expect(normalizeTime('09:30')).toBe(570);
+    expect(normalizeTime('9:30 PM')).toBe(21 * 60 + 30);
+    expect(normalizeTime('9pm')).toBe(21 * 60);
+    expect(normalizeTime('18h30')).toBe(18 * 60 + 30);
+    expect(normalizeTime('25:00')).toBeNull();
+  });
+});
+
+describe('the prompt example is a valid import', () => {
+  const result = parseItineraryJson(ITINERARY_JSON_EXAMPLE);
+  it('parses with no warnings', () => {
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan.warnings).toEqual([]);
+    expect(result.plan.title).toBe('Lisbon long weekend');
+    expect(result.plan.days).toHaveLength(1);
+    expect(result.plan.ideas).toHaveLength(1);
+  });
+  it('keeps types, times, booking fields, cost and the choice', () => {
+    if (!result.ok) throw new Error('parse failed');
+    const entries = result.plan.days[0].entries;
+    const named = (t: string) => entries.find((e) => 'item' in e && e.item.title.startsWith(t))!;
+    const flight = named('Flight');
+    const stay = named('Check in');
+    const idea = named('Sunset');
+    const choice = entries.find((e) => 'choice' in e)!;
+    expect('item' in flight && flight.item.type).toBe('booking');
+    expect('item' in flight && flight.item.startMin).toBe(8 * 60 + 40);
+    expect('item' in flight && flight.item.booking?.flightNumber).toBe('ZZ 204');
+    expect('item' in flight && flight.item.booking?.fromCode).toBe('KEF');
+    expect('item' in stay && stay.item.costAmount).toBe(340);
+    expect('item' in idea && idea.item.type).toBe('idea');
+    expect('item' in idea && idea.item.weather).toBe('dry');
+    expect('choice' in choice && choice.choice.options).toHaveLength(2);
+  });
+  it('is carried inside the prompt for both modes', () => {
+    expect(itineraryPromptText('plan')).toContain(ITINERARY_JSON_EXAMPLE);
+    expect(itineraryPromptText('convert')).toContain('Keep everything in it');
+    expect(looksLikeItineraryJson(itineraryPromptText('plan'))).toBe(true);
+  });
+});
+
+describe('forgiving reads and honest warnings', () => {
+  it('derives trip dates from the days when the range is missing', () => {
+    const r = parseItineraryJson(
+      JSON.stringify({ days: [{ date: '2027-06-02', items: [{ title: 'A' }] }, { date: '2027-06-04', items: [] }] }),
+    );
+    expect(r.ok && r.plan.startDate).toBe('2027-06-02');
+    expect(r.ok && r.plan.endDate).toBe('2027-06-04');
+    expect(r.ok && r.plan.warnings.join(' ')).toContain('taken from the first and last');
+  });
+  it('keeps an entry whose time is unreadable, without the time', () => {
+    const r = parseItineraryJson(
+      JSON.stringify({ trip: { startDate: '2027-06-02', endDate: '2027-06-02' }, days: [{ date: '2027-06-02', items: [{ title: 'Lunch', start: 'noonish' }] }] }),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const e = r.plan.days[0].entries[0];
+    expect('item' in e && e.item.startMin).toBeNull();
+    expect(r.plan.warnings.join(' ')).toContain('noonish');
+  });
+  it('skips a dateless day and a titleless entry with a warning', () => {
+    const r = parseItineraryJson(
+      JSON.stringify({ trip: { startDate: '2027-06-02', endDate: '2027-06-03' }, days: [{ date: 'later', items: [] }, { date: '2027-06-02', items: [{ start: '10:00' }] }] }),
+    );
+    expect(r.ok && r.plan.warnings.length).toBe(2);
+  });
+  it('turns a one option choice into a plain entry', () => {
+    const r = parseItineraryJson(
+      JSON.stringify({ trip: { startDate: '2027-06-02', endDate: '2027-06-02' }, days: [{ date: '2027-06-02', items: [{ type: 'choice', options: [{ title: 'Only' }] }] }] }),
+    );
+    expect(r.ok && 'item' in r.plan.days[0].entries[0]).toBe(true);
+  });
+  it('accepts a plan nested under "itinerary" and name/time synonyms', () => {
+    const r = parseItineraryJson(
+      JSON.stringify({ itinerary: { trip: { name: 'N', from: '2027-06-02', to: '2027-06-02' }, days: [{ date: '2027-06-02', entries: [{ name: 'Walk', time: '10:00' }] }] } }),
+    );
+    expect(r.ok && r.plan.title).toBe('N');
+    expect(r.ok && 'item' in r.plan.days[0].entries[0] && r.plan.days[0].entries[0].item.startMin).toBe(600);
+  });
+});
+
+describe('failures come with a correction request', () => {
+  it('no json', () => {
+    const r = parseItineraryJson('just words');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.fixRequest).toContain('YYYY-MM-DD');
+  });
+  it('no dates at all', () => {
+    const r = parseItineraryJson('{"days": []}');
+    expect(r.ok).toBe(false);
+  });
+  it('broken json', () => {
+    const r = parseItineraryJson('{"days": [');
+    expect(r.ok).toBe(false);
+  });
+});

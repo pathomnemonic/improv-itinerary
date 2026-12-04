@@ -1,0 +1,6 @@
+# SHA-256 of lowercase tokens that must never appear anywhere in this repo
+# (files, commit messages, author lines). Hashes only, so the list itself
+# discloses nothing. Add a hash with: node scripts/denylist-check.mjs --hash <token>
+0455d44e380612ea9a08eb3db0b2d346126cf5bd0903bbe549025a627b85587d
+d154586a4545d8bdd291172a8006539064a8e6c4c4ac22a077853e669c5adb12
+38bd4a5e24c44be4219499c56c6f43411041e908ffeaf93185afbec2feaf57fd

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Improv Itinerary</string>
+    <string name="title_activity_main">Improv Itinerary</string>
+    <string name="package_name">com.improvitinerary.app</string>
+    <string name="custom_url_scheme">com.improvitinerary.app</string>
+    <string name="glance_widget_description">Today at a glance: your trip, the day count, and what is next</string>
+</resources>
