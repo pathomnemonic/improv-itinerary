@@ -14,7 +14,7 @@ A travel itinerary app: anchors, bookings, and a bench of optional Ideas; decisi
 
 ## Commands
 
-- Tests: `npx vitest run` (about 5,170 tests, 365 files, all passing on Dec 4, 2026)
+- Tests: `npx vitest run` (about 5,176 tests, 366 files, all passing on Dec 4, 2026)
 - Types: `npx tsc --noEmit` (strict, clean at import)
 - Build: `npm run build`
 

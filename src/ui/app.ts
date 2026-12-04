@@ -133,6 +133,7 @@ import {
   type Glance,
 } from '../core/glance';
 import { clearGlance, publishGlance } from '../services/widget-bridge';
+import { clearWatchPlan } from '../services/watch-bridge';
 import { readGlanceHideTitles, setGlanceHideTitles } from './glance-settings';
 import { getErrorLog } from '../services/error-log';
 import type { FeedbackService } from '../services/feedback';
@@ -1691,6 +1692,7 @@ export class App {
         const account = this.account;
         if (account && account.isEnabled() && !account.currentUser()) {
           await clearGlance();
+          await clearWatchPlan();
         } else {
           await publishGlance(await this.computeGlance());
         }
@@ -2012,6 +2014,7 @@ export class App {
           // screen: it goes when the account does, rather than
           // lingering until some later publish replaces it.
           await clearGlance();
+          await clearWatchPlan();
         } catch (e) {
           this.settingsMessage = e instanceof Error ? e.message : 'Sign out failed.';
         }
