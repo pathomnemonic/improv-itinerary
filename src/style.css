@@ -49,6 +49,12 @@
   --muted: #c9ba97;
   --hairline: #2b4c58;
   --hairline-strong: #476b78;
+  /* A field's boundary is what identifies it as a control, so it
+     carries its own token at 3 to 1 or better against the grounds a
+     field sits on: #6f9aa8 is 3.99 on the card and 4.45 on the page.
+     --hairline-strong is 2.12 on the card: a decoration, not an
+     identification. The cream scopes restate this token. */
+  --field-border: #6f9aa8;
   /* Accent text tokens, re based for the dark grounds in the
      dark unification (Dec 3, 2026): each of these is used as text
      or as a fine line on the paper/surface grounds, so each now
@@ -579,7 +585,7 @@ select {
   font-size: var(--type-body);
   color: var(--ink);
   background: var(--paper);
-  border: 1.5px solid var(--hairline-strong);
+  border: 1.5px solid var(--field-border);
   border-radius: 12px;
   padding: 10px 12px;
   min-height: 44px;
@@ -13052,6 +13058,9 @@ input.switch::after {
   --muted: #635844;
   --hairline: #eee0cb;
   --hairline-strong: #e3d5c0;
+  /* Field borders on cream: #857557 is 3.74 to 1 on the cream card,
+     where --hairline-strong (#e3d5c0) is 1.20. */
+  --field-border: #857557;
   --coral-strong: #b73a28;
   --violet: #6c4fd8;
   --violet-strong: #5f3df5;
