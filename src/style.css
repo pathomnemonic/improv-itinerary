@@ -13280,3 +13280,123 @@ textarea {
   margin: var(--space-1) 0 var(--space-2);
   vertical-align: baseline;
 }
+
+/* First run (Dec 4, 2026): a welcome, not a card. The wordmark on top,
+   a drawn motif for the slide's idea, then the words and the one
+   action pinned to the thumb at the bottom of the screen. */
+.onboarding {
+  min-height: 100dvh;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--space-6) + env(safe-area-inset-top, 0px)) var(--space-5)
+    calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+.onboarding__brand {
+  margin: 0;
+  color: var(--amber-soft);
+  font-size: var(--type-label);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.onboarding__art {
+  flex: 1 1 auto;
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.onboarding__art svg {
+  width: min(88%, 340px);
+  height: auto;
+  overflow: visible;
+}
+.onboarding .ob-path {
+  stroke: var(--muted);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 9;
+}
+.onboarding .ob-node {
+  stroke: var(--paper);
+  stroke-width: 3;
+}
+.onboarding .ob-node--fixed {
+  fill: #8fd19e;
+}
+.onboarding .ob-node--choice {
+  fill: var(--amber-bright);
+}
+.onboarding .ob-node--ghost {
+  fill: transparent;
+  stroke: var(--muted);
+  stroke-dasharray: 3 4;
+}
+.onboarding .ob-chip {
+  fill: rgba(243, 233, 210, 0.22);
+}
+.onboarding .ob-card {
+  stroke: rgba(243, 233, 210, 0.35);
+  stroke-width: 1.5;
+}
+.onboarding .ob-card--a {
+  fill: var(--surface);
+}
+.onboarding .ob-card--b {
+  fill: #1a4a58;
+}
+.onboarding .ob-card--c {
+  fill: var(--amber-bright);
+  stroke: none;
+}
+.onboarding__card.card {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.onboarding__step {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+}
+.onboarding__title {
+  font-size: var(--type-display);
+  line-height: 1.1;
+  margin: 0 0 var(--space-3);
+}
+.onboarding__dots {
+  margin: var(--space-5) 0 var(--space-4);
+}
+.onboarding__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin: 0;
+}
+.onboarding__actions > button {
+  width: 100%;
+  min-height: 52px;
+}
+.onboarding__actions > .btn-secondary {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding__art svg {
+    animation: ob-rise var(--motion-slow) var(--spring) both;
+  }
+  @keyframes ob-rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
