@@ -187,9 +187,11 @@ export function mount(container: HTMLElement, options: WalletDeckOptions): Walle
 
   if (options.locked) {
     const locked = options.locked;
-    const box = make('div', 'wallet__empty wallet__locked');
-    box.appendChild(make('h2', 'wallet__empty-title', S.lockedTitle));
-    box.appendChild(make('p', 'muted', S.lockedHint));
+    // The same lock screen as the documents vault: a lock mark, a short
+    // line, one button, so the two places read as one feature.
+    const box = make('div', 'card wallet__locked vault-locked');
+    box.appendChild(make('p', 'vault-locked-heading wallet__empty-title', S.lockedTitle));
+    box.appendChild(make('p', 'vault-locked-hint', S.lockedHint));
     const button = make('button', 'btn-primary wallet__unlock', S.unlock);
     button.type = 'button';
     const note = make('p', 'muted wallet__unlock-note');
