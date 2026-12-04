@@ -75,7 +75,7 @@ export function mountGalleryImport(host: HTMLElement, opts: GalleryImportOptions
     const select = el('select');
     select.setAttribute('aria-label', 'Where does ' + (file.name || 'this photo') + ' belong?');
     for (const s of suggestions) {
-      const o = el('option', undefined, s.item.title + (s.reasons.includes('time') && s.reasons.includes('location') ? ' (time and place match)' : s.reasons.includes('location') ? ' (near here)' : ' (at this time)'));
+      const o = el('option', undefined, s.item.title + (s.reasons.includes('time') && s.reasons.includes('location') ? ' \u00B7 time + place' : s.reasons.includes('location') ? ' \u00B7 place' : ' \u00B7 time'));
       o.value = s.item.id;
       select.appendChild(o);
     }
