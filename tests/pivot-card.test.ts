@@ -568,7 +568,7 @@ test('open pivot card: teal shell and on-teal registers are pinned in CSS', () =
   assert.match(openGround, /color:\s*var\(--cream\)/);
 
   const kick = /\.pivot-card--open\s+\.pivot-card__kick\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-  assert.match(kick, /color:\s*var\(--amber-bright\)/);
+  assert.match(kick, /color:\s*var\(--amber-text\)/);
   assert.match(kick, /font-size:\s*var\(--type-label\)/);
   assert.match(kick, /font-weight:\s*800/);
   assert.match(kick, /letter-spacing:\s*1\.5px/);
@@ -583,7 +583,7 @@ test('open pivot card: teal shell and on-teal registers are pinned in CSS', () =
   assert.match(summary, /color:\s*var\(--cream\)/);
 
   const warning = /\.pivot-card--open\s+\.pivot-card__warning\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-  assert.match(warning, /color:\s*var\(--amber-bright\)/);
+  assert.match(warning, /color:\s*var\(--amber-text\)/);
 });
 
 test('Choice details mark uses the disclosure chevron size', () => {

@@ -147,7 +147,7 @@ describe('quickbar clearance: the value matches the bar as built', () => {
     expect(bar).toContain('margin: 2px 0 0');
     expect(bar).toContain('padding: 2px 2px 12px');
     expect(bar).toContain('border-bottom: 1px solid rgba(244, 236, 212, 0.34)');
-    expect(bar).toContain('background: #0b2831');
+    expect(bar).toContain('background: var(--teal-deep)');
   });
 });
 

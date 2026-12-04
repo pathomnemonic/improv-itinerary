@@ -34,7 +34,7 @@
    Env: SERVE_DIR (default .ci-serve), OUT (default design-audit-out),
         ROUTES (comma list, default all), TEXT_SCALE (default 1; 2 = 200 percent text), STRICT=1 to exit 1 on any tap
         target under 44px or any horizontal overflow.
-        CLOCK (ISO instant, default 2027-05-15T08:20:00Z = 9:20 Lisbon; 19:30Z shows the evening Today). */
+        THEME (lagoon|sand|midnight|forest|dusk|auto; default auto), CLOCK (ISO instant, default 2027-05-15T08:20:00Z = 9:20 Lisbon; 19:30Z shows the evening Today). */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -94,12 +94,14 @@ const ctx = await browser.newContext({
   viewport: { width: 440, height: 956 },
   isMobile: true,
   hasTouch: true,
+  colorScheme: 'dark',  // the 'auto' palette follows the phone; audit the dark default unless THEME says otherwise
   timezoneId: 'Europe/Lisbon',
 });
 const page = await ctx.newPage();
 // CLOCK picks the fixed time of day (default 09:20 Lisbon). Evening and night
 // show different Today sections (the recap fold opens from 6 PM, the just in
 // time alerts appear near a cutoff), so run the evening too.
+if (process.env.THEME) await page.addInitScript((t) => { try { localStorage.setItem('improv-itinerary.theme', JSON.stringify({ theme: t })); } catch {} }, process.env.THEME);
 await page.clock.setFixedTime(new Date(process.env.CLOCK || '2027-05-15T08:20:00Z'));
 await page.goto(BASE + 'seed.html', { waitUntil: 'load' });
 await page.waitForFunction(() => document.title === 'SEEDED', null, { timeout: 30000 });

@@ -1316,12 +1316,12 @@ describe('day list readable styling (UI phase 2 contrast fix)', () => {
   it('paints its own dark surface with the cream ink on it, in any mount', () => {
     const rule = ruleFor('.day-list');
     expect(rule).toContain('background: var(--teal-deep)');
-    expect(rule).toContain('color: #f3e9d2');
+    expect(rule).toContain('color: var(--ink-shell)');
   });
 
   it('keeps the list words in the same cream ink the surface is painted for', () => {
     const rule = ruleFor('.day-list__list');
-    expect(rule).toContain('color: #f3e9d2');
+    expect(rule).toContain('color: var(--ink-shell)');
   });
 
   it('renders stop rows as buttons, never underlined ghost links', () => {

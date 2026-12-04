@@ -299,7 +299,7 @@ describe('the button system and home hierarchy in the sources (iteration 8)', ()
     const anchor = css.match(/(?:^|\n)a\.btn-primary \{([^}]*)\}/);
     expect(anchor).not.toBeNull();
     expect(anchor?.[1]).toContain('background: var(--btn-primary-bg)');
-    expect(anchor?.[1]).toContain('color: #f3e9d2');
+    expect(anchor?.[1]).toContain('color: var(--on-deep)');
   });
 
   it('renders the recap lines as blocks with air between them', () => {

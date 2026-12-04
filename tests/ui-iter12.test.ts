@@ -104,7 +104,7 @@ describe('the swap deck heading (claim 4)', () => {
   });
 
   it('pins the bright treatment inside the Today shell only', () => {
-    expect(rule('.today-shell .swap-deck__heading')).toContain('color: var(--amber-bright)');
+    expect(rule('.today-shell .swap-deck__heading')).toContain('color: var(--amber-text)');
     expect(rule('.swap-deck__heading')).toContain('color: var(--amber-dark)');
   });
 });

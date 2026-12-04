@@ -319,6 +319,7 @@ import {
   placeQueryFor,
 } from '../core/leaveby';
 import { readPacing, setPacing } from './pacing-settings';
+import { applyTheme, isThemeChoice, readTheme, setTheme, themePickerHtml } from './theme-settings';
 import {
   NOTIFICATION_TOGGLE_GROUPS,
   readSafetyState,
@@ -1881,6 +1882,11 @@ export class App {
       s.appName +
       '</a><h1>Settings</h1></header><main class="settings-page">' +
       this.safeRecoveryNoticeHtml() +
+      '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
+      '<p class="muted">Pick the colors that read best where you are. Stored on this device only.</p>' +
+      '<div class="theme-options" role="radiogroup" aria-label="Color scheme">' +
+      themePickerHtml(readTheme()) +
+      '</div></section>' +
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
@@ -1914,6 +1920,15 @@ export class App {
       diagnosticsSectionHtml(productDeps) +
       '</section>' +
       '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>';
+    this.root.querySelectorAll('input[name="theme"]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const value = (el as HTMLInputElement).value;
+        if (isThemeChoice(value)) {
+          setTheme(value);
+          applyTheme(value);
+        }
+      });
+    });
     this.root.querySelectorAll('input[name="pacing"]').forEach((el) => {
       el.addEventListener('change', () => {
         const value = (el as HTMLInputElement).value;
