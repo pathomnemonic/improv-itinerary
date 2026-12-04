@@ -9071,6 +9071,16 @@ ul.plain > li.trip-row {
   }
 }
 
+/* The two tinted washes are panels, not rectangles: round them to the
+   card ladder so the Today header card, the shell and the journey
+   share one corner language (Dec 4, 2026). */
+.today-shell[data-tod] {
+  border-radius: var(--radius-card);
+}
+.today-shell[data-tod] .journey {
+  border-radius: var(--radius-panel);
+}
+
 /* --- Day mood tint on the journey (item 12) ------------------------------
    The Today shell's time of day wash extends into the journey as a
    barely perceptible vertical shift across the day range: the top
@@ -11995,6 +12005,14 @@ a.where-am-i__action {
 .today-header__row:not(:first-child) {
   border-top: 1px solid rgba(243, 233, 210, 0.12);
   padding-top: var(--space-2);
+}
+/* The Next line is often the horizon warning's long reason, kept
+   verbatim by design. It reads as supporting text, not as a second
+   headline: caption scale, muted ink. */
+.today-header__row--next:not(:first-child) .today-header__text {
+  font-size: var(--type-caption);
+  color: var(--muted);
+  line-height: 1.4;
 }
 .today-header__action {
   flex: 1 1 100%;
