@@ -12969,6 +12969,31 @@ input.switch::after {
   --danger: #b3261e;
   --shadow-card: 0 5px 14px rgba(60, 40, 10, 0.1);
   --shadow-lift: 0 10px 24px rgba(60, 40, 10, 0.16);
+  /* The role layer is re declared here, and the card sets its own
+     text color. Both are required, and both were missing:
+     1. A custom property resolves where it is declared, so
+        --role-ink: var(--ink) on :root froze at the dark scheme's
+        cream and never followed the --ink restored above. Every
+        rule that took a role (the export card's head gradient and
+        title, the share labels and hints) kept the dark ground's
+        values on a cream card: a cream title on a pale gradient,
+        pale tan labels on cream (measured 1.0 to 1.6 to 1).
+     2. Text that names no color inherits the computed color of the
+        nearest ancestor, which is the body's cream, not the
+        restored ink. Setting color here makes the card read as
+        the paper it is. */
+  --role-action: var(--coral-strong);
+  --role-booking: var(--violet);
+  --role-booking-strong: var(--violet-strong);
+  --role-fixed: var(--leaf-strong);
+  --role-choice-dark: var(--amber-dark);
+  --role-review: var(--teal);
+  --role-danger: var(--danger);
+  --role-ink: var(--ink);
+  --role-muted: var(--muted);
+  --role-surface: var(--surface);
+  --role-paper: var(--paper);
+  color: var(--ink);
 }
 
 /* The Today checks status pill is a pale ground floating on the
