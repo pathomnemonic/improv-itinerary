@@ -4,12 +4,14 @@
 // attach function wires pointer drag, a flick, and the keyboard
 // (Enter or Space on the handle steps peek, half, full, peek).
 
-export type SnapName = 'peek' | 'half' | 'full';
-export const SNAPS: readonly SnapName[] = ['peek', 'half', 'full'];
+// 'quarter' leaves the top quarter of the sheet's height as map: where
+// the day opens when the map and the day share one screen.
+export type SnapName = 'peek' | 'half' | 'quarter' | 'full';
+export const SNAPS: readonly SnapName[] = ['peek', 'half', 'quarter', 'full'];
 
 export function snapOffsets(sheetHeight: number, peekHeight = 168): Record<SnapName, number> {
   const h = Math.max(0, sheetHeight);
-  return { full: 0, half: Math.round(h * 0.5), peek: Math.max(0, Math.round(h - Math.min(peekHeight, h))) };
+  return { full: 0, quarter: Math.round(h * 0.25), half: Math.round(h * 0.5), peek: Math.max(0, Math.round(h - Math.min(peekHeight, h))) };
 }
 
 // Where a release lands: the offset the sheet would reach if it kept
@@ -59,7 +61,7 @@ export function attachSheetDrag(sheet: HTMLElement, handle: HTMLElement, initial
     apply(o[name]);
     const h = (sheet.getBoundingClientRect?.().height ?? 0) || sheet.offsetHeight || 0;
     onSnap?.(name, Math.max(0, h - o[name]));
-    handle.setAttribute('aria-valuetext', name === 'full' ? 'Fully open' : name === 'half' ? 'Half open' : 'Peeking');
+    handle.setAttribute('aria-valuetext', name === 'full' ? 'Fully open' : name === 'quarter' ? 'Map on top' : name === 'half' ? 'Half open' : 'Peeking');
   };
   const down = (e: PointerEvent): void => {
     dragging = true;
@@ -102,10 +104,10 @@ export function attachSheetDrag(sheet: HTMLElement, handle: HTMLElement, initial
       snap(nextSnap(current));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      snap(current === 'peek' ? 'half' : 'full');
+      snap(current === 'peek' ? 'half' : current === 'half' ? 'quarter' : 'full');
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      snap(current === 'full' ? 'half' : 'peek');
+      snap(current === 'full' ? 'quarter' : current === 'quarter' ? 'half' : 'peek');
     }
   };
   handle.addEventListener('pointerdown', down);

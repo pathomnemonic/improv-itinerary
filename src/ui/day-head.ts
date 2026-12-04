@@ -25,10 +25,14 @@ function update(): void {
       continue;
     }
     const rect = el.getBoundingClientRect();
-    el.classList.toggle(DAYHEAD_COMPACT_CLASS, rect.top <= stickyTopOf(el) + 1);
+    // Inside the map sheet the page scrolls in the sheet, not the window:
+    // the sticky top is measured from the sheet's own top edge.
+    const sheet = el.closest('main[data-day-map-sheet]') as HTMLElement | null;
+    const origin = sheet ? sheet.getBoundingClientRect().top : 0;
+    el.classList.toggle(DAYHEAD_COMPACT_CLASS, rect.top - origin <= stickyTopOf(el) + 1);
   }
   if (headers.size === 0 && listening) {
-    window.removeEventListener('scroll', update);
+    window.removeEventListener('scroll', update, { capture: true });
     listening = false;
   }
 }
@@ -42,7 +46,8 @@ export function registerDayHead(el: HTMLElement): void {
   }
   headers.add(el);
   if (!listening) {
-    window.addEventListener('scroll', update, { passive: true });
+    // Capture: a scroll inside the map sheet does not bubble to the window.
+    window.addEventListener('scroll', update, { passive: true, capture: true });
     listening = true;
   }
   update();

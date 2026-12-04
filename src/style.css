@@ -15419,3 +15419,85 @@ main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
   width: 100%;
   margin: 0;
 }
+
+/* One screen: the map is the top quarter of the page and the day, with its
+   Now and Next cards, is a sheet under it that drags up to fill the screen
+   or down to give the map back (day-list.ts makes main the sheet). */
+main[data-day-map-sheet='on'] {
+  position: fixed;
+  top: var(--sheet-y, 25vh);
+  left: 0;
+  right: 0;
+  height: 100dvh;
+  max-width: 560px;
+  margin: 0 auto;
+  z-index: 35;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 0 var(--space-4) calc(var(--sheet-y, 0px) + var(--tab-bar-reserve) + var(--space-4));
+  /* top, not transform: a transformed parent would carry the fixed map
+     pane along with it. */
+  transition: top var(--motion-base) var(--spring);
+  overscroll-behavior: contain;
+}
+main[data-day-map-sheet='on'].sheet--dragging,
+main[data-day-map-sheet='on'].sheet--dragging::before {
+  transition: none;
+}
+/* The map pane lives inside main, so the sheet's paper is a fixed layer
+   between the pane (behind it) and the page content (in front). */
+main[data-day-map-sheet='on'] .day-view__map-pane {
+  z-index: -2;
+}
+main[data-day-map-sheet='on']::before {
+  content: '';
+  position: fixed;
+  top: var(--sheet-y, 25vh);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 560px;
+  margin: 0 auto;
+  z-index: -1;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--paper);
+  box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.4);
+  transition: top var(--motion-base) var(--spring);
+  pointer-events: none;
+}
+main[data-day-map-sheet='on'] .today-quickbar {
+  position: static;
+  margin: 0 0 var(--space-3);
+}
+main[data-day-map-sheet='on'] .day-view__content {
+  position: static;
+  height: auto;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  transform: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#app:has(main[data-day-map-sheet='on']) > header {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  main[data-day-map-sheet='on'] {
+    transition: none;
+  }
+}
+#app:has(main[data-day-map-sheet='on']) main .today-quickbar {
+  display: flex;
+}
+main[data-day-map-sheet='on'] .journey__dayhead,
+main[data-day-map-sheet='on'] .day-list__dayhead {
+  top: 44px;
+}
+main[data-day-map-sheet='on'] > .day-view__sheet-handle {
+  z-index: 50;
+  background: var(--paper);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}

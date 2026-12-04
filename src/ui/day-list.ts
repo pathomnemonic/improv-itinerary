@@ -1332,6 +1332,8 @@ export function mountDayView(
   sheetHandle.className = 'day-view__sheet-handle';
   sheetHandle.setAttribute('aria-label', 'Resize the day panel');
   let sheetCtl: SheetHandle | null = null;
+  let sheetEl: HTMLElement | null = null;
+  let movedBar: HTMLElement | null = null;
   let chromeInSheet = false;
   let lastVisible = 0;
 
@@ -1412,33 +1414,65 @@ export function mountDayView(
     });
     digest.append(head, meta, strip, list);
   }
+  // In the app the sheet is the whole Today page (its main element): the
+  // map sits on top with the day and its Now and Next cards scrolling
+  // below it, so one screen holds everything. Without a main (tests,
+  // previews) the day content is the sheet, as before.
   function placeChrome(): void {
     const sheetOn = mapOn && !!state.map && typeof content.insertBefore === 'function';
+    const page = typeof root.closest === 'function' ? (root.closest('main') as HTMLElement | null) : null;
     if (sheetOn) {
       if (!sheetCtl) {
-        sheetCtl = attachSheetDrag(content, sheetHandle, 'half', 252, (_name, visible) => {
+        sheetEl = page ?? content;
+        sheetEl.dataset.dayMapSheet = 'on';
+        sheetCtl = attachSheetDrag(sheetEl, sheetHandle, page ? 'quarter' : 'half', page ? 168 : 252, (_name, visible) => {
           lastVisible = visible;
           mapHandle?.setBottomInset(visible);
         });
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => sheetCtl?.snap(sheetCtl.current()));
       }
-      chromeInSheet = true;
-      content.insertBefore(toggle, content.firstChild);
-      content.insertBefore(digest, content.firstChild);
-      content.insertBefore(sheetHandle, content.firstChild);
-      renderDigest();
-    } else {
-      if (sheetCtl) {
-        sheetCtl.destroy();
-        sheetCtl = null;
-        content.style.removeProperty('--sheet-y');
+      if (sheetEl === content) {
+        chromeInSheet = true;
+        content.insertBefore(toggle, content.firstChild);
+        content.insertBefore(digest, content.firstChild);
+        content.insertBefore(sheetHandle, content.firstChild);
+        renderDigest();
+      } else if (sheetEl) {
+        sheetEl.insertBefore(sheetHandle, sheetEl.firstChild);
+        // The quick actions (Documents, Essentials, Simple view) travel
+        // with the sheet, under the handle, so they stay one tap away.
+        const bar = sheetEl.parentElement?.querySelector(':scope > .today-quickbar') as HTMLElement | null;
+        if (bar) {
+          movedBar = bar;
+          sheetHandle.after(bar);
+        }
       }
+    } else {
+      releaseSheet();
       if (chromeInSheet) {
         chromeInSheet = false;
         sheetHandle.remove();
         digest.remove();
         root.insertBefore(toggle, root.firstChild);
       }
+    }
+  }
+  function releaseSheet(): void {
+    if (sheetCtl) {
+      sheetCtl.destroy();
+      sheetCtl = null;
+    }
+    if (movedBar && sheetEl) {
+      sheetEl.before(movedBar);
+    }
+    movedBar = null;
+    if (sheetEl) {
+      sheetEl.style.removeProperty('--sheet-y');
+      delete sheetEl.dataset.snap;
+      delete sheetEl.dataset.dayMapSheet;
+      sheetEl.classList.remove('sheet--dragging');
+      sheetHandle.remove();
+      sheetEl = null;
     }
   }
 
@@ -1531,7 +1565,7 @@ export function mountDayView(
       if (destroyed) return;
       destroyed = true;
       teardownMap();
-      sheetCtl?.destroy();
+      releaseSheet();
       if (child) child.destroy();
       child = null;
       root.remove();
