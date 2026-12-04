@@ -15547,3 +15547,20 @@ main[data-day-map-sheet='on'] .day-map .leaflet-top {
   border: 1px solid var(--hairline-strong);
   font-weight: 700;
 }
+
+/* Money: the totals sit on the palette's own deep paper with its ink (the
+   violet gradient read as another app and its dark text was hard to read),
+   and the At a glance list that repeated them is dropped. */
+.money__summary:has(+ .money__hero) {
+  display: none;
+}
+.money__total {
+  background: var(--paper-deep);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-shell);
+  box-shadow: none;
+  padding: var(--space-4) var(--space-5);
+}
+.money__total .money__total-amount {
+  font-size: var(--type-display);
+}
