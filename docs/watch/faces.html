@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Improv Itinerary watch faces</title>
+<style>
+/* Mockup of the watch faces in docs/watch-companion.md. Tokens are the
+   app's own (docs/design-language.md); the ground is deeper than the
+   phone's so the screen melts into an OLED bezel. Fictional data. */
+:root{
+  --ground:#071c24; --surface:#123a46; --track:#1d4a57;
+  --ink:#f3e9d2; --muted:#c9ba97;
+  --amber:#ffb84d; --amber-ink:#241a08;
+  --coral:#b73a28; --leaf:#8fd19e; --violet:#c9b8ff;
+  --radius-pill:999px;
+  --spring:cubic-bezier(.34,1.56,.64,1);
+}
+*{box-sizing:border-box;margin:0}
+body{background:#111;color:var(--ink);font:16px/1.3 -apple-system,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;padding:24px 16px;display:flex;flex-wrap:wrap;gap:28px;justify-content:center}
+figure{display:flex;flex-direction:column;align-items:center;gap:10px;width:208px}
+figcaption{font-size:.8125rem;color:#c9ba97;text-align:center;max-width:200px}
+.watch{width:176px;height:215px;border-radius:44px;background:var(--ground);border:6px solid #2a2f33;position:relative;overflow:hidden;box-shadow:0 0 0 2px #000}
+.face{position:absolute;inset:0;padding:14px 14px 12px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.top{width:100%;display:flex;justify-content:space-between;font-size:.6875rem;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;font-weight:600}
+.ring{position:relative;width:92px;height:92px;margin:6px 0 6px}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.big{font-size:1.875rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.unit{font-size:.75rem;color:var(--muted);margin-top:2px}
+.title{font-size:1rem;font-weight:600;line-height:1.2;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:.75rem;color:var(--muted);margin-top:3px}
+.then{margin-top:auto;width:100%;font-size:.75rem;color:var(--muted);border-top:1px solid var(--track);padding-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.leave{background:var(--amber);color:var(--amber-ink)}
+.leave .top,.leave .sub{color:#4a3512}
+.leave .lead{font-size:1.875rem;font-weight:800;line-height:1.02;margin-top:14px;letter-spacing:-.02em}
+.leave .title{margin-top:10px;font-size:1rem}
+.leave .go{margin-top:auto;background:var(--amber-ink);color:var(--amber);border-radius:var(--radius-pill);padding:8px 18px;font-weight:700;font-size:.875rem}
+.help .num{font-size:3rem;font-weight:800;line-height:1;margin-top:20px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.help .place{margin-top:6px;font-size:.8125rem;color:var(--muted)}
+.help .call{margin-top:auto;background:var(--coral);color:var(--ink);border-radius:var(--radius-pill);padding:9px 22px;font-weight:700;font-size:.9375rem;min-width:132px}
+.done .moon{margin-top:22px;font-size:0}
+.done .title{margin-top:12px;font-size:1rem;white-space:normal;max-width:130px}
+.rect{width:176px;height:64px;border-radius:18px;background:#0b2831;border:1px solid var(--track);padding:9px 12px;text-align:left;display:flex;gap:10px;align-items:center}
+.rect b{display:block;font-size:.9375rem}
+.rect span{font-size:.75rem;color:var(--muted)}
+.circ{width:64px;height:64px;border-radius:50%;background:#0b2831;border:1px solid var(--track);display:flex;align-items:center;justify-content:center;flex-direction:column;position:relative}
+.circ b{font-size:1rem;font-variant-numeric:tabular-nums;line-height:1}
+.circ span{font-size:.5625rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.comp{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center}
+@media (prefers-reduced-motion:no-preference){.ring .arc{transition:stroke-dashoffset .6s var(--spring)}}
+</style></head><body>
+
+<figure><div class="watch"><div class="face">
+  <div class="top"><span>Day 2 of 9</span><span>8:40</span></div>
+  <div class="ring"><svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="50" fill="none" stroke="var(--track)" stroke-width="8"/><circle class="arc" cx="56" cy="56" r="50" fill="none" stroke="var(--amber)" stroke-width="8" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="94"/></svg>
+  <div class="in"><div class="big">40</div><div class="unit">min to go</div></div></div>
+  <div class="title">Belém Tower</div><div class="sub">starts 9:20 AM</div>
+</div></div><figcaption>Next. The ring fills toward the start, amber because it is what is ahead.</figcaption></figure>
+
+<figure><div class="watch"><div class="face">
+  <div class="top"><span>Now</span><span>10:05</span></div>
+  <div class="ring"><svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="50" fill="none" stroke="var(--track)" stroke-width="8"/><circle class="arc" cx="56" cy="56" r="50" fill="none" stroke="var(--leaf)" stroke-width="8" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="180"/></svg>
+  <div class="in"><div class="big">55</div><div class="unit">min left</div></div></div>
+  <div class="title">Monastery</div>
+  <div class="then">Then Pastéis · 12:30 PM</div>
+</div></div><figcaption>Now. Green ring drains as the block runs; the next block is one quiet line.</figcaption></figure>
+
+<figure><div class="watch"><div class="face leave">
+  <div class="top"><span>Leave</span><span>12:05</span></div>
+  <div class="lead">Time to<br>leave</div>
+  <div class="title">Tram 28 to Alfama</div>
+  <div class="sub">starts 12:30 PM</div>
+  <div class="go">Got it</div>
+</div></div><figcaption>Leave. The only full-bleed face: the one moment worth a wrist tap.</figcaption></figure>
+
+<figure><div class="watch"><div class="face done">
+  <div class="top"><span>Day 2 of 9</span><span>9:48</span></div>
+  <div class="moon"><svg width="84" height="84" viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--track)" stroke-width="8"/><circle cx="48" cy="48" r="42" fill="none" stroke="var(--leaf)" stroke-width="8" stroke-linecap="round"/><path d="M33 49l11 11 20-23" fill="none" stroke="var(--leaf)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="title">Nothing left today</div>
+</div></div><figcaption>Done. A full ring and a plain sentence. It never guesses at tomorrow.</figcaption></figure>
+
+<figure><div class="watch"><div class="face help">
+  <div class="top"><span>Help</span><span>Portugal</span></div>
+  <div class="num">112</div><div class="place">Emergency, Portugal</div>
+  <div class="call">Call</div>
+</div></div><figcaption>Help. One number, one button. Reachable from every face with a long press.</figcaption></figure>
+
+<figure><div class="comp">
+  <div class="circ"><b>0:40</b><span>Tower</span></div>
+  <div class="circ" style="border-color:var(--amber)"><b style="color:var(--amber)">Go</b><span>Leave</span></div>
+  </div>
+  <div class="rect"><div><b>Belém Tower</b><span>9:20 AM · in 40 min</span></div></div>
+<figcaption>Complications. Circular and rectangular, same words as the faces.</figcaption></figure>
+</body></html>
