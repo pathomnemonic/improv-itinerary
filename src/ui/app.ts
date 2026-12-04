@@ -7883,7 +7883,7 @@ export class App {
             const current = await this.repo.listGuideNotes(tripId);
             const existing = d.id ? current.find((n) => n.id === d.id) : undefined;
             const note: GuideNote = existing
-              ? { ...existing, section: d.section, title: d.title, body: d.body, place: d.place }
+              ? (({ source: _reviewed, ...rest }) => ({ ...rest, section: d.section, title: d.title, body: d.body, place: d.place }))(existing)
               : {
                   id: newId('guide'),
                   tripId,

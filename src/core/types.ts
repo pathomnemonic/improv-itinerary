@@ -427,6 +427,10 @@ export interface Expense {
 // people, and anything else. Local only (never synced, never in a share
 // or an edition), because it can hold policy numbers and phone numbers.
 export type GuideSection =
+  | 'emergency'
+  | 'safety'
+  | 'customs'
+  | 'practical'
   | 'money'
   | 'connectivity'
   | 'health'
@@ -444,6 +448,10 @@ export interface GuideNote {
   body: string;
   // The place the note is about ('' for the whole trip): a country or city.
   place: string;
+  // 'ai' marks a note an AI wrote from general knowledge during an import:
+  // the Guide labels it so it is checked before it is relied on. Editing
+  // the note clears it (the traveler has now read it).
+  source?: 'ai';
   sortOrder: number;
   createdBy: string;
   createdAtISO: string;

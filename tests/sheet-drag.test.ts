@@ -24,3 +24,10 @@ describe('sheet snap math', () => {
     expect(nextSnap('full')).toBe('peek');
   });
 });
+
+describe('peek height', () => {
+  it('a taller peek lifts the peek offset target', () => {
+    expect(snapOffsets(600, 252).peek).toBe(348);
+    expect(snapOffsets(600).peek).toBe(432);
+  });
+});

@@ -596,7 +596,13 @@ export const ITINERARY_JSON_EXAMPLE = `{
     { "section": "money", "title": "Cards and cash", "place": "Portugal", "body": "Cards work almost everywhere. Withdraw cash from bank ATMs only." },
     { "section": "connectivity", "title": "eSIM", "body": "Install an EU data eSIM before the flight." },
     { "section": "health", "title": "Travel insurance", "body": "Policy details and the claims phone number go here." },
-    { "section": "getting-around", "title": "Trams and metro", "place": "Lisbon", "body": "Buy a rechargeable card at any metro station." }
+    { "section": "getting-around", "title": "Trams and metro", "place": "Lisbon", "body": "Buy a rechargeable card at any metro station." },
+    { "section": "emergency", "title": "Emergency numbers", "place": "Portugal", "body": "112 for police, ambulance and fire (English spoken). Tourist police: Lisbon has a desk at Praca dos Restauradores." },
+    { "section": "safety", "title": "Pickpockets on trams and in Alfama", "place": "Lisbon", "body": "Pickpocketing on the busy 28 tram and at viewpoints is the usual risk. Carry your phone in a front pocket. Drug sellers in Baixa are a nuisance, not a danger: say no and keep walking." },
+    { "section": "health", "title": "Health basics", "place": "Portugal", "body": "Tap water is safe. EU health card covers EU citizens; others need insurance. Pharmacies (farmacia, green cross) give first advice." },
+    { "section": "customs", "title": "Tipping and dining", "place": "Portugal", "body": "Tipping is small: round up or leave 5 to 10 percent. Bread and olives on the table are charged if you eat them." },
+    { "section": "practical", "title": "Plugs and holidays", "place": "Portugal", "body": "Type F plug, 230 V. Public holidays in this window: 25 April (before the trip), 1 May." },
+    { "section": "arrival", "title": "Entry", "place": "Portugal", "body": "Check the entry rule for your passport before you fly; many passports get 90 days visa free in the Schengen area." }
   ],
   "contacts": [
     { "name": "Sample Contact", "relationship": "Sibling", "phone": "+351 210 000 000" }
@@ -614,13 +620,15 @@ const RULES = [
   'Prices: "cost": {"amount": 8, "max": 12, "currency": "EUR"} when the price is a range (amount is the low end). A booking may carry "ticketNumber" and "paidWith" (a label like "Amex ending 1234", never a full card number).',
   'An item that was considered and dropped keeps its place with "status": "dropped" (it goes to the backup plans list). Never delete anything.',
   '"checks" are tasks with a deadline (visas, check ins, printouts). "packing" is a list of strings. "contacts" are emergency contacts with a phone number.',
-  '"guide" notes hold practical knowledge that is not a plan item. "section" is one of: money, connectivity, health, getting-around, stay, arrival, people, other. If something has no field, put it in a guide note instead of leaving it out.',
+  '"guide" notes hold practical knowledge that is not a plan item. "section" is one of: emergency, safety, health, money, connectivity, getting-around, arrival, customs, practical, stay, people, other. If something has no field, put it in a guide note instead of leaving it out.',
+  'DESTINATION KNOWLEDGE: for EVERY country in the trip (and for each city where it differs), add guide notes from your own general knowledge even if the traveler never mentioned them, with "place" set to the country or city. Cover: "emergency" (the police, ambulance and fire numbers, the general emergency number, whether English is spoken, tourist police if any); "safety" (the crimes and scams that actually target visitors there, which areas or times need care, and what to do); "health" (water safety, recommended vaccines or health risks, pharmacies, what insurance to carry); "money" (currency, cards versus cash, ATM tips, tipping norms); "connectivity" (SIM or eSIM options, roaming); "getting-around" (the local transport apps and cards, taxi and ride apps, airport transfers); "customs" (etiquette, dress, laws visitors break by accident); "practical" (plug type and voltage, opening hours, public holidays that fall during the trip); "arrival" (entry rule for the traveler\'s passport if known, arrival forms). One note per topic, each under 400 characters, plain sentences, no markdown.',
+  'Be honest about what you know. Only state numbers, prices and rules you are confident of. Never invent a phone number, address or price. If a rule or price changes often, say so in the note ("verify before you go"). If you are not sure of something, leave it out rather than guess. The app labels these notes as AI written so the traveler checks them.',
 ];
 
 export function itineraryPromptText(mode: PromptMode = 'plan'): string {
   const intro =
     mode === 'plan'
-      ? "I'm planning a trip and I'll use an app called Improv Itinerary to carry it. First ask me up to five short questions (where, dates, who is going, pace, what I already booked), then build the itinerary. When you have what you need, reply in the exact format below."
+      ? "I'm planning a trip and I'll use an app called Improv Itinerary to carry it. First ask me up to five short questions (where, dates, who is going, which passport I hold, pace, what I already booked), then build the itinerary. When you have what you need, reply in the exact format below."
       : "Below this message I'll paste an itinerary I already have (a document, notes, or another AI's answer). Convert it into the exact format below. Keep everything in it: do not add, drop or reorder plans, and put anything you cannot place in a day's \"note\". If dates are missing, ask me.";
   return [
     intro,

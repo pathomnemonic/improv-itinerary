@@ -6,17 +6,25 @@
 import type { GuideNote, GuideSection } from './types';
 
 export const GUIDE_SECTIONS: readonly GuideSection[] = [
+  'emergency',
+  'safety',
+  'health',
   'money',
   'connectivity',
-  'health',
   'getting-around',
-  'stay',
   'arrival',
+  'customs',
+  'practical',
+  'stay',
   'people',
   'other',
 ];
 
 export const GUIDE_SECTION_LABELS: Record<GuideSection, string> = {
+  emergency: 'Emergency numbers',
+  safety: 'Safety and scams',
+  customs: 'Customs and etiquette',
+  practical: 'Practical basics',
   money: 'Money and payments',
   connectivity: 'SIM and data',
   health: 'Health and insurance',
@@ -28,6 +36,10 @@ export const GUIDE_SECTION_LABELS: Record<GuideSection, string> = {
 };
 
 export const GUIDE_SECTION_HINTS: Record<GuideSection, string> = {
+  emergency: 'Police, ambulance and fire numbers, and who to call first, per country.',
+  safety: 'Common crimes, scams, areas and times to take care, per place.',
+  customs: 'Etiquette, dress, tipping, local laws that surprise visitors.',
+  practical: 'Plugs and voltage, tap water, opening hours, public holidays.',
   money: 'Which cards to use, ATM and cash notes per country.',
   connectivity: 'SIM or eSIM choice, data notes.',
   health: 'Health notes and your insurance details.',
@@ -42,7 +54,7 @@ export function isGuideSection(value: unknown): value is GuideSection {
   return typeof value === 'string' && (GUIDE_SECTIONS as readonly string[]).includes(value);
 }
 
-const KEYS = ['id', 'tripId', 'section', 'title', 'body', 'place', 'sortOrder', 'createdBy', 'createdAtISO'];
+const KEYS = ['id', 'tripId', 'section', 'title', 'body', 'place', 'source', 'sortOrder', 'createdBy', 'createdAtISO'];
 
 export function guideNoteFromRecord(value: unknown): GuideNote | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
@@ -54,6 +66,7 @@ export function guideNoteFromRecord(value: unknown): GuideNote | null {
   if (typeof r.title !== 'string' || !r.title.trim()) return null;
   if (typeof r.body !== 'string') return null;
   if (typeof r.place !== 'string') return null;
+  if (r.source !== undefined && r.source !== 'ai') return null;
   if (typeof r.sortOrder !== 'number' || !Number.isFinite(r.sortOrder)) return null;
   if (typeof r.createdBy !== 'string' || typeof r.createdAtISO !== 'string') return null;
   return r as unknown as GuideNote;

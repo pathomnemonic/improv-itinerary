@@ -76,7 +76,7 @@ import {
 } from './journey';
 import { fixedBadgeElement } from './fixed-badge';
 import { registerDayHead } from './day-head';
-import { mountDayMap, type DayMapHandle } from './day-map';
+import { buildDayMapModel, mountDayMap, type DayMapHandle } from './day-map';
 import { renderChangeReview } from './change-review';
 import { emptyArt } from './states';
 
@@ -149,6 +149,7 @@ export const DAY_LIST_STRINGS = {
 };
 
 const S = DAY_LIST_STRINGS;
+const S_TRAVEL_PREFIX = 'Day\u2019s travel: ';
 const J = JOURNEY_STRINGS;
 
 export type DayViewMode = 'journey' | 'list';
@@ -1268,6 +1269,7 @@ export function mountDayView(
         if (destroyed || !mapOn || seq !== mapSeq || !mapHandle) return;
         mapRoute = route;
         mapHandle.update(mapOptionsFor(stopsForState(), route));
+        if (chromeInSheet) renderDigest();
       })
       .catch(() => undefined);
   }
@@ -1313,6 +1315,7 @@ export function mountDayView(
   function select(item: Item): void {
     selectedItemId = item.id;
     if (mapHandle) mapHandle.setSelected(item.id);
+    if (chromeInSheet) renderDigest();
     state.onSelect?.(item);
   }
 
@@ -1328,16 +1331,96 @@ export function mountDayView(
   sheetHandle.setAttribute('aria-label', 'Resize the day panel');
   let sheetCtl: SheetHandle | null = null;
   let chromeInSheet = false;
+
+  // The sheet's digest: what the map day needs at each snap, so the
+  // information compresses instead of being clipped. Peek shows the
+  // day line and a strip of numbered stops, half shows one compact
+  // row per stop, full hands over to the whole day view.
+  const digest = document.createElement('div');
+  digest.className = 'map-digest';
+  function renderDigest(): void {
+    digest.replaceChildren();
+    if (!state.map) return;
+    const stops = stopsForState();
+    const model = buildDayMapModel(stops, mapRoute, selectedItemId);
+    const head = document.createElement('div');
+    head.className = 'map-digest__head';
+    const text = document.createElement('div');
+    const eyebrow = document.createElement('p');
+    eyebrow.className = 'map-digest__eyebrow';
+    eyebrow.textContent = dateLabel(state.day.date);
+    const title = document.createElement('h2');
+    title.className = 'map-digest__title';
+    title.textContent = state.day.title;
+    text.append(eyebrow, title);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'map-digest__close';
+    close.textContent = 'Close map';
+    close.addEventListener('click', () => mapBtn.click());
+    head.append(text, close);
+    const meta = document.createElement('p');
+    meta.className = 'map-digest__meta';
+    meta.textContent =
+      stops.length + (stops.length === 1 ? ' stop' : ' stops') +
+      (mapRoute ? ' \u00B7 ' + model.summary.replace(S_TRAVEL_PREFIX, '') : '');
+    const strip = document.createElement('ol');
+    strip.className = 'map-digest__strip';
+    const list = document.createElement('ol');
+    list.className = 'map-digest__list';
+    stops.forEach((stop, i) => {
+      const leg = model.legs[i];
+      for (const [host, cls] of [[strip, 'chip'], [list, 'row']] as const) {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'map-digest__' + cls + (stop.item.id === selectedItemId ? ' is-selected' : '') + (stop.fixed ? ' is-fixed' : '');
+        b.setAttribute('aria-label', stop.number + ', ' + stop.item.title + ', ' + timeTextFor(stop.item));
+        const num = document.createElement('span');
+        num.className = 'map-digest__num';
+        num.textContent = String(stop.number);
+        const name = document.createElement('span');
+        name.className = 'map-digest__name';
+        name.textContent = stop.item.title;
+        const when = document.createElement('span');
+        when.className = 'map-digest__when';
+        when.textContent = timeTextFor(stop.item);
+        if (cls === 'row') {
+          const body = document.createElement('span');
+          body.className = 'map-digest__body';
+          const sub = document.createElement('span');
+          sub.className = 'map-digest__sub';
+          sub.append(when);
+          if (leg && leg.label) {
+            const l = document.createElement('span');
+            l.className = 'map-digest__leg';
+            l.textContent = '\u2192 ' + leg.label;
+            sub.append(l);
+          }
+          body.append(name, sub);
+          b.append(num, body);
+        } else {
+          b.append(num, name);
+        }
+        b.addEventListener('click', () => select(stop.item));
+        li.appendChild(b);
+        host.appendChild(li);
+      }
+    });
+    digest.append(head, meta, strip, list);
+  }
   function placeChrome(): void {
     const sheetOn = mapOn && !!state.map && typeof content.insertBefore === 'function';
     if (sheetOn) {
       if (!sheetCtl) {
-        sheetCtl = attachSheetDrag(content, sheetHandle, 'half');
+        sheetCtl = attachSheetDrag(content, sheetHandle, 'half', 252);
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => sheetCtl?.snap(sheetCtl.current()));
       }
       chromeInSheet = true;
       content.insertBefore(toggle, content.firstChild);
+      content.insertBefore(digest, content.firstChild);
       content.insertBefore(sheetHandle, content.firstChild);
+      renderDigest();
     } else {
       if (sheetCtl) {
         sheetCtl.destroy();
@@ -1347,6 +1430,7 @@ export function mountDayView(
       if (chromeInSheet) {
         chromeInSheet = false;
         sheetHandle.remove();
+        digest.remove();
         root.insertBefore(toggle, root.firstChild);
       }
     }

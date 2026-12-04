@@ -107,6 +107,7 @@ export function mount(container: HTMLElement, options: GuideOptions): GuideHandl
         if (note.place) head.appendChild(el('span', 'guide__place', note.place));
         card.appendChild(head);
         if (note.body) card.appendChild(el('p', 'guide__body', note.body));
+        if (note.source === 'ai') card.appendChild(el('p', 'guide__source', 'Written by your AI from general knowledge. Check an official source before you rely on it; editing the note marks it reviewed.'));
         const edit = el('button', 'btn-tertiary', 'Edit');
         edit.type = 'button';
         edit.setAttribute('aria-label', 'Edit ' + note.title);

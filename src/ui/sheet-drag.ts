@@ -42,7 +42,7 @@ export interface SheetHandle {
   destroy: () => void;
 }
 
-export function attachSheetDrag(sheet: HTMLElement, handle: HTMLElement, initial: SnapName = 'half'): SheetHandle {
+export function attachSheetDrag(sheet: HTMLElement, handle: HTMLElement, initial: SnapName = 'half', peekHeight = 168): SheetHandle {
   let current: SnapName = initial;
   let dragging = false;
   let startY = 0;
@@ -50,7 +50,7 @@ export function attachSheetDrag(sheet: HTMLElement, handle: HTMLElement, initial
   let lastY = 0;
   let lastT = 0;
   let velocity = 0;
-  const offsets = (): Record<SnapName, number> => snapOffsets((sheet.getBoundingClientRect?.().height ?? 0) || sheet.offsetHeight || 0);
+  const offsets = (): Record<SnapName, number> => snapOffsets((sheet.getBoundingClientRect?.().height ?? 0) || sheet.offsetHeight || 0, peekHeight);
   const apply = (px: number): void => sheet.style.setProperty('--sheet-y', px + 'px');
   const snap = (name: SnapName): void => {
     current = name;

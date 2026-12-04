@@ -25,7 +25,8 @@ describe('guide notes', () => {
   it('knows its sections', () => {
     expect(isGuideSection('money')).toBe(true);
     expect(isGuideSection('food')).toBe(false);
-    expect(GUIDE_SECTIONS).toHaveLength(8);
+    expect(GUIDE_SECTIONS).toHaveLength(12);
+    expect(isGuideSection("emergency") && isGuideSection("safety")).toBe(true);
   });
   it('rejects malformed records and unknown keys', () => {
     expect(guideNoteFromRecord(note())).not.toBeNull();
@@ -37,7 +38,7 @@ describe('guide notes', () => {
   it('groups every section, empty ones included, in section then order', () => {
     const groups = groupGuideNotes([note({ id: 'b', sortOrder: 20 }), note({ id: 'a', sortOrder: 10 }), note({ id: 'c', section: 'health' })]);
     expect(groups.map((g) => g.section)).toEqual([...GUIDE_SECTIONS]);
-    expect(groups[0].notes.map((n) => n.id)).toEqual(['a', 'b']);
+    expect(groups.find((g) => g.section === 'money')?.notes.map((n) => n.id)).toEqual(['a', 'b']);
     expect(groups.find((g) => g.section === 'stay')?.notes).toEqual([]);
   });
   it('round trips through the repo, trip scoped', async () => {
@@ -79,5 +80,18 @@ describe('cost ranges', () => {
     } as never);
     expect(view.totals.plannedCents).toBe(2800);
     expect(view.totals.plannedMaxCents).toBe(3200);
+  });
+});
+
+describe('AI written notes', () => {
+  it('accepts the ai source marker and nothing else', () => {
+    expect(guideNoteFromRecord({ ...note(), source: 'ai' })).not.toBeNull();
+    expect(guideNoteFromRecord({ ...note(), source: 'you' })).toBeNull();
+  });
+  it('marks imported notes as AI written and the prompt asks for destination knowledge', async () => {
+    const { itineraryPromptText } = await import('../src/parse/itinerary-json');
+    const text = itineraryPromptText('plan');
+    for (const w of ['DESTINATION KNOWLEDGE', 'emergency', 'safety', 'scams', 'Never invent a phone number']) expect(text).toContain(w);
+    expect(itineraryPromptText('convert')).toContain('DESTINATION KNOWLEDGE');
   });
 });

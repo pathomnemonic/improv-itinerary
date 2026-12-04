@@ -226,6 +226,7 @@ export async function applyImportPlan(
       title: g.title,
       body: g.body,
       place: g.place,
+      source: 'ai',
       sortOrder: gOrder,
       createdBy,
       createdAtISO: now,

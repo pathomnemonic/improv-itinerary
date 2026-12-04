@@ -183,7 +183,9 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
   try {
     const L = await import('leaflet');
     await import('leaflet/dist/leaflet.css');
-    const map = L.map(canvas, { scrollWheelZoom: false });
+    const map = L.map(canvas, { scrollWheelZoom: false, fadeAnimation: false, zoomControl: false, attributionControl: false });
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
     L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
     let layer: import('leaflet').LayerGroup | null = null;
     const render = (m: DayMapModel): void => {
@@ -193,10 +195,17 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
       }
       layer = L.layerGroup();
       if (m.linePoints.length > 1) {
-        L.polyline(
-          m.linePoints.map((p) => [p.lat, p.lng] as [number, number]),
-          { color: ROUTE_LINE_COLOR, weight: 4, opacity: 0.85 },
-        ).addTo(layer);
+        const pts = m.linePoints.map((p) => [p.lat, p.lng] as [number, number]);
+        // A casing under the line keeps it readable on any tile
+        // colour; the colours live in the stylesheet (route tokens).
+        L.polyline(pts, { className: 'day-map-route-casing', weight: 9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(layer);
+        L.polyline(pts, {
+          className: 'day-map-route' + (m.degraded ? ' day-map-route--straight' : ''),
+          weight: 4.5,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(layer);
       }
       for (const leg of m.legs) {
         if (!leg.label) continue;
@@ -225,7 +234,7 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
       if (m.linePoints.length > 0) {
         map.fitBounds(
           L.latLngBounds(m.linePoints.map((p) => [p.lat, p.lng] as [number, number])),
-          { padding: [24, 24] },
+          { paddingTopLeft: [40, 72], paddingBottomRight: [40, 230], maxZoom: 15 },
         );
       }
     };
