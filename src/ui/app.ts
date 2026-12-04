@@ -211,15 +211,7 @@ import {
   transferModeFor,
   tripCoverPhotoFor,
 } from './journey';
-import { mountDayView, mount as mountDayList, DAY_MAP_KEY } from './day-list';
-
-function getDayMapStored(): string | null {
-  try {
-    return (globalThis as { localStorage?: Storage }).localStorage?.getItem(DAY_MAP_KEY) ?? null;
-  } catch {
-    return null;
-  }
-}
+import { mountDayView, mount as mountDayList } from './day-list';
 import { fixedBadgeHtml } from './fixed-badge';
 import { resolveVariant } from './variants';
 import {
@@ -6788,8 +6780,9 @@ export class App {
           // so the unified undo takes the whole reorder back in
           // one step, exactly like a hand edit.
           map: {
-            // The map is on by default; a traveler who closed it keeps it closed.
-            initialMapOn: getDayMapStored() !== 'off',
+            // The map is always the top of Today when the day has places;
+            // the sheet's drag is how a traveler gives it more or less room.
+            initialMapOn: true,
             resolveCoords: (item: Item) =>
               catalogCoordsForItem(item, cityForDay(day, items)?.city ?? null),
             corridorPlaces: candidatesForCity(cityForDay(day, items)?.city ?? ''),

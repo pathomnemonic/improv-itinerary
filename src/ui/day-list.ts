@@ -1149,6 +1149,10 @@ export interface DayViewHandle {
   mode: () => DayViewMode;
 }
 
+// The sheet stops this far below the top when fully open: the three floating
+// quick buttons live in that strip, over the map.
+const FLOAT_BAR_CLEARANCE = 60;
+
 export function mountDayView(
   container: HTMLElement,
   options: DayViewOptions,
@@ -1333,7 +1337,6 @@ export function mountDayView(
   sheetHandle.setAttribute('aria-label', 'Resize the day panel');
   let sheetCtl: SheetHandle | null = null;
   let sheetEl: HTMLElement | null = null;
-  let movedBar: HTMLElement | null = null;
   let chromeInSheet = false;
   let lastVisible = 0;
 
@@ -1428,7 +1431,7 @@ export function mountDayView(
         sheetCtl = attachSheetDrag(sheetEl, sheetHandle, page ? 'quarter' : 'half', page ? 168 : 252, (_name, visible) => {
           lastVisible = visible;
           mapHandle?.setBottomInset(visible);
-        });
+        }, page ? FLOAT_BAR_CLEARANCE : 0);
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => sheetCtl?.snap(sheetCtl.current()));
       }
       if (sheetEl === content) {
@@ -1439,13 +1442,6 @@ export function mountDayView(
         renderDigest();
       } else if (sheetEl) {
         sheetEl.insertBefore(sheetHandle, sheetEl.firstChild);
-        // The quick actions (Documents, Essentials, Simple view) travel
-        // with the sheet, under the handle, so they stay one tap away.
-        const bar = sheetEl.parentElement?.querySelector(':scope > .today-quickbar') as HTMLElement | null;
-        if (bar) {
-          movedBar = bar;
-          sheetHandle.after(bar);
-        }
       }
     } else {
       releaseSheet();
@@ -1462,10 +1458,6 @@ export function mountDayView(
       sheetCtl.destroy();
       sheetCtl = null;
     }
-    if (movedBar && sheetEl) {
-      sheetEl.before(movedBar);
-    }
-    movedBar = null;
     if (sheetEl) {
       sheetEl.style.removeProperty('--sheet-y');
       delete sheetEl.dataset.snap;
