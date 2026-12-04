@@ -212,6 +212,7 @@ import {
   tripCoverPhotoFor,
 } from './journey';
 import { mountDayView, mount as mountDayList } from './day-list';
+import { checkFlights, configuredFlightStatusProvider } from '../services/flight-status';
 import { fixedBadgeHtml } from './fixed-badge';
 import { resolveVariant } from './variants';
 import {
@@ -5280,6 +5281,7 @@ export class App {
       '"><h2>' +
       s.nowAndNext +
       '</h2>' +
+      '<div id="today-flight"></div>' +
       '<div id="today-behind"></div>' +
       '<div id="today-jit"></div>' +
       '<div id="today-weather-swap"></div>' +
@@ -5412,6 +5414,26 @@ export class App {
     // the existing running late reflow flow for the rest of the
     // day by clicking that flow's own button, already bound above.
     // Assessment only: the card itself saves nothing.
+    // Live flight status, only where a provider is configured: a flight
+    // that is delayed or cancelled gets one plain line and a way to its ticket.
+    const flightEl = this.root.querySelector<HTMLElement>('#today-flight');
+    const flightProvider = configuredFlightStatusProvider();
+    if (flightEl && flightProvider) {
+      void (async () => {
+        const notices = await checkFlights(await this.allTripItems(trip.id), flightProvider, new Date());
+        if (!flightEl.isConnected) return;
+        for (const n of notices) {
+          const row = document.createElement('p');
+          row.className = 'flight-notice' + (n.status.state === 'on-time' ? '' : ' flight-notice--alert');
+          row.append(n.line + ' ');
+          const a = document.createElement('a');
+          a.href = '#/trip/' + trip.id + '/ticket/' + n.item.id;
+          a.textContent = 'Open ticket';
+          row.appendChild(a);
+          flightEl.appendChild(row);
+        }
+      })();
+    }
     const behindEl = this.root.querySelector('#today-behind');
     if (behindEl && day.date === today) {
       this.mounts.push(

@@ -15533,3 +15533,17 @@ main[data-day-map-sheet='on'] .day-view__toggle-btn--map {
 main[data-day-map-sheet='on'] .day-map .leaflet-top {
   top: 56px;
 }
+
+/* A delayed or cancelled flight, one line on Today. */
+.flight-notice {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: rgb(var(--ink-shell-rgb) / 0.06);
+  font-size: var(--type-caption);
+}
+.flight-notice--alert {
+  background: var(--paper-deep);
+  border: 1px solid var(--hairline-strong);
+  font-weight: 700;
+}
