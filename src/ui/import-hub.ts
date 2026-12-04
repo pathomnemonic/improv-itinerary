@@ -6,6 +6,7 @@
 // a file, and the app routes the text by what it looks like.
 
 import type { Repo } from '../services/repo';
+import { emlToText, looksLikeEml } from '../parse/eml';
 import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
 import type { Trip } from '../core/types';
 import { itineraryPromptText, looksLikeItineraryJson, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
@@ -67,9 +68,10 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
     '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +
     '<p class="muted">Pasting a document, a Google Doc, a Muse page or any itinerary text straight into the box above also works, but it is in beta: it finds dates, bookings and places, and can miss notes and details. For the most complete import, run it through your AI with our prompt first.</p>' +
-    '<p class="import-hub__file"><label class="btn-tertiary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.txt,.md,.html,.htm,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
+    '<p class="import-hub__file"><label class="btn-tertiary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
     '<details class="import-hub__tips"><summary>Where does my itinerary live?</summary><ul class="plain">' +
     '<li><b>Google Docs:</b> File, Download, Plain text (or select all, copy, paste).</li>' +
+    '<li><b>A booking email:</b> save it from your mail app (an .eml file) and open it here.</li>' +
     '<li><b>Muse, Notion, other AI pages:</b> copy the page text, or save the page as HTML and open the file.</li>' +
     '<li><b>A chat with an AI:</b> use the prompt above, or paste the chat as it is.</li>' +
     '</ul></details></details></section>' +
@@ -213,7 +215,9 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
     const f = file.files?.[0];
     if (!f) return;
     void f.text().then((t) => {
-      if (text) text.value = t;
+      // A saved email is read into its text first, so a confirmation
+      // dragged out of a mail app imports like pasted text.
+      if (text) text.value = looksLikeEml(t) ? emlToText(t) : t;
     });
   });
 
