@@ -15323,3 +15323,22 @@ main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
   color: inherit;
   text-decoration: underline;
 }
+
+/* No photo, no picture slot. The painted placeholder (a gradient with a
+   sun and the kind's icon) took a band of the card and said nothing, so
+   an item with no photo shows none: the card starts at its title. The
+   small kind icon in the card's header row stays. */
+.expansion__art,
+.journey__photo-band--placeholder,
+.place-view__photo-placeholder {
+  display: none;
+}
+
+/* The Now tag sat over the card's own title when the card had no photo
+   band under it. Inside a stop the card already says where you are
+   (the "Planned until ... left" line and the progress fill), and the
+   walker marks the rail, so the tag is dropped there. Between stops,
+   where it overlaps nothing, it stays. */
+.journey__seg--now-inspan .journey__walker-tag {
+  display: none;
+}
