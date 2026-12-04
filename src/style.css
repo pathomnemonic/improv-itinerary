@@ -13230,3 +13230,53 @@ textarea {
     transition: none;
   }
 }
+
+/* Home (Dec 4, 2026): the trips are the page. The outer card that
+   boxed the trip cards and the three ways in is dropped, so the cover
+   cards sit straight on the ground. The guided path is the one filled
+   button at full width; the blank start and the import sit beside each
+   other under it as quiet secondary buttons. */
+#app:has(.home-head) main > section.card {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+#app:has(.home-head) main > section.card > h2 {
+  font-size: var(--type-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber-soft);
+  margin: var(--space-3) 0 var(--space-2);
+}
+#app:has(.home-head) .home-create {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+#app:has(.home-head) .home-create__path:nth-child(2) {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+#app:has(.home-head) .home-create__path > .button,
+#app:has(.home-head) .home-create__path > button {
+  width: 100%;
+}
+
+/* Trip cover cards (Dec 4, 2026): a deeper scrim so the title reads on
+   a bright sky, and the Sample chip on its own line under the title
+   instead of wrapping beside it at a different spot per card. */
+.trip-row__body {
+  padding-top: 56px;
+  background: linear-gradient(180deg, rgba(10, 18, 22, 0), rgba(10, 18, 22, 0.8) 70%);
+}
+.trip-row__title {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+.trip-row__sample {
+  display: block;
+  width: max-content;
+  margin: var(--space-1) 0 var(--space-2);
+  vertical-align: baseline;
+}
