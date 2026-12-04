@@ -43,6 +43,7 @@
 // view reads one way.
 
 import { deriveDaySpan, protectedSpansOf } from '../core/derive';
+import { attachSheetDrag, type SheetHandle } from './sheet-drag';
 import {
   buildDayStops,
   corridorCandidates,
@@ -1314,6 +1315,38 @@ export function mountDayView(
     return { ...state, onSelect: (item: Item) => select(item) };
   }
 
+  // The map's bottom sheet (ui/sheet-drag.ts): with the map on, the
+  // mode switch and the day sit in a sheet over the full screen map.
+  const sheetHandle = document.createElement('button');
+  sheetHandle.type = 'button';
+  sheetHandle.className = 'day-view__sheet-handle';
+  sheetHandle.setAttribute('aria-label', 'Resize the day panel');
+  let sheetCtl: SheetHandle | null = null;
+  let chromeInSheet = false;
+  function placeChrome(): void {
+    const sheetOn = mapOn && !!state.map && typeof content.insertBefore === 'function';
+    if (sheetOn) {
+      if (!sheetCtl) {
+        sheetCtl = attachSheetDrag(content, sheetHandle, 'half');
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => sheetCtl?.snap(sheetCtl.current()));
+      }
+      chromeInSheet = true;
+      content.insertBefore(toggle, content.firstChild);
+      content.insertBefore(sheetHandle, content.firstChild);
+    } else {
+      if (sheetCtl) {
+        sheetCtl.destroy();
+        sheetCtl = null;
+        content.style.removeProperty('--sheet-y');
+      }
+      if (chromeInSheet) {
+        chromeInSheet = false;
+        sheetHandle.remove();
+        root.insertBefore(toggle, root.firstChild);
+      }
+    }
+  }
+
   let mapBtnAttached = false;
   function syncToggle(): void {
     journeyBtn.setAttribute('aria-pressed', mode === 'journey' ? 'true' : 'false');
@@ -1337,6 +1370,7 @@ export function mountDayView(
       (mapOn ? ' day-view__toggle-btn--active' : '');
     root.className = 'day-view' + (mapOn && hasMap ? ' day-view--map-on' : '');
     mapPane.hidden = !(mapOn && hasMap);
+    placeChrome();
   }
 
   function renderContent(): void {
@@ -1350,6 +1384,7 @@ export function mountDayView(
     } else {
       child = mountJourney(content, effectiveOptions()) as JourneyHandle;
     }
+    placeChrome();
   }
 
   function choose(next: DayViewMode): void {
@@ -1401,6 +1436,7 @@ export function mountDayView(
       if (destroyed) return;
       destroyed = true;
       teardownMap();
+      sheetCtl?.destroy();
       if (child) child.destroy();
       child = null;
       root.remove();
