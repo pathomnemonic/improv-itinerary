@@ -117,6 +117,7 @@ import { mount as mountBehindSchedule } from './behind-schedule-card';
 import { planAlerts } from '../core/alerts';
 import { dispatchAlerts } from '../services/alert-dispatch';
 import { mount as mountVault } from './vault';
+import { mountWallet, walletItemIdsFor } from './wallet-deck';
 import { wireBundledModelSettings } from './bundled-model-settings';
 import { cloudParseSectionHtml } from './pro-settings';
 import {
@@ -1190,6 +1191,8 @@ export class App {
       await this.renderChecks(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'vault') {
       await this.renderVault(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wallet') {
+      await this.renderWallet(parts[1], parts[3] ?? null);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wrapped') {
       await this.renderWrapped(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'essentials') {
@@ -3588,7 +3591,7 @@ export class App {
         '#/trip/' + trip.id + '/vault',
         s.documents,
         'Tickets and boarding passes, kept in the app and shown in the app, with a backup plan on every booking.',
-        '',
+        ' <a class="hub-card__extra-link" href="#/trip/' + trip.id + '/wallet">Wallet</a>',
         'documents',
       ) +
       section(
@@ -5466,6 +5469,10 @@ export class App {
       );
     }
     const detailEl = this.root.querySelector('#today-next-detail') as HTMLElement | null;
+    // Bookings with a ticket in the wallet get an Open in wallet action
+    // in their expansion; a vault that cannot list simply offers none.
+    const inWalletIds = await walletItemIdsFor(this.vault, tripId, items, days);
+    if (seq !== this.renderSeq) return;
 
     // Stay longer: the consequence preview for one extension, computed
     // with reflowDay and held until the traveler applies or cancels.
@@ -6113,6 +6120,11 @@ export class App {
         onShowTicket: (it: Item) => {
           location.hash = '#/trip/' + trip.id + '/ticket/' + it.id;
         },
+        onOpenWallet: inWalletIds.has(item.id)
+          ? (it: Item) => {
+              location.hash = '#/trip/' + trip.id + '/wallet/' + it.id;
+            }
+          : undefined,
         onAttachPhoto: (it: Item, file: File) => {
           void (async () => {
             const meta = {
@@ -9424,6 +9436,41 @@ export class App {
         });
       }
     }
+  }
+
+  // ---------- Wallet view ----------
+
+  private async renderWallet(tripId: string, openItemId: string | null): Promise<void> {
+    const seq = this.renderSeq;
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      trip.id +
+      '/kit">Back to Kit</a><h1>Wallet</h1></header><main><div id="wallet-mount"></div></main>' +
+      this.tabBar(trip.id, 'kit');
+    const el = this.root.querySelector('#wallet-mount');
+    if (!el) return;
+    const [items, days] = await Promise.all([
+      this.repo.listTripItems(trip.id),
+      this.repo.listDays(trip.id),
+    ]);
+    const handle = await mountWallet(el as HTMLElement, {
+      tripId: trip.id,
+      vault: this.vault,
+      items,
+      days,
+      openItemId,
+      onUnlocked: () => void this.render(),
+    });
+    if (seq !== this.renderSeq) {
+      handle.destroy();
+      return;
+    }
+    this.mounts.push(handle);
   }
 
   // ---------- Vault view ----------

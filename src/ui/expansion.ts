@@ -41,6 +41,7 @@ export const EXPANSION_STRINGS = {
   terminal: 'Terminal',
   reference: 'Reference',
   showTicket: 'Show ticket',
+  openWallet: 'Open in wallet',
   checkFlightStatus: 'Check flight status',
   checkIn: 'Check in',
   checkOut: 'Check out',
@@ -1302,6 +1303,9 @@ export interface ExpansionOptions {
   onOpenPlace?: (item: Item) => void;
   /** Opens the in app ticket for a booking. */
   onShowTicket?: (item: Item) => void;
+  /** Opens the booking's pass in the ticket wallet. Provided only for
+   *  bookings that have a ticket document in the vault. */
+  onOpenWallet?: (item: Item) => void;
   /** Opens the booking behind a reference. */
   onOpenReference?: (item: Item) => void;
   /** The booking's Plan B, built by core/plan-b.ts from the trip's own
@@ -2443,6 +2447,15 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
       body.appendChild(button);
     }
 
+    if (item.kind === 'booking' && state.onOpenWallet) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'expansion__wallet btn-secondary';
+      button.dataset.action = 'wallet';
+      button.textContent = S.openWallet;
+      body.appendChild(button);
+    }
+
     // The flight status link out (UI-SPEC: links out are the fallback
     // path): flight bookings only, rendered only when the booking's
     // carrier code and flight number build a URL at render time (the
@@ -2723,6 +2736,7 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
     const button = target.closest<HTMLButtonElement>('button[data-action]');
     if (!button || !body.contains(button) || button.disabled) return;
     if (button.dataset.action === 'ticket') state.onShowTicket?.(state.item);
+    else if (button.dataset.action === 'wallet') state.onOpenWallet?.(state.item);
     else if (button.dataset.action === 'join') {
       const url = urlInText(state.item.notes);
       if (url) state.onJoin?.(state.item, url);
