@@ -12,7 +12,7 @@ import { cancellationDecisions, splitChecks } from '../src/core/checks';
 import { dayTimesLabel } from '../src/core/derive';
 import { inferBufferKind } from '../src/core/leaveby';
 import { buildNowView } from '../src/core/now-mode';
-import { labelToMinutes, minutesToLabelRelative } from '../src/core/time';
+import { labelToMinutes, minutesToLabelRelative, parseDateText } from '../src/core/time';
 import { filterTonight, type TonightSourcedCandidate } from '../src/core/tonight';
 import { flightCutoffLabel } from '../src/ui/expansion';
 import { mount as mountJourney } from '../src/ui/journey';
@@ -406,5 +406,33 @@ describe('finding 10: tonight overlap sees across midnight', () => {
     // The old check required equal date strings, so the candidate
     // survived and was offered at a time the traveler is busy.
     expect(filterTonight([candidate], { days, items: [planned] })).toEqual([]);
+  });
+});
+
+describe('round 2 item 23: an invalid Roman date does not end the parseDateText search', () => {
+  it('invalid Roman then named returns the named date', () => {
+    expect(parseDateText('31-II-2027, printed again as April 30, 2027')).toBe('2027-04-30');
+    expect(parseDateText('30-II-2025, moved to 5 March 2025')).toBe('2025-03-05');
+  });
+
+  it('pin: unreadable first numeric with explicit order returns the second token', () => {
+    // Already passing in master before this fix (the numeric matchAll
+    // loop); pinned here so the narrowed Roman fix is judged against
+    // the bundle's full case list.
+    expect(parseDateText('Out 04/31/2027, back 05/01/2027', 'MDY')).toBe('2027-05-01');
+  });
+
+  it('negative control: a valid Roman date still returns immediately', () => {
+    expect(parseDateText('28-III-2025')).toBe('2025-03-28');
+    expect(parseDateText('28-III-2025, also printed as April 30, 2025')).toBe('2025-03-28');
+  });
+
+  it('negative control: a string with no date still returns null', () => {
+    expect(parseDateText('Boarding at the gate, no date printed')).toBeNull();
+  });
+
+  it('negative control: an invalid Roman date with nothing else readable still returns null', () => {
+    expect(parseDateText('31-II-2027')).toBeNull();
+    expect(parseDateText('31-IV-2027')).toBeNull();
   });
 });

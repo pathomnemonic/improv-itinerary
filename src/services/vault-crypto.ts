@@ -257,6 +257,13 @@ export class EncryptedVaultEngine implements VaultEngine {
     return { doc: found.doc, data: { bytes: plain, type: found.data.type } };
   }
 
+  recoveryInfo(): import('./vault').VaultRecoveryInfo | null {
+    // Encryption wraps bytes only; a torn-store signal from the inner
+    // engine passes through untouched.
+    const info = this.inner.recoveryInfo?.() ?? null;
+    return info ? { ...info } : null;
+  }
+
   async listByTrip(tripId: string): Promise<VaultDocument[]> {
     return this.inner.listByTrip(tripId);
   }

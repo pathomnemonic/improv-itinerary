@@ -238,10 +238,17 @@ export class SqliteStore implements Store {
     // fallback: empty when the bytes could not be read, and with
     // the readable database itself when only the write back failed.
     let saved: Uint8Array | null = null;
+    // A load failure is not a clean first run: "nothing persisted"
+    // (saved stays null, no failure) must stay distinguishable from
+    // "storage refused to open" (the catch below), because only the
+    // second one is a recovery event the traveler must be told
+    // about (recoveryInfo caller fix, spec 2.2).
+    let loadFailed = false;
     if (this.options.persist !== false) {
       try {
         saved = await idbLoadBytes();
       } catch {
+        loadFailed = true;
         saved = null;
       }
     }
@@ -275,11 +282,28 @@ export class SqliteStore implements Store {
         // usual shape of a full disk). It stays active for this
         // session, later writes surface the failure, and the
         // recovery record names the real event instead of
-        // misreporting the bytes as unreadable.
+        // misreporting the bytes as unreadable. When the load
+        // itself failed, the load failure is the primary event and
+        // stands instead: storage that refused to open will
+        // usually refuse the write back too, and that must not
+        // mask the unreadable start as a mere persist failure.
+        if (!loadFailed) {
+          this.recovery = {
+            reason: 'persist-failed',
+            quarantinedAtISO: new Date().toISOString(),
+            byteLength: saved?.byteLength ?? 0,
+          };
+        }
+      }
+      if (loadFailed && !this.recovery) {
+        // Storage refused to open, so the fresh database above is
+        // a fallback, not a first run: record it as unreadable
+        // bytes of length 0 (no bytes were ever read, so there is
+        // nothing to quarantine).
         this.recovery = {
-          reason: 'persist-failed',
+          reason: 'unreadable-bytes',
           quarantinedAtISO: new Date().toISOString(),
-          byteLength: saved?.byteLength ?? 0,
+          byteLength: 0,
         };
       }
       return;
@@ -306,6 +330,14 @@ export class SqliteStore implements Store {
           // only when storage refuses the quarantine write too.
         }
       }
+    } else if (loadFailed) {
+      // No bytes were read, so there is nothing to quarantine:
+      // record the fallback and skip the quarantine write.
+      this.recovery = {
+        reason: 'unreadable-bytes',
+        quarantinedAtISO: new Date().toISOString(),
+        byteLength: 0,
+      };
     }
     this.db = new SQL.Database();
     createTables(this.db);

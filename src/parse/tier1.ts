@@ -958,6 +958,56 @@ function hasDeadMarker(line: string): boolean {
   return DEAD_SECTION_RE.test(line) || DEAD_CANCELLED_RE.test(line);
 }
 
+// Table shaped cancellations (Nabeshima D4, Dec 3, 2026). A
+// markdown table paste carries its cancellation in neither stamp
+// position: the segment heading prints CANCELLED mid line
+// ("**Segment 3 — CANCELLED BOOKING (Ghost record)**"), and the
+// Status row prints it mid line too, after the hotel and date
+// rows that define the stay ("| **Status** | ❌ **CANCELLED** —
+// cancelled 15 May 2026. … Cancellation ref: …"). Neither line
+// matches DEAD_CANCELLED_RE, which requires the word at the end
+// of its line, so nothing was blanked and the cancelled stay
+// imported under its cancellation reference. Two narrow shapes
+// are recognized instead:
+//   - a Status FIELD whose value carries the cancelled word:
+//     the label must be Status and the word must stand in the
+//     value after it, so a Notes row musing about cancellation
+//     ("if cancelled by the hotel, a refund applies") and a
+//     "Cancellation policy" row never fire;
+//   - a cancelled HEADING: a heading shaped line (markdown bold
+//     or hash, or a "Segment N" line) carrying the cancelled
+//     word next to a booking noun. A mid sentence warning
+//     ("Flights frequently cancelled …") is neither shape.
+// Both inherit the negation guard: "not cancelled" never fires.
+const STATUS_LABEL_RE = /(?:^|\|)\s*\*{0,2}status\*{0,2}\s*(?:\||:)/i;
+const CANCELLED_WORD_RE = /\bcancel(?:led|ed)\b/i;
+
+function isStatusCancelledLine(line: string): boolean {
+  const m = STATUS_LABEL_RE.exec(line);
+  if (!m) return false;
+  const value = line.slice(m.index + m[0].length);
+  if (!CANCELLED_WORD_RE.test(value)) return false;
+  return !NEGATED_CANCEL_RE.test(line);
+}
+
+function isCancelledHeadingLine(line: string): boolean {
+  if (!CANCELLED_WORD_RE.test(line)) return false;
+  if (/\bfrequently\s+cancel/i.test(line)) return false;
+  if (NEGATED_CANCEL_RE.test(line)) return false;
+  const trimmed = line.trim();
+  const headingShaped =
+    trimmed.startsWith('#') ||
+    trimmed.startsWith('**') ||
+    trimmed.startsWith('__') ||
+    /\bsegment\s+\d/i.test(line);
+  if (!headingShaped) return false;
+  return /\b(?:booking|reservation|hotel|stay|flight|segment|itinerary)\b/i.test(line);
+}
+
+function hasAnyDeadMarker(line: string): boolean {
+  return hasDeadMarker(line) || isStatusCancelledLine(line) || isCancelledHeadingLine(line);
+}
+
 // A dead marker line is not always a section header (slice 18,
 // Dec 1, 2026). Three shapes must stay apart, because blanking
 // fails in both directions when they are confused:
@@ -1003,6 +1053,10 @@ const DEAD_IMPERATIVE_TAIL_WORDS = new Set([
 ]);
 
 function isDeadSectionHeader(line: string): boolean {
+  // A Status field declaring its own booking cancelled stamps
+  // the whole booking, table shaped or not (Nabeshima D4).
+  if (isStatusCancelledLine(line)) return true;
+  if (isCancelledHeadingLine(line)) return true;
   if (!hasDeadMarker(line)) return false;
   if (DEAD_BACKWARD_RE.test(line)) return false;
   // fix/dead-section-negated-cancel (GPT 2(a)): a cancellation
@@ -1036,7 +1090,7 @@ const BOOKING_LABEL_LINE_RE =
 
 export function blankDeadSections(text: string): string {
   const lines = text.split('\n');
-  if (!lines.some((line) => hasDeadMarker(line))) return text;
+  if (!lines.some((line) => hasAnyDeadMarker(line))) return text;
   const hasSignal = (line: string): boolean =>
     findDates(line, null).length > 0 ||
     findTimes(line).length > 0 ||
@@ -1047,7 +1101,47 @@ export function blankDeadSections(text: string): string {
     hasSignal(line) || BOOKING_LABEL_LINE_RE.test(line);
   let i = 0;
   while (i < lines.length) {
-    if (!hasDeadMarker(lines[i])) {
+    if (!hasAnyDeadMarker(lines[i])) {
+      i++;
+      continue;
+    }
+    // Table shaped cancellation (Nabeshima D4): the Status row
+    // stands AFTER the rows that define the stay, so forward
+    // blanking from the marker can never reach them. When the
+    // marker's own contiguous block is a table (two or more
+    // pipe rows), the whole block is the one booking the Status
+    // row describes: blank it whole, backwards included.
+    if (isStatusCancelledLine(lines[i])) {
+      let blockStart = i;
+      while (blockStart > 0 && lines[blockStart - 1].trim() !== '') blockStart--;
+      let blockEnd = i;
+      while (blockEnd + 1 < lines.length && lines[blockEnd + 1].trim() !== '') blockEnd++;
+      const pipeRows = lines
+        .slice(blockStart, blockEnd + 1)
+        .filter((l) => l.includes('|')).length;
+      if (pipeRows >= 2) {
+        for (let j = blockStart; j <= blockEnd; j++) lines[j] = '';
+        i = blockEnd + 1;
+        continue;
+      }
+    }
+    // A cancelled heading is separated from its table by a blank
+    // line, which the forward walk below would stop at. Blank
+    // the heading and the next contiguous block whole when that
+    // block carries booking content (a table or booking lines).
+    if (isCancelledHeadingLine(lines[i])) {
+      lines[i] = '';
+      let j = i + 1;
+      while (j < lines.length && lines[j].trim() === '') j++;
+      let blockEnd = j;
+      while (blockEnd < lines.length && lines[blockEnd].trim() !== '') blockEnd++;
+      let hasBookingContent = false;
+      for (let k = j; k < blockEnd; k++) {
+        if (lines[k].includes('|') || isBookingLine(lines[k])) hasBookingContent = true;
+      }
+      if (hasBookingContent) {
+        for (let k = j; k < blockEnd; k++) lines[k] = '';
+      }
       i++;
       continue;
     }

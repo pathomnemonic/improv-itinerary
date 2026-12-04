@@ -184,6 +184,35 @@ export const AIRPORT_ZONES: Record<string, string> = {
   ACC: 'Africa/Accra', // Accra, Ghana
   TMS: 'Africa/Sao_Tome', // São Tomé
   PCP: 'Africa/Sao_Tome', // Príncipe
+  // The Ruelle simulated traveler (Dec 3, 2026) flew Montréal and
+  // three Azores codes with no zone: YUL, HOR, PIX, TER. Every leg
+  // touching one stored null departure and arrival instants
+  // (defect RUELLE-2). Montréal keeps Toronto's clock (EST/EDT);
+  // Horta, Pico, and Terceira are all Azores ports on Atlantic/
+  // Azores (UTC-1 standard, UTC+0 in daylight time).
+  YUL: 'America/Toronto', // Montréal–Trudeau, Canada
+  HOR: 'Atlantic/Azores', // Horta, Faial, Azores
+  PIX: 'Atlantic/Azores', // Pico, Azores
+  TER: 'Atlantic/Azores', // Terceira (Lajes), Azores
+  // The Solvik simulated traveler (Dec 3, 2026) flew Tromsø,
+  // Ísafjörður, and Narsarsuaq with no zone: TOS, IFJ, UAK
+  // (defect SOLVIK-4). Legs touching TOS or UAK stored null
+  // instants, verified directly against localToUtc. Tromsø keeps
+  // Oslo's clock (CET/CEST); Ísafjörður keeps Reykjavík's (UTC+0
+  // year round); Narsarsuaq keeps Nuuk's clock (UTC-2 standard,
+  // UTC-1 in daylight time).
+  TOS: 'Europe/Oslo', // Tromsø, Norway
+  IFJ: 'Atlantic/Reykjavik', // Ísafjörður, Iceland
+  UAK: 'America/Nuuk', // Narsarsuaq, Greenland
+  // The Nabeshima simulated traveler (Dec 3, 2026) flew
+  // Tongatapu and Matei with no zone: TBU, TVU (defects D3, D5,
+  // D7 on that leg). FS342's arrival at TVU, PB263's arrival at
+  // TBU, and FS119's departure from TBU all stored null instants.
+  // Tongatapu keeps Pacific/Tongatapu (UTC+13 year round);
+  // Matei, on Taveuni, keeps Fiji's clock (Pacific/Fiji, UTC+12
+  // in June), the same zone NAN already carries.
+  TBU: 'Pacific/Tongatapu', // Tongatapu (Nukuʻalofa), Tonga
+  TVU: 'Pacific/Fiji', // Matei, Taveuni, Fiji
 };
 const DAY_MS = 86400000;
 export function zoneFor(airportCode: string): string | null {
