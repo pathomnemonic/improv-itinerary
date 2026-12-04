@@ -50,7 +50,7 @@ Correction from Orion: the repo history was purged on Dec 3 and main is one
 clean lineage. Verified from the Claude clone: it holds 55 commits, the oldest
 dated Dec 3. `scripts/scan-personal.sh --history` still exits nonzero here, but
 only on the email tier (fictional addresses in `src/dev/ondevice-cases.ts`,
-plus the allowed `patho.mnemonic1@gmail.com`) and the reference shaped review
+plus the allowed support address) and the reference shaped review
 tier (fictional `TEST…` refs); the denylist tier cannot run in this
 container (the file is outside the repo). Orion: confirm on your side and, if
 you agree they are fictional, allow list them in the scanner with a reason so

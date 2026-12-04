@@ -2,7 +2,7 @@
 
 ## Privacy state (updated Dec 5, 2026, read first)
 
-The repo was briefly public on Nov 28 and its early history held the owner's real trip data. Orion purged that history on Dec 3: main is a single clean lineage and the old branches are gone. The working tree uses fictional samples. `scripts/scan-personal.sh` still reports email shaped and reference shaped strings in the dev fixtures (all fictional); Orion owns confirming them and allow listing them so the CI scan job passes. The repo stays PRIVATE. Never change visibility, and run the scanner before every push. Sample and test data are fictional, always. The launch checklist, who owns what, and the open decisions are in `docs/launch-readiness.md`.
+The repo was briefly public on Nov 28 and its early history held the owner's real trip data. Orion purged that history on Dec 3: main is a single clean lineage and the old branches are gone. The working tree uses fictional samples. `scripts/scan-personal.sh` still reports email shaped and reference shaped strings in the dev fixtures (all fictional); Orion owns confirming them and allow listing them so the CI scan job passes. The repo is PUBLIC (the owner's decision, Dec 2026) and history was rewritten to remove the owner's name. Run the scanner before every push. Sample and test data are fictional, always. The launch checklist, who owns what, and the open decisions are in `docs/launch-readiness.md`.
 
 A travel itinerary app: anchors, bookings, and a bench of optional Ideas; decision branches scoped to blocks of a day; derived day times; checks with deadlines; a documents vault; a sanitized share view. Web app in a Capacitor wrapper, shared Supabase backend (schema per app), Codemagic builds.
 
@@ -43,6 +43,8 @@ Five palettes as an app setting (`src/ui/theme-settings.ts`, token blocks in `sr
 The schema shape conflict is settled: see `docs/decisions/0001-schema-shape.md` (ACCEPTED Nov 28, 2026; the app model's client generated string ids and plain string `createdBy` are the truth, and remote records ride in a payload). `BookingDetails` already stores the train and event fields the parser extracts (`serviceNumber`, `fromName`, `toName`, `venue`, `coach`, `seat`, `section`, `row`), and `tests/booking-train-event-fields.test.ts` pins parse, storage round trip, and exclusion from share and export editions. Parsers can emit empty strings for fields a source does not state; treat `''` as empty. What remains is wiring leg 2 sync (`src/services/supabase-store.ts`, still a draft, nothing applied to the live project), then the UI rebuild. Work plan and who builds what: `docs/next-iteration-plan-2026-12-04.md`.
 
 ## Rules
+
+- Never write the owner's name, email or any personal detail anywhere: not in code, docs, tests, fixtures, comments, commit messages or branch names. Say "the owner". The only contact address in this repo is the support address in `public/privacy.html`. `scripts/scan-personal.sh` enforces a committed hashed denylist (`scripts/denylist.sha256`) on every run, in CI and locally; run `bash scripts/install-hooks.sh` once per clone so a push is blocked on a hit. Never remove or skip that tier. To add a denied token: `node scripts/denylist-check.mjs --hash <token>` and append the hash.
 
 - No rebuild rule: all logic lives in the portable web layer; every native capability sits behind an owned interface (see src/services/capabilities.ts, notify and locate Capacitor implementations). No wrapper specific quirks in core code.
 - Bookings never move in reflow; they are only ever flagged with their cutoffs.

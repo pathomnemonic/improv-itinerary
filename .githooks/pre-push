@@ -1,0 +1,4 @@
+#!/bin/bash
+# Blocks a push that carries personal data. Enable once per clone:
+#   bash scripts/install-hooks.sh
+exec bash "$(git rev-parse --show-toplevel)/scripts/scan-personal.sh"

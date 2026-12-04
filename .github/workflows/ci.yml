@@ -33,11 +33,10 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Required gate: any hard hit (denylist, real email, real phone)
-      # fails the run. Note: the denylist file itself lives outside the
-      # repo by design (~/workspace/private/scan-denylist.txt) and is not
-      # present on runners, so in CI the email and phone tiers enforce;
-      # the denylist tier is enforced by local runs before push.
+      # Required gate: any hard hit (hashed denylist, real email, real
+      # phone) fails the run. The hashed denylist (scripts/denylist.sha256)
+      # is committed, so it enforces here and in every checkout; it never
+      # skips, and a missing list fails the run.
       - name: Personal data scan (working tree)
         run: bash scripts/scan-personal.sh
 
