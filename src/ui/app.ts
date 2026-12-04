@@ -212,6 +212,7 @@ import {
   tripCoverPhotoFor,
 } from './journey';
 import { mountDayView, mount as mountDayList } from './day-list';
+import { setOfflineTilesFromPack } from './offline-tiles';
 import { checkFlights, configuredFlightStatusProvider } from '../services/flight-status';
 import { fixedBadgeHtml } from './fixed-badge';
 import { resolveVariant } from './variants';
@@ -4966,6 +4967,12 @@ export class App {
     const days = await this.repo.listDays(tripId);
     if (seq !== this.renderSeq) return;
     await this.refreshItemPhotos(tripId);
+    // The trip's downloaded map tiles, if any, serve the day map offline.
+    try {
+      setOfflineTilesFromPack(await this.repo.offlinePacks().openPack(tripId));
+    } catch {
+      setOfflineTilesFromPack(null);
+    }
     if (seq !== this.renderSeq) return;
     // Before the trip, the first day; during it, today's day; after it
     // ends, the last day, so Today opens on the traveler's most recent

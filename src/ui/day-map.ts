@@ -19,6 +19,7 @@
 // are stated anywhere. Straight lines are never dressed up as
 // routed numbers.
 
+import { offlineTileUrl } from './offline-tiles';
 import { durationWords } from '../core/time';
 import type { Item } from '../core/types';
 import type { CorridorCandidate, DayStop, LatLng } from '../core/day-map';
@@ -198,7 +199,13 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
     const map = L.map(canvas, { scrollWheelZoom: false, fadeAnimation: false, zoomControl: false, attributionControl: false });
     L.control.zoom({ position: 'topright' }).addTo(map);
     L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
-    L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
+    // Tiles from the trip's offline pack come first, the network after.
+    const PackTileLayer = L.TileLayer.extend({
+      getTileUrl(this: import('leaflet').TileLayer, coords: { x: number; y: number; z: number }): string {
+        return offlineTileUrl(coords.z, coords.x, coords.y) ?? L.TileLayer.prototype.getTileUrl.call(this, coords as unknown as import('leaflet').Coords);
+      },
+    });
+    new (PackTileLayer as unknown as new (url: string, o: object) => import('leaflet').TileLayer)(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
     let layer: import('leaflet').LayerGroup | null = null;
     let bottomInset = 230;
     let lastPoints: LatLng[] = [];
