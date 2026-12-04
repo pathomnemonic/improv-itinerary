@@ -1,4 +1,12 @@
--- DRAFT, NOT APPLIED. Store requirement: an in app way to delete the
+-- APPLIED to the live project on Dec 4, 2026 (Supabase
+-- replaqmcwynrxclunkck) and verified with a two user round trip:
+-- the caller's owned trips and all cascaded children were removed,
+-- their membership on another user's trip was removed while that
+-- trip and its owner's data stayed intact, the auth.users row was
+-- untouched (sign in still worked), and a bare anon call was refused
+-- (42501). Full record:
+-- goals/all-apps-on-one-supabase-then-the-app-stores/hidden_files/improv-delete-migration-2026-12-04.md
+-- Store requirement: an in app way to delete the
 -- traveler's data (Apple guideline 5.1.1(v), Google Play account deletion).
 --
 -- daybench.delete_my_app_data() removes everything this app holds for the

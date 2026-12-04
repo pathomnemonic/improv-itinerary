@@ -571,9 +571,9 @@ describe('membership commands in supabase/schema.sql', () => {
   expect(migrationStart).toBeGreaterThanOrEqual(0);
   const migration = schema.slice(migrationStart);
 
-  it('records the migration as not applied to the live project', () => {
-    expect(migration).toContain('NOT APPLIED to the live project');
-    expect(migration).toContain('applying it to the live project is a separate step');
+  it('records the undo and confirmations migration as applied to the live project', () => {
+    expect(migration).toContain('APPLIED Dec 4, 2026 to the live project');
+    expect(migration).toContain('as this section only; the file above was not rerun');
   });
 
   it('defines all four commands as security definer with an empty search path', () => {

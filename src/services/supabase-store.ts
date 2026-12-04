@@ -115,10 +115,10 @@ const TABLES: Record<CollectionName, string> = {
   // Unified undo entries and per field confirmations (core/undo.ts,
   // core/field-confirmations.ts) are local only for now: their remote
   // tables (daybench.undo_entries, daybench.field_confirmations) are
-  // recorded in the NOT APPLIED migration at the end of
-  // supabase/schema.sql, so both are absent from SYNC_ORDER and these
-  // mappings are never used by the sync loops until that migration is
-  // applied and sync is wired deliberately.
+  // recorded in the migration at the end of supabase/schema.sql
+  // (applied to the live project Dec 4, 2026), so both are absent
+  // from SYNC_ORDER and these mappings are never used by the sync
+  // loops until sync is wired deliberately.
   undoEntries: 'undo_entries',
   fieldConfirmations: 'field_confirmations',
 };

@@ -344,4 +344,25 @@ describe('design language: typed fields', () => {
     expect(body).toContain('textarea');
     expect(body).toContain('font-size: var(--type-field);');
   });
+
+  it('are identified by a border at 3 to 1 or better (fix list item 6)', () => {
+    // The base field rule takes the dedicated token, not the
+    // decorative hairline (2.12 to 1 on the card, 1.20 on cream).
+    const base = css.match(/^input,\s*\ntextarea,\s*\nselect \{([\s\S]*?)\n\}/m);
+    expect(base).not.toBeNull();
+    expect((base as RegExpMatchArray)[1]).toContain('border: 1.5px solid var(--field-border);');
+    // Dark value against the grounds a field sits on.
+    const dark = css.match(/^\s*--field-border:\s*(#[0-9a-fA-F]{6});/m);
+    expect(dark).not.toBeNull();
+    expect(contrast((dark as RegExpMatchArray)[1], '#123a46')).toBeGreaterThanOrEqual(3);
+    expect(contrast((dark as RegExpMatchArray)[1], '#0e323d')).toBeGreaterThanOrEqual(3);
+    // The cream scopes restate the token at 3 to 1 on cream.
+    const scope = css.match(
+      /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.today-shell \.jit-card,\s*\n\.pivot-card__peek,\s*\n\.export-card \{([\s\S]*?)\n\}/,
+    );
+    expect(scope).not.toBeNull();
+    const cream = (scope as RegExpMatchArray)[1].match(/--field-border:\s*(#[0-9a-fA-F]{6});/);
+    expect(cream).not.toBeNull();
+    expect(contrast((cream as RegExpMatchArray)[1], '#f7e9d0')).toBeGreaterThanOrEqual(3);
+  });
 });
