@@ -40,3 +40,27 @@ Essentials source wording; whether to rewrite CLAUDE.md's stale state sections; 
 ## A finding about the personal data scan
 
 On Dec 4 the scanner run on the working tree prints SCAN FAILED, but CLAUDE.md says the tree passes. It flags email shaped strings in `src/dev/ondevice-cases.ts` (invented senders and passengers that read as fictional), the app's own forward address in `src/ui/startup.ts`, and `TEST...` references in fixtures and `src/parse/ai-prompt.ts`. The denylist tier did not run here (the file is not in this environment), so a clean pass cannot be shown from here. Someone with the denylist must run it before any push and confirm these hits are fictional. Either the scanner's email rule needs an allowlist for known fictional domains, or CLAUDE.md's claim needs correcting.
+
+## Progress log, Dec 4, 2026 (after the owner said to go ahead)
+
+Done by the review agent, each looked at in the rendered app and pushed:
+
+- CI rendered-design gate (tap targets and overflow at 100 and 200 percent text, plus the evening Today); `tools/design-audit.mjs` takes `CLOCK` and reports filled coral primaries per route.
+- Today: the header is the hero card with a progress fill under the Now stop; recap, tomorrow pack and tonight fold behind one row (open from 6 PM); the shell and journey washes are rounded; decisions are an amber hairline panel; idea clouds at caption scale; the stuck day heading is two rows.
+- Evening Today defects found only by running the audit at 7:30 PM: the just-in-time alert had ghosted text, plan B facts were dark ink on a dark panel, expansion labels were 3.3 to 1. All fixed; the evening audit now runs in CI.
+- Home: trips straight on the ground, one filled guided button, two quiet paths side by side, deeper cover scrim.
+- First run: a full screen welcome with a drawn motif per slide and the action at the thumb.
+- Kit hub doors and Discover row actions are no longer primaries; the Documents lock screen is centered with a lock glyph and the empty status pill is gone.
+- Delegated and merged: the watch bridge (`src/services/watch-bridge.ts`, sign out clear wired), and a test proving the train and event booking fields round trip and never reach share or export. `CLAUDE.md` now records the settled schema shape and the standing UI priority.
+
+Decided not to do, with reasons:
+
+- **A photo hero on the Today day header.** The code records that the photo hero is out by a binding owner decision (Nov 28, 2026). The "journey hero photo source" gap in the old spec list is therefore not a gap to fill. Do not add it.
+- **Path curvature and the walking backpacker animation.** The journey path is built from flow layout; a curved path needs per stop geometry measured after layout, which is a large change to a mounted component with many tests, for a decorative gain. If the owner wants it, build it as its own slice with an SVG path measured from the rendered stops, and run the rendered audit before and after.
+
+Still open for the fleet (unchanged from above, plus):
+
+- Check every route in the evening, at night, before the trip and after it with `CLOCK`; the evening run found three real defects that the morning run could not. Add the other clocks to CI once they are clean.
+- The Trip tab shows two filled primaries (Add companion, Create a share link) and long empty-state paragraphs; give it the same quiet treatment.
+- Today still shows three filled coral controls at 9:20 (the header action and one per swap deck). One per deck is the deck's own primary; decide whether to demote the second deck.
+- Build the plan in the app shell for the watch bridge (zone, hide titles, real leave by, help card), then the native watch app.
