@@ -3139,6 +3139,229 @@ function parseStayBlocks(text: string, reference: string): ParsedStay[] {
 }
 
 // ---------------------------------------------------------------------------
+// Extension: flights printed as a TRANSPOSED markdown table (Fix A,
+// table paste diagnosis, Dec 3, 2026).
+//
+// Some confirmations print one table per journey with the fields as
+// ROWS and each leg as a COLUMN:
+//
+//   | Field | Leg A | Leg B |
+//   | **Flight #** | SW-2174 | BC-508 |
+//   | **Route** | Tromsø (TOS) → ... (KEF) | ... (RKV) → ... (IFJ) |
+//
+// The line based flight pass cannot read that shape at all, for two
+// independent reasons: two flight numbers on one line clamp the
+// first leg's chunk to the fragment between the tokens
+// (segmentChunkStart), and the second leg's chunk carries BOTH legs'
+// Depart and Arrive rows, whose disagreeing labeled times null the
+// schedule by design. A charter leg in the same shape never even
+// anchors, because the flight token regex requires digits after the
+// carrier and "ICA-Charter" has none.
+//
+// The fix is a pivot pre pass, not a rewrite of the chunk machinery:
+// transpose the table in memory into one vertical text block per leg
+// column (label colon value lines, reusing the exact row labels) and
+// run each block through the existing parseFlights logic, which
+// applies the NON_FLIGHT_TOKEN_LABEL exclusions and the leg dedupe
+// per block exactly as it does for prose. A leg column with a Route
+// cell carrying two airport codes, a Date cell, and Depart/Arrive
+// cells but NO flight number (the charter) produces a flight shaped
+// booking with an empty flight number and the column's Confirmation
+// or manifest ref as its reference, gated on all four cells being
+// present so a non flight table can never synthesize one. Per leg
+// references are read from the column's own Confirmation cell.
+// ---------------------------------------------------------------------------
+
+// The rows of every markdown pipe table in the text, as cell arrays
+// with bold markers stripped. Separator rows (|---|---|) are dropped.
+function markdownTableRows(text: string): string[][] {
+  const rows: string[][] = [];
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('|')) continue;
+    const cells = t
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((c) => c.replace(/\*\*/g, '').trim());
+    if (cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
+    rows.push(cells);
+  }
+  return rows;
+}
+
+// A row label normalized for matching: "Flight #" -> "flight#",
+// "**Check-in**" is already unbolded by markdownTableRows.
+function tableRowLabel(cell: string): string {
+  return cell.toLowerCase().replace(/[^a-z#]/g, '');
+}
+
+// Whether a Flight # cell carries a real flight number: the cell
+// must LEAD with a flight token in one of the forms parseFlights
+// accepts, and the cell must not present the token as another kind
+// of identifier (the NON_FLIGHT_TOKEN_LABEL exclusion, inherited
+// per the fix spec). A charter cell ("ICA-Charter (no flight
+// number, manifest ref: ICA-MS-0325)") leads with no such token:
+// its embedded manifest ref is not a flight number and must never
+// anchor one.
+function tableFlightNumberCell(cell: string): boolean {
+  if (NON_FLIGHT_TOKEN_LABEL.test(cell)) return false;
+  const m = cell.trim().match(/^([A-Z0-9]{2})(?:\s(\d{3,4})|-(\d{2,4})|(\d{3,4}))\b/);
+  return m !== null && /[A-Z]/.test(m[1]);
+}
+
+function parseTransposedTableFlights(
+  text: string,
+  reference: string,
+  knownCities: readonly string[],
+): ParsedFlight[] {
+  const rows = markdownTableRows(text);
+  // Group rows into tables: a header row (first cell "Field", one or
+  // more "Leg ..." columns) opens a table; following rows belong to
+  // it until the next header.
+  const tables: { legCols: number[]; rows: string[][] }[] = [];
+  let current: { legCols: number[]; rows: string[][] } | null = null;
+  for (const row of rows) {
+    const legCols = row
+      .map((c, i) => (/^leg\b/i.test(c) ? i : -1))
+      .filter((i) => i > 0);
+    if ((row[0] ?? '').toLowerCase() === 'field' && legCols.length >= 1) {
+      current = { legCols, rows: [] };
+      tables.push(current);
+    } else if (current) {
+      current.rows.push(row);
+    }
+  }
+
+  const out: ParsedFlight[] = [];
+  const seen = new Set<string>();
+  const pushLeg = (f: ParsedFlight) => {
+    const key = f.flightNumber + '|' + f.dateIso + '|' + f.fromCode + '|' + f.toCode;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(f);
+  };
+
+  for (const table of tables) {
+    const rowFor = (pred: (label: string) => boolean): string[] | null => {
+      for (const row of table.rows) {
+        if (pred(tableRowLabel(row[0] ?? ''))) return row;
+      }
+      return null;
+    };
+    const flightRow = rowFor((l) => l.startsWith('flight'));
+    const routeRow = rowFor((l) => l.startsWith('route'));
+    const dateRow = rowFor((l) => l === 'date');
+    const departRow = rowFor((l) => l.startsWith('depart'));
+    const arriveRow = rowFor((l) => l.startsWith('arriv'));
+    // The table is a flight table only when every load bearing row
+    // is present; anything less is some other comparison table and
+    // yields nothing.
+    if (!flightRow || !routeRow || !dateRow || !departRow || !arriveRow) continue;
+    const carrierRow = rowFor((l) => l.startsWith('carrier'));
+    const confRow = rowFor(
+      (l) => l.startsWith('confirmation') || l.startsWith('bookingreference') || l === 'reference',
+    );
+
+    for (const col of table.legCols) {
+      const cell = (row: string[] | null): string => (row ? (row[col] ?? '').trim() : '');
+      const flightCell = cell(flightRow);
+      const routeCell = cell(routeRow);
+      const dateCell = cell(dateRow);
+      const departCell = cell(departRow);
+      const arriveCell = cell(arriveRow);
+      const carrierCell = cell(carrierRow);
+      const confCell = cell(confRow);
+      // The per leg gate, charter included: a route carrying two
+      // airport codes, a date, and both schedule cells. A column
+      // missing any of them is not a leg and is skipped, never
+      // repaired.
+      const places = routePlaces(routeCell);
+      if (places.length < 2 || dateCell === '' || departCell === '' || arriveCell === '') {
+        continue;
+      }
+      // Per leg reference: the column's own Confirmation cell, read
+      // through the same extractor prose uses; a charter column
+      // without one falls back to the manifest ref printed in its
+      // Flight # cell. The paste global reference is the last resort.
+      let legReference = reference;
+      if (confCell !== '') {
+        legReference = extractReference('Confirmation: ' + confCell) ?? reference;
+      } else {
+        const manifest = flightCell.match(/\bref:\s*([A-Z0-9][A-Z0-9-]*[A-Z0-9])\b/i);
+        if (manifest) legReference = manifest[1].toUpperCase();
+      }
+      const block = [
+        'Route: ' + routeCell,
+        'Date: ' + dateCell,
+        'Depart: ' + departCell,
+        'Arrive: ' + arriveCell,
+      ].join('\n');
+
+      if (tableFlightNumberCell(flightCell)) {
+        // A numbered leg: the pivoted block goes through the
+        // existing flight pass unchanged, exclusions and all.
+        for (const f of parseFlights('Flight #: ' + flightCell + '\n' + block, legReference, knownCities)) {
+          pushLeg(f);
+        }
+        continue;
+      }
+
+      // The charter leg: no flight number exists to anchor a chunk,
+      // so the booking is assembled from the same readers
+      // parseFlights uses, under the gate already checked above.
+      const dates = findDates(block, numericDateOrderFor(block));
+      const schedule = flightSchedule(block);
+      if (dates.length === 0 || schedule === null) continue;
+      const dateIso = dates[0];
+      const fromCode = places[0].code;
+      const toCode = places[1].code;
+      const fromCity = resolveFlightCity(places[0].city, fromCode, knownCities);
+      const toCity = resolveFlightCity(places[1].city, toCode, knownCities);
+      let arriveDateIso: string;
+      if (dates.length > 1 && dates[1] >= dates[0] && dates[1] <= addDays(dateIso, 2)) {
+        arriveDateIso = dates[1];
+      } else {
+        const plus = printedPlusDays(block, schedule.arriveEnd);
+        arriveDateIso =
+          plus !== null
+            ? addDays(dateIso, plus)
+            : deriveArrivalDate(fromCode, toCode, fromCity, toCity, dateIso, schedule.departMin, schedule.arriveMin);
+      }
+      const carrierParen = carrierCell.match(/\(([A-Z]{2,3})\)/);
+      const carrierLead = flightCell.trim().match(/^([A-Z]{2,3})\b/);
+      const carrier = (carrierParen ? carrierParen[1] : carrierLead ? carrierLead[1] : '').toUpperCase();
+      const carrierName =
+        CARRIER_NAMES[carrier] ??
+        (carrierCell !== '' ? carrierCell.replace(/\s*\([^)]*\)\s*$/, '').trim() : '') ??
+        carrier;
+      const cutoffs = extractCutoffs(block, dateIso, undefined, schedule.departMin);
+      const charter: ParsedFlight = {
+        kind: 'flight',
+        carrier,
+        carrierName: carrierName !== '' ? carrierName : carrier,
+        flightNumber: '',
+        fromCode,
+        toCode,
+        fromCity,
+        toCity,
+        dateIso,
+        departMin: schedule.departMin,
+        arriveMin: schedule.arriveMin,
+        arriveDateIso,
+        terminal: '',
+        reference: legReference,
+        departureUtc: flightInstantUtc(fromCode, fromCity, dateIso, schedule.departMin),
+        arrivalUtc: flightInstantUtc(toCode, toCity, arriveDateIso, schedule.arriveMin),
+      };
+      if (cutoffs.length > 0) charter.cutoffs = cutoffs;
+      pushLeg(charter);
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // Extension: stays printed as an HTML table (round 3, Nov 30,
 // 2026).
 //
@@ -4249,8 +4472,17 @@ function transportInstantUtc(
   // exactly never resolves, so this cannot invent an instant.
   const words = city.split(/\s+/);
   for (let n = words.length - 1; n >= 1; n--) {
-    const utc = localToUtcForCity(words.slice(0, n).join(' '), dateIso, minutes);
+    const prefix = words.slice(0, n).join(' ');
+    const utc = localToUtcForCity(prefix, dateIso, minutes);
     if (utc) return utc;
+    // A place printed with its region ("Narsarsuaq, Greenland")
+    // leaves the comma on the town's own prefix; a trailing comma
+    // or full stop is punctuation, never part of a city name.
+    const bare = prefix.replace(/[,\s.]+$/, '');
+    if (bare !== prefix && bare !== '') {
+      const bareUtc = localToUtcForCity(bare, dateIso, minutes);
+      if (bareUtc) return bareUtc;
+    }
   }
   return null;
 }
@@ -4296,22 +4528,38 @@ function parseFerrySingleLeg(text: string, reference: string): ParsedTransport[]
   const start = lines.findIndex((l) => /\bferja\b|\bferry\b/i.test(l));
   if (start < 0) return [];
   const section = lines.slice(start).join('\n');
+  // The route may also print as a markdown table cell
+  // (`| **Route** | A → B |`): label optionally bold, separator
+  // `|` or `:` (table paste Fix C, Dec 3, 2026).
   const route = section.match(
-    /^\s*(?:rutan|route)\s*:\s*(.+?)\s*(?:→|->)\s*(.+?)\s*$/im,
+    /^\s*\|?\s*\*{0,2}\s*(?:rutan|route)\s*\*{0,2}\s*(?:\||:)\s*(.+?)\s*(?:→|->)\s*(.+?)\s*\|?\s*$/im,
   );
   if (!route) return [];
   const dates = findDates(section, numericDateOrderFor(text));
   if (dates.length === 0) return [];
-  const dep = section.match(
-    /(?:fráferð|departure|departs|depart)\s*:\s*(\d{1,2}:\d{2})/i,
-  );
+  // Departure may likewise print as a table cell, whose value can
+  // carry its date before the time (`20 Mar 2026, 22:00`); the
+  // date itself is read by findDates above, so the cell reader
+  // skips everything in the cell up to its first time.
+  const dep =
+    section.match(/(?:fráferð|departure|departs|depart)\s*:\s*(\d{1,2}:\d{2})/i) ??
+    section.match(
+      /\|\s*\*{0,2}\s*(?:fráferð|departure|departs|depart)\s*\*{0,2}\s*\|\s*[^|\n]*?(\d{1,2}:\d{2})/i,
+    );
   if (!dep) return [];
   const departMin = labelToMinutes(dep[1]);
   if (departMin === null) return [];
-  const arr = section.match(/(?:koma|arrival|arrives)\s*:\s*(\d{1,2}:\d{2})/i);
+  const arr =
+    section.match(/(?:koma|arrival|arrives)\s*:\s*(\d{1,2}:\d{2})/i) ??
+    section.match(
+      /\|\s*\*{0,2}\s*(?:koma|arrival|arrives|arrive)\s*\*{0,2}\s*\|\s*[^|\n]*?(\d{1,2}:\d{2})/i,
+    );
   const arriveMin = arr ? labelToMinutes(arr[1]) : null;
-  const fromName = route[1].trim();
-  const toName = route[2].trim().replace(/[.\s]+$/, '');
+  // A table route cell may qualify an endpoint with its pier in
+  // parentheses (`Ísafjörður (Sundahöfn Pier)`); the pier is not
+  // part of the place name the leg stores or resolves a zone by.
+  const fromName = route[1].trim().replace(/\s*\([^)]*\)\s*$/, '');
+  const toName = route[2].trim().replace(/\s*\([^)]*\)\s*$/, '').replace(/[.\s]+$/, '');
   const dateIso = dates[0];
   const vessel = lines[start].match(/M\/F\s+\S+/);
   // The arrival instant is converted from the arrival date the leg
@@ -5090,6 +5338,127 @@ export function parseRailLegs(text: string, reference: string): ParsedTrain[] {
     });
   }
   return legs;
+}
+
+// ----- Flight plus train leg sections (Fix B, table paste diagnosis,
+// 2026-12-03) -----------------------------------------------------------
+//
+// A paste that prints one booking per leg section ("**Leg A — ...**",
+// "**Leg B — ...**") must be read per section by the flight and train
+// readers: read whole, one booking's labeled times land in the other
+// booking's flight chunk and the flightSchedule disagreement rule
+// kills both, and the classic train shape refuses any text that
+// mentions a flight at all. The split is scoped to those two readers
+// only; stays and every other shape keep receiving the whole text.
+
+const LEG_SECTION_HEADING = /^\s*\*\*Leg\s+[A-Za-z0-9]+\s*[—–-]/;
+
+function splitLegSections(text: string): string[] | null {
+  const lines = text.split(/\r?\n/);
+  const starts: number[] = [];
+  lines.forEach((line, i) => {
+    if (LEG_SECTION_HEADING.test(line)) starts.push(i);
+  });
+  if (starts.length < 2) return null;
+  return starts.map((s, k) =>
+    lines.slice(s, k + 1 < starts.length ? starts[k + 1] : lines.length).join('\n'),
+  );
+}
+
+// The value cell of a markdown table row whose label cell matches:
+// "| **Route** | A → B |" yields "A → B". Bold markers are stripped
+// from the cells before the label test.
+function tableRowValue(text: string, label: RegExp): string | null {
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.includes('|')) continue;
+    const cells = line.split('|').map((c) => c.replace(/\*\*/g, '').trim());
+    for (let i = 0; i < cells.length; i++) {
+      if (label.test(cells[i])) {
+        const value = cells.slice(i + 1).find((c) => c !== '');
+        if (value) return value;
+      }
+    }
+  }
+  return null;
+}
+
+// One section's own reference: its Confirmation table row when it
+// carries a validated code (the shared REFERENCE_RE separator
+// cannot cross markdown cell furniture; that wider fix is Fix D),
+// else the section's prose reference, else none. A combined paste's
+// global reference is never borrowed for a section: it belongs to
+// whichever booking printed it, not to both.
+function legSectionReference(section: string): string {
+  const cell = tableRowValue(section, /^confirmation(?:\s+code)?$/i);
+  if (cell) {
+    const v = cell.replace(/\.$/, '');
+    if ((v === v.toUpperCase() && /\d/.test(v)) || /^[A-Z]{6}$/.test(v)) return v;
+  }
+  return extractReference(section) ?? '';
+}
+
+// The markdown table train shape (Fix B): a section whose rows
+// provide a Train # (or an Operator beside a train / rail anchor in
+// the text), a Route of station names (no airport codes required),
+// a Date, Depart and Arrive cells, and a Confirmation. The classic
+// parseTrain word gate stays as it is; this reader runs per leg
+// section, where a flight heading in the OTHER section cannot
+// refuse it, and its row readers never see the flight's times. All
+// required rows must be present: a miss is preferred to a guess,
+// and an operator row alone (a ferry table) is never a train.
+export function parseTableTrain(text: string, reference: string): ParsedTrain | null {
+  const trainCell = tableRowValue(text, /^train\s*(?:#|number|no\.?)$/i);
+  const operatorCell = tableRowValue(text, /^operator$/i);
+  if (!trainCell && !(operatorCell && /\btrains?\b|\brail(?:ways?)?\b/i.test(text))) return null;
+  const routeCell = tableRowValue(text, /^route$/i);
+  const dateCell = tableRowValue(text, /^date$/i);
+  const departCell = tableRowValue(text, /^depart(?:s|ure)?$/i);
+  const arriveCell = tableRowValue(text, /^arriv(?:e|es|al)$/i);
+  if (!routeCell || !dateCell || !departCell || !arriveCell) return null;
+  const routeParts = routeCell.split(/\s*(?:→|->)\s*/);
+  if (routeParts.length !== 2) return null;
+  const fromStation = cleanStation(routeParts[0].replace(/\([^()]*\)/g, ' '));
+  const toStation = cleanStation(routeParts[1].replace(/\([^()]*\)/g, ' '));
+  if (!fromStation || !toStation || fromStation.toLowerCase() === toStation.toLowerCase()) return null;
+  const dates = findDates(dateCell, numericDateOrderFor(text));
+  if (dates.length !== 1) return null;
+  const dateIso = dates[0];
+  const depTimes = findTimes(departCell);
+  const arrTimes = findTimes(arriveCell);
+  if (depTimes.length !== 1 || arrTimes.length !== 1) return null;
+  const departMin = depTimes[0];
+  const arriveMin = arrTimes[0];
+  // The printed train number keeps its name ("Alfa Pendular 174");
+  // a leading all caps carrier code ("CFP Alfa Pendular 174") is
+  // the operator's code, already carried by the Operator row.
+  let trainNumber = trainCell ?? '';
+  let operatorCode = '';
+  const codePrefix = trainNumber.match(/^([A-Z]{2,4})\s+([A-Za-z].*)$/);
+  if (codePrefix) {
+    operatorCode = codePrefix[1];
+    trainNumber = codePrefix[2].trim();
+  }
+  const operator = operatorCell
+    ? operatorCell
+        .split(/\s+[—–-]\s+/)[0]
+        .replace(/\s*\([A-Za-z]{2,4}\)\s*$/, '')
+        .trim()
+    : operatorCode || 'Train';
+  const ownReference = legSectionReference(text);
+  return {
+    kind: 'train',
+    operator: operator || 'Train',
+    trainNumber,
+    fromStation,
+    toStation,
+    dateIso,
+    departMin,
+    arriveMin,
+    arriveDateIso: arriveMin < departMin ? addDays(dateIso, 1) : dateIso,
+    coach: singleValue(text, /\b(?:coach|car(?:riage)?)\s*(?:no\.?|number)?\s*[:#]?\s*([A-Z]?\d{1,3}[A-Z]?)\b/gi),
+    seat: singleValue(text, /\bseats?\s*(?:no\.?|number)?\s*[:#]?\s*(\d{1,3}[A-Z]?)\b/gi),
+    reference: ownReference || reference,
+  };
 }
 
 // ----- Guided activities (defect D8) ---------------------------------
@@ -5957,7 +6326,48 @@ function parseTier1Whole(text: string, knownCities: readonly string[] = []): Tie
   // The flight pass reads a header stripped copy (defect R2-1):
   // mail headers are not itinerary content, and a booking number
   // in a Subject line must never anchor a flight.
-  const flights = parseFlights(stripMailHeaders(text), reference, [...CATALOG_CITY_NAMES, ...knownCities]);
+  const strippedText = stripMailHeaders(text);
+  const flightCities = [...CATALOG_CITY_NAMES, ...knownCities];
+  // Fix B: a paste split into leg sections is read per section by
+  // the flight and train readers, each section with its own
+  // reference, so one booking's labeled times can never enter
+  // another booking's chunk. Every other reader below keeps the
+  // whole text (split stays resolve names and references whole).
+  const legSections = splitLegSections(strippedText);
+  const proseFlights = legSections
+    ? legSections.flatMap((section) =>
+        parseFlights(section, legSectionReference(section), flightCities),
+      )
+    : parseFlights(strippedText, reference, flightCities);
+  // Transposed markdown flight tables (Fix A, Dec 3, 2026) are read
+  // by the pivot pre pass above and merged in: a leg printed both in
+  // a table and in prose is the same leg, so the merge dedupes on
+  // parseFlights' own leg key (flightNumber|date|from|to), prose
+  // first, and table legs keep their column order after it.
+  const tableFlights = parseTransposedTableFlights(strippedText, reference, flightCities);
+  let flights = proseFlights;
+  if (tableFlights.length > 0) {
+    const legKeyOf = (f: ParsedFlight): string =>
+      f.flightNumber + '|' + f.dateIso + '|' + f.fromCode + '|' + f.toCode;
+    const merged = [...proseFlights];
+    const indexByKey = new Map(merged.map((f, i) => [legKeyOf(f), i] as const));
+    for (const f of tableFlights) {
+      const key = legKeyOf(f);
+      const at = indexByKey.get(key);
+      if (at === undefined) {
+        indexByKey.set(key, merged.length);
+        merged.push(f);
+      } else if (merged[at].reference === '' && f.reference !== '') {
+        // The same leg read twice: a single leg table is also
+        // readable by the prose pass, but only the pivot sees the
+        // leg's own Confirmation cell (the table separator defeats
+        // the global reference extractor, Fix D's defect), so the
+        // table copy's reference wins in place, order unchanged.
+        merged[at] = { ...merged[at], reference: f.reference };
+      }
+    }
+    flights = merged;
+  }
   // The dedicated Booking.com shape wins over the legacy stay rules
   // when its markers are present (Booking.com plus a printed booking
   // number): the legacy reference extractor does not read the
@@ -6010,9 +6420,33 @@ function parseTier1Whole(text: string, knownCities: readonly string[] = []): Tie
   // voucher shape (defect D9). Never read alongside flights: a
   // flight chunk's times are not a train.
   let trains: ParsedTrain[] = [];
-  if (flights.length === 0) {
+  if (legSections) {
+    // Per section the flights.length === 0 guard becomes per
+    // section in effect: a section's own flight never suppresses
+    // another section's train, and a section that reads as a
+    // flight is not re-read as a train (the classic and table
+    // shapes both require their own anchors inside the section).
+    trains = legSections.flatMap((section) => {
+      const sectionReference = legSectionReference(section);
+      const classic = parseTrain(section);
+      if (classic) return [classic];
+      const table = parseTableTrain(section, sectionReference);
+      if (table) return [table];
+      return parseRailLegs(section, sectionReference);
+    });
+  } else if (flights.length === 0) {
     const classic = parseTrain(text);
-    trains = classic ? [classic] : parseRailLegs(text, reference);
+    if (classic) {
+      trains = [classic];
+    } else {
+      const rail = parseRailLegs(text, reference);
+      if (rail.length > 0) {
+        trains = rail;
+      } else {
+        const table = parseTableTrain(text, reference);
+        trains = table ? [table] : [];
+      }
+    }
   }
   const transportSeen = new Set<string>();
   const transports = [
