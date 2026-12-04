@@ -8820,10 +8820,12 @@ ul.plain > li.trip-row {
   border-color: var(--btn-primary-bg-hover);
 }
 /* On the next action card the More control is a compact overflow:
-   content width, a shorter row, never a rival to Directions or Done. */
+   content width, never a rival to Directions or Done. Its row still
+   meets the 44px tap floor every other button in the app meets; the
+   compactness is in the width and the padding, not the height. */
 .expansion--next-action .expansion__actions [data-action='more'] {
   flex: 0 0 auto;
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 12px;
 }
 
@@ -12309,6 +12311,15 @@ a.btn-secondary {
   border-color: var(--hairline-strong);
   color: var(--ink);
 }
+/* A lone anchor wearing .btn-secondary gets no box from the button
+   element rule, so it renders as a bare text link 17px tall. Grow
+   only its hit area to the floor, the album credit link pattern:
+   padding out, negative margins back, the line does not move. */
+a.btn-secondary:not(.button) {
+  display: inline-block;
+  padding: 16px 4px;
+  margin: -16px -4px;
+}
 .btn-secondary {
   background: transparent;
   border-color: var(--hairline-strong);
@@ -12701,6 +12712,19 @@ section.today-shell > h3:has(+ #today-next-detail) {
   font-size: var(--type-caption);
   font-weight: 700;
   line-height: 1;
+}
+
+/* The marker wrap is the tappable element and Leaflet sizes it to
+   the 28px pin. The wrap grows to the 44px floor by padding on a
+   content box (so the padding adds to the 28px Leaflet sets), and
+   the pin pulls back by the same 8px: the painted pin sits exactly
+   where it sat, only the hit area grows. */
+.day-map-pin-wrap {
+  box-sizing: content-box;
+  padding: 8px;
+}
+.day-map-pin-wrap .day-map-pin {
+  margin: -8px 0 0 -8px;
 }
 
 .day-map-pin--fixed {
@@ -14733,7 +14757,15 @@ main:has(> .hub-card--tasks) {
   background: rgb(var(--teal-glass-rgb) / 0.7); color: rgb(var(--ink-shell-rgb) / 0.7);
   font-size: var(--type-micro); padding: 1px 6px; border-radius: 8px; margin: 0 0 6px 6px;
 }
-.day-view--map-on .day-map .leaflet-control-attribution a { color: inherit; }
+.day-view--map-on .day-map .leaflet-control-attribution a {
+  color: inherit;
+  /* Hit area only: the credit line paints 12px tall. Padding grows
+     the link's box to the 44px floor and the negative margins hand
+     the space back, so the bar keeps its height and nothing moves. */
+  display: inline-block;
+  padding: 16px 4px;
+  margin: -16px -4px;
+}
 
 /* The sheet digest: one idea, three densities. */
 .map-digest { display: block; padding: 0 0 var(--space-3); }
@@ -15092,8 +15124,13 @@ section.today-shell > h3 {
 
 /* Trip hub: the search field is labelled by its placeholder and its
    results appear under it, so the label and the "Type to search" hint
-   are not repeated. They stay in the page for screen readers. */
-.search__label,
+   are not repeated. They stay in the page for screen readers. The
+   hint takes the full visually hidden treatment; the label cannot,
+   because the field lives inside it and clipping the label clips
+   the field with it (the rendered audit found the field painted
+   nowhere, a 26px sliver inside the 1px label). The label's words
+   are visibility hidden instead, which the field overrides, so the
+   field shows at full size and the words stay for screen readers. */
 .search__empty:not(.search__empty--no-results) {
   position: absolute;
   width: 1px;
@@ -15102,6 +15139,12 @@ section.today-shell > h3 {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+.search__label {
+  visibility: hidden;
+}
+.search__label .search__input {
+  visibility: visible;
 }
 
 /* Kit: one list of rows instead of tiles. Each row is icon, title and
@@ -15159,10 +15202,15 @@ main:has(> .hub-card--tasks) > .hub-card a.button {
   position: static;
   grid-column: 3;
   grid-row: 1 / span 3;
-  width: 32px;
+  /* The chevron paints in a 32px column and its ::before already
+     stretches the click over the whole row; the link's own box still
+     has to clear the 44px floor. It is 48 wide with -8 margins, so
+     the grid column it sits in stays 32 and nothing paints wider. */
+  width: 48px;
   min-width: 0;
   min-height: 44px;
   padding: 0;
+  margin: 0 -8px;
   border: 0;
   background: none;
   box-shadow: none;
@@ -15660,6 +15708,14 @@ main[data-day-map-sheet='on'] .day-map .leaflet-top {
 }
 
 /* Gallery import: a thumbnail and the place it was matched to, per photo. */
+/* The gallery file input is never a tap target itself: the button
+   beside it opens the picker by clicking the input in code. It has
+   no label to lend it a hit area (the label wrapped inputs elsewhere
+   measure through their labels), so it leaves the tap order instead
+   of sitting clipped at 26px wide. */
+.gallery-import > input.sr-only {
+  display: none;
+}
 .gallery-import__list {
   display: grid;
   gap: var(--space-2);
