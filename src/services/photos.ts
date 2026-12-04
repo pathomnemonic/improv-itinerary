@@ -24,6 +24,12 @@ export interface PhotoMeta {
   name?: string;
   // Defaults to the item's createdBy.
   createdBy?: string;
+  // For a photo found on Wikimedia Commons (services/commons-photos.ts):
+  // the licence and author credit read off the Commons file page, and
+  // that page's address. Absent on the traveler's own photos.
+  credit?: string;
+  license?: string;
+  sourceUrl?: string;
 }
 
 export interface PhotoRecord {
@@ -41,6 +47,14 @@ export interface PhotoRecord {
   lng: number | null;
   createdBy: string;
   createdAtISO: string;
+  // Set only on photos downloaded from Wikimedia Commons.
+  credit?: string;
+  license?: string;
+  sourceUrl?: string;
+  // Commons photos are public, so they are not kept in the locked vault:
+  // the bytes sit in the device's Cache Storage under this key and
+  // vaultDocumentId is ''.
+  cacheKey?: string;
 }
 
 const COLLECTION = 'photos' as const;
@@ -135,6 +149,7 @@ export async function attachPhoto(
     lng: meta.lng ?? null,
     createdBy: doc.createdBy,
     createdAtISO: doc.createdAtISO,
+    ...(meta.sourceUrl ? { credit: meta.credit ?? '', license: meta.license ?? '', sourceUrl: meta.sourceUrl } : {}),
   };
   try {
     await store.put(COLLECTION, record);
@@ -190,12 +205,89 @@ export async function removePhoto(
 ): Promise<void> {
   const record = await store.get<PhotoRecord>(COLLECTION, photoId);
   if (!record) return;
-  await vault.delete(record.vaultDocumentId);
+  if (record.cacheKey) await browserPhotoCache()?.delete(record.cacheKey);
+  else await vault.delete(record.vaultDocumentId);
   await store.remove(COLLECTION, photoId);
 }
 
 export async function openPhoto(vault: VaultService, photo: PhotoRecord): Promise<Blob> {
+  if (photo.cacheKey) {
+    const blob = await browserPhotoCache()?.get(photo.cacheKey);
+    if (!blob) throw new Error('Cached photo is missing: ' + photo.cacheKey);
+    return blob;
+  }
   return vault.open(photo.vaultDocumentId);
+}
+
+// Public photos (from Wikimedia Commons) live in Cache Storage, not the
+// locked vault, so the day views can show them without an unlock. The
+// device wipe already clears every cache.
+export interface PhotoCache {
+  put(key: string, blob: Blob): Promise<void>;
+  get(key: string): Promise<Blob | null>;
+  delete(key: string): Promise<void>;
+}
+
+const CACHE_NAME = 'improv-itinerary-photos';
+
+export function browserPhotoCache(): PhotoCache | null {
+  const c = (globalThis as { caches?: CacheStorage }).caches;
+  if (!c) return null;
+  return {
+    async put(key, blob) {
+      await (await c.open(CACHE_NAME)).put(key, new Response(blob, { headers: { 'content-type': blob.type || 'image/jpeg' } }));
+    },
+    async get(key) {
+      const res = await (await c.open(CACHE_NAME)).match(key);
+      return res ? await res.blob() : null;
+    },
+    async delete(key) {
+      await (await c.open(CACHE_NAME)).delete(key);
+    },
+  };
+}
+
+/** Records a public photo for an item, with its bytes in the photo cache. */
+export async function attachCachedPhoto(
+  store: Store,
+  cache: PhotoCache,
+  itemId: string,
+  blob: Blob,
+  meta: { name: string; cacheKey: string; credit: string; license: string; sourceUrl: string },
+): Promise<PhotoRecord> {
+  const item = await store.get<Item>('items', itemId);
+  if (!item) throw new Error('Cannot attach a photo to a missing item: ' + itemId);
+  await cache.put(meta.cacheKey, blob);
+  const record: PhotoRecord = {
+    id: newId('photo'),
+    tripId: item.tripId,
+    dayId: item.dayId,
+    itemId: item.id,
+    vaultDocumentId: '',
+    name: meta.name,
+    mimeType: blob.type || 'image/jpeg',
+    sizeBytes: blob.size,
+    takenAtISO: null,
+    lat: null,
+    lng: null,
+    createdBy: item.createdBy,
+    createdAtISO: new Date().toISOString(),
+    credit: meta.credit,
+    license: meta.license,
+    sourceUrl: meta.sourceUrl,
+    cacheKey: meta.cacheKey,
+  };
+  try {
+    await store.put(COLLECTION, record);
+  } catch (err) {
+    try {
+      await cache.delete(meta.cacheKey);
+    } catch {
+      // The put error is the one the caller needs.
+    }
+    throw err;
+  }
+  return { ...record };
 }
 
 // --- Time and location matching (core/photo-match.ts) -----------------------

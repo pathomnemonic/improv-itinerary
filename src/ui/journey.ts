@@ -41,6 +41,8 @@ import { balanceDueLabel } from './expansion';
 import { fixedBadgeElement } from './fixed-badge';
 import { registerDayHead } from './day-head';
 import { LICENSE_LEDGER, PLACE_PHOTO_LEDGER, sizedPhotoRef } from '../data/license-ledger';
+import { itemPhotoFor } from '../data/item-photos';
+import { withoutPhotoLines } from '../core/photo-lines';
 
 export const JOURNEY_STRINGS = {
   heading: 'Day journey',
@@ -584,6 +586,10 @@ export function heroPhotoFor(place: string | null): LicenseLedgerEntry | null {
  * Nov 29, 2026).
  */
 export function placePhotoFor(item: Item): LicenseLedgerEntry | null {
+  // A photo downloaded for this very item (from the AI's Commons link)
+  // beats the catalog's place photo.
+  const own = itemPhotoFor(item.id);
+  if (own) return own;
   const title = item.title.toLowerCase();
   for (const entry of PLACE_PHOTO_LEDGER) {
     if (entry.match.some((needle) => title.includes(needle))) return entry;
@@ -1526,7 +1532,7 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       body.appendChild(inProgress);
     }
 
-    if (item.notes && !opts.hideNotes) {
+    if (withoutPhotoLines(item.notes) && !opts.hideNotes) {
       // The notes carry the item's unresolved checks, so they
       // render on every track card, with or without a photo band:
       // the plain list shows them, and this view must too
@@ -1534,7 +1540,7 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       // them, through hideNotes.
       const notes = document.createElement('p');
       notes.className = 'journey__stop-notes';
-      notes.textContent = item.notes;
+      notes.textContent = withoutPhotoLines(item.notes);
       body.appendChild(notes);
     }
 
@@ -1692,7 +1698,7 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       // line of context the plain list shows for the same item.
       // The full text stays one tap away in the expansion, as on
       // a card.
-      const notesText = item.notes.replace(/\s+/g, ' ').trim();
+      const notesText = withoutPhotoLines(item.notes).replace(/\s+/g, ' ').trim();
       if (notesText !== '') {
         const notes = document.createElement('p');
         notes.className = 'journey__stop-notes';

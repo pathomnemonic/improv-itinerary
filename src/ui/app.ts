@@ -375,6 +375,7 @@ import { promoteHighlight } from '../core/highlights';
 import { buildPackingItem } from '../core/packing';
 import { buildEmergencyContact, formatEmergencyContacts } from '../core/emergency-contacts';
 import { formatLocalWallClockISO, openPhoto } from '../services/photos';
+import { setItemPhotos } from '../data/item-photos';
 import { rankPhotoMatchSuggestions } from '../core/photo-match';
 import type { Disruption, DisruptionPlan, RefillOffer } from '../core/disruption';
 import {
@@ -3661,6 +3662,41 @@ export class App {
   // the exports view), the Memories, and Settings. Choices are still
   // voted on inline in the Plan, where the decision lives; this is
   // the overview of where the group stands.
+  // Every item of a trip, day by day.
+  private async allTripItems(tripId: string): Promise<Item[]> {
+    const days = await this.repo.listDays(tripId);
+    const lists = await Promise.all(days.map((d) => this.repo.listItems(d.id)));
+    return lists.flat();
+  }
+
+  // Loads the photos downloaded from Wikimedia Commons for this trip into
+  // the day views' lookup, one per item, each with its credit and licence.
+  private async refreshItemPhotos(tripId: string): Promise<void> {
+    const next = new Map<string, import('../core/album').LicenseLedgerEntry>();
+    try {
+      if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        for (const record of await this.repo.listPhotosForTrip(tripId)) {
+          if (!record.sourceUrl || next.has(record.itemId)) continue;
+          try {
+            const blob = await openPhoto(this.vault, record);
+            next.set(record.itemId, {
+              imageRef: URL.createObjectURL(blob),
+              license: record.license ?? '',
+              credit: record.credit ?? 'Wikimedia Commons contributor',
+              sourceUrl: record.sourceUrl,
+              place: record.name,
+            });
+          } catch {
+            // A photo that cannot be read is skipped, never fatal.
+          }
+        }
+      }
+    } catch {
+      // No photos is a fine state.
+    }
+    setItemPhotos(next);
+  }
+
   private async renderTripHub(tripId: string): Promise<void> {
     const trip = await this.repo.getTrip(tripId);
     if (!trip) {
@@ -3670,6 +3706,14 @@ export class App {
     const companions = await this.repo.listCompanions(tripId);
     const companionsHtml = this.companionsCard(trip, companions);
     const votesHtml = await this.groupVotesHtml(trip);
+    // Photos your AI pointed to on Wikimedia Commons that are not on this
+    // device yet. Nothing is downloaded until the traveler taps the button.
+    const pendingPhotos = await this.repo.pendingCommonsPhotos(tripId, await this.allTripItems(tripId)).catch(() => []);
+    const photosCardHtml = pendingPhotos.length
+      ? '<section class="card hub-card photos-card"><h2>Photos for your places</h2><p class="muted">' +
+        pendingPhotos.length + (pendingPhotos.length === 1 ? ' photo' : ' photos') +
+        ' found by your AI. They download from Wikimedia Commons and stay on this device.</p><p><button class="btn-secondary" data-action="commons-photos" data-trip="' + esc(trip.id) + '">Download photos</button></p><p class="muted" id="commons-photos-status" role="status"></p></section>'
+      : '';
     // Safety check ins (push and share build): the traveler may name
     // one trip member as their safety buddy for push, with the times
     // they plan to check in. The configuration is device local; the
@@ -3761,6 +3805,7 @@ export class App {
       s.tripTab +
       '</h1></header><main class="trip-hub">' +
       '<section class="card hub-card"><h2>Add from your AI</h2><p class="muted">Bring in a second source, a missing part of the trip, or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
+      photosCardHtml +
       companionsHtml +
       votesHtml +
       safetyHtml +
@@ -4917,6 +4962,8 @@ export class App {
       return;
     }
     const days = await this.repo.listDays(tripId);
+    if (seq !== this.renderSeq) return;
+    await this.refreshItemPhotos(tripId);
     if (seq !== this.renderSeq) return;
     // Before the trip, the first day; during it, today's day; after it
     // ends, the last day, so Today opens on the traveler's most recent
@@ -6269,6 +6316,7 @@ export class App {
                 id: record.id,
                 url: URL.createObjectURL(blob),
                 name: record.name,
+                ...(record.sourceUrl ? { credit: record.credit, license: record.license, sourceUrl: record.sourceUrl } : {}),
               });
             } catch {
               // A photo that cannot be read is skipped, never fatal.
@@ -10594,6 +10642,25 @@ export class App {
       const fx = await this.repo.getFxSettings();
       await this.repo.saveFxSettings(withoutRate(fx, data.currency));
       await this.render();
+      return;
+    }
+    if (action === 'commons-photos' && data.trip) {
+      const status = this.root.querySelector<HTMLElement>('#commons-photos-status');
+      const btn = this.root.querySelector<HTMLButtonElement>('[data-action="commons-photos"]');
+      if (btn) btn.disabled = true;
+      const result = await this.repo.addCommonsPhotos(
+        data.trip,
+        await this.allTripItems(data.trip),
+        (u) => fetch(u),
+        { onProgress: (done, total) => { if (status) status.textContent = 'Downloading ' + done + ' of ' + total + '\u2026'; } },
+      );
+      const left = result.skipped.length;
+      if (status) {
+        status.textContent =
+          result.added + (result.added === 1 ? ' photo added.' : ' photos added.') +
+          (left ? ' ' + left + ' skipped (not openly licensed, not found, or no connection).' : '');
+      }
+      await this.refreshItemPhotos(data.trip);
       return;
     }
     if (action === 'share-create' && data.trip) {

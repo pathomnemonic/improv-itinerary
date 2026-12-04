@@ -42,6 +42,7 @@
 // duration is spelled in words here, so every duration in this
 // view reads one way.
 
+import { withoutPhotoLines } from '../core/photo-lines';
 import { deriveDaySpan, protectedSpansOf } from '../core/derive';
 import { attachSheetDrag, type SheetHandle } from './sheet-drag';
 import {
@@ -373,7 +374,7 @@ function orderedStops(items: readonly Item[]): Item[] {
 
 /** The one line of context the journey card carries for a stop: its notes, flattened to one line. */
 function contextFor(item: Item): string {
-  return item.notes.replace(/\s+/g, ' ').trim();
+  return withoutPhotoLines(item.notes).replace(/\s+/g, ' ').trim();
 }
 
 function rangeText(startMin: number, endMin: number): string {

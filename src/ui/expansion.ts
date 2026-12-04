@@ -6,6 +6,7 @@
 // is a real anchor to the maps URL when one is provided, and a booking
 // reference is a button that opens the booking through the host.
 
+import { withoutPhotoLines } from '../core/photo-lines';
 import type { BookingCutoff, BookingDetails, Check, Item } from '../core/types';
 import type { PlanB } from '../core/plan-b';
 import { needsCheckForItem, type NeedsCheckFieldKind } from '../core/needs-check';
@@ -728,7 +729,7 @@ export function notesRowValue(
   glossProvided: boolean,
   gloss?: string | null,
 ): string {
-  return notesRemainder(item.notes, !glossProvided, gloss);
+  return notesRemainder(withoutPhotoLines(item.notes), !glossProvided, gloss);
 }
 
 // --- Abbreviation aware sentence segmentation --------------------------------
@@ -1244,6 +1245,10 @@ export interface OwnPhoto {
   /** Object URL for the photo bytes, owned and revoked by the caller. */
   url: string;
   name: string;
+  /** For a photo downloaded from Wikimedia Commons: its credit, licence and source page. */
+  credit?: string;
+  license?: string;
+  sourceUrl?: string;
 }
 
 const STAMP_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -2047,6 +2052,17 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
         } else {
           figure.appendChild(img);
           wire.markAttached();
+        }
+        if (photo.sourceUrl) {
+          const cap = document.createElement('figcaption');
+          cap.className = 'expansion__own-photo-credit';
+          const link = document.createElement('a');
+          link.href = photo.sourceUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = [photo.credit, photo.license].filter(Boolean).join(' · ') || 'Wikimedia Commons';
+          cap.appendChild(link);
+          figure.appendChild(cap);
         }
         if (state.onRemovePhoto) {
           const remove = document.createElement('button');

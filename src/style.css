@@ -15312,3 +15312,14 @@ main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
   grid-column: 1 / -1;
   grid-row: 1;
 }
+
+/* A downloaded place photo carries its credit, as the licence requires. */
+.expansion__own-photo-credit {
+  margin-top: var(--space-1);
+  font-size: var(--type-micro);
+  color: var(--muted);
+}
+.expansion__own-photo-credit a {
+  color: inherit;
+  text-decoration: underline;
+}

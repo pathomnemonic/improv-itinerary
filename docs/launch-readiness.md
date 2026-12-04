@@ -158,3 +158,7 @@ No real traveler data in any test; use the fictional samples only.
 - Scan: the fixed scanner with its allow list is on main and the CI job passes (tree and full history). This branch merged main on Dec 5 and `scripts/scan-personal.sh` reports SCAN CLEAN.
 - Privacy, terms and listing drafts are now Orion's.
 - Open, with the owner: which contact email the app shows, and how far account deletion should go on the shared project.
+
+## For Orion: Commons photos and the privacy page (Dec 5)
+
+The app can now download place photos the traveler's AI pointed to. This is a network call the privacy page and store privacy answers must mention: when the traveler taps "Download photos", the device contacts `commons.wikimedia.org` and `upload.wikimedia.org` (Wikimedia sees the device's IP address and the file requested; nothing about the trip, the traveler or any account is sent). Photos are stored on the device only and are removed by "Erase this device". No change to the backend or schema. Licences accepted: CC0, public domain, CC BY, CC BY-SA, always shown with the author credit. If the store listing says the app makes no network calls without sync, correct that line.

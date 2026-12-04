@@ -4,6 +4,7 @@
 import type { Store } from './store';
 import type { VaultService } from './vault';
 import { guideNoteFromRecord, sortGuideNotes } from '../core/guide';
+import { addCommonsPhotos, pendingCommonsPhotos, type CommonsRunResult, type FetchLike } from './commons-photos';
 import {
   attachPhoto,
   attachPhotoToSuggestedItem,
@@ -702,6 +703,19 @@ export class Repo {
     meta: PhotoMeta = {},
   ): Promise<PhotoRecord> {
     return attachPhoto(this.store, vault, itemId, blob, meta);
+  }
+
+  async pendingCommonsPhotos(tripId: string, items: readonly Item[]): Promise<{ item: Item; title: string }[]> {
+    return pendingCommonsPhotos(this.store, tripId, items);
+  }
+
+  async addCommonsPhotos(
+    tripId: string,
+    items: readonly Item[],
+    fetchFn: FetchLike,
+    opts: { limit?: number; onProgress?: (done: number, total: number) => void } = {},
+  ): Promise<CommonsRunResult> {
+    return addCommonsPhotos({ store: this.store, fetchFn }, tripId, items, opts);
   }
 
   async listPhotosForItem(itemId: string): Promise<PhotoRecord[]> {

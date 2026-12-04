@@ -94,6 +94,8 @@ describe('priorities and photos in the prompt', () => {
     expect(t.indexOf('then links, then photos')).toBeGreaterThan(-1);
     expect(t).toContain('PHOTOS (last, optional)');
     expect(t).toContain('leave photos out completely');
+    expect(t).toContain('https://commons.wikimedia.org/wiki/File:');
+    expect(t).toContain('Only Commons file pages');
     // Photos are the final rule, after notes and guide rules.
     expect(t.indexOf('PHOTOS (last, optional)')).toBeGreaterThan(t.indexOf('LINKS.'));
   });
