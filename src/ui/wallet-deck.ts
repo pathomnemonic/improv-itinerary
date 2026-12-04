@@ -22,7 +22,12 @@ import {
   type WalletNow,
   type WalletPass,
 } from '../core/wallet';
-import { WakeLockScreenAwakeService, type ScreenAwakeService } from '../services/capabilities';
+import {
+  PluginScreenBrightnessService,
+  WakeLockScreenAwakeService,
+  type ScreenAwakeService,
+  type ScreenBrightnessService,
+} from '../services/capabilities';
 import type { VaultService } from '../services/vault';
 import { isVaultLockedError } from '../services/vault-lock';
 
@@ -66,6 +71,7 @@ export interface WalletDeckOptions {
   /** Only the vault's open() is used. */
   vault: Pick<VaultService, 'open'>;
   awake: ScreenAwakeService;
+  brightness?: ScreenBrightnessService;
   /** When set, the full screen pass for this booking opens over the stack. */
   openItemId?: string | null;
   /** Set when the vault is locked: the wallet offers Unlock instead of a
@@ -89,6 +95,7 @@ export interface WalletRouteOptions {
   /** Injected for tests; default is the device clock. */
   now?: WalletNow;
   awake?: ScreenAwakeService;
+  brightness?: ScreenBrightnessService;
   /** Called after a successful Unlock so the caller can redraw. */
   onUnlocked?: () => void;
 }
@@ -121,6 +128,7 @@ export async function mountWallet(
     passes,
     vault: options.vault,
     awake: options.awake ?? new WakeLockScreenAwakeService(),
+    brightness: options.brightness ?? new PluginScreenBrightnessService(),
     openItemId: options.openItemId,
     locked:
       lockedOut && unlock
@@ -424,6 +432,16 @@ export function mount(container: HTMLElement, options: WalletDeckOptions): Walle
     cleanups.push(() => {
       void options.awake.release();
     });
+    // A pass is scanned off the screen: full brightness while it is open.
+    if (options.brightness?.isSupported()) {
+      const brightness = options.brightness;
+      void brightness.boost().then(() => {
+        if (destroyed) void brightness.restore();
+      });
+      cleanups.push(() => {
+        void brightness.restore();
+      });
+    }
 
     void loadDoc();
     close.focus();

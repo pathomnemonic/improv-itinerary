@@ -154,3 +154,66 @@ export class WakeLockScreenAwakeService implements ScreenAwakeService {
     if (sentinel) await sentinel.release().catch(() => undefined);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Screen brightness. A ticket is scanned off the screen, so the wallet raises
+// the brightness while a pass is open and puts it back after. The web platform
+// has no brightness API, so this goes through a native plugin (the community
+// screen-brightness plugin exposes getBrightness and setBrightness); where it
+// is absent, boost resolves false and nothing changes.
+export interface ScreenBrightnessService {
+  isSupported(): boolean;
+  /** Resolves true when the brightness was raised. Safe to call twice. */
+  boost(): Promise<boolean>;
+  /** Puts the brightness back to what it was. Safe to call when not boosted. */
+  restore(): Promise<void>;
+}
+
+export interface BrightnessPluginPort {
+  getBrightness(): Promise<{ brightness: number }>;
+  setBrightness(options: { brightness: number }): Promise<void>;
+}
+
+function capacitorBrightnessPlugin(): BrightnessPluginPort | undefined {
+  const cap = (globalThis as { Capacitor?: { Plugins?: Record<string, unknown> } }).Capacitor;
+  const p = cap?.Plugins?.['ScreenBrightness'] as BrightnessPluginPort | undefined;
+  return p && typeof p.setBrightness === 'function' ? p : undefined;
+}
+
+export class PluginScreenBrightnessService implements ScreenBrightnessService {
+  private before: number | null = null;
+  private readonly port: BrightnessPluginPort | undefined;
+
+  constructor(port?: BrightnessPluginPort) {
+    this.port = port ?? capacitorBrightnessPlugin();
+  }
+
+  isSupported(): boolean {
+    return this.port !== undefined;
+  }
+
+  async boost(): Promise<boolean> {
+    const port = this.port;
+    if (!port) return false;
+    try {
+      if (this.before === null) this.before = (await port.getBrightness()).brightness;
+      await port.setBrightness({ brightness: 1 });
+      return true;
+    } catch {
+      this.before = null;
+      return false;
+    }
+  }
+
+  async restore(): Promise<void> {
+    const port = this.port;
+    if (!port || this.before === null) return;
+    const was = this.before;
+    this.before = null;
+    try {
+      await port.setBrightness({ brightness: was });
+    } catch {
+      // The screen's own auto brightness will take over again.
+    }
+  }
+}
