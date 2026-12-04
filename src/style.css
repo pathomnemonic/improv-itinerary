@@ -12731,7 +12731,10 @@ section.today-shell > h3:has(+ #today-next-detail) {
 :focus-visible {
   outline: 3px solid var(--violet);
   outline-offset: 2px;
-  border-radius: 6px;
+  /* No border-radius here. The ring follows the element's own corners
+     in every engine the app ships on; a radius set on :focus-visible
+     reshapes the element itself, so a keyboard focused pill chip
+     snapped from 999px to a 6px near square. */
 }
 
 /* Accessibility: text scaling. The type tokens are rem based, so

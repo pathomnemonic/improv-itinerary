@@ -312,3 +312,23 @@ describe('design language: titles and figures follow the text size', () => {
     expect(css).toMatch(/--type-callout:\s*1\.375rem;/);
   });
 });
+
+describe('design language: focus', () => {
+  it('the focus ring does not reshape the element it surrounds', () => {
+    // A border-radius on :focus-visible changes the element's own shape: a
+    // focused pill chip went from 999px to 6px.
+    const all = [...css.matchAll(/\n:focus-visible \{([^}]*)\}/g)].map((m) => m[1]);
+    expect(all.length).toBeGreaterThan(0);
+    for (const body of all) {
+      // Strip comments first: the explanation above mentions the property.
+      const decls = body.replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(decls).not.toMatch(/border-radius/);
+    }
+  });
+
+  it('the ring is a 3px outline offset 2px, in violet', () => {
+    const last = [...css.matchAll(/\n:focus-visible \{([^}]*)\}/g)].pop() as RegExpMatchArray;
+    expect(last[1]).toContain('outline: 3px solid var(--violet);');
+    expect(last[1]).toContain('outline-offset: 2px;');
+  });
+});
