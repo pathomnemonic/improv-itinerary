@@ -3,6 +3,7 @@
 import type { Day, Item } from '../core/types';
 import type { StorageStatus, VaultDocument, VaultService } from '../services/vault';
 import { isVaultLockedError, type LockableVaultService } from '../services/vault-lock';
+import { emptyArt } from './states';
 import { WALLET_STRINGS, nonTicketDocuments, walletEntries } from './wallet';
 
 export const VAULT_STRINGS = {
@@ -212,11 +213,13 @@ export function mount(
         // explanation: attaching the first document, through the
         // same file input as the header's Attach button.
         const empty = el('li', 'vault-empty');
+        const art = el('span', 'vault-empty-art');
+        art.innerHTML = emptyArt('no-documents');
         const text = el('span', 'vault-empty-text', VAULT_STRINGS.empty);
         const attachFirst = el('button', 'vault-attach-first', VAULT_STRINGS.attach);
         attachFirst.type = 'button';
         attachFirst.addEventListener('click', () => input.click());
-        empty.append(text, attachFirst);
+        empty.append(art, text, attachFirst);
         list.replaceChildren(empty);
       } else {
         list.replaceChildren();

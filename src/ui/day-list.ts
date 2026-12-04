@@ -78,6 +78,7 @@ import { fixedBadgeElement } from './fixed-badge';
 import { registerDayHead } from './day-head';
 import { mountDayMap, type DayMapHandle } from './day-map';
 import { renderChangeReview } from './change-review';
+import { emptyArt } from './states';
 
 /**
  * A duration spelled in words, the one way this view states a
@@ -839,7 +840,11 @@ export function mount(container: HTMLElement, options: DayListOptions): DayListH
     if (data.rows.length === 0 && data.ideas.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'day-list__empty';
-      empty.textContent = S.emptyDay;
+      const art = document.createElement('span');
+      art.className = 'day-list__empty-art';
+      art.innerHTML = emptyArt('empty-day');
+      empty.appendChild(art);
+      empty.appendChild(document.createTextNode(S.emptyDay));
       root.appendChild(empty);
       return;
     }

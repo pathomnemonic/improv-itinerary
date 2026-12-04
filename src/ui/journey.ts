@@ -20,6 +20,7 @@
 // words on the same surface, and the stylesheet disables them under
 // prefers-reduced-motion.
 
+import { emptyArt } from './states';
 import {
   deriveDaySpan,
   freeSubSpans,
@@ -1789,7 +1790,11 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
     if (stops.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'journey__empty';
-      empty.textContent = S.empty;
+      const art = document.createElement('span');
+      art.className = 'journey__empty-art';
+      art.innerHTML = emptyArt('empty-day');
+      empty.appendChild(art);
+      empty.appendChild(document.createTextNode(S.empty));
       root.appendChild(empty);
       return;
     }

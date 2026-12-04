@@ -35,6 +35,9 @@ import { aiPromptText } from '../parse/ai-prompt';
 import { importHubHtml, wireImportHub } from './import-hub';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
 import { timeOfDayBand } from './today-tint';
+import { icon } from './icons';
+import { emptyStateHtml, mountOfflineChip, paintFirstSkeleton } from './states';
+import { mountTripTint } from './trip-tint-mount';
 import {
   canDemote,
   dayTimesLabel,
@@ -1062,6 +1065,7 @@ export class App {
   }
 
   start(): void {
+    mountOfflineChip();
     // A move between screens cross fades with a small rise (View
     // Transitions API, skipped under reduced motion and where the
     // browser lacks it). Data driven re-renders do not animate.
@@ -1147,6 +1151,8 @@ export class App {
     for (const m of this.mounts) m.destroy();
     this.mounts = [];
     const parts = this.route();
+    if (parts[0] === 'trip' && parts[1]) this.mounts.push(mountTripTint(this.root, parts[1]));
+    paintFirstSkeleton(this.root, parts);
     if (parts[0] === 'welcome') {
       this.renderOnboarding();
     } else if (parts.length === 0 && shouldShowOnboarding()) {
@@ -1346,8 +1352,7 @@ export class App {
     // QA and proof fixture trips never list on Home (UI phase 3):
     // they are capture and test scaffolding sharing the store.
     const visibleTrips = visibleTripsForHome(trips);
-    const GEAR =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+    const GEAR = icon('settings');
     // Real destination covers (iteration 4, item 3): a trip card
     // shows the first ledger photo from the trip's own places under
     // the existing bottom scrim; the color gradient remains only
@@ -1409,7 +1414,7 @@ export class App {
       '<section class="card"><h2>' +
       s.trips +
       '</h2>' +
-      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : '<p class="muted">No trips yet.</p>') +
+      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { href: '#/build' })) +
       // The two ways in differ, and the screen says how (iteration
       // 7, shell leg): New trip opens a short form and starts a
       // blank trip; the step by step path is the guided builder,
@@ -2751,14 +2756,10 @@ export class App {
   // Inline SVG in current color, so the active tab's amber carries
   // the icon as well as the word.
   private static readonly TAB_ICONS: Record<'today' | 'plan' | 'kit' | 'trip', string> = {
-    today:
-      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
-    plan:
-      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
-    kit:
-      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1.2 12.2a1.5 1.5 0 0 1-1.5 1.3H8.7a1.5 1.5 0 0 1-1.5-1.3L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
-    trip:
-      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5z"/></svg>',
+    today: icon('today', { size: 19 }),
+    plan: icon('plan', { size: 19 }),
+    kit: icon('kit', { size: 19 }),
+    trip: icon('trip', { size: 19 }),
   };
 
   private tabBar(tripId: string, active: 'today' | 'plan' | 'kit' | 'trip'): string {
@@ -5154,15 +5155,15 @@ export class App {
       '"><a class="today-quickbar__btn" href="#/trip/' +
       trip.id +
       '/vault">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>' +
+      icon('documents') +
       s.documents +
       '</a><a class="today-quickbar__btn" href="#/trip/' +
       trip.id +
       '/essentials">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M12 8v6"/><path d="M9 11h6"/></svg>' +
+      icon('essentials') +
       s.essentials +
       '</a><button class="today-quickbar__btn" data-action="low-power">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/></svg>' +
+      icon('eye') +
       // The button is labeled by what it does (iteration 9,
       // leg D): one tap switches Today to the simple view (the
       // Now screen plus the plain day list, ui/now-screen.ts).
@@ -9509,7 +9510,10 @@ export class App {
       '<section class="card checks-card"><h2>' +
       'Tasks' +
       '</h2><ul class="plain checks-list">' +
-      (rows || '<li class="muted checks-empty">No tasks yet.</li>') +
+      (rows ||
+        '<li class="checks-empty">' +
+          emptyStateHtml('no-tasks', { href: '#/trip/' + trip.id + '/packing' }) +
+          '</li>') +
       '</ul></section>' +
       '<section class="card checks-packing-card"><h2>' +
       s.packing +

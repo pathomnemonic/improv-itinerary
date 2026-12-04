@@ -275,9 +275,11 @@ describe('the change accent and the Journey hero (iteration 11, leg D)', () => {
     const walkerTag = css.match(/\.journey__walker-tag \{([^}]*)\}/);
     expect(walkerTag).not.toBeNull();
     expect(walkerTag![1]).toContain('background: var(--amber-bright)');
-    // The elapsed strip's coral and its label do not change.
+    // The elapsed strip is coral unless the trip tint is set, in which
+    // case it takes the tint (trip identity tint); the coral stays as
+    // the fallback, so an untinted screen is unchanged.
     expect(lastRuleFor('.journey--ts .journey__fill')).toContain(
-      'background: rgba(255, 122, 77, 0.9)',
+      'background: var(--trip-accent, rgba(255, 122, 77, 0.9))',
     );
   });
 
