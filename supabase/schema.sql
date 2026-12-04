@@ -1300,12 +1300,14 @@ grant execute on function daybench.leave_trip(uuid) to authenticated;
 -- Migration: unified undo entries and per field confirmations
 -- (owner ruling, Nov 29, 2026: uuid keys with real columns for shared
 -- and synced data, payload jsonb only for small extras).
--- NOT APPLIED to the live project. This section is recorded in this
--- file only; applying it to the live project is a separate step, to
--- be done through the Management API with the same line by line scope
--- review and post application verification as the membership
--- migration above. Do not rerun the file above; this section is the
--- migration record once it is applied.
+-- APPLIED Dec 4, 2026 to the live project through the Management API
+-- (sb_driver.py), as this section only; the file above was not rerun.
+-- Verified after applying: both tables exist with RLS on, all eight
+-- policies present, and authenticated holds select, insert, update
+-- and delete on both while anon holds nothing. The client still
+-- keeps both collections local only; wiring them to sync remains a
+-- separate client step. Do not rerun the file above; this section is
+-- the migration record.
 --
 -- Scope: two new tables in schema daybench, nothing else. Unlike the
 -- envelope tables above, these two carry REAL COLUMNS for every
@@ -1406,3 +1408,33 @@ revoke all on daybench.field_confirmations from anon;
 grant select, insert, update, delete on daybench.undo_entries to authenticated;
 grant select, insert, update, delete on daybench.field_confirmations to authenticated;
 
+
+-- =====================================================================
+-- Migration: trips select visibility for the write path (Dec 4,
+-- 2026). APPLIED Dec 4, 2026 to the live project through the
+-- Management API (sb_driver.py) and verified after applying (the
+-- policy read back matches the shape below, and the full HTTP round
+-- trip in the go live report passes).
+--
+-- Defect found by the go live round trip: a signed in owner could
+-- not push a NEW trip. Plain inserts worked, but every
+-- INSERT ... ON CONFLICT (the client's only write shape,
+-- services/supabase-store.ts upserts every collection) failed with
+-- 42501 "new row violates row-level security policy for table
+-- trips", and so did a plain insert with RETURNING. Root cause:
+-- the ON CONFLICT machinery and RETURNING both require the written
+-- row to be visible under the SELECT policy, and trips_select's
+-- only arm, daybench.can_read_trip(id), answers by looking the trip
+-- up in the stored table, which cannot see the row the same
+-- statement is writing. The child tables were never affected: their
+-- select policies look up the parent trip, which is already stored.
+--
+-- Fix: trips_select gains a row local arm, owner_id = auth.uid().
+-- For stored rows the arm adds nothing: is_trip_owner inside
+-- can_read_trip is the same comparison, so the owner could already
+-- read every row this arm exposes. The arm only makes the row being
+-- written visible to its own write. No other policy changes.
+
+drop policy trips_select on daybench.trips;
+create policy trips_select on daybench.trips for select to authenticated
+using (daybench.can_read_trip(id) or owner_id = (select auth.uid()));

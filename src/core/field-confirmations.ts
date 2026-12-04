@@ -1,6 +1,6 @@
 // Per field confirmation state for stored booking items (owner
 // ruling, Nov 29, 2026: uuid keys with real columns for shared and
-// synced data; see the NOT APPLIED migration at the end of
+// synced data; see the migration at the end of
 // supabase/schema.sql for the remote shape, daybench.field_confirmations).
 //
 // core/needs-check.ts derives a certainty for a booking's high
