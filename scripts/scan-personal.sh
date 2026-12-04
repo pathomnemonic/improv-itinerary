@@ -9,11 +9,39 @@ cd "$(git rev-parse --show-toplevel)"
 if [ "${1:-}" = "--history" ]; then SRC=$(git log -p --all -- . ":(exclude)ios" ":(exclude)android" | grep -v -E "^(Author|Commit|CommitDate|AuthorDate): "); else SRC=$(grep -rIn --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git --exclude-dir=ios --exclude-dir=android .); fi
 FAIL=0
 if [ -f "$DENY" ]; then H=$(printf '%s' "$SRC" | grep -F -f "$DENY" || true); if [ -n "$H" ]; then printf '%s\n' "$H" | head -20; echo "DENYLIST HITS ABOVE"; FAIL=1; fi; else echo "NOTE: denylist not present at $DENY; denylist tier skipped (local runs enforce it before push)"; fi
-# The one email exception below is patho.mnemonic1@gmail.com, the published
+# Email tier. Addresses are extracted as TOKENS before filtering: the old
+# line based filter dropped a whole line when it contained an exempt
+# substring, which hid a second, non exempt address sharing that line.
+# The one business exception below is patho.mnemonic1@gmail.com, the published
 # PathoMnemonic support address. The privacy policy is required to print it.
 # It is a business contact, not personal data; the denylist tier above still
-# guards every personal identifier.
-H=$(printf '%s' "$SRC" | grep -E "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" | grep -v -E "example\.com|@daybench|orion@|noreply|patho\.mnemonic1@gmail\.com" || true); if [ -n "$H" ]; then printf '%s\n' "$H" | head -10; echo "EMAIL HITS ABOVE"; FAIL=1; fi
+# guards every personal identifier. patho.mnemonic1@gmail.com is the app's
+# own product forward address (src/ui/startup.ts), same class.
+# Fictional corpora, classified explicitly (2026-12-03, leg 1742c):
+# - RFC 2606 reserved domains can never be real addresses: example.com,
+#   example.invalid, example.test, and any *.example domain. These carry the
+#   tests/ics-add-inflight-guard, tests/data-loss-torture, tests/notes-links,
+#   tests/auth-parity fixtures, the invented *.example sender domains of
+#   tests/simulated-travelers.test.ts and tests/round3-corpus.ts, and the
+#   invented travelers Tovan Irelis and Mira Velloren (example.invalid).
+# - src/dev/ondevice-cases.ts and tests/simulated-travelers-round2.test.ts:
+#   invented operators for the fictional travelers Maren Solberg and Kenji
+#   Takahashi. Domains: nordhavnair.fo, ssl-fict.fo, gjaargardur-trollanes.fo,
+#   scoresby-heli.gl, illoqarfiup-lodge.gl, steppewings.kz, ustyurt-nomad.kz,
+#   temirzholy-rail.kz, aral-expeditions.uz, jipekjoli-nukus.uz.
+# - tests/round3-corpus.ts: invented operators for the fictional travelers
+#   Dagny Sigurdardottir and Ravi Subramaniam Venkataraghavan. Domains:
+#   atlanticair.fo, hotelvagar.fo, samferda.fo, greenlandcopter.gl,
+#   ittoqqortoormiit.gl, scoresbysund-outfitters.gl, agattislandresort.lk.in,
+#   zanskar-homestay.in.
+# - Exact addresses only, because their domains are public mailbox or carrier
+#   domains that must NOT be allowlisted as a whole: the two invented
+#   travelers' own mailboxes and two invented senders in tests/round3-corpus.ts
+#   (ravisubra.venkat on outlook.com, leh.hotel.padma on gmail.com,
+#   dagny.sigurdardottir on televis.is, indigo.itinerary on goindigo.in).
+# Any other address, on any domain, still fails this tier.
+EMAIL_ALLOW="example\.com\$|example\.invalid\$|example\.test\$|\.example\$|@daybench|orion@|noreply|patho\.mnemonic1@gmail\.com\$|trips@improvitinerary\.app\$|ravisubra\.venkat@outlook\.com\$|leh\.hotel\.padma@gmail\.com\$|dagny\.sigurdardottir@televis\.is\$|indigo\.itinerary@goindigo\.in\$|@(nordhavnair|ssl-fict|gjaargardur-trollanes|atlanticair|hotelvagar|samferda)\.fo\$|@(scoresby-heli|illoqarfiup-lodge|greenlandcopter|ittoqqortoormiit|scoresbysund-outfitters)\.gl\$|@(steppewings|ustyurt-nomad|temirzholy-rail)\.kz\$|@(aral-expeditions|jipekjoli-nukus)\.uz\$|@(agattislandresort\.lk|zanskar-homestay)\.in\$"
+H=$(printf '%s' "$SRC" | grep -o -E "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" | sort -u | grep -v -E "$EMAIL_ALLOW" || true); if [ -n "$H" ]; then printf '%s\n' "$H" | head -20; echo "EMAIL HITS ABOVE"; FAIL=1; fi
 H=$(printf '%s' "$SRC" | grep -E "\b[0-9]{3}-[0-9]{3}-[0-9]{4}\b|\+1 \([0-9]{3}\) [0-9]{3}-[0-9]{4}" | grep -v "555-" || true); if [ -n "$H" ]; then printf '%s\n' "$H" | head -10; echo "PHONE HITS ABOVE"; FAIL=1; fi
 H=$(printf '%s' "$SRC" | grep -E "reference: '[A-Z0-9]{5,}'|Booking reference: [A-Z0-9]{5,}|Passenger: " || true); if [ -n "$H" ]; then printf '%s\n' "$H" | head -10; echo "REFERENCE SHAPED STRINGS ABOVE: review tier only, confirm each one is fictional"; fi
 if [ "$FAIL" = 0 ]; then echo "SCAN CLEAN"; else echo "SCAN FAILED: personal data present"; exit 1; fi
