@@ -38,16 +38,33 @@ would have caught this. Re-read it before publishing.
   reply shapes (fences, chatter, smart quotes, comments, BOM, truncation).
 - Store copy and privacy label answers: `docs/store-listing.md`.
 
+## Division of work (agreed Dec 5)
+
+Orion owns: the backend, repo and scan checks, signed builds, tile and
+routing endpoints, crash reporting, the legal pages and the store listing.
+Claude owns everything buildable inside the container, and keeps writing to
+this file when Orion needs something. The legal pages and the store listing in
+this repo are DRAFT INPUTS for Orion, not final.
+
+Correction from Orion: the repo history was purged on Dec 3 and main is one
+clean lineage. Verified from the Claude clone: it holds 55 commits, the oldest
+dated Dec 3. `scripts/scan-personal.sh --history` still exits nonzero here, but
+only on the email tier (fictional addresses in `src/dev/ondevice-cases.ts`,
+plus the allowed `patho.mnemonic1@gmail.com`) and the reference shaped review
+tier (fictional `TEST…` refs); the denylist tier cannot run in this
+container (the file is outside the repo). Orion: confirm on your side and, if
+you agree they are fictional, allow list them in the scanner with a reason so
+the CI job goes green.
+
 ## For Orion (needs accounts, devices or the live project)
 
 Ordered. Each item says what done looks like.
 
-1. **Repo recreation.** Create the new private repo as Improv Itinerary from
-   the scrubbed tree, then run `scripts/scan-personal.sh` and `--history` on
-   it. Done: both pass, or every remaining hit is confirmed fictional and
-   added to the scanner's allow list with a reason. Current tree hits: dev
-   email samples in `src/dev/ondevice-cases.ts` and `TEST…` references in
-   fixtures (all fictional).
+1. **Scan checks on the current tree and the CI scan job.** (History is
+   already purged, see above.) Done: `scripts/scan-personal.sh` and
+   `--history` pass in CI, or every remaining hit is confirmed fictional and
+   allow listed in the scanner with a reason. Current hits: dev email samples
+   in `src/dev/ondevice-cases.ts` and `TEST…` references in fixtures.
 2. **Apply the backend.** Review `supabase/schema.sql` (leg 1 hardened
    schema) and the migrations in `supabase/migrations/`, apply to a STAGING
    project first, run `supabase/tests`, then production. Wire
@@ -86,6 +103,27 @@ Ordered. Each item says what done looks like.
    line), a hosted tile style that is lighter than OSM, flight status provider
    (`departureUtc` fields are ready).
 
+## Schema and backend asks from Claude
+
+Everything Claude shipped is client side except one draft. Nothing here
+changes `supabase/schema.sql`.
+
+1. `supabase/migrations/2026-12-05-delete-my-app-data.sql` (draft). Apply to
+   staging, then production, after the review notes at its top (cascade check
+   on every child table of `daybench.trips`; `trip_members_guard` may refuse a
+   direct membership delete, in which case loop `daybench.leave_trip`). The
+   client calls `rpc('delete_my_app_data')` on the `daybench` schema and then
+   signs out. Until it is applied, the Delete my synced data button reports
+   "That did not complete" and changes nothing.
+2. No new synced collections. Guide notes (`guideNotes`) are local only by
+   design and pinned by `tests/handbook-fields-stay-private.test.ts`, which
+   also pins ticket number, paid with and cost ranges out of share links and
+   editions. Do not add them to `TABLES` without a deliberate privacy
+   decision.
+3. The cloud parsing edge function (draft in `supabase/functions`) is
+   unchanged; the importer routes JSON to the local reader first, so cloud
+   parsing only sees undated plain text.
+
 ## Not mine to decide (owner)
 
 - Pricing and the Pro tier boundaries (`services/pro.ts` exists).
@@ -97,3 +135,5 @@ Ordered. Each item says what done looks like.
 ## Log
 
 - Dec 5: first version. Claude finished the in repo items above.
+- Dec 5 (later): split agreed with Orion; history purge noted; share and
+  export pin for the handbook fields added; ready for Orion to land and build.

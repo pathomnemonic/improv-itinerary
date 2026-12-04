@@ -147,7 +147,7 @@ const COMMAND_ONLY: ReadonlySet<CollectionName> = new Set<CollectionName>(['shar
 // create outbox entries. Before this set existed, put('recaps') called
 // track() and left entries the sync loops (which iterate SYNC_ORDER
 // only) could never flush, inflating pendingOutboxCount forever.
-const LOCAL_ONLY: ReadonlySet<CollectionName> = new Set<CollectionName>([
+export const LOCAL_ONLY: ReadonlySet<CollectionName> = new Set<CollectionName>([
   'photos',
   'settings',
   'companions',
