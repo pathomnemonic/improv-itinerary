@@ -12902,6 +12902,19 @@ input.switch:checked {
   border-color: rgba(255, 138, 112, 0.5);
 }
 
+/* The health notes' panel is the teal counterpart of the red
+   surfaces above, and the unification missed it: it kept the pale
+   --teal-tint wash (#ddeeed) under the flipped cream ink, so the
+   health advice on the safety screen measured 1.01 to 1 and could
+   not be read at all. Deep teal green ground: ink 8.96, muted 5.64,
+   the teal bullet 4.77 (pinned in tests/design-language.test.ts).
+   A hairline carries the edge so the panel is not separated from
+   the card by color alone. */
+.essentials-safety__group--health .essentials-safety__list {
+  background: #0d4540;
+  border: 1px solid rgba(60, 191, 174, 0.35);
+}
+
 /* The branch choice panels were translucent cream over the light
    ground. Over the dark ground they are the panel teal at near
    full strength inside the same amber frame, and the branch label
