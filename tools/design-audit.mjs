@@ -13,6 +13,9 @@
      lowContrast  text under 4.5 to 1 (3 to 1 for large text)
      offScale     rendered font sizes that are not a type token size
      overflowX    horizontal scroll, which must be zero
+     primaries    visible controls filled with the one coral action fill
+                  (docs/design-language.md: one primary per screen; a
+                  repeated row action is quiet). Reported, not gated.
 
    Contrast is an estimate and is reported as a lead, not a verdict. It
    composites each element's color over the nearest ancestors'
@@ -170,8 +173,11 @@ function measure(scale) {
   const offScale = Object.entries(sizes)
     .filter(([k]) => !scale.includes(Number(k)))
     .map(([k, v]) => ({ px: Number(k), count: v, elements: [...samples[k]].slice(0, 6) }));
+  const primaries = [...document.querySelectorAll('button,a')]
+    .filter((e) => visible(e) && getComputedStyle(e).backgroundColor === 'rgb(183, 58, 40)')
+    .map((e) => (e.textContent || '').trim().slice(0, 28));
   const se = document.scrollingElement;
-  return { tapTargets, lowContrast, offScale, overflowX: se.scrollWidth - se.clientWidth, heading: document.querySelector('h1')?.textContent.slice(0, 40) };
+  return { primaries, tapTargets, lowContrast, offScale, overflowX: se.scrollWidth - se.clientWidth, heading: document.querySelector('h1')?.textContent.slice(0, 40) };
 }
 
 const report = {};
@@ -200,6 +206,7 @@ for (const [route, r] of Object.entries(report)) {
     '| contrast leads', String(r.lowContrast.length).padStart(3),
     '| off scale', String(off).padStart(3),
     '| overflowX', r.overflowX,
+    '| primaries', r.primaries.length,
   );
 }
 console.log('report:', path.join(OUT, 'design-audit.json'));
