@@ -14023,6 +14023,8 @@ main:has(> .hub-card--tasks) {
   ::view-transition-new(root) { animation: vt-in 260ms var(--spring) both; }
   @keyframes vt-out { to { opacity: 0; } }
   @keyframes vt-in { from { opacity: 0; transform: translateY(14px); } }
+}
+
 /* ---------- Trip identity tint (core/trip-tint.ts, ui/trip-tint-mount.ts) ----------
    --trip-accent and --trip-accent-soft are set on the app root for a
    trip's screens, fitted to the active palette so the accent clears
