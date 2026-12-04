@@ -15564,3 +15564,12 @@ main[data-day-map-sheet='on'] .day-map .leaflet-top {
 .money__total .money__total-amount {
   font-size: var(--type-display);
 }
+
+/* Album: a found photo carries its credit under it. */
+.album__figure {
+  margin: 0;
+}
+.album__credit {
+  margin: 4px 0 0;
+  font-size: var(--type-micro);
+}

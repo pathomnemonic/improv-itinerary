@@ -34,6 +34,9 @@ export interface AlbumOptions {
   photoUrls?: Record<string, string>;
   /** Display names for traveler photos, by photo id. */
   photoNames?: Record<string, string>;
+  /** Credit lines ("Author · CC BY 2.0") for photos found online, by photo id.
+   *  A Creative Commons photo is never shown without its credit. */
+  photoCredits?: Record<string, string>;
 }
 
 export interface AlbumHandle {
@@ -136,7 +139,15 @@ export function mount(container: HTMLElement, options: AlbumOptions): AlbumHandl
             );
             img.replaceWith(placeholder);
           };
-          strip.appendChild(img);
+          const credit = state.photoCredits?.[photoId];
+          if (credit) {
+            const fig = document.createElement('figure');
+            fig.className = 'album__figure';
+            fig.append(img, el('figcaption', 'album__credit muted', credit));
+            strip.appendChild(fig);
+          } else {
+            strip.appendChild(img);
+          }
         } else {
           // A photo with no URL and no name would otherwise be one of
           // several identical "Photo" placeholders: number the unnamed

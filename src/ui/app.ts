@@ -7754,7 +7754,11 @@ export class App {
     const seq = this.renderSeq;
     const photoUrls: Record<string, string> = {};
     const photoNames: Record<string, string> = {};
-    for (const photo of photos) photoNames[photo.id] = photo.name;
+    const photoCredits: Record<string, string> = {};
+    for (const photo of photos) {
+      photoNames[photo.id] = photo.name;
+      if (photo.credit) photoCredits[photo.id] = photo.credit + (photo.license ? ' \u00B7 ' + photo.license : '');
+    }
     if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
       for (const photo of photos) {
         try {
@@ -7769,7 +7773,7 @@ export class App {
       for (const url of Object.values(photoUrls)) URL.revokeObjectURL(url);
       return;
     }
-    this.mounts.push(mountAlbum(el as HTMLElement, { album, photoUrls, photoNames }));
+    this.mounts.push(mountAlbum(el as HTMLElement, { album, photoUrls, photoNames, photoCredits }));
     const urls = Object.values(photoUrls);
     if (urls.length > 0) {
       this.mounts.push({

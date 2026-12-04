@@ -167,3 +167,15 @@ The app can now download place photos the traveler's AI pointed to. This is a ne
 ## Find a photo (Openverse), for Orion's privacy page
 
 On an item card, More, Find a photo asks api.openverse.org for a few Creative Commons photographs (CC0, public domain, CC BY, CC BY-SA only), shows them, and saves the one the traveler taps into the device photo cache with its credit and source link. Only the item title and city leave the device, and only when the traveler taps. Hosts contacted: api.openverse.org, and the image host a candidate lives on (Flickr or Wikimedia). The privacy page should name these beside the Commons line. Code: `src/services/openverse-photos.ts`, `src/ui/photo-finder.ts`.
+
+
+## Big ideas pass (Dec 2026): what is built, what needs Orion
+
+- Tickets: wallet, full-screen pass, screen wake lock existed. Added screen brightness boost behind `ScreenBrightnessService` (`src/services/capabilities.ts`). Needs the native screen-brightness Capacitor plugin installed in the iOS and Android projects (Orion).
+- Booking emails: open a saved `.eml` in the import hub (`src/parse/eml.ts`). A forwarding inbox needs a backend: see `docs/inbound-email.md`.
+- Live flight status: provider seam and Today notice (`src/services/flight-status.ts`). Needs an https endpoint (Orion) set as `VITE_FLIGHT_STATUS_URL`; only flight number and date are sent. Privacy page should name the provider.
+- Offline maps: the trip's offline pack tiles are now served by the day map before the network (`src/ui/offline-tiles.ts`). Pack download already existed on the Trip hub.
+- Group trips and sharing: roles, comments, invites, presence, votes and activity exist in core and services; live collaboration is gated on leg 2 sync (not applied). Companions, local votes and splitting work on the device today.
+- Money: split, settle up, FX and budget existed. Restyled the totals; removed the repeated summary.
+- Calendar and widgets: ICS export, import and sync, and the glance widget bridge exist; the native widget builds are Orion's.
+- Album: found photos now carry their credit and licence in the album.
