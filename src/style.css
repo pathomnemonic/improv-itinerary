@@ -13480,3 +13480,29 @@ textarea {
 .vault-locked > button {
   min-width: 180px;
 }
+
+/* The Now progress fill (the "progress fills" of the confirmed UI
+   direction): a thin amber fill under the stop's title showing how much
+   of it has gone. Decorative to the eye, a progressbar to assistive tech. */
+.today-header__progress {
+  display: block;
+  align-self: stretch;
+  width: 100%;
+  flex: 0 0 auto;
+  height: 6px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: rgba(243, 233, 210, 0.16);
+  overflow: hidden;
+}
+.today-header__progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--amber-bright);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .today-header__progress-fill {
+    transition: width var(--motion-slow) var(--spring);
+  }
+}

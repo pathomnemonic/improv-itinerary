@@ -236,3 +236,16 @@ test('mount: no facts, no block (the header renders nothing it cannot support)',
   );
   handle.destroy();
 });
+
+test('the Now fact carries progress against the measured span, and none without one', () => {
+  // Flea market 9:00 to 10:00: at 9:20 a third has gone, at 9:45 three
+  // quarters. The fill is the same measured span the remainder uses.
+  const third = buildTodayHeader(sampleInput({ nowMin: 560 }));
+  assert.ok(third.now?.progress !== null && third.now?.progress !== undefined);
+  assert.ok(Math.abs((third.now?.progress ?? 0) - 1 / 3) < 0.001);
+  const late = buildTodayHeader(sampleInput({ nowMin: 585 }));
+  assert.ok(Math.abs((late.now?.progress ?? 0) - 0.75) < 0.001);
+  // Before the first stop there is no Now, so no progress to draw.
+  const before = buildTodayHeader(sampleInput({ nowMin: 500 }));
+  assert.equal(before.now, null);
+});

@@ -112,6 +112,13 @@ export interface TodayHeaderNow {
    * no remainder is stated for it.
    */
   remainingMin: number | null;
+  /**
+   * How far through the stop the clock is, 0 to 1, against the same
+   * measured span the remainder uses. Null exactly when remainingMin
+   * is null: no measured span, no fill. Drives the hero's progress
+   * track; never a countdown the traveler is asked to act on.
+   */
+  progress: number | null;
   /** The row's text: "<title> · <duration> left", or the title
    *  alone when no remainder can honestly be stated. */
   text: string;
@@ -314,10 +321,14 @@ export function buildTodayHeader(input: TodayHeaderInput): TodayHeaderFacts {
           const measured = fillTargetFor(item, leaveByByItemId[item.id]);
           now =
             measured === null
-              ? { item, remainingMin: null, text: item.title }
+              ? { item, remainingMin: null, progress: null, text: item.title }
               : {
                   item,
                   remainingMin,
+                  progress:
+                    seg.endMin > seg.startMin
+                      ? Math.min(1, Math.max(0, (nowMin - seg.startMin) / (seg.endMin - seg.startMin)))
+                      : null,
                   text: item.title + ' · ' + durationWords(remainingMin) + ' left',
                 };
         }
@@ -435,6 +446,24 @@ export function mount(container: HTMLElement, options: TodayHeaderOptions): Toda
       text.className = 'today-header__text';
       text.textContent = row.text;
       line.append(label, text);
+      if (row.key === 'now' && data.now !== null && data.now.progress !== null) {
+        // The stop's progress as a thin fill under its title: a quiet
+        // picture of how much of the stop has gone, announced to
+        // assistive tech as a plain percentage.
+        const pct = Math.round(data.now.progress * 100);
+        const track = document.createElement('span');
+        track.className = 'today-header__progress';
+        track.setAttribute('role', 'progressbar');
+        track.setAttribute('aria-label', 'Time gone in this stop');
+        track.setAttribute('aria-valuemin', '0');
+        track.setAttribute('aria-valuemax', '100');
+        track.setAttribute('aria-valuenow', String(pct));
+        const fill = document.createElement('span');
+        fill.className = 'today-header__progress-fill';
+        fill.style.width = pct + '%';
+        track.appendChild(fill);
+        line.appendChild(track);
+      }
       if (row.key === 'leaveBy' && data.action === 'check-travel-time') {
         line.appendChild(actionButton('Check the travel time', 'check-travel-time', true));
       }
