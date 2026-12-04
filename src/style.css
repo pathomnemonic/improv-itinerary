@@ -9759,13 +9759,26 @@ main.trip-hub .card ul.plain.hub-links li a::after {
   border-top-color: var(--role-choice);
 }
 .hub-card a.button {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-bg);
-  color: #f3e9d2;
+  /* A hub card is a doorway, not a decision: four filled coral buttons
+     on one screen made four primaries (Dec 4, 2026). The door is an
+     outlined pill with a chevron; the coral stays for the one action
+     a screen is asking for. */
+  background: transparent;
+  border: 1.5px solid rgba(243, 233, 210, 0.55);
+  color: var(--ink);
   font-size: var(--type-button);
   font-weight: 800;
-  box-shadow: 0 6px 14px rgba(194, 65, 45, 0.32);
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   transition: transform var(--press-dur) var(--spring);
+}
+.hub-card a.button::after {
+  content: '\203A';
+  font-size: var(--type-title);
+  line-height: 1;
+  color: var(--amber-bright);
 }
 .hub-card a.button:active {
   transform: scale(0.97);
