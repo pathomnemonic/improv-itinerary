@@ -469,7 +469,7 @@ button {
   padding: 9px 16px;
   min-height: 44px;
   box-shadow: 0 2px 6px rgba(60, 40, 10, 0.07);
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 
 button:hover {
@@ -4573,7 +4573,7 @@ input.switch {
   background: #ddd2ba;
   position: relative;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--motion-fast) ease;
 }
 
 input.switch::after {
@@ -4586,7 +4586,7 @@ input.switch::after {
   border-radius: 50%;
   background: var(--paper);
   box-shadow: 0 2px 5px rgba(60, 40, 10, 0.3);
-  transition: left 0.15s ease;
+  transition: left var(--motion-fast) ease;
 }
 
 input.switch:checked {
@@ -9115,7 +9115,7 @@ ul.plain > li.trip-row {
   100% { opacity: 1; transform: scale(1); }
 }
 .expansion--completing {
-  animation: ui4-complete-flash 480ms ease both;
+  animation: ui4-complete-flash var(--motion-slow) ease both;
 }
 .expansion__complete-check {
   position: absolute;
@@ -9124,7 +9124,7 @@ ul.plain > li.trip-row {
   font-size: 22px;
   font-weight: 800;
   color: var(--leaf-strong);
-  animation: ui4-check-fade 480ms ease both;
+  animation: ui4-check-fade var(--motion-slow) ease both;
   pointer-events: none;
 }
 .journey--ts .journey__stop--done-line .journey__photo-band,
@@ -11945,7 +11945,7 @@ a.where-am-i__action {
   flex: none;
   font-size: 1.25em;
   font-weight: 800;
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-base) ease;
 }
 .pivot-card__details[open ] .pivot-card__details-mark {
   transform: rotate(90deg);
@@ -11995,7 +11995,7 @@ a.where-am-i__action {
   margin: 6px 0;
 }
 .pivot-card--resolving .pivot-card__settled {
-  animation: pivot-settle 0.8s ease-out;
+  animation: pivot-settle var(--motion-slow) ease-out;
 }
 @keyframes pivot-settle {
   from {
@@ -12118,7 +12118,7 @@ a.where-am-i__action {
   border-radius: 10px;
   background: var(--hairline);
   overflow: hidden;
-  transition: height 0.5s ease;
+  transition: height var(--motion-slow) ease;
 }
 .horizon--dormant {
   background: transparent;
@@ -12131,7 +12131,7 @@ a.where-am-i__action {
   gap: 10px;
   padding: 0 12px;
   box-sizing: border-box;
-  transition: width 0.9s ease, background-color 0.9s ease;
+  transition: width var(--motion-slow) ease, background-color var(--motion-slow) ease;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -14346,7 +14346,7 @@ main:has(> .hub-card--tasks) {
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
   position: relative;
-  animation: wallet-rise 360ms ease-out both;
+  animation: wallet-rise var(--motion-base) ease-out both;
   animation-delay: var(--wallet-delay, 0ms);
 }
 
@@ -14442,7 +14442,7 @@ main:has(> .hub-card--tasks) {
   padding: calc(8px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
   background: var(--paper);
   color: var(--ink);
-  animation: wallet-sheet-in 260ms ease-out both;
+  animation: wallet-sheet-in var(--motion-base) ease-out both;
 }
 
 .wallet-sheet__bar {
@@ -14625,7 +14625,7 @@ main:has(> .hub-card--tasks) {
   height: 28px;
   border-radius: 14px;
   background: var(--hairline-strong);
-  transition: background 160ms ease;
+  transition: background var(--motion-fast) ease;
 }
 
 .wallet-sheet__keep-track::after {
@@ -14637,7 +14637,7 @@ main:has(> .hub-card--tasks) {
   height: 22px;
   border-radius: 50%;
   background: var(--ink);
-  transition: transform 160ms ease;
+  transition: transform var(--motion-fast) ease;
 }
 
 .wallet-sheet__keep[data-on="true"] .wallet-sheet__keep-track {
@@ -16167,4 +16167,140 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 .expansion--next-action .expansion__rows {
   margin-left: 0;
   margin-right: 0;
+}
+
+/* --- Swipe rows: drag sideways to complete or remove ------------------ */
+.swipe-row {
+  position: relative;
+  touch-action: pan-y;
+  will-change: transform;
+}
+.swipe-row:not(.swipe-row--dragging) {
+  transition: transform var(--motion-base) var(--spring),
+    opacity var(--motion-base) ease-out;
+}
+.swipe-row--dragging {
+  transition: none;
+  z-index: 2;
+}
+.swipe-row[data-swipe='right']::after,
+.swipe-row[data-swipe='left']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 100vw;
+  z-index: -1;
+  border-radius: inherit;
+}
+.swipe-row[data-swipe='right']::after {
+  right: 100%;
+  background: rgb(15 118 110 / 0.6);
+}
+.swipe-row[data-swipe='left']::after {
+  left: 100%;
+  background: rgb(185 59 40 / 0.6);
+}
+.swipe-row[data-swipe='right']::before,
+.swipe-row[data-swipe='left']::before {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  font-size: var(--type-title);
+  font-weight: 800;
+  color: var(--ink-shell);
+}
+.swipe-row[data-swipe='right']::before {
+  content: '\2713';
+  left: calc(-1 * var(--space-6) - var(--space-4));
+}
+.swipe-row[data-swipe='left']::before {
+  content: 'Remove';
+  right: calc(-1 * var(--space-6) - 4.5rem);
+  font-size: var(--type-caption);
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-row:not(.swipe-row--dragging) {
+    transition: none;
+  }
+}
+
+/* --- Narrow phones and large text: nothing may push past the edge ----- */
+.cut-order li,
+.cut-order .actions,
+.packing__item,
+.packing__add {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.packing__add {
+  display: flex;
+  gap: var(--space-2);
+}
+.packing__add .packing__input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.ics-offers input,
+.ics-offers input[type='file'] {
+  max-width: 100%;
+  min-width: 0;
+}
+.export-day__title,
+.wrapped__stat,
+.wrapped__stat-value,
+.wrapped__stat-label,
+.essentials-safety__number-value,
+.essentials-safety__embassy,
+.stage-hero,
+.stage-hero__count {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wrapped__stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+/* A settled row hands its transform back to the swipe: the entrance
+   animation's fill would otherwise pin the row in place. */
+.swipe-row.swipe-row {
+  animation: none;
+}
+
+/* --- Free for a while? ------------------------------------------------- */
+.free-time {
+  margin: var(--space-6) 0 var(--space-4);
+}
+.free-time__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+.free-time__chip--on {
+  background: var(--amber-text);
+  color: var(--ink);
+}
+.free-time__pick {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--teal-card);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-shell);
+}
+.free-time__title {
+  font-size: var(--type-title);
+  font-weight: 800;
+}
+.free-time__meta {
+  font-size: var(--type-caption);
+  color: rgb(var(--ink-shell-rgb) / 0.72);
+}
+.free-time__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }

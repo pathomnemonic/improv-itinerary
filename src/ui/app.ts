@@ -33,6 +33,7 @@ import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { safeStatusHtml, currentOnline } from './safe-status';
 import { showUndoBar } from './undo-bar';
+import { attachSwipe } from './swipe-row';
 import { askTrip } from '../core/ask';
 import { choresIn } from '../core/chores';
 import { dedupeChecks } from '../core/check-dedupe';
@@ -238,6 +239,7 @@ import {
   mount as mountSwapDeck,
 } from './swap-deck';
 import { mount as mountIdeaList } from './idea-list';
+import { mount as mountFreeTime } from './free-time';
 import {
   canStayLonger,
   mount as mountExpansion,
@@ -1057,6 +1059,7 @@ export class App {
     this.feedback = feedback;
     this.ecbFetcher = ecbFetcher;
     this.recoveryNotice = recovery;
+    if (typeof root.addEventListener === 'function') this.wireSwipeRows();
   }
 
   // The recovery notice card (spec 2.3), built once for both
@@ -1124,10 +1127,24 @@ export class App {
     // Transitions API, skipped under reduced motion and where the
     // browser lacks it). Data driven re-renders do not animate.
     window.addEventListener('hashchange', () => {
-      const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
+      const doc = document as Document & {
+        startViewTransition?: (cb: () => Promise<void>) => {
+          ready?: Promise<unknown>;
+          finished?: Promise<unknown>;
+          updateCallbackDone?: Promise<unknown>;
+        };
+      };
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       if (typeof doc.startViewTransition === 'function' && !reduced) {
-        doc.startViewTransition(() => this.render());
+        const transition = doc.startViewTransition(() => this.render());
+        // A quick second tap skips the first transition, which rejects
+        // its promises with an AbortError. The skip is harmless (the
+        // render still ran), so never let it surface as an unhandled
+        // rejection.
+        const quiet = (): void => undefined;
+        transition?.ready?.catch(quiet);
+        transition?.finished?.catch(quiet);
+        transition?.updateCallbackDone?.catch(quiet);
       } else {
         void this.render();
       }
@@ -1296,6 +1313,27 @@ export class App {
       this.scrollToDay = null;
       document.getElementById('day-' + id)?.scrollIntoView({ behavior: preferredScrollBehavior() });
     }
+  }
+
+  // Swipe shortcuts for list rows. Rows are built in several places (HTML
+  // strings and DOM mounts), so the gesture attaches lazily the first time
+  // a pointer reaches a row. The row's own buttons stay as the keyboard
+  // and screen reader path; the swipe just presses them.
+  private wireSwipeRows(): void {
+    this.root.addEventListener('pointerover', (e) => {
+      const row = (e.target as HTMLElement | null)?.closest<HTMLElement>(
+        'li.today-checks__item:not(.swipe-row), li.packing__item:not(.swipe-row), li.idea-list__row:not(.swipe-row)',
+      );
+      if (!row) return;
+      const press = (sel: string) => () => row.querySelector<HTMLButtonElement>(sel)?.click();
+      if (row.classList.contains('idea-list__row')) {
+        attachSwipe(row, { onRight: press('.idea-list__add') });
+      } else if (row.classList.contains('packing__item')) {
+        attachSwipe(row, { onRight: press('.packing__toggle'), onLeft: press('.packing__remove') });
+      } else {
+        attachSwipe(row, { onRight: press('.today-checks__complete') });
+      }
+    });
   }
 
   // ---------- Home ----------
@@ -7156,12 +7194,9 @@ export class App {
         const benchSlot = document.createElement('div');
         decksEl.appendChild(benchSlot);
         const ideaDayLabel = day.date === todayIso() ? 'today' : dateLabel(day.date);
-        this.mounts.push(
-          mountIdeaList(benchSlot, {
-            dayLabel: ideaDayLabel,
-            candidates: deckBenchIdeas,
-            gapMinutes: benchGapMinutes,
-            onAdd: (candidateId: string) => {
+        const freeSlot = document.createElement('div');
+        benchSlot.before(freeSlot);
+        const addIdea = (candidateId: string): void => {
               void (async () => {
                 const candidate = deckBenchIdeas.find((i) => i.id === candidateId);
                 if (!candidate) return;
@@ -7180,7 +7215,16 @@ export class App {
                 await this.repo.logEvent(trip.id, candidate.id, 'promoted', 'Placed from the bench ideas deck');
                 await this.render();
               })();
-            },
+        };
+        this.mounts.push(
+          mountFreeTime(freeSlot, { dayLabel: ideaDayLabel, candidates: deckBenchIdeas, onAdd: addIdea }),
+        );
+        this.mounts.push(
+          mountIdeaList(benchSlot, {
+            dayLabel: ideaDayLabel,
+            candidates: deckBenchIdeas,
+            gapMinutes: benchGapMinutes,
+            onAdd: addIdea,
           }),
         );
       }
@@ -8305,8 +8349,18 @@ export class App {
           },
           onRemove: (itemId: string) => {
             void (async () => {
+              const removed = (await this.repo.listPackingItems(tripId)).find((i) => i.id === itemId);
               await this.repo.removePackingItem(itemId);
               await this.render();
+              if (removed) {
+                showUndoBar({
+                  message: 'Removed ' + removed.label,
+                  onUndo: async () => {
+                    await this.repo.savePackingItem(removed);
+                    await this.render();
+                  },
+                });
+              }
             })();
           },
         }),
