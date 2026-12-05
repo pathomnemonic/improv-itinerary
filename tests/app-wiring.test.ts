@@ -524,3 +524,13 @@ describe('just in time dismissals through the repo', () => {
     expect(await repo.listJitDismissed('trip_2')).toEqual([]);
   });
 });
+
+describe('chores notice dismissal through the repo', () => {
+  it('starts undismissed, records the dismissal, and keeps trips separate', async () => {
+    expect(await repo.isChoresNoticeDismissed('trip_1')).toBe(false);
+    await repo.dismissChoresNotice('trip_1');
+    await repo.dismissChoresNotice('trip_1');
+    expect(await repo.isChoresNoticeDismissed('trip_1')).toBe(true);
+    expect(await repo.isChoresNoticeDismissed('trip_2')).toBe(false);
+  });
+});

@@ -220,7 +220,7 @@ export function overloadWarning(items: Item[]): string | null {
   // Only anchors can be demoted. A bookings only day gets the honest
   // version: the load is real, but nothing on it can move to the bench.
   const advice = timed.some((i) => i.kind === 'anchor')
-    ? 'Consider demoting one to the bench.'
+    ? 'Consider moving one to Ideas.'
     : 'Bookings are fixed, so nothing here can be demoted.';
   if (timed.length >= 7) {
     return 'This day carries ' + timed.length + ' timed items. ' + advice;
