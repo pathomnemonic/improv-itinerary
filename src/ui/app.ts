@@ -3040,23 +3040,29 @@ export class App {
       );
       const readinessEntries = resolveDepartureReadiness(rawReadiness, manualDone);
       const readinessRow = (entry: (typeof readinessEntries)[number]): string => {
-        const mark = entry.state === 'done' ? '✓ ' : entry.state === 'open' ? '○ ' : '· ';
+        const isDone = entry.state === 'done';
         const toggle = manualIds.has(entry.id)
-          ? ' <button class="btn-tertiary" data-action="readiness-toggle" data-trip="' +
+          ? '<button class="today-checks__complete checks-row__toggle' +
+            (isDone ? ' btn-secondary' : '') +
+            '" data-action="readiness-toggle" data-trip="' +
             trip.id +
             '" data-entry="' +
             esc(entry.id) +
             '" data-done="' +
-            (entry.state === 'done' ? '0' : '1') +
+            (isDone ? '0' : '1') +
             '">' +
-            (entry.state === 'done' ? 'Undo' : 'Mark done') +
+            (isDone ? 'Reopen' : 'Done') +
             '</button>'
           : '';
         return (
-          '<li>' +
-          mark +
+          '<li class="today-checks__item checks-row' +
+          (isDone ? ' checks-row--done done' : '') +
+          '"><span class="today-checks__title checks-row__title">' +
           esc(entry.label) +
-          (entry.evidence ? ' <span class="muted">' + esc(entry.evidence) + '</span>' : '') +
+          '</span>' +
+          (entry.evidence
+            ? '<span class="today-checks__meta checks-row__meta">' + esc(entry.evidence) + '</span>'
+            : '') +
           toggle +
           '</li>'
         );
@@ -3078,12 +3084,12 @@ export class App {
         pct +
         '%"></span></span>' +
         (pending.length
-          ? '<ul class="plain">' + pending.map(readinessRow).join('') + '</ul>'
+          ? '<ul class="today-checks__list plain">' + pending.map(readinessRow).join('') + '</ul>'
           : '') +
         (proven.length
           ? '<details class="readiness-done"><summary>Ready (' +
             proven.length +
-            ')</summary><ul class="plain">' +
+            ')</summary><ul class="today-checks__list plain">' +
             proven.map(readinessRow).join('') +
             '</ul></details>'
           : '') +
@@ -3505,10 +3511,10 @@ export class App {
       changedReplanHtml +
       calSyncHtml +
       readinessHtml +
-      offlinePackHtml +
       backupHtml +
       albumBanner +
       cards.join('') +
+      offlinePackHtml +
       '<div class="plan-tools"><h2 class="plan-tools__title">Add to this trip</h2>' +
       '<section class="card parse-review"><h2>' +
       s.pastePrompt +
@@ -5493,7 +5499,7 @@ export class App {
       this.undoSkipNotice.dayId === day.id
         ? '<p class="warn undo-skip-notice">' + esc(this.undoSkipNotice.line) + '</p>'
         : '') +
-      (next ? '<h3>' + s.nextDetail + '</h3>' : '') +
+      (next ? '<h3>' + ((next.startMin ?? 1440) <= now ? 'About this stop' : s.nextDetail) + '</h3>' : '') +
       // The detail host itself is unconditional: a detail can be
       // selected with no next anchor at all (the went wrong landing
       // on an untimed carried item is exactly that case), and
