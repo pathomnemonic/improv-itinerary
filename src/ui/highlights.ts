@@ -24,7 +24,7 @@ export const HIGHLIGHTS_STRINGS = {
     'The best things on the route that are not in the plan yet, and what did not fit, grouped by place.',
   empty: 'No highlights yet. Ideas that never made the plan and anything dropped along the way gather here, by place.',
   emptyAction: 'Add an idea on the plan',
-  benchBadge: 'Idea, not in the plan',
+  benchBadge: 'Idea',
   droppedBadge: 'Removed',
   // The promote destination is the swap slot mechanism, named the
   // way Today names it (iteration 8: these said "swap ideas",

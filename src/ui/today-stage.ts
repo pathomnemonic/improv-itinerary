@@ -33,13 +33,13 @@ export function prepHtml(trip: StageTrip, prep: PrepSummary): string {
       prep.dueChecks
         .map(
           (c) =>
-            '<li class="stage-due__row' + (c.daysLeft < 0 ? ' stage-due__row--late' : '') + '"><a href="#/trip/' + esc(trip.id) + '/kit"><span class="stage-due__title">' +
+            '<li class="stage-due__row' + (c.daysLeft < 0 ? ' stage-due__row--late' : '') + '"><a href="#/trip/' + esc(trip.id) + '/checks"><span class="stage-due__title">' +
             esc(c.title) + '</span><span class="stage-due__when muted">' + esc(dueLabel(c)) + '</span></a></li>',
         )
         .join('') +
       '</ul>' +
       (prep.openChecks > prep.dueChecks.length
-        ? '<p><a class="btn-tertiary" href="#/trip/' + esc(trip.id) + '/kit">See all ' + prep.openChecks + ' to do</a></p>'
+        ? '<p><a class="btn-tertiary" href="#/trip/' + esc(trip.id) + '/checks">See all ' + prep.openChecks + ' to do</a></p>'
         : '')
     : '<p class="muted">Nothing is due yet. You are on track.</p>';
   const packing = prep.packing.total
@@ -57,7 +57,7 @@ export function prepHtml(trip: StageTrip, prep: PrepSummary): string {
     head(trip.title) +
     '<main class="today-stage today-stage--before"><section class="stage-hero"><p class="stage-hero__count">' + esc(countdownLabel(prep.daysToGo)) + '</p>' +
     '<p class="muted">' + esc(dateLabel(trip.startDate)) + ' to ' + esc(dateLabel(trip.endDate)) + where + '</p></section>' +
-    '<section class="card stage-due"><h2>Get ready</h2>' + due + '</section>' +
+    '<section class="card stage-due"><h2>To do</h2>' + due + '</section>' +
     '<section class="stage-stats">' + packing + bookings + '</section>' +
     dayOne +
     '</main>'

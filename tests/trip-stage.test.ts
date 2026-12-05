@@ -50,7 +50,7 @@ describe('the before summary', () => {
   it('renders the countdown, the due list and the preview action', () => {
     const html = prepHtml(trip, prep);
     expect(html).toContain('22 days to go');
-    expect(html).toContain('Get ready');
+    expect(html).toContain('<h2>To do</h2>');
     expect(html).toContain('Dec 24');
     expect(html).toContain('data-action="today-preview"');
     expect(html).not.toContain('deadline is today');

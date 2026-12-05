@@ -327,7 +327,7 @@ describe('learn view', () => {
     ];
     const container = new FakeElement('div');
     mount(container as unknown as HTMLElement, { trip, days, items });
-    expect(container.textContent).toContain('No phrase pack yet for Mexico');
-    expect(container.textContent).toContain('No lessons yet');
+    expect(container.textContent).toContain('Phrase lessons for Mexico are not available yet');
+    expect(container.textContent).not.toContain('No lessons yet');
   });
 });

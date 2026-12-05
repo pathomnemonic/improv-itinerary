@@ -16084,3 +16084,73 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 .swap-deck__peek {
   background: rgb(255 255 255 / 0.05);
 }
+
+/* --- Ideas for open time: a plain list with one action per row ------- */
+.idea-list {
+  margin: var(--space-6) 0;
+}
+.idea-list__heading {
+  font-size: var(--type-title);
+  margin: 0 0 var(--space-3);
+}
+.idea-list__rows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.idea-list__row {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--teal-card);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-shell);
+}
+.idea-list__text {
+  display: grid;
+  gap: var(--space-1);
+}
+.idea-list__title {
+  font-size: var(--type-body);
+  font-weight: 700;
+}
+.idea-list__meta {
+  font-size: var(--type-caption);
+  color: rgb(var(--ink-shell-rgb) / 0.72);
+}
+.idea-list__add {
+  justify-self: start;
+  min-height: var(--tap-min);
+}
+.idea-list__more {
+  margin-top: var(--space-3);
+  min-height: var(--tap-min);
+}
+
+/* --- Hub spacing and a slim Offline pack ------------------------------ */
+.hub-card + .hub-card,
+.hub-card + .card {
+  margin-top: var(--space-4);
+}
+.offline-pack {
+  padding: var(--space-4);
+}
+.offline-pack > h2 {
+  font-size: var(--type-body);
+  font-weight: 800;
+  margin: 0 0 var(--space-1);
+}
+.offline-pack p {
+  margin: var(--space-1) 0;
+  font-size: var(--type-caption);
+}
+.hub-card a.button + .hub-card__extra-link {
+  display: inline-block;
+  margin-top: var(--space-3);
+}
+.idea-list .idea-list__rows > .idea-list__row {
+  padding: var(--space-4) var(--space-5);
+}
