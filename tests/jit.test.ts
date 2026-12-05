@@ -401,3 +401,27 @@ describe('discipline', () => {
     expect(evaluateJit({ ...base, currentDayId: 'day_nope' })).toEqual([]);
   });
 });
+
+describe('border trigger measures from the real date, not the viewed day', () => {
+  it('shows nothing weeks before the deadline even when the deadline day is the one on screen', () => {
+    const { base } = scenario();
+    const entry = check({ id: 'chk_entry', title: 'Peru TDAC', deadline: '2027-01-06', country: 'Peru' });
+    // Viewing the deadline day (day_3) from three weeks out: it is not today.
+    const cards = evaluateJit({ ...base, currentDayId: 'day_3', nowMin: 600, checks: [entry], todayDate: '2026-12-16' });
+    expect(cards.filter((c) => c.kind === 'border')).toEqual([]);
+  });
+  it('says how many days are left once the window is open', () => {
+    const { base } = scenario();
+    const entry = check({ id: 'chk_entry', title: 'Peru TDAC', deadline: '2027-01-06', country: 'Peru' });
+    const cards = evaluateJit({ ...base, currentDayId: 'day_3', nowMin: 600, checks: [entry], todayDate: '2027-01-04' });
+    const card = cards.find((c) => c.kind === 'border');
+    expect(card?.why).toContain('in 2 days');
+    expect(card?.why).not.toContain('today');
+  });
+  it('says today only on the deadline day itself', () => {
+    const { base } = scenario();
+    const entry = check({ id: 'chk_entry', title: 'Peru TDAC', deadline: '2027-01-06', country: 'Peru' });
+    const cards = evaluateJit({ ...base, currentDayId: 'day_3', nowMin: 300, checks: [entry], todayDate: '2027-01-06' });
+    expect(cards.find((c) => c.kind === 'border')?.why).toContain('today');
+  });
+});

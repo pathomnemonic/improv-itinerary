@@ -85,6 +85,12 @@ export interface JitInput {
   currentDayId: string;
   /** Minutes after local midnight on the current day. */
   nowMin: number;
+  /** The real calendar date (yyyy-mm-dd) in the place's frame. The day the
+   *  traveler is viewing can be a trip day that is still weeks away; "today"
+   *  and every deadline distance are measured from this date, not from the
+   *  viewed day. Defaults to the viewed day's date, which is right only when
+   *  the trip is under way. */
+  todayDate?: string;
   /** Overrides the derived city for the current day when given. */
   currentCity?: string | null;
   /** City notes keyed by city name; matching is case insensitive. */
@@ -454,15 +460,17 @@ export function evaluateJit(input: JitInput): JitCard[] {
   const dismissed = new Set<string>(input.dismissed ?? []);
   const branchSelections = branchSelectionsFor(input);
 
-  const inProgress = timedItemInProgress(input, day, branchSelections);
+  const todayKey = input.todayDate !== undefined && isValidDateKey(input.todayDate) ? input.todayDate : day.date;
+  // Nothing is in progress on a viewed day that is not today.
+  const inProgress = todayKey === day.date && timedItemInProgress(input, day, branchSelections);
   const pool: JitCard[] = inProgress
-    ? timeCards(input, day.date)
+    ? timeCards(input, todayKey)
     : [
-        ...borderCards(input, day.date),
+        ...borderCards(input, todayKey),
         ...[placeCard(input, days, currentIndex, branchSelections)].filter(
           (c): c is JitCard => c !== null,
         ),
-        ...timeCards(input, day.date),
+        ...timeCards(input, todayKey),
       ];
   return pool.filter((c) => !dismissed.has(c.dedupeKey)).slice(0, MAX_JIT_CARDS);
 }
