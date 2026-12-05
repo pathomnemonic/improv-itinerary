@@ -7509,6 +7509,7 @@ export class App {
         branches,
         currentDayId: day.id,
         nowMin: now,
+        todayDate: today,
         cityNotes: this.cityNotes(days, tripItems),
         dismissed,
         entryWindowDays,

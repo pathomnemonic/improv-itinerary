@@ -746,3 +746,50 @@ export function itineraryPromptText(mode: PromptMode = 'plan', briefLines?: stri
     '```',
   ].join('\n');
 }
+
+/**
+ * Joins a later part of the same trip onto the first. Days with the same date
+ * are combined (entries appended, rest spans appended, the first title and
+ * note kept unless empty); everything else is appended with exact duplicates
+ * dropped. The result is partial only if the later part says it is.
+ */
+export function mergeImportPlans(first: ImportPlan, next: ImportPlan): ImportPlan {
+  const byDate = new Map<string, PlanDay>();
+  for (const d of first.days) byDate.set(d.date, { ...d, entries: [...d.entries], rest: [...d.rest] });
+  for (const d of next.days) {
+    const have = byDate.get(d.date);
+    if (!have) {
+      byDate.set(d.date, { ...d, entries: [...d.entries], rest: [...d.rest] });
+      continue;
+    }
+    have.title = have.title || d.title;
+    have.note = have.note || d.note;
+    have.entries.push(...d.entries);
+    have.rest.push(...d.rest);
+  }
+  const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  const uniq = <T,>(xs: T[], key: (x: T) => string): T[] => {
+    const seen = new Set<string>();
+    return xs.filter((x) => {
+      const k = key(x);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  };
+  const json = (x: unknown): string => JSON.stringify(x);
+  return {
+    title: first.title,
+    startDate: first.startDate < next.startDate ? first.startDate : next.startDate,
+    endDate: first.endDate > next.endDate ? first.endDate : next.endDate,
+    destinations: uniq([...first.destinations, ...next.destinations], (x) => x.toLowerCase()),
+    days,
+    ideas: uniq([...first.ideas, ...next.ideas], json),
+    checks: uniq([...first.checks, ...next.checks], json),
+    packing: uniq([...first.packing, ...next.packing], (x) => x.toLowerCase()),
+    guide: uniq([...first.guide, ...next.guide], json),
+    contacts: uniq([...first.contacts, ...next.contacts], json),
+    warnings: uniq([...first.warnings, ...next.warnings], (x) => x),
+    partial: next.partial,
+  };
+}
