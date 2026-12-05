@@ -16823,3 +16823,59 @@ body::before {
   right: auto;
   font-size: var(--type-caption);
 }
+
+/* Capture from anywhere (Dec 5): one round button above the tab bar. */
+.capture-fab {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--tab-bar-reserve, 72px) + var(--space-3));
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: var(--amber-bright);
+  color: var(--ink);
+  font-size: var(--type-screen);
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  z-index: 40;
+  cursor: pointer;
+}
+.capture-fab:hover {
+  filter: brightness(1.08);
+}
+@media (min-width: 768px) {
+  .capture-fab {
+    bottom: var(--space-5);
+  }
+}
+.capture-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.5);
+}
+.capture-sheet__panel {
+  width: min(100%, 560px);
+  box-sizing: border-box;
+  padding: var(--space-5);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--surface);
+  color: var(--ink-shell);
+}
+.capture-sheet__text {
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (min-width: 768px) {
+  .capture-sheet {
+    align-items: center;
+  }
+  .capture-sheet__panel {
+    border-radius: var(--radius-card);
+  }
+}

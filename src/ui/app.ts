@@ -37,6 +37,7 @@ import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
+import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { buildStatusMessage } from '../core/status-share';
 import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
@@ -1330,6 +1331,64 @@ export class App {
   // strings and DOM mounts), so the gesture attaches lazily the first time
   // a pointer reaches a row. The row's own buttons stay as the keyboard
   // and screen reader path; the swipe just presses them.
+  // The capture box: see ui/capture.ts. It only routes; the existing paste
+  // box and search do the real work, so every safeguard on them still applies.
+  private openCapture(tripId: string, opener: HTMLElement): void {
+    const host = document.createElement('div');
+    host.innerHTML = captureSheetHtml();
+    const sheet = host.firstElementChild as HTMLElement;
+    document.body.appendChild(sheet);
+    const text = sheet.querySelector('.capture-sheet__text') as HTMLTextAreaElement;
+    const go = sheet.querySelector('.capture-sheet__go') as HTMLButtonElement;
+    const note = sheet.querySelector('.capture-sheet__note') as HTMLElement;
+    let overlay: { close: () => void } | null = null;
+    const close = (): void => {
+      sheet.remove();
+      overlay?.close();
+    };
+    overlay = attachOverlayBehavior(sheet, { onClose: close, opener, initialFocus: text });
+    text.addEventListener('input', () => {
+      const value = text.value.trim();
+      go.disabled = value.length === 0;
+      if (!value) {
+        note.textContent = '';
+        return;
+      }
+      const kind = classifyCapture(value);
+      go.textContent = kind === 'booking' ? CAPTURE_STRINGS.bookingGo : CAPTURE_STRINGS.searchGo;
+      note.textContent = kind === 'booking' ? CAPTURE_STRINGS.bookingNote : CAPTURE_STRINGS.searchNote;
+    });
+    sheet.querySelector('.capture-sheet__close')?.addEventListener('click', close);
+    sheet.addEventListener('click', (e) => {
+      if (e.target === sheet) close();
+    });
+    go.addEventListener('click', () => {
+      const value = text.value.trim();
+      if (!value) return;
+      const kind = classifyCapture(value);
+      close();
+      location.hash = '#/trip/' + tripId;
+      this.fillWhenReady(kind === 'booking' ? '#paste-box' : '.search__input', value);
+    });
+  }
+
+  // After navigating, wait for the target field to exist, then fill it.
+  private fillWhenReady(selector: string, value: string): void {
+    let tries = 0;
+    const tick = (): void => {
+      const field = this.root.querySelector(selector) as HTMLInputElement | HTMLTextAreaElement | null;
+      if (field) {
+        field.value = value;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.scrollIntoView?.({ block: 'center' });
+        field.focus();
+        return;
+      }
+      if (++tries < 30) window.setTimeout(tick, 100);
+    };
+    window.setTimeout(tick, 100);
+  }
+
   private wireSwipeRows(): void {
     this.root.addEventListener('pointerover', (e) => {
       const row = (e.target as HTMLElement | null)?.closest<HTMLElement>(
@@ -2984,6 +3043,11 @@ export class App {
       '</a>';
     return (
       '<div class="tab-bar-spacer" aria-hidden="true"></div>' +
+      '<button type="button" class="capture-fab" data-action="capture-open" data-trip="' +
+      esc(tripId) +
+      '" aria-label="' +
+      CAPTURE_STRINGS.fab +
+      '">+</button>' +
       '<nav class="tab-bar" aria-label="Trip sections">' +
       tab('today', '#/trip/' + tripId + '/today', s.today) +
       tab('plan', '#/trip/' + tripId, s.plan) +
@@ -10539,6 +10603,10 @@ export class App {
       // (it reads the field, not this flag), and nothing is written.
       this.recoveryNoticeDismissed = true;
       await this.render();
+      return;
+    }
+    if (action === 'capture-open' && data.trip) {
+      this.openCapture(data.trip, el);
       return;
     }
     if (action === 'share-status') {
