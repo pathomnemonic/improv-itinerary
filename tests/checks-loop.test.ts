@@ -311,7 +311,7 @@ describe('today checks surface', () => {
     expect(text).not.toContain('FICTIONAL POLICY SNIPPET');
     expect(text).toContain('Before you go');
     expect(text).toContain('Buy travel insurance');
-    expect(text).toContain('Today');
+    expect(text).toContain('Do now');
     expect(text).toContain('Charge the camera');
     // Tomorrow's day check is hidden, and the decision check is not
     // duplicated in the Today group.
@@ -506,7 +506,7 @@ describe('today checks surface with an unusable now', () => {
   ])('renders without throwing and without due labels: %s', (_label, now) => {
     const { container, handle } = mountWith(now);
     const text = container.textContent;
-    expect(text).toContain('Checks');
+    expect(text).toContain('To do');
     // The checks themselves still render, with their Done buttons.
     expect(text).toContain('Charge the camera');
     expect(findAll(container, 'button').some((b) => b.textContent === 'Done')).toBe(true);

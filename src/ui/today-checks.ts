@@ -11,12 +11,18 @@ import {
 } from '../core/checks';
 import { utcToLocalInZone } from '../core/tz';
 
+function friendlyDate(key: string): string {
+  const d = new Date(key + 'T00:00:00Z');
+  if (Number.isNaN(d.getTime())) return key;
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
 export const TODAY_CHECKS_STRINGS = {
-  heading: 'Checks',
+  heading: 'To do',
   overdueHeading: 'Overdue',
   dueTodayHeading: 'Due today',
   beforeYouGoHeading: 'Before you go',
-  todayHeading: 'Today',
+  todayHeading: 'Do now',
   decisionHeading: 'Cancel now, or keep it',
   empty: 'Nothing due today.',
   doneForToday: 'Done for today.',
@@ -29,7 +35,8 @@ export const TODAY_CHECKS_STRINGS = {
   completeAria: (title: string) => 'Mark "' + title + '" as done',
   keepAria: (title: string) => 'Keep "' + title + '"',
   cancelAria: (title: string) => 'Cancel "' + title + '" now',
-  dueOn: (date: string) => 'Due ' + date,
+  dueOn: (date: string) => 'Due ' + friendlyDate(date),
+  allTodos: (n: number) => 'All ' + n + ' to-dos',
   deadlineOn: (date: string) => 'Deadline ' + date,
   keepCostBalance: (amount: string) => 'Keeping it: ' + amount + ' still to pay',
   keepCostTotal: (amount: string) => 'Keeping it: ' + amount + ' total, as booked',
@@ -68,6 +75,10 @@ export interface TodayChecksOptions {
    * data arrives through update().
    */
   onComplete: (checkId: string) => void | Promise<void>;
+  /** Show only the nearest N "Before you go" checks, then a link to the
+   *  full list at `allHref`. Omit for the whole list. */
+  limit?: number;
+  allHref?: string;
   /**
    * Called when the traveler picks "Cancel now" on a cancellation
    * decision. Optional: without it, decision cards show only the
@@ -314,9 +325,16 @@ export function mount(container: HTMLElement, options: TodayChecksOptions): Toda
       : null;
     for (const d of decisions) body.appendChild(renderDecision(d));
     if (before.length > 0) {
-      body.appendChild(
-        renderGroup(S.beforeYouGoHeading, before, { showDue: () => true }),
-      );
+      const cap = options.limit && options.allHref ? options.limit : before.length;
+      const shown = [...before].sort((a, b) => a.deadline.localeCompare(b.deadline)).slice(0, cap);
+      body.appendChild(renderGroup(S.beforeYouGoHeading, shown, { showDue: () => true }));
+      if (before.length > cap && options.allHref) {
+        const more = document.createElement('a');
+        more.className = 'today-checks__all';
+        more.href = options.allHref;
+        more.textContent = S.allTodos(before.length) + ' ›';
+        body.appendChild(more);
+      }
     }
     if (todayList.length > 0) {
       body.appendChild(
