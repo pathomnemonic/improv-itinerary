@@ -167,6 +167,10 @@ export function mount(
       const { content } = section;
       const block = document.createElement('div');
       block.className = 'essentials-safety__country';
+      // The country pin on the Plan view deep links to this block:
+      // the shell finds it by this attribute and scrolls it into
+      // view (see the country focus in ui/app.ts).
+      block.dataset.country = content.country;
       const countryHeading = document.createElement('h3');
       countryHeading.className = 'essentials-safety__country-name';
       countryHeading.textContent = content.country;
