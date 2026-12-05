@@ -15925,3 +15925,19 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
   align-items: center;
   margin-bottom: 0;
 }
+
+/* The answer card above search results ("where is my hotel"). */
+.search__answer {
+  margin: var(--space-3) 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: rgb(var(--teal-glass-rgb) / 0.8);
+  border: 1px solid var(--hairline-strong);
+}
+.search__answer-title {
+  margin: 0 0 var(--space-2);
+}
+.search__answer-line {
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
+}

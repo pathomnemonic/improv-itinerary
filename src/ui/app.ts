@@ -33,6 +33,7 @@ import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { safeStatusHtml, currentOnline } from './safe-status';
 import { showUndoBar } from './undo-bar';
+import { askTrip } from '../core/ask';
 import { startTour, closeTour } from './sample-tour';
 import { buildPrep, tripStage } from '../core/trip-stage';
 import { afterHtml, prepHtml } from './today-stage';
@@ -3645,6 +3646,7 @@ export class App {
       this.mounts.push(
         mountSearchView(searchEl as HTMLElement, {
           index: buildSearchIndex(days, allItems, allChecks),
+          ask: (q) => askTrip(buildSearchIndex(days, allItems, allChecks), q, todayIso()),
           onSelect: (dayId) => {
             if (dayId) {
               document.getElementById('day-' + dayId)?.scrollIntoView({ behavior: preferredScrollBehavior() });
@@ -3767,7 +3769,8 @@ export class App {
     }
     const companions = await this.repo.listCompanions(tripId);
     const companionsHtml = this.companionsCard(trip, companions);
-    const votesHtml = await this.groupVotesHtml(trip);
+    // Votes only matter with companions: a solo traveler sees no empty card.
+    const votesHtml = companions.length > 0 ? await this.groupVotesHtml(trip) : '';
     // Photos your AI pointed to on Wikimedia Commons that are not on this
     // device yet. Nothing is downloaded until the traveler taps the button.
     const pendingPhotos = await this.repo.pendingCommonsPhotos(tripId, await this.allTripItems(tripId)).catch(() => []);
