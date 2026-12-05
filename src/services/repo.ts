@@ -1,7 +1,7 @@
 // Typed repository over the store interface. All reads and writes of trips,
 // days, items, branches, checks, share links, and events go through here.
 
-import type { Store } from './store';
+import { COLLECTIONS, type Store } from './store';
 import type { VaultService } from './vault';
 import { guideNoteFromRecord, sortGuideNotes } from '../core/guide';
 import { addOpenversePhoto, searchOpenversePhotos, type PhotoCandidate } from './openverse-photos';
@@ -251,6 +251,32 @@ export class Repo {
 
   async saveTrip(trip: Trip): Promise<void> {
     await this.store.put('trips', trip);
+  }
+
+  /** Removes a trip and everything that belongs to it on this device: its
+   *  days, plans, branches, checks, photos (and their cached files), vault
+   *  documents and every other trip scoped record. Settings are not trip
+   *  scoped and stay. This is local only; a synced copy is not touched. */
+  async deleteTrip(vault: VaultService, tripId: string): Promise<void> {
+    for (const photo of await listPhotosForTrip(this.store, tripId)) {
+      try {
+        await removePhoto(this.store, vault, photo.id);
+      } catch {
+        /* the record is removed below either way */
+      }
+    }
+    try {
+      for (const doc of await vault.list({ tripId })) await vault.delete(doc.id);
+    } catch {
+      /* a vault that cannot list leaves its blobs; the trip still goes */
+    }
+    for (const collection of COLLECTIONS) {
+      if (collection === 'trips' || collection === 'settings') continue;
+      for (const row of await this.store.allByTrip<{ id: string }>(collection, tripId)) {
+        await this.store.remove(collection, row.id);
+      }
+    }
+    await this.store.remove('trips', tripId);
   }
 
   async getTrip(id: string): Promise<Trip | null> {
