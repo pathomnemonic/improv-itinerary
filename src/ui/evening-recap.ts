@@ -6,6 +6,7 @@
 // is written with textContent, never innerHTML, because the line is
 // built from user content on shared trips.
 
+import { draftJournalLine } from '../core/recap-draft';
 import { moneyTotalsLabel, type DayRecap, type RecapMoney } from '../core/recap';
 import type { TomorrowBranchPrompt } from '../core/branch-decisions';
 import type { ReadinessNext } from '../core/readiness-next';
@@ -25,6 +26,8 @@ export const EVENING_RECAP_STRINGS = {
   journalLabel: 'Journal',
   journalPlaceholder: 'One line about today, if you like.',
   journalSave: 'Save journal line',
+  journalDraft: 'Draft it for me',
+  shareDay: 'Share this day',
   journalEdit: 'Edit journal line',
   photoLabel: "Today's photo",
   photoPick: (name: string) => 'Pick ' + name + ' as today\u2019s photo',
@@ -75,6 +78,12 @@ export interface EveningRecapOptions {
   /** Called with the trimmed journal line when the traveler saves it.
    *  Omitted: the journal line renders read only, with no editor. */
   onSaveJournal?: (line: string) => void;
+  /** Titles of what was done today, in order. With them, the journal editor
+   *  offers a drafted line the traveler can edit. */
+  doneTitles?: readonly string[];
+  /** Called with a short text when the traveler shares the day. Omitted:
+   *  no share button. */
+  onShare?: (text: string) => void;
   /** Called with the photo id when the traveler picks one of today's
    *  photos. Omitted: today's photos render without pick actions. */
   onPickPhoto?: (photoId: string) => void;
@@ -124,6 +133,8 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
     line: options.line,
     photos: options.photos ?? [],
     onSaveJournal: options.onSaveJournal,
+    doneTitles: options.doneTitles ?? [],
+    onShare: options.onShare,
     onPickPhoto: options.onPickPhoto,
     readiness: options.readiness ?? null,
     offlineContract: options.offlineContract ?? null,
@@ -198,7 +209,21 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
           journalDraft = null;
           state.onSaveJournal?.(line);
         });
-        wrap.append(input, save);
+        const draftLine = draftJournalLine(state.doneTitles ?? []);
+        if (draftLine) {
+          const draft = document.createElement('button');
+          draft.type = 'button';
+          draft.className = 'evening-recap__journal-draft btn-tertiary';
+          draft.textContent = S.journalDraft;
+          draft.addEventListener('click', () => {
+            journalDraft = draftLine;
+            input.value = draftLine;
+            input.focus();
+          });
+          wrap.append(input, draft, save);
+        } else {
+          wrap.append(input, save);
+        }
       } else {
         const edit = document.createElement('button');
         edit.type = 'button';
@@ -211,6 +236,15 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
         });
         wrap.appendChild(edit);
       }
+    }
+    const shareText = recap.journalLine ?? draftJournalLine(state.doneTitles ?? []);
+    if (state.onShare && shareText) {
+      const share = document.createElement('button');
+      share.type = 'button';
+      share.className = 'evening-recap__share btn-secondary';
+      share.textContent = S.shareDay;
+      share.addEventListener('click', () => state.onShare?.(shareText));
+      wrap.appendChild(share);
     }
     parent.appendChild(wrap);
   }
@@ -517,6 +551,8 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
         line: next.line,
         photos: next.photos ?? [],
         onSaveJournal: next.onSaveJournal,
+        doneTitles: next.doneTitles ?? [],
+        onShare: next.onShare,
         onPickPhoto: next.onPickPhoto,
         readiness: next.readiness ?? null,
         offlineContract: next.offlineContract ?? null,

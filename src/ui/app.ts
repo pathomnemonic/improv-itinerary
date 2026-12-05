@@ -7689,6 +7689,21 @@ export class App {
         mountEveningRecap(recapEl as HTMLElement, {
           recap,
           line: recapLine(recap, { inProgress: recapInProgress(recap) }),
+          doneTitles: tripItems
+            .filter((i) => i.dayId === day.id && i.status === 'done')
+            .sort((a, b) => (a.startMin ?? 0) - (b.startMin ?? 0))
+            .map((i) => i.title),
+          onShare: (text) => {
+            void (async () => {
+              const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
+              try {
+                if (typeof nav.share === 'function') await nav.share({ text });
+                else await navigator.clipboard.writeText(text);
+              } catch {
+                // The share sheet was closed: nothing to do.
+              }
+            })();
+          },
           photos: recapPhotos,
           readiness,
           offlineContract,
