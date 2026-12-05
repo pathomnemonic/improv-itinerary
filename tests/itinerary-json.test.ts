@@ -136,3 +136,17 @@ describe('failures come with a correction request', () => {
     expect(r.ok).toBe(false);
   });
 });
+
+describe('the convert prompt asks for everything first', () => {
+  it('tells the AI to ask the traveler for all their material before converting', () => {
+    const t = itineraryPromptText('convert');
+    expect(t).toContain('STEP 1');
+    expect(t).toContain('do not convert anything yet');
+    for (const w of ['notes', 'booking confirmation emails', 'flight', 'drafts', 'screenshots', 'done']) expect(t).toContain(w);
+    expect(t.indexOf('STEP 1')).toBeLessThan(t.indexOf('STEP 2'));
+    expect(t.indexOf('STEP 2')).toBeLessThan(t.indexOf('FORMAT RULES'));
+  });
+  it('does not change the plan prompt', () => {
+    expect(itineraryPromptText('plan')).not.toContain('STEP 1');
+  });
+});

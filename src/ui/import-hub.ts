@@ -74,7 +74,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     field('booked', 'Already booked', 'Flight lands Friday morning, hotel booked for 3 nights. Or paste a confirmation email here as is.', true, 4) +
     field('extra', 'Anything else', 'It is our anniversary, we hate rushing, no seafood', true) +
     '</div></details>') +
-    '<p class="muted import-hub__convert-hint"' + gate(add, 'convert') + '><b>Planned it somewhere else?</b> Copy the convert prompt, then paste your itinerary, notes and booking emails into your AI right after it, or attach your files (PDFs and screenshots work too). Your AI reads all of it; this app only reads its reply.</p>' +
+    '<p class="muted import-hub__convert-hint"' + gate(add, 'convert') + '><b>Planned it somewhere else?</b> Copy the convert prompt and paste it into your AI. It will ask you to send everything you have planned so far: itinerary, notes, drafts, booking emails, flights, tickets. Send it all (PDFs and screenshots work too), say done, and paste its reply below. Your AI reads all of it; this app only reads its reply.</p>' +
         '<div class="import-hub__prompts"' + gate(add, 'any') + '>' +
     (add ? '' : '<button type="button" class="btn-secondary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
     '<button type="button" class="btn-secondary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
@@ -231,7 +231,7 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
               ? briefHasContent(brief)
                 ? 'Copied with your trip brief. Paste it into your AI. It should answer with the finished file in one reply; paste that reply below.'
                 : 'Copied. Paste it into your AI, answer its questions, then paste its reply below.'
-              : 'Copied. Paste it into your AI, then paste your itinerary, notes and emails after it (or attach your files), and paste its reply below.';
+              : 'Copied. Paste it into your AI. It will ask for everything you have planned (notes, documents, drafts, emails, flights). Send all of it, then paste its reply below.';
         } else if (text) {
           // No clipboard access: show the prompt so it can be copied by hand.
           text.value = promptFor(mode);
