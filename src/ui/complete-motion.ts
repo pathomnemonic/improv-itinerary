@@ -6,7 +6,7 @@
 
 import { primaryConfirmHaptic } from '../services/haptics-capacitor';
 
-const TRIGGER = '.today-checks__complete, .packing__toggle, .checks-row .today-checks__complete';
+const TRIGGER = '.today-checks__complete, .packing__toggle, .idea-list__add';
 const ROW = 'li';
 export const COMPLETE_BEAT_MS = 220;
 
