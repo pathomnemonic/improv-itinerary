@@ -37,6 +37,7 @@ import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
+import { attachReorder } from './reorder-drag';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { buildStatusMessage } from '../core/status-share';
@@ -1069,6 +1070,15 @@ export class App {
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
     if (typeof root.addEventListener === 'function') attachDaySwipe(root);
+    if (typeof root.addEventListener === 'function') {
+      attachReorder(root, '.cut-order > li', '.cut-order__handle', {
+        onMove: (row, steps) => {
+          const d = row.dataset;
+          if (!d.trip || !d.day || !d.item) return;
+          void this.moveCutOrder(d.trip, d.day, d.item, steps);
+        },
+      });
+    }
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       attachShortcuts(document, root);
     }
@@ -1387,6 +1397,24 @@ export class App {
       if (++tries < 30) window.setTimeout(tick, 100);
     };
     window.setTimeout(tick, 100);
+  }
+
+  // One undoable change for a whole drag: the same move the Earlier and
+  // Later buttons make, applied `steps` times (negative is earlier).
+  private async moveCutOrder(tripId: string, dayId: string, itemId: string, steps: number): Promise<void> {
+    const original = (await this.repo.listDays(tripId)).find((d) => d.id === dayId);
+    if (!original) return;
+    const dayItems = await this.repo.listItems(dayId);
+    const branches = await this.repo.listBranches(dayId);
+    const selections = new Map(branches.map((b) => [b.id, b.selectedOptionId] as const));
+    const visibleItems = visibleUnderBranch(dayItems, selections);
+    let day = original;
+    const dir = steps < 0 ? -1 : 1;
+    for (let i = 0; i < Math.abs(steps); i++) {
+      day = moveInCutOrder(day, visibleItems, itemId, dir);
+    }
+    if (day !== original) await this.repo.saveDayUndoable(day, 'Day order changed');
+    await this.render();
   }
 
   private wireSwipeRows(): void {
@@ -4907,7 +4935,13 @@ export class App {
           cutEntries
             .map(
               (e, idx) =>
-                '<li><span class="cut-order__handle" aria-hidden="true">⠿</span><span class="cut-order__title">' +
+                '<li data-trip="' +
+                trip.id +
+                '" data-day="' +
+                day.id +
+                '" data-item="' +
+                e.itemId +
+                '"><span class="cut-order__handle" aria-hidden="true">⠿</span><span class="cut-order__title">' +
                 esc(e.title) +
                 '</span>' +
                 (e.explicit ? '' : ' <span class="muted">(in the order added)</span>') +

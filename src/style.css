@@ -16879,3 +16879,22 @@ body::before {
     border-radius: var(--radius-card);
   }
 }
+
+/* Drag to reorder (Dec 5): the handle is grabbable; the row lifts while held. */
+.cut-order__handle {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+}
+.reorder--dragging {
+  position: relative;
+  z-index: 5;
+  background: var(--surface);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.4);
+  cursor: grabbing;
+}
