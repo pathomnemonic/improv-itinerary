@@ -4,6 +4,7 @@
 // Framework free. Titles are user content, so all text is written with
 // textContent, never innerHTML.
 
+import { emptyArt } from './states';
 import { benchFitsGap } from '../core/derive';
 import { durationWords } from '../core/time';
 import type { Item } from '../core/types';
@@ -55,6 +56,10 @@ export function mount(container: HTMLElement, options: IdeaListOptions): IdeaLis
 
     const ordered = orderCandidates(options.candidates, options.gapMinutes);
     if (ordered.length === 0) {
+      const art = document.createElement('div');
+      art.className = 'idea-list__empty-art';
+      art.innerHTML = emptyArt('no-ideas');
+      root.appendChild(art);
       const p = document.createElement('p');
       p.className = 'idea-list__empty muted';
       p.textContent = S.empty;

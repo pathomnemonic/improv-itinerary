@@ -14,7 +14,13 @@
 // Copy is plain words, no em dashes. All color lives in style.css as
 // token reads; the art here only carries shape and class names.
 
-export type EmptyKind = 'no-trips' | 'empty-day' | 'no-documents' | 'no-tasks';
+export type EmptyKind =
+  | 'no-trips'
+  | 'empty-day'
+  | 'no-documents'
+  | 'no-tasks'
+  | 'no-ideas'
+  | 'no-lessons';
 
 export interface EmptyCopy {
   title: string;
@@ -43,6 +49,16 @@ export const EMPTY_COPY: Record<EmptyKind, EmptyCopy> = {
     title: 'No tasks yet',
     body: 'Things to sort before you go, like visas and bookings, will gather here.',
     action: 'Start a packing list',
+  },
+  'no-ideas': {
+    title: 'No saved ideas yet',
+    body: 'Places you want to try but have not planned gather here, by place.',
+    action: 'Add an idea',
+  },
+  'no-lessons': {
+    title: 'No lessons yet',
+    body: 'A few useful phrases appear when your trip reaches a place we have a pack for.',
+    action: 'Open Essentials',
   },
 };
 
@@ -123,6 +139,14 @@ const ART: Record<EmptyKind, string> = {
     '<rect class="es-art__line" x="28" y="18" width="56" height="64" rx="10"/>' +
     '<path class="es-art__line" d="M42 40l5 5 9-10M42 62l5 5 9-10"/>' +
     '<path class="es-art__line" d="M62 42h14M62 64h14"/>',
+  'no-ideas':
+    '<path class="es-art__fill" d="M60 16c-14 0-24 10-24 24 0 14 24 42 24 42s24-28 24-42c0-14-10-24-24-24z"/>' +
+    '<path class="es-art__line" d="M60 16c-14 0-24 10-24 24 0 14 24 42 24 42s24-28 24-42c0-14-10-24-24-24z"/>' +
+    '<circle class="es-art__line" cx="60" cy="40" r="8"/>',
+  'no-lessons':
+    '<rect class="es-art__fill" x="22" y="20" width="60" height="38" rx="12"/>' +
+    '<path class="es-art__line" d="M34 20h36a12 12 0 0 1 12 12v14a12 12 0 0 1-12 12H48L34 72V58a12 12 0 0 1-12-12V32a12 12 0 0 1 12-12z"/>' +
+    '<path class="es-art__line" d="M36 36h30M36 46h18"/>',
 };
 
 /** The illustration alone, for places that lay out their own text. */

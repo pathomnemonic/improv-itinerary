@@ -10,6 +10,7 @@
 // it as a candidate like any other bench Idea. This view invents no
 // placement logic of its own.
 
+import { emptyArt } from './states';
 import type { Day, Item, Trip } from '../core/types';
 import {
   buildHighlights,
@@ -148,6 +149,10 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
 
     const groups = buildHighlights(state.trip, state.days, state.items);
     if (groups.length === 0) {
+      const art = document.createElement('div');
+      art.className = 'highlights__empty-art';
+      art.innerHTML = emptyArt('no-ideas');
+      root.appendChild(art);
       const p = document.createElement('p');
       p.className = 'highlights__empty';
       p.textContent = S.empty;

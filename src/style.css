@@ -16659,3 +16659,60 @@ a.readiness-summary .readiness-meter {
   grid-row: 2;
   margin: 0;
 }
+
+/* Quiet states carry a small drawing, not just a sentence (Dec 5). */
+.highlights__empty-art,
+.learn__empty-art,
+.idea-list__empty-art {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-3) 0 var(--space-1);
+  opacity: 0.9;
+}
+.highlights__empty-art .es-art,
+.learn__empty-art .es-art,
+.idea-list__empty-art .es-art {
+  width: 96px;
+  height: auto;
+}
+.highlights__empty,
+.learn__empty,
+.idea-list__empty {
+  text-align: center;
+}
+
+/* Completing a row: a teal fill sweeps across and the row settles, then the
+   app applies the change. One beat, 220ms. */
+.row--completing {
+  position: relative;
+  overflow: hidden;
+  animation: row-complete var(--motion-base) ease both;
+}
+.row--completing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(15 118 110 / 0.35);
+  transform-origin: left center;
+  animation: row-complete-fill var(--motion-base) ease both;
+  pointer-events: none;
+}
+@keyframes row-complete {
+  to {
+    opacity: 0.6;
+  }
+}
+@keyframes row-complete-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row--completing,
+  .row--completing::after {
+    animation: none;
+  }
+}
