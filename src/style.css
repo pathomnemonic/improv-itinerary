@@ -15759,3 +15759,30 @@ main[data-day-map-sheet='on'] .day-map .leaflet-top {
 .import-hub__intent-btn b { font-size: var(--type-title); }
 .import-hub__intent-btn span { font-size: var(--type-caption); opacity: 0.8; }
 .import-hub__intent-btn[aria-pressed='true'] { border-color: var(--amber-bright, #ffb84d); box-shadow: inset 0 0 0 1px var(--amber-bright, #ffb84d); }
+
+/* Trips: a visible way back and a way to delete. The kebab sits top left on
+   the cover (the photo credit owns top right); the ask replaces the row. */
+ul.plain > li.trip-row { position: relative; }
+.trip-row__more {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(20, 12, 6, 0.5);
+  color: rgb(var(--ink-shell-rgb));
+  font-size: var(--type-title);
+  line-height: 1;
+  cursor: pointer;
+}
+.trip-delete__ask { padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--hairline); }
+.trip-delete__ask p { margin: 0 0 var(--space-2); }
+.btn-danger { background: var(--danger, #b3261e); color: #fff; border-color: transparent; }
+.btn-tertiary.btn-danger { background: transparent; color: var(--danger, #b3261e); text-decoration: underline; }
+.back-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-weight: 700; }
+ul.plain > li.trip-row .trip-row__more { color: #fff; background: rgba(20, 12, 6, 0.55); }
+ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }

@@ -1426,7 +1426,12 @@ export class App {
           esc(t.destinations.join(', ')) +
           '</span></span>' +
           creditHtml +
-          '<span class="trip-row__chevron" aria-hidden="true">›</span></a></li>'
+          '<span class="trip-row__chevron" aria-hidden="true">›</span></a>' +
+          '<button type="button" class="trip-row__more" data-action="trip-delete-ask" data-trip="' +
+          esc(t.id) +
+          '" aria-label="Delete ' +
+          esc(display.title) +
+          '" title="Delete this trip">⋯</button></li>'
         );
       }),
     );
@@ -3322,9 +3327,7 @@ export class App {
       })
       .join('');
     this.root.innerHTML =
-      '<header><a href="#/">' +
-      s.appName +
-      '</a><h1>' +
+      '<header><a class="back-link" href="#/">‹ All trips</a><h1>' +
       esc(trip.title) +
       '</h1>' +
       (trip.destinations.length > 0
@@ -3855,6 +3858,11 @@ export class App {
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section>' +
+      '<section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p class="hub-card__action"><a class="button" href="#/">All trips</a></p><div class="trip-delete" data-trip-delete="' +
+      esc(trip.id) +
+      '"><button type="button" class="btn-tertiary btn-danger" data-action="trip-delete-ask" data-trip="' +
+      esc(trip.id) +
+      '" data-then="home">Delete this trip</button></div></section>' +
       '<section class="card hub-card hub-card--settings"><h2>' +
       s.settings +
       '</h2><p class="hub-card__action"><a class="button" href="#/settings">Open ' +
@@ -10708,6 +10716,39 @@ export class App {
     }
     if (action === 'doc-import-cancel') {
       this.docImport = null;
+      await this.render();
+      return;
+    }
+    if (action === 'trip-delete-ask' && data.trip) {
+      // Ask in place, naming the trip, before anything is removed.
+      const trip = await this.repo.getTrip(data.trip);
+      if (!trip) return;
+      const host = el.closest('li.trip-row') ?? el.closest('.trip-delete');
+      if (!host) return;
+      const synced = !!this.account?.currentUser();
+      host.classList.add('trip-delete--asking');
+      host.innerHTML =
+        '<div class="trip-delete__ask" role="alertdialog" aria-label="Delete ' + esc(trip.title) + '">' +
+        '<p><b>Delete ' + esc(trip.title) + '?</b></p>' +
+        '<p class="muted">This removes its days, plans, bookings, photos and documents from this device. It cannot be undone.' +
+        (synced ? ' A copy already synced to your account is not removed by this.' : '') +
+        '</p><p><button type="button" class="btn-primary btn-danger" data-action="trip-delete-confirm" data-trip="' + esc(trip.id) + '" data-then="' + esc(data.then ?? '') + '">Delete trip</button> ' +
+        '<button type="button" class="btn-secondary" data-action="trip-delete-cancel">Keep it</button></p></div>';
+      host.querySelectorAll('[data-action]').forEach((b) =>
+        b.addEventListener('click', (ev) => {
+          const t = ev.currentTarget as HTMLElement;
+          void this.handleAction(t.dataset, t);
+        }),
+      );
+      return;
+    }
+    if (action === 'trip-delete-cancel') {
+      await this.render();
+      return;
+    }
+    if (action === 'trip-delete-confirm' && data.trip) {
+      await this.repo.deleteTrip(this.vault, data.trip);
+      if (location.hash !== '#/') location.hash = '#/';
       await this.render();
       return;
     }
