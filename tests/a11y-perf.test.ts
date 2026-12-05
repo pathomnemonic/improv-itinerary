@@ -116,7 +116,7 @@ describe('finding 2: programmatic scrolls respect reduced motion', () => {
   it('leaves no literal smooth behavior in the app shell', () => {
     expect(appSource).not.toContain("behavior: 'smooth'");
     const uses = appSource.split('scrollIntoView({ behavior: preferredScrollBehavior() })');
-    expect(uses.length - 1).toBe(3);
+    expect(uses.length - 1).toBe(4);
   });
 });
 

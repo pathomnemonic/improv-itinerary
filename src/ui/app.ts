@@ -795,6 +795,10 @@ export class App {
   private pendingTripDelete: string | null = null;
   // Home has been through its once per launch check for a trip under way.
   private launchRouted = false;
+  // A day the traveler is peeking at from Today (not the real today).
+  private dayPreview: { tripId: string; date: string } | null = null;
+  // The Itinerary day to scroll to once it renders.
+  private scrollToDay: string | null = null;
   private shareIdea: SharedPlaceIdea | null = null;
   // The trip whose day view the traveler asked to see before it starts or
   // after it ends (Preview day one, Look back at the last day).
@@ -1206,6 +1210,7 @@ export class App {
     this.mounts = [];
     const parts = this.route();
     if (parts[0] === 'trip' && parts[1]) this.mounts.push(mountTripTint(this.root, parts[1]));
+    if (!(parts[0] === 'trip' && parts[2] === 'today')) this.dayPreview = null;
     paintFirstSkeleton(this.root, parts);
     if (parts[0] === 'welcome') {
       this.renderOnboarding();
@@ -1284,6 +1289,11 @@ export class App {
     if (location.hash !== this.lastHash) {
       this.lastHash = location.hash;
       window.scrollTo(0, 0);
+    }
+    if (this.scrollToDay) {
+      const id = this.scrollToDay;
+      this.scrollToDay = null;
+      document.getElementById('day-' + id)?.scrollIntoView({ behavior: preferredScrollBehavior() });
     }
   }
 
@@ -2967,6 +2977,41 @@ export class App {
       ['tasks', '#/trip/' + tripId + '/checks', s.checklist],
       ['packing', '#/trip/' + tripId + '/packing', s.packing],
     ]);
+  }
+
+  // Today shows the day you are on. A one day peek ahead is allowed, but it
+  // says plainly that the Itinerary is the place to browse the days.
+  private peekButton(days: readonly Day[], viewedDate: string, previewing: boolean): string {
+    if (previewing) {
+      return '<button class="today-quickbar__btn" data-action="today-peek-back">Back to today</button>';
+    }
+    const next = days.find((d) => d.date > viewedDate);
+    if (!next) return '';
+    const d = new Date(viewedDate + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + 1);
+    const tomorrow = d.toISOString().slice(0, 10) === next.date;
+    return (
+      '<button class="today-quickbar__btn" data-action="today-peek" data-date="' +
+      esc(next.date) +
+      '">' +
+      (tomorrow ? 'Tomorrow' : 'Next day') +
+      ' ›</button>'
+    );
+  }
+
+  private previewBanner(tripId: string, day: Day, previewing: boolean): string {
+    if (!previewing) return '';
+    return (
+      '<section class="card peek-banner" role="status"><p><b>Looking ahead at ' +
+      esc(dateLabel(day.date)) +
+      '.</b> Today is for the day you are on. To browse the plan, use the Itinerary.</p><p>' +
+      '<button type="button" class="btn-primary" data-action="peek-itinerary" data-trip="' +
+      esc(tripId) +
+      '" data-day="' +
+      esc(day.id) +
+      '">Open this day in Itinerary</button> ' +
+      '<button type="button" class="btn-tertiary" data-action="today-peek-back">Back to today</button></p></section>'
+    );
   }
 
   // The "Before you go" list derived from the trip's own data (documents in
@@ -5136,8 +5181,9 @@ export class App {
     // Before the trip, the first day; during it, today's day; after it
     // ends, the last day, so Today opens on the traveler's most recent
     // day rather than rewinding to day one.
+    const previewDate = this.dayPreview && this.dayPreview.tripId === tripId ? this.dayPreview.date : null;
     const pickDay = (today: string) =>
-      days.find((d) => d.date === today) ??
+      days.find((d) => d.date === (previewDate ?? today)) ??
       (days.length > 0 && today > days[days.length - 1].date
         ? days[days.length - 1]
         : days[0]);
@@ -5418,7 +5464,10 @@ export class App {
       // this entry point now says the action plainly instead of
       // naming a mode a first time user has never met.
       'Simple view' +
-      '</button></nav><main>' +
+      '</button>' +
+      this.peekButton(days, day.date, previewDate !== null) +
+      '</nav><main>' +
+      this.previewBanner(trip.id, day, previewDate !== null) +
       // The Today header (iteration 11, leg B): one compact block
       // at the very top of the day view stating Now, Leave by, and
       // Next (ui/today-header.ts), shared by the Journey and List
@@ -10890,6 +10939,25 @@ export class App {
     if (action === 'doc-import-cancel') {
       this.docImport = null;
       await this.render();
+      return;
+    }
+    if (action === 'today-peek' && data.date) {
+      const tripId = this.route()[1];
+      if (tripId) {
+        this.dayPreview = { tripId, date: data.date };
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'today-peek-back') {
+      this.dayPreview = null;
+      await this.render();
+      return;
+    }
+    if (action === 'peek-itinerary' && data.trip) {
+      this.dayPreview = null;
+      this.scrollToDay = data.day ?? null;
+      location.hash = '#/trip/' + data.trip;
       return;
     }
     if (action === 'today-preview' && data.trip) {

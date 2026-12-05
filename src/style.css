@@ -16022,3 +16022,65 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
   color: var(--amber-text);
   font-weight: 700;
 }
+
+/* Cream on teal never paired (Dec 5). Every card that sat on the dark teal
+   ground in cream now takes the teal card surface with light ink, so the
+   whole app is one family: teal glass, cream ink, amber for the one thing
+   to tap. The cream stays only where a ticket or stamp is meant to look
+   like paper. */
+.today-shell .expansion,
+.journey--ts .journey__stop,
+.leg-card,
+.change-review,
+.swap-deck__peek,
+.pivot-card__peek,
+.tomorrow-pack__total,
+.startup__card {
+  background: var(--teal-card);
+  color: var(--ink-shell);
+  border: 1px solid var(--hairline-strong) !important;
+}
+.today-shell .expansion :where(p, span, li, div, dt, dd, h2, h3, h4, summary, label, small, b, strong, em, time):not([class*="chip"]):not([class*="badge"]):not([class*="stamp"]),
+.journey--ts .journey__stop :where(p, span, li, div, h3, h4, small, b, strong, time):not([class*="chip"]):not([class*="badge"]):not([class*="stamp"]),
+.leg-card :where(p, span, li, div, h3, h4, small, b, strong),
+.change-review :where(p, span, li, div, h3, h4, small, b, strong),
+.swap-deck__peek :where(p, span, div, h3, h4, small) {
+  color: var(--ink-shell) !important;
+}
+.today-shell .expansion :where(.expansion__gloss, .expansion__meta, .expansion__plan-b-sub, .expansion__flight-status, .change-review__summary-line),
+.journey--ts .journey__stop :where(.journey__meta, .journey__time) {
+  color: rgb(var(--ink-shell-rgb) / 0.72) !important;
+}
+.today-shell .expansion dt,
+.today-shell .expansion :where(.expansion__label, .expansion__field-label),
+.journey--ts .journey__stop .journey__kind {
+  color: var(--amber-text) !important;
+}
+.today-shell .expansion button:not(.btn-primary),
+.change-review button:not(.btn-primary) {
+  color: var(--ink-shell);
+}
+
+/* The idea deck: a teal card with an amber edge, not a cream slab. */
+.swap-deck__card {
+  background: var(--teal-card);
+  border: 1.5px solid var(--amber-text);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  color: var(--ink-shell);
+}
+.swap-deck__card .swap-deck__title {
+  color: var(--ink-shell) !important;
+}
+.swap-deck__badge {
+  background: transparent;
+  color: var(--amber-text);
+  border: 1px solid var(--amber-text);
+}
+.swap-deck__chip {
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-shell);
+}
+.swap-deck__peek {
+  background: rgb(255 255 255 / 0.05);
+}
