@@ -13729,13 +13729,13 @@ h2 {
 :root[data-theme="midnight"] {
   --teal-top: #000;
   --teal-glass-rgb: 0 0 0;
-  --teal-panel-rgb: 7 9 15;
+  --teal-panel-rgb: 0 0 0;
   --teal-deep: #000;
-  --teal-panel: #07090f;
-  --teal-card: #0f1420;
-  --paper: #07090f;
+  --teal-panel: #000;
+  --teal-card: #000;
+  --paper: #000;
   --paper-deep: #000;
-  --surface: #0f1420;
+  --surface: #000;
   --ink: #e8ecf5;
   --ink-shell: #e8ecf5;
   --ink-shell-rgb: 232 236 245;
@@ -14714,7 +14714,7 @@ main:has(> .hub-card--tasks) {
   --map-pin-fixed-ink: #fff8ef;
   --map-pin-ring: #fff8ef;
 }
-:root[data-theme="midnight"] { --map-ground: #050608; --map-tile-filter: invert(1) grayscale(1) brightness(0.58) contrast(0.62) sepia(1) hue-rotate(185deg) saturate(0.35); --map-route-casing: rgb(0 0 0 / 0.85); --map-pin-ring: #000; --map-pin-ink: #000; --map-pin-fixed-ink: #000; }
+:root[data-theme="midnight"] { --map-ground: #000; --map-tile-filter: invert(1) grayscale(1) brightness(0.58) contrast(0.62) sepia(1) hue-rotate(185deg) saturate(0.35); --map-route-casing: rgb(0 0 0 / 0.85); --map-pin-ring: #000; --map-pin-ink: #000; --map-pin-fixed-ink: #000; }
 :root[data-theme="forest"] { --map-tile-filter: invert(1) grayscale(1) brightness(0.68) contrast(0.62) sepia(1) hue-rotate(75deg) saturate(0.8); --map-ground: #0e2a20; --map-pin-ring: #0e2a20; --map-pin-ink: #0e2a20; --map-pin-fixed-ink: #0e2a20; --map-route-casing: rgb(8 30 22 / 0.85); }
 :root[data-theme="dusk"] { --map-tile-filter: invert(1) grayscale(1) brightness(0.68) contrast(0.62) sepia(1) hue-rotate(235deg) saturate(0.7); --map-ground: #1b1633; --map-pin-ring: #1b1633; --map-pin-ink: #1b1633; --map-pin-fixed-ink: #1b1633; --map-route-casing: rgb(22 16 48 / 0.85); }
 

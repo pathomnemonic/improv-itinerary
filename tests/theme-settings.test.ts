@@ -68,4 +68,28 @@ describe('palettes in the stylesheet', () => {
       for (const tok of core) expect(m![1], t + ' ' + tok).toContain(tok + ':');
     });
   }
+
+  // The Midnight blurb promises true black: every ground and surface
+  // token in its block must be pure black, or the claim is a lie.
+  it('midnight grounds and surfaces are all pure black', () => {
+    const m = css.match(/:root\[data-theme="midnight"\] \{([^}]*)\}/);
+    expect(m).not.toBeNull();
+    const block = m![1];
+    const grounds = [
+      '--paper',
+      '--paper-deep',
+      '--surface',
+      '--teal-top',
+      '--teal-deep',
+      '--teal-panel',
+      '--teal-card',
+    ];
+    for (const tok of grounds) {
+      const v = new RegExp(tok + ':\\s*([^;]+);').exec(block);
+      expect(v, tok).not.toBeNull();
+      expect(v![1].trim(), tok).toBe('#000');
+    }
+    expect(block).toContain('--teal-panel-rgb: 0 0 0;');
+    expect(block).toContain('--teal-glass-rgb: 0 0 0;');
+  });
 });
