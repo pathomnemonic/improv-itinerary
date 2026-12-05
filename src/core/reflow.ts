@@ -345,7 +345,7 @@ export function reflowDay(
     for (const b of eligible) {
       dropReasons.set(
         b.id,
-        'Bench ideas fall away first when the day runs late, so bookings and timed stops keep their places.',
+        'Ideas fall away first when the day runs late, so bookings and timed stops keep their places.',
       );
     }
   } else {

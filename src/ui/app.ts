@@ -31,6 +31,7 @@ import {
 } from '../parse/doc-import';
 import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
+import { safeStatusHtml, currentOnline } from './safe-status';
 import { buildPrep, tripStage } from '../core/trip-stage';
 import { afterHtml, prepHtml } from './today-stage';
 import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
@@ -2844,6 +2845,10 @@ export class App {
     );
   }
 
+  private safeStatus(): string {
+    return safeStatusHtml({ online: currentOnline(), lastSyncISO: null, nowISO: new Date().toISOString() });
+  }
+
   // One strip builder for every tab's sections.
   private strip(
     label: string,
@@ -3637,6 +3642,7 @@ export class App {
       '<header><h1>' +
       s.wallet +
       '</h1><p class="tab-sub muted">Tickets, documents, essentials and money.</p></header><main>' +
+      this.safeStatus() +
       section(
         '#/trip/' + trip.id + '/vault',
         s.documents,
@@ -3812,6 +3818,7 @@ export class App {
       '</h1><p class="tab-sub muted">' +
       esc(trip.title) +
       ': people, lists, memories and settings.</p></header><main class="trip-hub">' +
+      this.safeStatus() +
       '<section class="card hub-card hub-card--lists"><h2>Lists</h2><ul class="plain hub-links">' +
       memoryLink('#/trip/' + trip.id + '/checks', s.checklist + ': deadlines and entry rules') +
       memoryLink('#/trip/' + trip.id + '/packing', s.packing) +
@@ -6969,7 +6976,7 @@ export class App {
         );
       }
 
-      // Bench ideas deck (fix/bench-ideas-deck-placement): the gap
+      // Ideas deck (fix/bench-ideas-deck-placement): the gap
       // clouds advertise the day's unplaced bench ideas and their
       // Ideas action scrolls here. The branch decks above cannot
       // place those ideas (their candidates are the branch's own
@@ -7991,7 +7998,7 @@ export class App {
           tripId,
           item.id,
           'created',
-          target === 'day' ? 'Added from Discover' : 'Benched from Discover',
+          target === 'day' ? 'Added from Discover' : 'Saved from Discover',
         );
         await this.render();
       };
@@ -11860,7 +11867,7 @@ export class App {
       visibility: 'private',
       createdAtISO: new Date().toISOString(),
     };
-    await this.repo.saveItemUndoable(item, kind === 'bench' ? 'Bench idea added' : 'Item added');
-    await this.repo.logEvent(tripId, item.id, 'created', kind === 'bench' ? 'Benched in one tap' : 'Anchored');
+    await this.repo.saveItemUndoable(item, kind === 'bench' ? 'Idea added' : 'Item added');
+    await this.repo.logEvent(tripId, item.id, 'created', kind === 'bench' ? 'Saved as an idea in one tap' : 'Added to the day');
   }
 }

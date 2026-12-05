@@ -208,7 +208,7 @@ export function buildPart1Fixture(): FixtureData {
     label: 'Getting around the island',
     scope: 'day',
     options: [
-      { id: 'bicycle', label: 'Rented bicycle (the fixed plan)' },
+      { id: 'bicycle', label: 'Rented bicycle (the booked plan)' },
       { id: 'tuktuk', label: 'Shared mototaxi circuit' },
     ],
     selectedOptionId: null,

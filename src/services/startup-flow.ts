@@ -229,7 +229,7 @@ export function startupPasteNote(applied: ApplyResult): string {
       applied.items.length +
       ' booking' +
       (applied.items.length === 1 ? '' : 's') +
-      '. Added from your booking confirmation. They are your Fixed plans on the next screen.'
+      '. Added from your booking confirmation. They are your Booked plans on the next screen.'
     );
   }
   if (applied.skippedChanged.length) {

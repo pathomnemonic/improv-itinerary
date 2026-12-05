@@ -190,7 +190,7 @@ describe('reflowDay', () => {
     expect(byId(r.items, 'cafe').status).toBe('dropped');
     expect(byId(r.items, 'park').status).toBe('dropped');
     expect(r.drops.map((d) => d.itemId)).toEqual(['cafe', 'park']);
-    expect(r.drops[0].reason).toContain('Bench ideas fall away first');
+    expect(r.drops[0].reason).toContain('Ideas fall away first');
   });
 
   it('undo restores the original times', () => {

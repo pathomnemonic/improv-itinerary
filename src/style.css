@@ -15843,3 +15843,23 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 :root {
   --type-tab: clamp(10px, 0.7rem, 14px);
 }
+
+/* The safe status line: three calm facts, a small green dot. */
+.safe-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  color: var(--ink-soft, var(--ink));
+  font-size: var(--type-label);
+}
+.safe-status__dot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: var(--ok, #3fbf7f);
+}
+.safe-status--offline .safe-status__dot {
+  background: var(--amber-text, #ffb84d);
+}

@@ -25,7 +25,7 @@ export const STARTUP_TOTAL_STEPS = 5;
 export const STARTUP_STEP_LABELS: Record<StartupStep, string> = {
   start: 'Start',
   add: 'Add your bookings',
-  anchors: 'Fixed plans',
+  anchors: 'Booked plans',
   pick: 'Pick your places',
 };
 
@@ -75,8 +75,8 @@ export function anchorsByDay(days: readonly Day[], items: readonly Item[]): Star
 }
 
 /**
- * The city words for one day's header on the fixed plans screen.
- * When the day's first fixed plan travels between two places (a
+ * The city words for one day's header on the booked plans screen.
+ * When the day's first booked plan travels between two places (a
  * flight out of one city into another), both are named in travel
  * order, departure first: a transit day belongs to both cities,
  * and naming only the arrival hides where the day starts. A day
@@ -100,7 +100,7 @@ export function totalOpenMin(rows: readonly StartupDayAnchors[]): number {
 /** Spelled out durations for open strips ("5 hours 20 minutes" /
  * "45 minutes"), the app's one duration system (iteration 8). */
 export function openLabel(minutes: number): string {
-  if (minutes <= 0) return 'No open time between Fixed plans';
+  if (minutes <= 0) return 'No open time between Booked plans';
   return durationWords(minutes);
 }
 
@@ -118,8 +118,8 @@ export interface OpenSummary {
 }
 
 /** The anchors screen's open time summary, said truthfully for every
- * shape of trip. Open time is measured only between Fixed plans, so
- * a trip holding a single Fixed plan has no "between" to report:
+ * shape of trip. Open time is measured only between Booked plans, so
+ * a trip holding a single Booked plan has no "between" to report:
  * the honest line is that the rest of the day is open around it.
  * The old summary printed openLabel(0) ("No open time between Fixed
  * plans") over a "Nothing scheduled" caption for exactly that case,
@@ -133,9 +133,9 @@ export function openSummary(rows: readonly StartupDayAnchors[]): OpenSummary {
   if (anchors === 0) return { value: 'All open', caption: 'Nothing booked yet' };
   if (open > 0) return { value: openLabel(open), caption: 'Nothing scheduled' };
   if (anchors === 1) {
-    return { value: 'One Fixed plan', caption: 'The rest of the day is open around it' };
+    return { value: 'One Booked plan', caption: 'The rest of the day is open around it' };
   }
-  return { value: 'None', caption: 'No open time between your Fixed plans' };
+  return { value: 'None', caption: 'No open time between your Booked plans' };
 }
 
 /** The city the pick screen asks about: where the traveler's bookings

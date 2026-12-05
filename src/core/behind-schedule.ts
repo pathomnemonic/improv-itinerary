@@ -46,7 +46,7 @@
 //     stated. Travel time is never invented: no verdict here claims
 //     a journey time, only the plan's own times, buffers, and cutoffs.
 //
-// Bench ideas: an idea counts as no longer fitting only when it fit
+// Ideas: an idea counts as no longer fitting only when it fit
 // some gap left today on the original plan (from now) and fits no
 // gap left on the projected plan, protected do nothing spans cut out
 // of both. An idea that never fit today is not news and is not listed.
@@ -542,7 +542,7 @@ export function assessBehindSchedule(input: BehindScheduleInput): BehindSchedule
     precedingEnd = Math.max(precedingEnd, item.endMin ?? start);
   }
 
-  // Bench ideas that fit the day as planned from now, but fit no gap
+  // Ideas that fit the day as planned from now, but fit no gap
   // on the projected day.
   const originalGaps = gapsForDay(day, visible, nowMin);
   const projectedItems = visible.map((i) => {

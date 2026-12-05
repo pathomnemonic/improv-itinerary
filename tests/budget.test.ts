@@ -175,7 +175,7 @@ describe('buildBudgetView', () => {
   it('discloses what the totals cannot hold', () => {
     expect(view.expensesOffTripDays).toBe(1);
     expect(view.missingCurrencyItemIds).toEqual([noCurrency.id]);
-    // Bench ideas and dropped items are in no total.
+    // Ideas and dropped items are in no total.
     expect(view.totals.plannedCents).not.toBe(45000 + 99900);
   });
 

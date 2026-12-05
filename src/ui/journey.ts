@@ -131,13 +131,13 @@ export const JOURNEY_STRINGS = {
   photoCredits: 'Photo credits',
   // The marker states the item's standing in the plan, never its
   // category (iteration 7, set H judging). Anchors and bookings
-  // are both fixed plans: the core says so in as many words
+  // are both booked plans: the core says so in as many words
   // ("Bookings are fixed", core/derive.ts), and onboarding makes
   // the same split, the category in one slot (Flight, Hotel) and
   // the status Fixed, with its lock, in another (core/startup.ts,
   // anchorCategoryLabel beside ANCHOR_STATUS_LABEL). The old
   // mapping put the category word Booking in this slot beside
-  // the status word Fixed, so one class of fixed plan read as a
+  // the status word Fixed, so one class of booked plan read as a
   // different class from the other. A booking stays distinct
   // without the word: its heavy border, its kind color, and the
   // booking details in its expansion all say what it is.

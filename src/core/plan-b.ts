@@ -206,7 +206,7 @@ const INTRO_BY_SUBTYPE: Record<string, string> = {
 };
 
 export const PLAN_B_NO_ALTERNATIVE_LINE =
-  'No bench alternative is saved for this place and time of day, so there is no fallback on the plan yet. Bench an Idea for this day and it will show up here.';
+  'No bench alternative is saved for this place and time of day, so there is no fallback on the plan yet. Save an idea for this day and it will show up here.';
 
 /** The honest empty line for a transport booking: no other transport
  * is saved on the trip, so the fallback is the carrier, named when

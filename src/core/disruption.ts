@@ -88,7 +88,7 @@ export interface DisruptionPlan {
   squeezes: ReflowSqueeze[];
   /** The whole story in traveler words, in the order it unfolds. */
   plainEnglish: string[];
-  /** Bench ideas that fit the time a cancellation freed, best first,
+  /** Ideas that fit the time a cancellation freed, best first,
    *  at most three. Present only on a 'cancel' plan whose cancelled
    *  item held a timed span at least one bench idea fits; absent
    *  (undefined) otherwise, so every other plan is unchanged. */
@@ -200,7 +200,7 @@ export function planDisruption(
       );
       // Freed time refill: the cancelled item's own span is the one
       // fillable span here (it is freed because the traveler cancelled
-      // the item that held it). Bench ideas that fit it are offered,
+      // the item that held it). Ideas that fit it are offered,
       // ranked with a neutral context; benchFitsGap already decided
       // fit, ranking only orders. Protected do nothing spans are not
       // involved: this span was held by the cancelled item itself.
