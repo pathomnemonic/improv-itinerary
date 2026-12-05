@@ -45,7 +45,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
   return (
     '<div class="import-hub' + (add ? ' import-hub--add' : '') + '">' +
     '<section class="import-hub__ai"><h3 role="heading" aria-level="2">Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
-    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI you like. Copy our prompt, give it your plan, then paste its reply below. Nothing from your old itinerary gets lost: people, place notes, links and extras are kept.</p>' +
+    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI. Copy our prompt, give it your plan, paste its reply below. Nothing from your old plan is lost.</p>' +
     (add
       ? ''
       : '<div class="import-hub__intent" role="group" aria-label="What are you doing?">' +
@@ -58,6 +58,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<li><b>Turn on web search.</b> The AI can then check opening hours and give you real links instead of guessing.</li>' +
     '<li><b>Start a fresh chat</b> and paste our prompt first. Attach files or screenshots instead of pasting them if your AI allows it.</li>' +
     '<li><b>Paid plans give longer replies.</b> If the reply stops early, the app tells you and gives you a message that asks for the rest.</li>' +
+    '<li><b>If your AI starts chatting</b> or asking questions instead of sending the file, use the "ask my AI to send the file now" button and paste that in.</li>' +
     '<li><b>Read the warnings.</b> Anything the AI was unsure of is marked, and the app lists what to double check before you rely on it.</li>' +
     '</ul><p class="muted">This is our current advice. We are still testing which AIs and settings do best.</p></details>' +
     (add ? '' : '<details class="import-hub__brief" open' + gate(add, 'plan') + '><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
@@ -79,7 +80,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     (add ? '' : '<button type="button" class="btn-secondary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
     '<button type="button" class="btn-secondary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
     '<button type="button" class="btn-tertiary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
-    '</div><p class="muted import-hub__hint"' + gate(add, 'any') + '>If your AI starts chatting or asking questions instead of sending the file, copy the line above and paste it in.</p>' +
+    '</div>' +
     '<p class="import-hub__copied muted" id="import-copied" role="status"></p></section>' +
     '<section class="import-hub__paste"><h3 role="heading" aria-level="2">Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
