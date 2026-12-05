@@ -274,6 +274,7 @@ import {
   convertedLine,
   convertedTotals,
   currenciesInMoneyView,
+  homeBottomLine,
   makeFxRate,
   normalizeCurrencyCode,
   rateFor,
@@ -9342,7 +9343,10 @@ export class App {
   // per currency, a still due band when properties are owed, the
   // stays with their balances, spend day by day, and the honest
   // disclosures as quiet notes at the foot. All figures come from
-  // buildMoneyView; money is never summed across currencies.
+  // buildMoneyView; money is never summed across currencies, except
+  // the one bottom line headline: total spend converted into the
+  // traveler's home currency at their own set rates, labelled as a
+  // conversion, with any total that has no rate named as left out.
   private moneyOverviewHtml(
     view: ReturnType<typeof buildMoneyView>,
     fx: FxSettings = EMPTY_FX_SETTINGS,
@@ -9365,6 +9369,50 @@ export class App {
     const convertedDue = new Map(
       convertedTotals(view.stillDueByCurrency, fx).map((c) => [c.currency, c] as const),
     );
+    // The bottom line (core/fx.ts homeBottomLine): total spend as one
+    // figure in the traveler's home currency, at their own rates,
+    // shown as the headline above the per currency totals. It only
+    // exists when foreign spend exists to bring home: when every
+    // total is already in the home currency, the hero total below
+    // already is the bottom line. Totals with no rate set stay out
+    // of the figure and are named on it, never estimated.
+    const bottomLine = homeBottomLine(view, fx);
+    const showBottomLine =
+      bottomLine !== null &&
+      bottomLine.totalCents > 0 &&
+      view.spendByCurrency.some((sp) => sp.currency !== bottomLine.homeCurrency);
+    // The items inside each currency total, for the openable
+    // breakdown under each hero total.
+    const spendItems = new Map(
+      view.spendItemsByCurrency.map((entry) => [entry.currency, entry.items] as const),
+    );
+    const breakdownHtml = (currency: string): string => {
+      const items = spendItems.get(currency) ?? [];
+      if (items.length === 0) return '';
+      const row = (item: (typeof items)[number]): string =>
+        '<li class="money__breakdown-item"><span class="money__breakdown-title">' +
+        esc(item.title) +
+        '</span><span class="money__breakdown-meta">' +
+        (item.date ? dateLabel(item.date) + ' · ' : '') +
+        fmt(item.amount) +
+        ' ' +
+        esc(currency) +
+        '</span></li>';
+      const group = (label: string, groupItems: typeof items): string =>
+        groupItems.length === 0
+          ? ''
+          : '<p class="money__breakdown-group">' +
+            esc(label) +
+            '</p><ul class="plain money__breakdown-list">' +
+            groupItems.map(row).join('') +
+            '</ul>';
+      return (
+        '<details class="money__breakdown"><summary>What this was spent on</summary>' +
+        group('Bookings', items.filter((i) => i.booking)) +
+        group('Other', items.filter((i) => !i.booking)) +
+        '</details>'
+      );
+    };
     if (view.spendByCurrency.length === 0 && view.balancesDue.length === 0) {
       return (
         '<section class="card money__empty"><h2>No costs recorded yet</h2>' +
@@ -9386,6 +9434,21 @@ export class App {
     if (view.spendByCurrency.length > 0) {
       out +=
         '<section class="money__hero">' +
+        (showBottomLine && bottomLine
+          ? '<div class="money__bottomline"><span class="money__bottomline-currency">' +
+            esc(bottomLine.homeCurrency) +
+            '</span><span class="money__bottomline-amount">' +
+            formatCents(bottomLine.totalCents) +
+            '</span><span class="money__bottomline-status">Total spend in your home currency</span>' +
+            '<span class="money__bottomline-note">' +
+            [
+              ...(bottomLine.convertedCurrencies.length > 0 ? ['Converted at your rates'] : []),
+              ...bottomLine.unconverted.map(
+                (u) => fmt(u.amount) + ' ' + esc(u.currency) + ' has no rate set and is not included',
+              ),
+            ].join(' · ') +
+            '</span></div>'
+          : '') +
         view.spendByCurrency
           .map(
             (spend) =>
@@ -9408,6 +9471,7 @@ export class App {
                   esc(convertedLine(convertedSpend.get(spend.currency)!)) +
                   '</span>'
                 : '') +
+              breakdownHtml(spend.currency) +
               '</div>',
           )
           .join('') +

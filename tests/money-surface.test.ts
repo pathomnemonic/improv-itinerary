@@ -8,6 +8,7 @@ import {
   currenciesInMoneyView,
   fxSettingsFromRecord,
   fxSettingsToRecord,
+  homeBottomLine,
   makeFxRate,
   rateFor,
   withHomeCurrency,
@@ -351,6 +352,87 @@ describe('converted totals for the money view', () => {
       expect(payload).not.toContain('216');
       expect(payload).not.toContain('"convertedAmount"');
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The bottom line: total spend as one home currency figure, and the
+// openable per currency breakdown that itemises the Other lump.
+// ---------------------------------------------------------------------------
+
+describe('money bottom line', () => {
+  const snack = makeItem({
+    kind: 'anchor',
+    title: 'Street food tour',
+    dayId: DAY2.id,
+    costAmount: 500,
+    costCurrency: 'THB',
+  });
+  const view = buildMoneyView({
+    trip: TRIP,
+    days: [DAY1, DAY2],
+    items: [STAY_EUR, STAY_THB, snack],
+  });
+  const settings = withRate({ homeCurrency: null, rates: {} }, EUR_USD);
+
+  it('totals spend in the home currency, converting each total once', () => {
+    const line = homeBottomLine(view, settings);
+    expect(line?.homeCurrency).toBe('USD');
+    // 200 EUR at the traveler's 1.08 rate, converted as one total.
+    expect(line?.totalCents).toBe(21600);
+    expect(line?.convertedCurrencies).toEqual(['EUR']);
+  });
+
+  it('names the totals no rate could convert instead of estimating them', () => {
+    const line = homeBottomLine(view, settings);
+    expect(line?.unconverted).toEqual([{ currency: 'THB', amount: 3500, itemCount: 0 }]);
+  });
+
+  it('counts home currency spend as itself', () => {
+    const homeView = buildMoneyView({
+      trip: TRIP,
+      days: [DAY1, DAY2],
+      items: [
+        hotelStay({ title: 'Home hotel', costAmount: 100, costCurrency: 'USD' }),
+        STAY_EUR,
+      ],
+    });
+    expect(homeBottomLine(homeView, settings)?.totalCents).toBe(31600);
+  });
+
+  it('has no bottom line without a home currency or without spend', () => {
+    expect(homeBottomLine(view, { homeCurrency: null, rates: {} })).toBeNull();
+    const empty = buildMoneyView({ trip: TRIP, days: [DAY1, DAY2], items: [] });
+    expect(homeBottomLine(empty, settings)).toBeNull();
+  });
+
+  it('does not convert at a rate recorded against an earlier home currency', () => {
+    const moved = withHomeCurrency(settings, 'GBP');
+    const line = homeBottomLine(view, moved);
+    expect(line?.totalCents).toBe(0);
+    expect(line?.convertedCurrencies).toEqual([]);
+    expect(line?.unconverted.map((u) => u.currency)).toEqual(['EUR', 'THB']);
+  });
+
+  it('renders as the headline above the per currency totals', async () => {
+    const html = (await makeMoneyRenderers()).moneyOverviewHtml(view, settings);
+    expect(html).toContain('money__bottomline-amount">216.00</span>');
+    expect(html).toContain('Total spend in your home currency');
+    expect(html).toContain('3500.00 THB has no rate set and is not included');
+    expect(html.indexOf('money__bottomline')).toBeLessThan(html.indexOf('money__total-amount'));
+  });
+
+  it('opens each currency total to its items, Other itemised by name', async () => {
+    const html = (await makeMoneyRenderers()).moneyOverviewHtml(view, settings);
+    expect(html).toContain('What this was spent on');
+    expect(html).toContain('money__breakdown-group">Bookings</p>');
+    expect(html).toContain('money__breakdown-group">Other</p>');
+    expect(html).toContain('Hotel Euro');
+    expect(html).toContain('Hotel Baht');
+    // The THB Other lump (500 of the 3500) is an item with a name and
+    // an amount, not a bare figure.
+    expect(html).toContain('Street food tour');
+    expect(html).toContain('500.00 THB');
   });
 });
 

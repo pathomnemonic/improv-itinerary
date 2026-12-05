@@ -234,6 +234,53 @@ export function convertedTotals(
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// The bottom line: the Money view's total spend as ONE figure in the
+// home currency, the headline the per currency totals sit under. Home
+// currency spend counts as itself; every foreign total is converted
+// once, as a total, at its traveler set rate (the convertedTotals rule:
+// converting line items would round repeatedly and drift). A total
+// whose currency has no rate is never estimated: it stays out of the
+// figure and is named in unconverted, so the headline never silently
+// understates the trip. With no home currency chosen there is no
+// bottom line at all.
+// ---------------------------------------------------------------------------
+
+export interface HomeBottomLine {
+  homeCurrency: string;
+  /** The bottom line, in home currency cents. */
+  totalCents: number;
+  /** Foreign currencies whose totals are inside the figure. */
+  convertedCurrencies: string[];
+  /** Spend totals no rate could convert, in their own currencies. */
+  unconverted: CurrencyTotal[];
+}
+
+export function homeBottomLine(view: MoneyView, settings: FxSettings): HomeBottomLine | null {
+  if (!settings) return null;
+  const home = normalizeCurrencyCode(settings.homeCurrency);
+  if (home === null) return null;
+  if (view.spendByCurrency.length === 0) return null;
+  let totalCents = 0;
+  const convertedCurrencies: string[] = [];
+  const unconverted: CurrencyTotal[] = [];
+  for (const spend of view.spendByCurrency) {
+    const cents = Math.round(spend.total * 100);
+    if (spend.currency === home) {
+      totalCents += cents;
+      continue;
+    }
+    const rate = rateFor(settings, spend.currency);
+    if (rate) {
+      totalCents += convertCents(cents, rate);
+      convertedCurrencies.push(spend.currency);
+    } else {
+      unconverted.push({ currency: spend.currency, amount: spend.total, itemCount: 0 });
+    }
+  }
+  return { homeCurrency: home, totalCents, convertedCurrencies, unconverted };
+}
+
 /** One display line for a converted total: "≈ 310.50 USD · Converted at
  *  your rate set on 2026-11-20". The view renders this beside the
  *  original currency total it belongs to. */
