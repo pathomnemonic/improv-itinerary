@@ -37,6 +37,7 @@ import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
+import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { buildStatusMessage } from '../core/status-share';
 import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
 import { askTrip } from '../core/ask';
@@ -1336,12 +1337,13 @@ export class App {
       );
       if (!row) return;
       const press = (sel: string) => () => row.querySelector<HTMLButtonElement>(sel)?.click();
+      const mirror = readHand() === 'left';
       if (row.classList.contains('idea-list__row')) {
-        attachSwipe(row, { onRight: press('.idea-list__add') });
+        attachSwipe(row, { onRight: press('.idea-list__add'), mirror });
       } else if (row.classList.contains('packing__item')) {
-        attachSwipe(row, { onRight: press('.packing__toggle'), onLeft: press('.packing__remove') });
+        attachSwipe(row, { onRight: press('.packing__toggle'), onLeft: press('.packing__remove'), mirror });
       } else {
-        attachSwipe(row, { onRight: press('.today-checks__complete') });
+        attachSwipe(row, { onRight: press('.today-checks__complete'), mirror });
       }
     });
   }
@@ -2062,6 +2064,11 @@ export class App {
       '<div class="calm-options" role="radiogroup" aria-label="Calm mode">' +
       calmPickerHtml(readCalm()) +
       '</div></section>' +
+      '<section class="card settings-card settings-card--hand"><h2>Which hand?</h2>' +
+      '<p class="muted">Sets which way you swipe a row to finish it. Stored on this device only.</p>' +
+      '<div class="calm-options" role="radiogroup" aria-label="Which hand">' +
+      handPickerHtml(readHand()) +
+      '</div></section>' +
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
@@ -2104,6 +2111,12 @@ export class App {
           setTheme(value);
           applyTheme(value);
         }
+      });
+    });
+    this.root.querySelectorAll('input[name="hand"]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const value = (el as HTMLInputElement).value;
+        if (isHand(value)) setHand(value);
       });
     });
     this.root.querySelectorAll('input[name="calm"]').forEach((el) => {

@@ -49,6 +49,9 @@ export interface SwipeOptions {
   onRight?: () => void;
   /** Called when the row is released past the threshold to the left. */
   onLeft?: () => void;
+  /** Left-handed: the physical directions swap, so a drag left runs onRight
+   *  (the finishing action) and a drag right runs onLeft. */
+  mirror?: boolean;
 }
 
 export interface SwipeHandle {
@@ -79,10 +82,13 @@ export function attachSwipe(row: HTMLElement, options: SwipeOptions): SwipeHandl
   let crossed = false;
 
   const setOffset = (value: number): void => {
-    row.style.transform = value === 0 ? '' : 'translateX(' + value + 'px)';
-    row.dataset.swipe = value > 0 ? 'right' : value < 0 ? 'left' : 'idle';
+    const phys = value * sign;
+    row.style.transform = phys === 0 ? '' : 'translateX(' + phys + 'px)';
+    row.dataset.swipe = phys > 0 ? 'right' : phys < 0 ? 'left' : 'idle';
   };
 
+  if (options.mirror) row.dataset.mirror = 'on';
+  const sign = options.mirror ? -1 : 1;
   const finish = (commit: SwipeDecision): void => {
     const width = row.getBoundingClientRect().width || 1;
     const animate = !reducedMotion();
@@ -99,7 +105,7 @@ export function attachSwipe(row: HTMLElement, options: SwipeOptions): SwipeHandl
     }
     if (animate) {
       row.classList.add('swipe-row--leaving');
-      row.style.transform = 'translateX(' + (commit === 'right' ? width : -width) + 'px)';
+      row.style.transform = 'translateX(' + (commit === 'right' ? width : -width) * sign + 'px)';
       row.style.opacity = '0';
       window.setTimeout(() => handler(), 180);
     } else {
@@ -122,7 +128,7 @@ export function attachSwipe(row: HTMLElement, options: SwipeOptions): SwipeHandl
 
   const onMove = (e: PointerEvent): void => {
     if (!active || e.pointerId !== pointerId) return;
-    const mx = e.clientX - startX;
+    const mx = (e.clientX - startX) * sign;
     const my = e.clientY - startY;
     if (axis === 'undecided') {
       axis = swipeAxis(mx, my);
@@ -178,6 +184,7 @@ export function attachSwipe(row: HTMLElement, options: SwipeOptions): SwipeHandl
       row.style.transform = '';
       row.style.opacity = '';
       delete row.dataset.swipe;
+      delete row.dataset.mirror;
     },
   };
 }

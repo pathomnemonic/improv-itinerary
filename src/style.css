@@ -16800,3 +16800,26 @@ body::before {
 .expansion__more[open] > .expansion__more-summary::after {
   transform: rotate(90deg);
 }
+
+/* Left-handed rows: the finishing swipe goes left, so the reveal colours and
+   labels swap sides (Dec 5). */
+.swipe-row[data-mirror='on'][data-swipe='left']::after {
+  left: 100%;
+  background: rgb(15 118 110 / 0.6);
+}
+.swipe-row[data-mirror='on'][data-swipe='left']::before {
+  content: '\2713';
+  right: calc(-1 * var(--space-6) - var(--space-4));
+  left: auto;
+  font-size: var(--type-title);
+}
+.swipe-row[data-mirror='on'][data-swipe='right']::after {
+  right: 100%;
+  background: rgb(185 59 40 / 0.6);
+}
+.swipe-row[data-mirror='on'][data-swipe='right']::before {
+  content: 'Remove';
+  left: calc(-1 * var(--space-6) - 4.5rem);
+  right: auto;
+  font-size: var(--type-caption);
+}
