@@ -75,6 +75,14 @@ export function focusableWithin(root: HTMLElement): HTMLElement[] {
   return found;
 }
 
+/** Distance (px) a downward drag must pass to dismiss an overlay. */
+export const SWIPE_DISMISS_PX = 110;
+
+/** Pure: does this drag mean dismiss? Mostly downward, far enough. */
+export function isDismissDrag(dx: number, dy: number): boolean {
+  return dy >= SWIPE_DISMISS_PX && dy > Math.abs(dx) * 1.5;
+}
+
 export function attachOverlayBehavior(
   panel: HTMLElement,
   options: OverlayOptions,
@@ -111,6 +119,28 @@ export function attachOverlayBehavior(
   };
 
   panel.addEventListener('keydown', onKeydown);
+  // Swipe down to dismiss: the thumb's way to say "done" on a sheet. It only
+  // starts from the panel's own surface (not a control, not a scrolled
+  // panel), so scrolling and taps are untouched. Escape stays the keyboard way.
+  let dragX = 0;
+  let dragY = 0;
+  let dragging = false;
+  const onDown = (e: PointerEvent): void => {
+    const t = e.target as HTMLElement | null;
+    if (t?.closest?.('button, a, input, select, textarea, summary')) return;
+    if (e.pointerType === 'mouse') return;
+    if ((panel.scrollTop ?? 0) > 0) return;
+    dragging = true;
+    dragX = e.clientX;
+    dragY = e.clientY;
+  };
+  const onUp = (e: PointerEvent): void => {
+    if (!dragging) return;
+    dragging = false;
+    if (isDismissDrag(e.clientX - dragX, e.clientY - dragY)) options.onClose();
+  };
+  panel.addEventListener('pointerdown', onDown);
+  panel.addEventListener('pointerup', onUp);
   // The panel itself takes focus when it holds nothing focusable,
   // so the key listener always has a home inside the overlay.
   if (panel.getAttribute('tabindex') === null) panel.setAttribute('tabindex', '-1');
@@ -122,6 +152,8 @@ export function attachOverlayBehavior(
       if (closed) return;
       closed = true;
       panel.removeEventListener('keydown', onKeydown);
+      panel.removeEventListener('pointerdown', onDown);
+      panel.removeEventListener('pointerup', onUp);
       if (opener && typeof opener.focus === 'function') opener.focus();
     },
   };

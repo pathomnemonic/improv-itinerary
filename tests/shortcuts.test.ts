@@ -40,3 +40,13 @@ describe('day arrows', () => {
     expect(k('ArrowLeft')).toEqual({ kind: 'day', delta: -1 });
   });
 });
+
+import { isDismissDrag } from '../src/ui/modal';
+describe('swipe down to dismiss', () => {
+  it('needs a long mostly downward drag', () => {
+    expect(isDismissDrag(0, 140)).toBe(true);
+    expect(isDismissDrag(0, 60)).toBe(false);
+    expect(isDismissDrag(120, 130)).toBe(false);
+    expect(isDismissDrag(10, -150)).toBe(false);
+  });
+});
