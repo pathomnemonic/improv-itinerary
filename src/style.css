@@ -16986,3 +16986,10 @@ a.readiness-summary .readiness-meter {
   flex: 1 1 100%;
   order: 3;
 }
+
+/* "Travel time unknown" is a question, not the answer: it stays small so the
+   big type is kept for real times (Dec 5). */
+.today-header__row.today-header__row--unknown .today-header__text {
+  font-size: var(--type-title);
+  font-weight: 700;
+}
