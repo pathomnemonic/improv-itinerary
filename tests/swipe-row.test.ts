@@ -30,3 +30,14 @@ describe('swipe row decisions', () => {
     expect(Math.abs(swipeDamp(-300, 400))).toBeGreaterThan(SWIPE_COMMIT_PX);
   });
 });
+
+import { handPickerHtml, isHand } from '../src/ui/handedness';
+describe('handedness', () => {
+  it('validates and renders two choices', () => {
+    expect(isHand('left')).toBe(true);
+    expect(isHand('both')).toBe(false);
+    const html = handPickerHtml('left');
+    expect(html.match(/name="hand"/g)?.length).toBe(2);
+    expect(html).toContain('value="left" checked');
+  });
+});
