@@ -9,6 +9,7 @@
 export type ShortcutAction =
   | { kind: 'tab'; index: number }
   | { kind: 'search' }
+  | { kind: 'capture' }
   | { kind: 'row'; delta: 1 | -1 }
   | { kind: 'day'; delta: 1 | -1 };
 
@@ -26,6 +27,7 @@ export function shortcutFor(e: KeyLike): ShortcutAction | null {
   if (e.typing || e.ctrlKey || e.metaKey || e.altKey) return null;
   if (e.key >= '1' && e.key <= '5') return { kind: 'tab', index: Number(e.key) - 1 };
   if (e.key === '/') return { kind: 'search' };
+  if (e.key === 'n') return { kind: 'capture' };
   if (e.key === 'j') return { kind: 'row', delta: 1 };
   if (e.key === 'k') return { kind: 'row', delta: -1 };
   if (e.key === 'ArrowRight') return { kind: 'day', delta: 1 };
@@ -61,7 +63,7 @@ function focusTarget(row: HTMLElement): HTMLElement {
 }
 
 /** Attach to a document. Returns a detach function. */
-export function attachShortcuts(doc: Document, root: HTMLElement): () => void {
+export function attachShortcuts(doc: Document, root: HTMLElement, onCapture?: () => void): () => void {
   const onKey = (e: KeyboardEvent): void => {
     const action = shortcutFor({
       key: e.key,
@@ -77,6 +79,13 @@ export function attachShortcuts(doc: Document, root: HTMLElement): () => void {
       if (link) {
         e.preventDefault();
         link.click();
+      }
+      return;
+    }
+    if (action.kind === 'capture') {
+      if (onCapture) {
+        e.preventDefault();
+        onCapture();
       }
       return;
     }

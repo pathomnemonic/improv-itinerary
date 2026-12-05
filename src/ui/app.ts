@@ -1081,7 +1081,10 @@ export class App {
       });
     }
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-      attachShortcuts(document, root);
+      attachShortcuts(document, root, () => {
+        const tripId = /^#\/trip\/([^/]+)/.exec(location.hash)?.[1];
+        if (tripId) this.openCapture(tripId, document.activeElement as HTMLElement);
+      });
     }
   }
 
@@ -3075,11 +3078,17 @@ export class App {
       '</a>';
     return (
       '<div class="tab-bar-spacer" aria-hidden="true"></div>' +
-      '<button type="button" class="capture-fab" data-action="capture-open" data-trip="' +
-      esc(tripId) +
-      '" aria-label="' +
-      CAPTURE_STRINGS.fab +
-      '">+</button>' +
+      // The round Add or ask button lives on the two screens where the
+      // right edge is clear (Today, Itinerary). Elsewhere it would cover
+      // row actions; the Trip tab has the same entry as a row, and the n
+      // key opens it on any screen.
+      (active === 'today' || active === 'plan'
+        ? '<button type="button" class="capture-fab" data-action="capture-open" data-trip="' +
+          esc(tripId) +
+          '" aria-label="' +
+          CAPTURE_STRINGS.fab +
+          '">+</button>'
+        : '') +
       '<nav class="tab-bar" aria-label="Trip sections">' +
       tab('today', '#/trip/' + tripId + '/today', s.today) +
       tab('plan', '#/trip/' + tripId, s.plan) +
@@ -4145,6 +4154,7 @@ export class App {
       '<section class="card hub-card hub-card--lists"><h2>To do</h2><ul class="plain hub-links">' +
       memoryLink('#/trip/' + trip.id + '/checks', 'Checklist and packing') +
       '</ul></section>' +
+      '<section class="card hub-card"><h2>Add or ask</h2><p class="muted">Paste a booking, or type a question or a place. Press n on a keyboard.</p><p><button type="button" class="btn-secondary" data-action="capture-open" data-trip="' + esc(trip.id) + '">Add or ask</button></p></section>' +
       '<section class="card hub-card"><h2>Add more to this trip</h2><p class="muted">Paste in another plan or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
       photosCardHtml +
       galleryCardHtml +

@@ -50,3 +50,10 @@ describe('swipe down to dismiss', () => {
     expect(isDismissDrag(10, -150)).toBe(false);
   });
 });
+
+describe('capture key', () => {
+  it('n opens the capture box', () => {
+    expect(k('n')).toEqual({ kind: 'capture' });
+    expect(k('n', { typing: true })).toBeNull();
+  });
+});
