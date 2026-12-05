@@ -15863,3 +15863,32 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 .safe-status--offline .safe-status__dot {
   background: var(--amber-text, #ffb84d);
 }
+
+/* The undo bar: appears above the tab bar after a delete, gone in 8 seconds. */
+.undo-bar {
+  position: fixed;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: calc(var(--tab-bar-reserve) + var(--space-2));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--type-body);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.undo-bar__btn {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}

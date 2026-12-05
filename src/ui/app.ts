@@ -32,6 +32,7 @@ import {
 import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { safeStatusHtml, currentOnline } from './safe-status';
+import { showUndoBar, commitUndoBar } from './undo-bar';
 import { buildPrep, tripStage } from '../core/trip-stage';
 import { afterHtml, prepHtml } from './today-stage';
 import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
@@ -773,6 +774,9 @@ export class App {
   // The shared text a share target arrival was already parsed for, so a
   // re-render of the receive route does not parse the same share twice.
   private shareParsedKey = '';
+  // A trip whose delete is waiting out the undo window: hidden from Home,
+  // removed for good when the bar closes (see undo-bar.ts).
+  private pendingTripDelete: string | null = null;
   private shareIdea: SharedPlaceIdea | null = null;
   // The trip whose day view the traveler asked to see before it starts or
   // after it ends (Preview day one, Look back at the last day).
@@ -1377,7 +1381,7 @@ export class App {
 
   private async renderHome(): Promise<void> {
     const seq = this.renderSeq;
-    const trips = await this.repo.listTrips();
+    const trips = (await this.repo.listTrips()).filter((t) => t.id !== this.pendingTripDelete);
     if (seq !== this.renderSeq) return;
     // The flow owns home until it finishes, not only until a trip
     // exists: step 2 creates the trip (paste, manual add, skip), and
@@ -10596,7 +10600,20 @@ export class App {
       return;
     }
     if (action === 'expense-remove' && data.expense) {
+      const tripForUndo = this.route()[1];
+      const gone = tripForUndo
+        ? (await this.repo.listExpenses(tripForUndo)).find((x) => x.id === data.expense)
+        : undefined;
       await this.repo.removeExpense(data.expense);
+      if (gone) {
+        showUndoBar({
+          message: 'Expense removed.',
+          onUndo: async () => {
+            await this.repo.saveExpense(gone);
+            await this.render();
+          },
+        });
+      }
       await this.render();
       return;
     }
@@ -10728,36 +10745,30 @@ export class App {
       await this.render();
       return;
     }
-    if (action === 'trip-delete-ask' && data.trip) {
-      // Ask in place, naming the trip, before anything is removed.
+    if ((action === 'trip-delete-ask' || action === 'trip-delete-confirm') && data.trip) {
+      // Delete at once, offer Undo for a few seconds, then remove for
+      // good. Killing the app inside the window keeps the trip, so the
+      // safe failure is "not deleted yet", never "lost by accident".
       const trip = await this.repo.getTrip(data.trip);
       if (!trip) return;
-      const host = el.closest('li.trip-row') ?? el.closest('.trip-delete');
-      if (!host) return;
-      const synced = !!this.account?.currentUser();
-      host.classList.add('trip-delete--asking');
-      host.innerHTML =
-        '<div class="trip-delete__ask" role="alertdialog" aria-label="Delete ' + esc(trip.title) + '">' +
-        '<p><b>Delete ' + esc(trip.title) + '?</b></p>' +
-        '<p class="muted">This removes its days, plans, bookings, photos and documents from this device. It cannot be undone.' +
-        (synced ? ' A copy already synced to your account is not removed by this.' : '') +
-        '</p><p><button type="button" class="btn-primary btn-danger" data-action="trip-delete-confirm" data-trip="' + esc(trip.id) + '" data-then="' + esc(data.then ?? '') + '">Delete trip</button> ' +
-        '<button type="button" class="btn-secondary" data-action="trip-delete-cancel">Keep it</button></p></div>';
-      host.querySelectorAll('[data-action]').forEach((b) =>
-        b.addEventListener('click', (ev) => {
-          const t = ev.currentTarget as HTMLElement;
-          void this.handleAction(t.dataset, t);
-        }),
-      );
-      return;
-    }
-    if (action === 'trip-delete-cancel') {
+      const tripId = trip.id;
+      this.pendingTripDelete = tripId;
+      showUndoBar({
+        message: 'Deleted ' + trip.title + '.',
+        onUndo: async () => {
+          this.pendingTripDelete = null;
+          await this.render();
+        },
+        onCommit: async () => {
+          await this.repo.deleteTrip(this.vault, tripId);
+          if (this.pendingTripDelete === tripId) this.pendingTripDelete = null;
+        },
+      });
+      if (location.hash !== '#/') location.hash = '#/';
       await this.render();
       return;
     }
-    if (action === 'trip-delete-confirm' && data.trip) {
-      await this.repo.deleteTrip(this.vault, data.trip);
-      if (location.hash !== '#/') location.hash = '#/';
+    if (action === 'trip-delete-cancel') {
       await this.render();
       return;
     }
@@ -11439,7 +11450,17 @@ export class App {
     if (action === 'companion-remove' && data.companion) {
       const tripId = this.route()[1];
       if (tripId) {
+        const gone = (await this.repo.listCompanions(tripId)).find((c) => c.id === data.companion);
         await this.repo.removeCompanion(tripId, data.companion);
+        if (gone) {
+          showUndoBar({
+            message: gone.name + ' removed from the trip.',
+            onUndo: async () => {
+              await this.repo.saveCompanion(gone);
+              await this.render();
+            },
+          });
+        }
         if (this.voteAsCompanionId === data.companion) {
           this.voteAsCompanionId = OWNER_COMPANION_ID;
         }
@@ -11509,7 +11530,20 @@ export class App {
       return;
     }
     if (action === 'emergency-contact-remove' && data.contact) {
+      const tripForUndo = this.route()[1];
+      const gone = tripForUndo
+        ? (await this.repo.listEmergencyContacts(tripForUndo)).find((c) => c.id === data.contact)
+        : undefined;
       await this.repo.removeEmergencyContact(data.contact);
+      if (gone) {
+        showUndoBar({
+          message: 'Contact removed.',
+          onUndo: async () => {
+            await this.repo.saveEmergencyContact(gone);
+            await this.render();
+          },
+        });
+      }
       if (this.editingEmergencyContactId === data.contact) {
         this.editingEmergencyContactId = null;
       }
