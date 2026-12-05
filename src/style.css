@@ -15797,3 +15797,21 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 .import-rest .warn:empty { display: none; }
 .import-rest .warn { margin: 0 0 var(--space-2); }
 .doc-import button:disabled { background: var(--surface); color: var(--muted, #6b6252); border: 1px solid var(--hairline); box-shadow: none; cursor: not-allowed; }
+
+/* Today outside the trip: countdown and get ready before, memories after. */
+.today-stage { display: grid; gap: var(--space-4); padding-bottom: var(--space-6); }
+.today-stage-head { display: grid; gap: var(--space-1); }
+.stage-hero { padding: var(--space-4) 0 var(--space-2); }
+.stage-hero__count { margin: 0; font-size: var(--type-display); font-weight: 800; line-height: 1.1; }
+.stage-hero .muted { margin: var(--space-1) 0 0; }
+.stage-due__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.stage-due__row a { display: grid; gap: var(--space-1); min-height: var(--tap-min); padding: var(--space-2) 0; text-decoration: none; color: inherit; border-bottom: 1px solid var(--hairline); }
+.stage-due__title { font-weight: 700; }
+.stage-due__row--late .stage-due__when { color: var(--danger, #b3261e); }
+.stage-stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.stage-stat { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--hairline); text-decoration: none; color: inherit; min-height: var(--tap-min); }
+.stage-stat b { font-size: var(--type-title); }
+.stage-dayone { opacity: 0.92; }
+.stage-dayone__list { margin: 0 0 var(--space-3); display: grid; gap: var(--space-1); }
+.stage-links { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
+.stage-link { display: grid; gap: var(--space-1); min-height: var(--tap-min); padding: var(--space-2) 0; text-decoration: none; color: inherit; }
