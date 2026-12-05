@@ -34,6 +34,7 @@ import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { safeStatusHtml, currentOnline } from './safe-status';
 import { showUndoBar } from './undo-bar';
 import { attachSwipe } from './swipe-row';
+import { attachShortcuts } from './shortcuts';
 import { askTrip } from '../core/ask';
 import { choresIn } from '../core/chores';
 import { dedupeChecks } from '../core/check-dedupe';
@@ -1060,6 +1061,9 @@ export class App {
     this.ecbFetcher = ecbFetcher;
     this.recoveryNotice = recovery;
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      attachShortcuts(document, root);
+    }
   }
 
   // The recovery notice card (spec 2.3), built once for both
