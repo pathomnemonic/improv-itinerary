@@ -16374,3 +16374,139 @@ main[data-day-map-sheet='on'] .day-view__content {
 .today-shell .stay-longer p {
   color: var(--ink-shell) !important;
 }
+
+/* =====================================================================
+   Tablets and computers (Dec 5). From 900px the bottom tab bar becomes a
+   left rail, pages use the width in columns, and Today's sheet becomes a
+   side panel beside the map instead of a phone sheet in the middle of it.
+   Phone rules above are untouched; this block only widens.
+   ===================================================================== */
+@media (min-width: 768px) {
+  :root {
+    --rail-w: 96px;
+    --tab-bar-reserve: 0px;
+  }
+
+  #app {
+    max-width: none;
+    margin: 0;
+    padding: var(--space-6) var(--space-6) var(--space-6) calc(var(--rail-w) + var(--space-6));
+  }
+  #app > main,
+  #app > header {
+    max-width: 1180px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* The rail. */
+  .tab-bar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    transform: none;
+    width: var(--rail-w);
+    max-width: none;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-5) var(--space-2);
+    border-top: 0;
+    border-right: 1px solid var(--hairline-strong);
+    box-sizing: border-box;
+  }
+  .tab-bar__link {
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-height: 68px;
+    padding: var(--space-2);
+    border-radius: var(--radius-control);
+    box-shadow: none;
+  }
+  .tab-bar__link:hover {
+    background: rgb(var(--ink-shell-rgb) / 0.08);
+  }
+  .tab-bar__link--active,
+  :root[data-theme='sand'] .tab-bar__link--active {
+    background: rgb(var(--ink-shell-rgb) / 0.12);
+    box-shadow: none;
+  }
+  /* Day cards flow in columns instead of one long strip. */
+  .plan-days {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+  .plan-days > * {
+    margin: 0;
+  }
+
+  /* Hub pages (Wallet, Trip) lay their cards out side by side. */
+  main:has(> .hub-card),
+  main.trip-hub {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+  main:has(> .hub-card) > :not(.hub-card),
+  main.trip-hub > :not(.hub-card):not(.card) {
+    grid-column: 1 / -1;
+  }
+  .hub-card + .hub-card,
+  .hub-card + .card {
+    margin-top: 0;
+  }
+}
+
+/* Very wide screens: more columns, same comfortable line length. */
+@media (min-width: 1500px) {
+  .plan-days {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  }
+}
+
+/* Today as a side panel needs room for the map as well. */
+@media (min-width: 1000px) {
+  /* Today: the map fills the screen and the day is a side panel. */
+  main[data-day-map-sheet='on'],
+  main[data-day-map-sheet='on']::before {
+    top: var(--space-4) !important;
+    bottom: var(--space-4);
+    left: auto;
+    right: var(--space-4);
+    width: 460px;
+    max-width: none;
+    height: auto;
+    margin: 0;
+    border-radius: var(--radius-card);
+    padding-bottom: var(--space-4);
+  }
+  main[data-day-map-sheet='on'] {
+    height: calc(100dvh - 2 * var(--space-4));
+    padding: 0 var(--space-4) var(--space-4);
+  }
+  main[data-day-map-sheet='on'] .day-view__sheet-handle,
+  main[data-day-map-sheet='on'] > .day-view__sheet-handle {
+    display: none;
+  }
+  main[data-day-map-sheet='on'] > :not(.day-view__sheet-handle):not(.map-digest) {
+    display: revert;
+  }
+  main[data-day-map-sheet='on'] .journey__dayhead,
+  main[data-day-map-sheet='on'] .day-list__dayhead {
+    top: 0;
+  }
+  .today-quickbar {
+    left: calc(var(--rail-w) + var(--space-4));
+    right: calc(460px + 2 * var(--space-4));
+    width: auto;
+    max-width: none;
+    transform: none;
+    margin: 0;
+  }
+}
