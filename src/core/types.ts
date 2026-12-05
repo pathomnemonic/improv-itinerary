@@ -267,6 +267,8 @@ export interface Check {
   dayId: string | null;
   itemId: string | null;
   title: string;
+  // The how-to behind the title (what to weigh, which site, what to keep).
+  notes?: string;
   deadline: string; // ISO date
   done: boolean;
   createdBy: string;

@@ -15942,3 +15942,19 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
   font-weight: 600;
 }
 
+
+/* Checklist notes: the how-to folds under the title. */
+.checks-row__notes {
+  margin: var(--space-2) 0;
+}
+.checks-row__notes summary {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  color: var(--amber-text);
+  font-weight: 600;
+}
+.checks-row__notes p {
+  margin: 0 0 var(--space-2);
+  white-space: pre-line;
+}

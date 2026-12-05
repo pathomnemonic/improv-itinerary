@@ -34,6 +34,8 @@ import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { safeStatusHtml, currentOnline } from './safe-status';
 import { showUndoBar } from './undo-bar';
 import { askTrip } from '../core/ask';
+import { choresIn } from '../core/chores';
+import { linkifySegments } from './expansion';
 import { startTour, closeTour } from './sample-tour';
 import { buildPrep, tripStage } from '../core/trip-stage';
 import { afterHtml, prepHtml } from './today-stage';
@@ -651,6 +653,17 @@ export function undoSkipNoticeLine(
 
 /** The five tabs: Today, Itinerary (key plan), Wallet, Explore, Trip. */
 type TabKey = 'today' | 'plan' | 'wallet' | 'explore' | 'trip';
+
+/** A note as safe HTML: text escaped, https links tappable. */
+function linkifyHtml(text: string): string {
+  return linkifySegments(text)
+    .map((seg) =>
+      seg.kind === 'link'
+        ? '<a href="' + esc(seg.url) + '" target="_blank" rel="noopener noreferrer">' + esc(seg.url) + '</a>'
+        : esc(seg.text),
+    )
+    .join('');
+}
 
 export class App {
   private repo: Repo;
@@ -2989,6 +3002,19 @@ export class App {
         ),
       );
     }
+    // To-dos that landed in the days (an import, or typed in): offer to
+    // move them to the Checklist, where they belong, in one tap.
+    const chores = choresIn(allItems);
+    const choresNotice = chores.length
+      ? '<section class="card chores-notice import-notice"><p><b>' +
+        chores.length +
+        (chores.length === 1 ? ' to-do is' : ' to-dos are') +
+        ' in your days.</b> They fit better on your Checklist.</p><ul class="plain">' +
+        chores.slice(0, 4).map((c) => '<li>' + esc(c.title) + '</li>').join('') +
+        '</ul><p><button class="btn-primary" data-action="chores-move" data-trip="' +
+        esc(trip.id) +
+        '">Move to Checklist</button></p></section>'
+      : '';
     // The builder's bench overflow notice, when this trip was just
     // built with overflow: one plain line at the top, dismissible.
     const benchNotice =
@@ -3405,6 +3431,7 @@ export class App {
       'Simple view' +
       '</button></p>' +
       '<div id="trip-search"></div>' +
+      choresNotice +
       benchNotice +
       changedNotice +
       changedReplanHtml +
@@ -9860,7 +9887,11 @@ export class App {
           (c.done ? ' checks-row--done done' : '') +
           '"><span class="checks-row__title">' +
           esc(c.title) +
-          '</span> <span class="muted checks-row__meta">' +
+          '</span>' +
+          (c.notes
+            ? '<details class="checks-row__notes"><summary>Details</summary><p>' + linkifyHtml(c.notes) + '</p></details>'
+            : '') +
+          ' <span class="muted checks-row__meta">' +
           s.checkDeadline +
           ' ' +
           dateLabel(c.deadline) +
@@ -10643,6 +10674,41 @@ export class App {
       };
       this.expenseError = null;
       await this.repo.saveExpense(expense);
+      await this.render();
+      return;
+    }
+    if (action === 'chores-move' && data.trip) {
+      const tripId = data.trip;
+      const days = await this.repo.listDays(tripId);
+      const moved = choresIn(await this.allTripItems(tripId));
+      for (const item of moved) {
+        const day = days.find((d) => d.id === item.dayId);
+        if (!day) continue;
+        await this.repo.saveCheck({
+          id: newId('check'),
+          tripId,
+          dayId: day.id,
+          itemId: null,
+          title: item.title,
+          ...(item.notes ? { notes: item.notes } : {}),
+          deadline: day.date,
+          done: false,
+          createdBy: AUTHOR,
+          createdAtISO: new Date().toISOString(),
+        });
+        await this.repo.removeItem(item.id);
+      }
+      showUndoBar({
+        message: moved.length + (moved.length === 1 ? ' to-do moved' : ' to-dos moved') + ' to your Checklist.',
+        onUndo: async () => {
+          for (const item of moved) {
+            await this.repo.saveItem(item);
+            const added = (await this.repo.listChecks(tripId)).find((c) => c.title === item.title && c.dayId === item.dayId);
+            if (added) await this.repo.removeCheck(added.id);
+          }
+          await this.render();
+        },
+      });
       await this.render();
       return;
     }
