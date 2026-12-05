@@ -16898,3 +16898,16 @@ body::before {
   box-shadow: 0 8px 22px rgb(0 0 0 / 0.4);
   cursor: grabbing;
 }
+
+/* Tab to tab slides the way the tab bar points (Dec 5). */
+.capture-fab { view-transition-name: capture-fab; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-nav-dir='fwd']::view-transition-new(root) { animation: vt-in-fwd 280ms var(--spring) both; }
+  :root[data-nav-dir='fwd']::view-transition-old(root) { animation: vt-out-fwd 160ms ease-out both; }
+  :root[data-nav-dir='back']::view-transition-new(root) { animation: vt-in-back 280ms var(--spring) both; }
+  :root[data-nav-dir='back']::view-transition-old(root) { animation: vt-out-back 160ms ease-out both; }
+  @keyframes vt-in-fwd { from { opacity: 0; transform: translateX(28px); } }
+  @keyframes vt-out-fwd { to { opacity: 0; transform: translateX(-28px); } }
+  @keyframes vt-in-back { from { opacity: 0; transform: translateX(-28px); } }
+  @keyframes vt-out-back { to { opacity: 0; transform: translateX(28px); } }
+}
