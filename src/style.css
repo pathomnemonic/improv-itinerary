@@ -15815,3 +15815,31 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 .stage-dayone__list { margin: 0 0 var(--space-3); display: grid; gap: var(--space-1); }
 .stage-links { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
 .stage-link { display: grid; gap: var(--space-1); min-height: var(--tap-min); padding: var(--space-2) 0; text-decoration: none; color: inherit; }
+
+/* Tab subtitles and the Itinerary controls row (Dec 5 nav rebuild). */
+.tab-sub {
+  margin: var(--space-1) 0 var(--space-4);
+}
+.plan-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 var(--space-2);
+}
+.plan-controls .btn-tertiary svg {
+  margin-right: var(--space-2);
+  vertical-align: middle;
+}
+
+/* Five tabs at any text size: labels never wrap or push a tab off screen. */
+.tab-bar__link {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--type-tab);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Tab labels scale with text size, but stop at a width five tabs can hold. */
+:root {
+  --type-tab: clamp(10px, 0.7rem, 14px);
+}

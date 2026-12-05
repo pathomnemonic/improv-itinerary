@@ -645,6 +645,9 @@ export function undoSkipNoticeLine(
   );
 }
 
+/** The five tabs: Today, Itinerary (key plan), Wallet, Explore, Trip. */
+type TabKey = 'today' | 'plan' | 'wallet' | 'explore' | 'trip';
+
 export class App {
   private repo: Repo;
   private parser: ParseService;
@@ -2805,16 +2808,17 @@ export class App {
   // app captures showed a text only bar reading as unfinished).
   // Inline SVG in current color, so the active tab's amber carries
   // the icon as well as the word.
-  private static readonly TAB_ICONS: Record<'today' | 'plan' | 'kit' | 'trip', string> = {
+  private static readonly TAB_ICONS: Record<TabKey, string> = {
     today: icon('today', { size: 19 }),
     plan: icon('plan', { size: 19 }),
-    kit: icon('kit', { size: 19 }),
+    wallet: icon('wallet', { size: 19 }),
+    explore: icon('explore', { size: 19 }),
     trip: icon('trip', { size: 19 }),
   };
 
-  private tabBar(tripId: string, active: 'today' | 'plan' | 'kit' | 'trip'): string {
+  private tabBar(tripId: string, active: TabKey): string {
     const tab = (
-      key: 'today' | 'plan' | 'kit' | 'trip',
+      key: TabKey,
       href: string,
       label: string,
     ): string =>
@@ -2833,71 +2837,68 @@ export class App {
       '<nav class="tab-bar" aria-label="Trip sections">' +
       tab('today', '#/trip/' + tripId + '/today', s.today) +
       tab('plan', '#/trip/' + tripId, s.plan) +
-      tab('kit', '#/trip/' + tripId + '/kit', s.kit) +
+      tab('wallet', '#/trip/' + tripId + '/kit', s.wallet) +
+      tab('explore', '#/trip/' + tripId + '/highlights', s.explore) +
       tab('trip', '#/trip/' + tripId + '/trip', s.tripTab) +
       '</nav>'
     );
   }
 
-  // The Plan tab's sections: the itinerary itself, the bench with
-  // Highlights (the Ideas home now), Learn the trip, and Discover.
-  private planStrip(tripId: string, active: 'itinerary' | 'bench' | 'learn' | 'discover'): string {
-    const item = (
-      key: 'itinerary' | 'bench' | 'learn' | 'discover',
-      href: string,
-      label: string,
-    ): string =>
-      '<a class="section-strip__link' +
-      (active === key ? ' section-strip__link--active' : '') +
-      '" href="' +
-      href +
-      '"' +
-      (active === key ? ' aria-current="page"' : '') +
-      '>' +
-      label +
-      '</a>';
+  // One strip builder for every tab's sections.
+  private strip(
+    label: string,
+    active: string,
+    items: ReadonlyArray<readonly [string, string, string]>,
+  ): string {
     return (
       '<nav class="section-strip" aria-label="' +
-      s.plan +
+      label +
       '">' +
-      item('itinerary', '#/trip/' + tripId, s.plan) +
-      item('bench', '#/trip/' + tripId + '/highlights', s.benchAndHighlights) +
-      item('learn', '#/trip/' + tripId + '/learn', s.learn) +
-      item('discover', '#/trip/' + tripId + '/discover', s.discover) +
+      items
+        .map(
+          ([key, href, text]) =>
+            '<a class="section-strip__link' +
+            (active === key ? ' section-strip__link--active' : '') +
+            '" href="' +
+            href +
+            '"' +
+            (active === key ? ' aria-current="page"' : '') +
+            '>' +
+            text +
+            '</a>',
+        )
+        .join('') +
       '</nav>'
     );
   }
 
-  // The Kit tab's four sections. Packing lives inside Tasks, beside
-  // the checks and readiness lists it is packed from.
-  private kitStrip(
-    tripId: string,
-    active: 'tasks' | 'documents' | 'essentials' | 'money',
-  ): string {
-    const item = (
-      key: 'tasks' | 'documents' | 'essentials' | 'money',
-      href: string,
-      label: string,
-    ): string =>
-      '<a class="section-strip__link' +
-      (active === key ? ' section-strip__link--active' : '') +
-      '" href="' +
-      href +
-      '"' +
-      (active === key ? ' aria-current="page"' : '') +
-      '>' +
-      label +
-      '</a>';
-    return (
-      '<nav class="section-strip" aria-label="' +
-      s.kit +
-      '">' +
-      item('tasks', '#/trip/' + tripId + '/checks', s.tasks) +
-      item('documents', '#/trip/' + tripId + '/vault', s.documents) +
-      item('essentials', '#/trip/' + tripId + '/essentials', s.essentials) +
-      item('money', '#/trip/' + tripId + '/money', s.money) +
-      '</nav>'
-    );
+  // The Explore tab's sections: saved ideas (the bench with
+  // Highlights), Find new (Discover), Learn the trip, and the Guide.
+  private planStrip(tripId: string, active: 'bench' | 'learn' | 'discover' | 'guide'): string {
+    return this.strip(s.explore, active, [
+      ['bench', '#/trip/' + tripId + '/highlights', s.savedIdeas],
+      ['discover', '#/trip/' + tripId + '/discover', s.findNew],
+      ['learn', '#/trip/' + tripId + '/learn', s.learnShort],
+      ['guide', '#/trip/' + tripId + '/guide', s.guideShort],
+    ]);
+  }
+
+  // The Wallet tab's sections: Documents (tickets first), Essentials,
+  // Money.
+  private kitStrip(tripId: string, active: 'documents' | 'essentials' | 'money'): string {
+    return this.strip(s.wallet, active, [
+      ['documents', '#/trip/' + tripId + '/vault', s.documents],
+      ['essentials', '#/trip/' + tripId + '/essentials', s.essentials],
+      ['money', '#/trip/' + tripId + '/money', s.money],
+    ]);
+  }
+
+  // The Trip tab's list pages: Checklist and Packing.
+  private tripStrip(tripId: string, active: 'tasks' | 'packing'): string {
+    return this.strip(s.tripTab, active, [
+      ['tasks', '#/trip/' + tripId + '/checks', s.checklist],
+      ['packing', '#/trip/' + tripId + '/packing', s.packing],
+    ]);
   }
 
   // ---------- Trip view with day cards (the Plan tab) ----------
@@ -3345,7 +3346,10 @@ export class App {
           '</p>'
         : '') +
       '</header><main>' +
-      this.planStrip(trip.id, 'itinerary') +
+      '<p class="plan-controls"><button class="btn-tertiary" data-action="low-power">' +
+      icon('eye', { size: 18 }) +
+      'Simple view' +
+      '</button></p>' +
       '<div id="trip-search"></div>' +
       benchNotice +
       changedNotice +
@@ -3630,30 +3634,14 @@ export class App {
       extra +
       '</p></section>';
     this.root.innerHTML =
-      '<header><a href="#/trip/' +
-      trip.id +
-      '">Back to ' +
-      esc(trip.title) +
-      '</a><h1>' +
-      s.kit +
-      '</h1></header><main>' +
-      // No section strip on the hub itself (Nov 28, 2026): the real
-      // app captures showed it above the hub cards with Tasks
-      // prefilled, duplicating the cards and implying a selection the
-      // traveler never made. The strip renders on the section views
-      // only, where one section is genuinely current.
-      section(
-        '#/trip/' + trip.id + '/checks',
-        s.tasks,
-        'Deadlines, entry rules and packing.',
-        ' <a class="hub-card__extra-link" href="#/trip/' + trip.id + '/packing">' + s.packing + '</a>',
-        'tasks',
-      ) +
+      '<header><h1>' +
+      s.wallet +
+      '</h1><p class="tab-sub muted">Tickets, documents, essentials and money.</p></header><main>' +
       section(
         '#/trip/' + trip.id + '/vault',
         s.documents,
-        'Tickets and passes, kept offline.',
-        ' <a class="hub-card__extra-link" href="#/trip/' + trip.id + '/wallet">Wallet</a>',
+        'Tickets, bookings and passes, kept offline.',
+        ' <a class="hub-card__extra-link" href="#/trip/' + trip.id + '/wallet">Ticket wallet</a>',
         'documents',
       ) +
       section(
@@ -3664,13 +3652,6 @@ export class App {
         'essentials',
       ) +
       section(
-        '#/trip/' + trip.id + '/guide',
-        'Guide',
-        'Money, SIM, health and local know-how.',
-        '',
-        'guide',
-      ) +
-      section(
         '#/trip/' + trip.id + '/money',
         s.money,
         'Totals, what is due, and splitting costs.',
@@ -3678,7 +3659,7 @@ export class App {
         'money',
       ) +
       '</main>' +
-      this.tabBar(trip.id, 'kit');
+      this.tabBar(trip.id, 'wallet');
     this.bindCommon();
   }
 
@@ -3826,13 +3807,15 @@ export class App {
     const memoryLink = (href: string, label: string): string =>
       '<li><a href="' + href + '">' + label + '</a></li>';
     this.root.innerHTML =
-      '<header class="trip-hub-head"><a href="#/trip/' +
-      trip.id +
-      '">Back to ' +
-      esc(trip.title) +
-      '</a><h1>' +
+      '<header class="trip-hub-head"><h1>' +
       s.tripTab +
-      '</h1></header><main class="trip-hub">' +
+      '</h1><p class="tab-sub muted">' +
+      esc(trip.title) +
+      ': people, lists, memories and settings.</p></header><main class="trip-hub">' +
+      '<section class="card hub-card hub-card--lists"><h2>Lists</h2><ul class="plain hub-links">' +
+      memoryLink('#/trip/' + trip.id + '/checks', s.checklist + ': deadlines and entry rules') +
+      memoryLink('#/trip/' + trip.id + '/packing', s.packing) +
+      '</ul></section>' +
       '<section class="card hub-card"><h2>Add from your AI</h2><p class="muted">Bring in a second source, a missing part of the trip, or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
       photosCardHtml +
       galleryCardHtml +
@@ -5318,21 +5301,7 @@ export class App {
       // One compact segmented control at caption scale with icons
       // (iteration 4, item 8): the same three modes, roughly half
       // the former height. Function unchanged.
-      '<nav class="today-quickbar" aria-label="' +
-      s.documents +
-      ' · ' +
-      s.essentials +
-      '"><a class="today-quickbar__btn" href="#/trip/' +
-      trip.id +
-      '/vault">' +
-      icon('documents') +
-      s.documents +
-      '</a><a class="today-quickbar__btn" href="#/trip/' +
-      trip.id +
-      '/essentials">' +
-      icon('essentials') +
-      s.essentials +
-      '</a><button class="today-quickbar__btn" data-action="low-power">' +
+      '<nav class="today-quickbar" aria-label="Today options"><button class="today-quickbar__btn" data-action="low-power">' +
       icon('eye') +
       // The button is labeled by what it does (iteration 9,
       // leg D): one tap switches Today to the simple view (the
@@ -7910,7 +7879,7 @@ export class App {
       '</h1></header><main>' +
       this.planStrip(trip.id, 'learn') +
       '<div id="learn-mount"></div></main>' +
-      this.tabBar(trip.id, 'plan');
+      this.tabBar(trip.id, 'explore');
     const el = this.root.querySelector('#learn-mount');
     if (el) {
       this.mounts.push(mountLearn(el as HTMLElement, { trip, days, items }));
@@ -7944,7 +7913,7 @@ export class App {
       '</h1></header><main>' +
       this.planStrip(trip.id, 'bench') +
       '<div id="highlights-mount"></div></main>' +
-      this.tabBar(trip.id, 'plan');
+      this.tabBar(trip.id, 'explore');
     const el = this.root.querySelector('#highlights-mount');
     if (el) {
       this.mounts.push(
@@ -7996,7 +7965,7 @@ export class App {
       '</h1></header><main>' +
       this.planStrip(trip.id, 'discover') +
       '<div id="discover-mount"></div></main>' +
-      this.tabBar(trip.id, 'plan');
+      this.tabBar(trip.id, 'explore');
     const el = this.root.querySelector('#discover-mount');
     if (el) {
       const addPick = async (
@@ -8084,10 +8053,10 @@ export class App {
     }
     const notes = await this.repo.listGuideNotes(tripId);
     this.root.innerHTML =
-      '<header><a href="#/trip/' + esc(trip.id) + '/kit">Back to Kit</a><h1>Guide</h1></header>' +
-      '<main><p class="muted">Local know-how for this trip. Stays on this device.</p>' +
+      '<header><h1>Guide</h1></header>' +
+      '<main>' + this.planStrip(trip.id, 'guide') + '<p class="muted">Local know-how for this trip. Stays on this device.</p>' +
       '<div id="guide-mount"></div></main>' +
-      this.tabBar(trip.id, 'kit');
+      this.tabBar(trip.id, 'explore');
     const el = this.root.querySelector('#guide-mount');
     if (!el) return;
     this.mounts.push(
@@ -8144,9 +8113,9 @@ export class App {
       '</a><h1>' +
       s.packing +
       '</h1></header><main>' +
-      this.kitStrip(trip.id, 'tasks') +
+      this.tripStrip(trip.id, 'packing') +
       '<div id="packing-mount"></div></main>' +
-      this.tabBar(trip.id, 'kit');
+      this.tabBar(trip.id, 'trip');
     const el = this.root.querySelector('#packing-mount');
     if (el) {
       this.mounts.push(
@@ -8207,7 +8176,7 @@ export class App {
       '/packing">' +
       s.packing +
       '<span class="essentials-pack__arrow" aria-hidden="true">›</span></a></p><div id="essentials-safety-mount"></div><div id="where-am-i-mount"></div><div id="entry-cards-mount"></div><div id="survival-mount"></div></main>' +
-      this.tabBar(trip.id, 'kit');
+      this.tabBar(trip.id, 'wallet');
     // Emergency and safety sections for every country this trip
     // visits, in first visit order, from the bundled content: fully
     // offline, numbers are tap to call links.
@@ -8826,7 +8795,7 @@ export class App {
       budgetHtml +
       this.statementImportHtml(trip, items) +
       '</main>' +
-      this.tabBar(trip.id, 'kit');
+      this.tabBar(trip.id, 'wallet');
     this.bindCommon();
     // The split section's Add companions link lands on the Trip tab;
     // flag the scroll so the companions card is what the traveler
@@ -9752,8 +9721,8 @@ export class App {
     this.root.innerHTML =
       '<header><a href="#/trip/' +
       trip.id +
-      '/kit">Back to Kit</a><h1>Wallet</h1></header><main><div id="wallet-mount"></div></main>' +
-      this.tabBar(trip.id, 'kit');
+      '/vault">Back to Documents</a><h1>Ticket wallet</h1></header><main><div id="wallet-mount"></div></main>' +
+      this.tabBar(trip.id, 'wallet');
     const el = this.root.querySelector('#wallet-mount');
     if (!el) return;
     const [items, days] = await Promise.all([
@@ -9793,7 +9762,7 @@ export class App {
       '</h1></header><main>' +
       this.kitStrip(trip.id, 'documents') +
       '<div id="vault-mount"></div></main>' +
-      this.tabBar(trip.id, 'kit');
+      this.tabBar(trip.id, 'wallet');
     const vaultEl = this.root.querySelector('#vault-mount');
     if (vaultEl) {
       // The wallet section groups the trip's ticket documents by
@@ -9855,9 +9824,9 @@ export class App {
       '</a><h1>' +
       s.tasks +
       '</h1></header><main>' +
-      this.kitStrip(trip.id, 'tasks') +
+      this.tripStrip(trip.id, 'tasks') +
       '<section class="card checks-card"><h2>' +
-      'Tasks' +
+      'Checklist' +
       '</h2><ul class="plain checks-list">' +
       (rows ||
         '<li class="checks-empty">' +
@@ -9871,7 +9840,7 @@ export class App {
       trip.id +
       '/packing">Open the packing list</a></p></section>' +
       '</main>' +
-      this.tabBar(trip.id, 'kit');
+      this.tabBar(trip.id, 'trip');
     this.bindCommon();
   }
 
