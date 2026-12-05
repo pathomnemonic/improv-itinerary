@@ -68,7 +68,7 @@ describe('the handbook round trip', () => {
     if (!r.ok) throw new Error('example failed');
     expect(r.plan.warnings).toEqual([]);
     const res = await applyImportPlan(repo, r.plan, 'tester');
-    expect(res.checks).toBe(4);
+    expect(res.checks).toBe(5);
     expect(res.packing).toBe(3);
     expect(res.guide).toBe(13);
     expect(res.contacts).toBe(1);

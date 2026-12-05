@@ -85,6 +85,28 @@ export interface PlanCheck {
   title: string;
   deadline: string;
   date: string | null;
+  /** The how-to behind the title; empty when there is none. */
+  notes: string;
+}
+
+// An untimed, placeless, unbooked entry that starts with a chore verb is a
+// to-do, not a stop in the day ("Final pack to the cabin limit", "Documents
+// sweep and eSIM setup"). It belongs on the checklist, not the itinerary.
+const TASK_START =
+  /^\s*(final(?:ly)?\s+|last[ -]minute\s+)?(pack|buy|file|download|print|weigh|charge|renew|install|back ?up|submit|register|order|documents?\s+sweep|set ?up|sort out|top up|refill)\b/i;
+
+export function looksLikeTask(item: PlanItem): boolean {
+  return (
+    item.type === 'anchor' &&
+    !item.dropped &&
+    item.booking === null &&
+    item.startMin === null &&
+    item.endMin === null &&
+    item.daypart === null &&
+    item.place === '' &&
+    item.costAmount === null &&
+    TASK_START.test(item.title)
+  );
 }
 
 export interface PlanGuideNote {
@@ -428,6 +450,7 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
   }
 
   const days: PlanDay[] = [];
+  const movedTasks: PlanCheck[] = [];
   const dayList = Array.isArray(root.days) ? root.days : [];
   dayList.forEach((rawDay, i) => {
     const where = 'Day ' + (i + 1);
@@ -458,6 +481,10 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
         continue;
       }
       const item = readItem(e, where, warnings);
+      if (item && looksLikeTask(item)) {
+        movedTasks.push({ title: item.title, deadline: date, date, notes: item.notes });
+        continue;
+      }
       if (item) entries.push({ item });
     }
     days.push({ date, title: str(rawDay.title), note: str(pick(rawDay, 'note', 'notes', 'summary')), entries, rest: readRest(rawDay.rest, where, warnings) });
@@ -480,8 +507,9 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
       warnings.push('A task ("' + title + '") has no readable deadline and was skipped.');
       continue;
     }
-    checks.push({ title, deadline, date: normalizeDate(raw.day) });
+    checks.push({ title, deadline, date: normalizeDate(raw.day), notes: str(pick(raw, 'notes', 'note', 'details')) });
   }
+  checks.push(...movedTasks);
   const packing: string[] = [];
   for (const raw of Array.isArray(root.packing) ? root.packing : []) {
     const label = isObj(raw) ? str(pick(raw, 'label', 'title', 'name')) : str(raw);
@@ -671,6 +699,7 @@ export const ITINERARY_JSON_EXAMPLE = `{
   "checks": [
     { "title": "Check passport is valid for 6 months after the trip", "deadline": "2027-04-30" },
     { "title": "Online check in for ZZ 204", "deadline": "2027-05-13", "day": "2027-05-14" },
+    { "title": "Final pack to the cabin limit", "deadline": "2027-05-13", "notes": "Weigh the bag on a bathroom scale. Passport, phone and chargers stay in your hands." },
     { "title": "Book timed tickets for the Jeronimos Monastery", "deadline": "2027-05-07" },
     { "title": "Tell your bank you are travelling", "deadline": "2027-05-10" }
   ],
@@ -706,7 +735,7 @@ const RULES = [
   'DECISIONS. Where a slot is genuinely open (a dinner, a half day, a day trip versus a rest day), add a "choice" with 2 or 3 options and the trade off of each in its notes (cost, time, effort, what you give up). Do not pick for the traveler. At most one or two choices a day. Never turn something already booked into a choice.',
   'PRICES AND BOOKINGS. Never invent booking references, confirmation numbers or prices; use "" for a reference you do not have. A price you are estimating from general knowledge must say "Estimate:" in the notes. "cost": {"amount": 8, "max": 12, "currency": "EUR"} when the price is a range (amount is the low end). A booking may carry "ticketNumber" and "paidWith" (a label like "Amex ending 1234", never a full card number) and "cutoffs": deadlines the booking has, as [{"label": "Online check in closes", "at": "2027-05-14T06:40"}] (a date or a date and time): check in or bag drop closing, free cancellation ending, a pickup window, a ticket that must be collected. Only include cutoffs that were stated or that are standard for that kind of booking, and say which.',
   'LINKS. Make the plan tappable. Put full https links, written out in full, inside the "notes" of the item or guide note they belong to (the app turns any https address in a note into a tap target): the official website or ticket page for every attraction, tour, restaurant, hotel and transport service; the booking or check in page for each booking; official sources for visas, entry rules, health advice and emergency numbers; and for every place with an address a map link of the form https://www.google.com/maps/search/?api=1&query=PLACE+NAME+CITY (these always work, so use them freely). If you can browse the web, open each link and keep only the ones that load and are the official page. If you cannot browse, give only addresses you are certain of, never guess a path, and prefer a site\'s home page over a deep link you are unsure of. Never invent a link and never use a link shortener. Write one link per line in the notes, with a few words saying what it is ("Tickets: https://..."), and do not repeat the same link twice in a day.',
-  'CHECKS (the readiness list). "checks" are tasks with a deadline, worked out from the trip dates: passport valid long enough, visa or entry authorisation, vaccines that need weeks of lead time, travel insurance, online check ins (they open a day or two before), free cancellation ending, timed entry tickets and restaurants that sell out, telling the bank, downloading offline maps, printing documents, arranging a SIM. Each has a "deadline" (YYYY-MM-DD) and, for a task that belongs to one day, a "day". Put the earliest deadlines first. Do not add checks for things that do not apply to this trip.',
+  'CHECKS (the readiness list). "checks" are tasks with a deadline, worked out from the trip dates: passport valid long enough, visa or entry authorisation, vaccines that need weeks of lead time, travel insurance, online check ins (they open a day or two before), free cancellation ending, timed entry tickets and restaurants that sell out, telling the bank, downloading offline maps, printing documents, arranging a SIM. Each has a "deadline" (YYYY-MM-DD) and, for a task that belongs to one day, a "day", and the how-to goes in "notes" (what to weigh, which site, what to keep). Anything the traveler has to DO rather than go to (packing, buying, filing a form, downloading, setting up an eSIM, a documents sweep) is a check, never an entry in a day: day entries are only things that happen at a time or a place. Put the earliest deadlines first. Do not add checks for things that do not apply to this trip.',
   '"packing" is a list of short strings, tailored to the weather in those places on those dates, the activities planned and any luggage limit the traveler mentioned. "contacts" are emergency contacts with a phone number.',
   'LENGTH. Be complete, however long it gets. If you truly cannot finish in one reply, send what you finished with "complete": false and "stoppedAt": "the last day or thing you included" at the top level of the object, and I will ask you to continue. Never cut off silently and never summarise the rest.',
   'IF YOU ARE RUNNING OUT OF ROOM. Not every AI can write a very long reply, so finish in this order and drop from the bottom: first the days with their bookings and times, then the checks, decisions and bench ideas, then the guide notes (emergency numbers and safety first), then links, then photos. Never leave the JSON half written: if you must stop, stop at the end of a day and say so with "complete": false.',

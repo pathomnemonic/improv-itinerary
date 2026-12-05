@@ -305,6 +305,10 @@ export class Repo {
     await this.store.put('items', item);
   }
 
+  async removeItem(id: string): Promise<void> {
+    await this.store.remove('items', id);
+  }
+
   async listItems(dayId: string): Promise<Item[]> {
     const items = (await this.store.all<Item>('items')).filter((i) => i.dayId === dayId);
     return items.sort(

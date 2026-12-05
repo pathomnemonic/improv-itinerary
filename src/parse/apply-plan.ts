@@ -204,6 +204,7 @@ export async function applyImportPlan(
       dayId: day ? day.id : null,
       itemId: null,
       title: c.title,
+      ...(c.notes ? { notes: c.notes } : {}),
       deadline: c.deadline,
       done: false,
       createdBy,

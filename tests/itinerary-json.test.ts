@@ -150,3 +150,30 @@ describe('the convert prompt asks for everything first', () => {
     expect(itineraryPromptText('plan')).not.toContain('STEP 1');
   });
 });
+
+describe('chores become checks, not itinerary entries', () => {
+  const base = { format: 'improv-itinerary', version: 1, title: 'T', startDate: '2027-05-14', endDate: '2027-05-15' };
+  it('moves an untimed, placeless chore from a day to the checklist, keeping its notes', () => {
+    const r = parseItineraryJson(
+      JSON.stringify({
+        ...base,
+        days: [
+          {
+            date: '2027-05-14',
+            items: [
+              { title: 'Final pack to the cabin limit', notes: 'Weigh the bag.' },
+              { title: 'Castle visit', start: '10:00', place: 'Sample Castle' },
+              { title: 'Wander the old town' },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.plan.checks).toEqual([
+      { title: 'Final pack to the cabin limit', deadline: '2027-05-14', date: '2027-05-14', notes: 'Weigh the bag.' },
+    ]);
+    expect(r.plan.days[0].entries).toHaveLength(2);
+  });
+});
