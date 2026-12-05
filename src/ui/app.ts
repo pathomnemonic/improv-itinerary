@@ -3551,7 +3551,7 @@ export class App {
       readinessHtml +
       backupHtml +
       albumBanner +
-      cards.join('') +
+      '<div class="plan-days">' + cards.join('') + '</div>' +
       offlinePackHtml +
       '<div class="plan-tools"><h2 class="plan-tools__title">Add to this trip</h2>' +
       '<section class="card parse-review"><h2>' +
