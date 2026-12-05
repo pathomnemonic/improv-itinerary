@@ -16354,3 +16354,23 @@ main[data-day-map-sheet='on'] .day-view__content {
   box-sizing: border-box;
   overflow-x: clip;
 }
+
+/* --- Buttons and chips on teal cards: outlined, never cream on cream ---- */
+.today-shell .expansion .btn-secondary,
+.today-shell .expansion .expansion__attach,
+.today-shell .expansion .expansion__done,
+.today-shell .stay-longer__chip,
+.today-shell .jit-card .btn-secondary {
+  background: transparent;
+  border: 1.5px solid rgb(var(--ink-shell-rgb) / 0.55);
+  color: var(--ink-shell) !important;
+}
+.today-shell .stay-longer {
+  background: var(--teal-card);
+  color: var(--ink-shell);
+  border: 1px solid rgb(var(--ink-shell-rgb) / 0.18);
+}
+.today-shell .stay-longer h4,
+.today-shell .stay-longer p {
+  color: var(--ink-shell) !important;
+}

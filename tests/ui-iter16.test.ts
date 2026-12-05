@@ -222,7 +222,7 @@ describe('paper ladder deepening (iteration 16, set Q finding 10)', () => {
     expect(rule('.today-shell .expansion')).toContain('background: #f3e3c4');
     // The last .today-shell .stay-longer rule is the card rule;
     // an earlier one only sets its ink color on the shell.
-    expect(ruleLastFor('.today-shell .stay-longer')).toContain('background: #f3e3c4');
+    expect(ruleLastFor('.today-shell .stay-longer')).toContain('background: var(--teal-card)');
     expect(rule('.today-shell .stay-longer > :first-child')).toContain('color: #9c4416');
   });
 
