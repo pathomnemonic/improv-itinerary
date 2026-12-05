@@ -16304,3 +16304,53 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
   align-items: center;
   gap: var(--space-3);
 }
+
+/* File pickers never outgrow the screen. */
+input[type='file'] {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* --- Today answers one question, at display size ----------------------- */
+.today-header__row:first-child .today-header__text {
+  font-size: var(--type-display);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.today-header__row--leaveBy .today-header__text,
+.today-header__row--leaveby .today-header__text {
+  font-variant-numeric: tabular-nums;
+}
+.today-header,
+.today-header__row,
+.today-header__text,
+.day-view__content,
+.day-view__stage {
+  min-width: 0;
+}
+.today-header__text {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 360px) {
+  .today-header__row:first-child .today-header__text {
+    font-size: var(--type-screen);
+  }
+}
+.journey__dayhead-date {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.journey__stop-title,
+.journey__stop-select,
+.journey__stop-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+main[data-day-map-sheet='on'] .day-view__content {
+  width: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: clip;
+}

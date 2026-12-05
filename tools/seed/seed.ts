@@ -58,6 +58,59 @@ async function seed(): Promise<void> {
   await repo.saveDay({ id: 'day-blank-2027-06-10', tripId: 'trip-blank-proof', date: '2027-06-10', title: '', note: '' });
   await repo.saveDay({ id: 'day-blank-2027-06-11', tripId: 'trip-blank-proof', date: '2027-06-11', title: '', note: '' });
 
+  // Messy data proof: a very long title, emoji, right to left text, a long
+  // run of days and hundreds of items, written through the app's own Repo.
+  // For the bug sweep only; every string is fictional.
+  const MESSY = 'trip-messy-proof';
+  await repo.saveTrip({
+    id: MESSY,
+    title:
+      'The extraordinarily long titled fictional expedition to every sample place we could possibly imagine 🌍✈️🏔️ مرحبا بالعالم',
+    startDate: '2027-05-01',
+    endDate: '2027-05-30',
+    destinations: ['Sampleville', 'שלום עולם', 'Ōsaka-shi 🍜'],
+    createdBy: 'sample-seed',
+    createdAtISO: '2027-04-01T00:00:00.000Z',
+  });
+  let messySeq = 0;
+  for (let d = 1; d <= 30; d += 1) {
+    const dayId = 'day-messy-' + d;
+    const date = '2027-05-' + String(d).padStart(2, '0');
+    await repo.saveDay({
+      id: dayId,
+      tripId: MESSY,
+      date,
+      title: d % 3 === 0 ? 'يوم ' + d + ' 🌅 with a rather long day title that keeps going and going' : 'Day ' + d,
+      note: '',
+    });
+    for (let k = 0; k < 14; k += 1) {
+      messySeq += 1;
+      await repo.saveItem({
+        id: 'item-messy-' + messySeq,
+        tripId: MESSY,
+        dayId,
+        kind: k % 5 === 4 ? 'bench' : 'anchor',
+        title: k % 2 === 0 ? 'A long fictional stop name that wraps over several lines on small screens ' + messySeq : 'שלום ' + messySeq + ' 🍣',
+        notes: '',
+        startMin: 8 * 60 + k * 50,
+        endMin: 8 * 60 + k * 50 + 40,
+        durationMin: 40,
+        leaveByBufferMin: null,
+        conditions: null,
+        booking: null,
+        branchId: null,
+        branchOptionId: null,
+        status: 'planned',
+        sortOrder: k,
+        costAmount: null,
+        costCurrency: null,
+        createdBy: 'sample-seed',
+        visibility: 'shared',
+        createdAtISO: '2027-04-01T00:00:00.000Z',
+      } as never);
+    }
+  }
+
   let vaultStatus = 'not attempted';
   try {
     const resp = await fetch('/boarding-pass.png');

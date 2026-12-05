@@ -26,3 +26,18 @@ describe('CapacitorHapticsService.confirm', () => {
     await expect(svc.confirm()).resolves.toBeUndefined();
   });
 });
+
+describe('CapacitorHapticsService.tick', () => {
+  it('does nothing off native, fires one light impact on native, never throws', async () => {
+    const off = vi.fn(async () => {});
+    await new CapacitorHapticsService(() => false, off).tick();
+    expect(off).not.toHaveBeenCalled();
+    const on = vi.fn(async () => {});
+    await new CapacitorHapticsService(() => true, on).tick();
+    expect(on).toHaveBeenCalledWith(ImpactStyle.Light);
+    const bad = vi.fn(async () => {
+      throw new Error('x');
+    });
+    await expect(new CapacitorHapticsService(() => true, bad).tick()).resolves.toBeUndefined();
+  });
+});
