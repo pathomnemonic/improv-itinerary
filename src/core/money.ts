@@ -81,6 +81,24 @@ export interface CurrencySpend {
   total: number;
 }
 
+export interface CurrencySpendItem {
+  itemId: string;
+  title: string;
+  // Day date for the item, falling back to a booking's check in date
+  // (the spendingPriority rule); null when neither is known.
+  date: string | null;
+  amount: number;
+  // Bookings on one side, everything else on the other, so the view
+  // can itemise the hero's "Other" lump item by item instead of
+  // leaving it a bare figure.
+  booking: boolean;
+}
+
+export interface CurrencySpendItems {
+  currency: string;
+  items: CurrencySpendItem[];
+}
+
 export interface DaySpend {
   dayId: string;
   date: string;
@@ -106,6 +124,11 @@ export interface MoneyView {
   // one recorded without a currency still shows on its own stay row.
   stillDueByCurrency: CurrencyTotal[];
   spendByCurrency: CurrencySpend[];
+  // The items inside each currency total, in the spendByCurrency
+  // order: the same population the totals sum (live items with a
+  // finite cost and a currency), so the lines of one currency add
+  // back up to that currency's total exactly.
+  spendItemsByCurrency: CurrencySpendItems[];
   // Items with a cost but no currency, across the whole trip.
   missingCurrencyItemIds: string[];
   // Bookings carrying no cost at all. Their spend is invisible in every
@@ -231,6 +254,39 @@ export function buildMoneyView(input: MoneyViewInput): MoneyView {
   const spendByCurrency = Array.from(byCurrency.values()).sort((a, b) => compareText(a.currency, b.currency));
   const missingCurrencyItemIds = [...bookingRollup.missingCurrencyItemIds, ...otherRollup.missingCurrencyItemIds];
 
+  // --- The items inside the totals: every live costed item with a
+  // currency, grouped by that currency, in the spendByCurrency order.
+  // Dates follow the spendingPriority rule (the item's day, falling
+  // back to a booking's check in date); within a date, bookings come
+  // before other items, then title, so the order is deterministic. ---
+  const itemsByCurrency = new Map<string, CurrencySpendItem[]>();
+  for (const item of live) {
+    if (item.costAmount === null || !Number.isFinite(item.costAmount)) continue;
+    const currency = normalizeCurrency(item.costCurrency);
+    if (currency === null) continue;
+    const entry: CurrencySpendItem = {
+      itemId: item.id,
+      title: item.title,
+      date: dayDate.get(item.dayId) ?? item.booking?.checkInDate ?? null,
+      amount: item.costAmount,
+      booking: item.kind === 'booking',
+    };
+    const list = itemsByCurrency.get(currency);
+    if (list) list.push(entry);
+    else itemsByCurrency.set(currency, [entry]);
+  }
+  const spendItemsByCurrency: CurrencySpendItems[] = spendByCurrency.map((spend) => ({
+    currency: spend.currency,
+    items: (itemsByCurrency.get(spend.currency) ?? [])
+      .slice()
+      .sort(
+        (a, b) =>
+          compareDates(a.date, b.date) ||
+          Number(b.booking) - Number(a.booking) ||
+          compareText(a.title, b.title),
+      ),
+  }));
+
   // --- Spend by day: every day of the trip, in date order. A day with
   // no costs is part of the trip's shape, not a gap in the table: it
   // comes back with empty totals and the view renders it as a quiet
@@ -282,6 +338,7 @@ export function buildMoneyView(input: MoneyViewInput): MoneyView {
     balancesDue,
     stillDueByCurrency,
     spendByCurrency,
+    spendItemsByCurrency,
     missingCurrencyItemIds,
     uncostedBookings,
     branchOptionTotal,

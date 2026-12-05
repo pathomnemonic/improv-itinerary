@@ -160,6 +160,46 @@ describe('buildMoneyView spendByCurrency', () => {
   });
 });
 
+describe('buildMoneyView spendItemsByCurrency', () => {
+  it('itemises every currency total, the Other lump included', () => {
+    const v = view();
+    expect(v.spendItemsByCurrency.map((e) => e.currency)).toEqual(['THB', 'USD']);
+    const thb = v.spendItemsByCurrency.find((e) => e.currency === 'THB');
+    // The THB total is all "other" (an anchor, not a booking): the
+    // item itself is listed, not just the lump figure.
+    expect(thb?.items).toEqual([
+      { itemId: ANCHOR_THB.id, title: 'Temple tour', date: '2027-03-02', amount: 900, booking: false },
+    ]);
+    const usd = v.spendItemsByCurrency.find((e) => e.currency === 'USD');
+    expect(usd?.items.map((i) => [i.title, i.amount, i.booking])).toEqual([
+      ['Flight to Testville', 300, true],
+      ['Hotel Alpha', 200, true],
+      ['Hotel Beta', 150, true],
+    ]);
+  });
+
+  it('adds back up to the totals it itemises, bookings and other alike', () => {
+    const v = view();
+    for (const entry of v.spendItemsByCurrency) {
+      const total = v.spendByCurrency.find((s) => s.currency === entry.currency);
+      expect(entry.items.reduce((n, i) => n + i.amount, 0)).toBe(total?.total);
+      expect(entry.items.filter((i) => i.booking).reduce((n, i) => n + i.amount, 0)).toBe(
+        total?.bookings,
+      );
+      expect(entry.items.filter((i) => !i.booking).reduce((n, i) => n + i.amount, 0)).toBe(
+        total?.other,
+      );
+    }
+  });
+
+  it('leaves dropped and currency-less items out', () => {
+    const v = view();
+    const titles = v.spendItemsByCurrency.flatMap((e) => e.items.map((i) => i.title));
+    expect(titles).not.toContain('Cancelled flight');
+    expect(titles).not.toContain('Mystery snack');
+  });
+});
+
 describe('buildMoneyView balancesDue', () => {
   it('lists each stay with its recorded cost and the balance honestly unknown', () => {
     const v = view();

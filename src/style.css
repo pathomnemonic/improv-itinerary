@@ -4856,6 +4856,102 @@ input[type="radio"]:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* The bottom line: total spend in the traveler's home currency, the
+   headline the per currency panels sit under. The hero's violet
+   family with a light ring, so it reads as the summary of the
+   panels below it, not one more of them. */
+.money__bottomline {
+  background: linear-gradient(130deg, #4c2fa0, #6c4fd8 60%, #8a5cff);
+  color: var(--ink-shell);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 12px 26px rgba(108, 79, 216, 0.35);
+}
+
+.money__bottomline-currency {
+  display: block;
+  font-size: var(--type-label);
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.money__bottomline-amount {
+  display: block;
+  font-size: var(--type-display);
+  font-weight: 850;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+
+.money__bottomline-status {
+  display: block;
+  font-size: var(--type-label);
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  opacity: 0.9;
+  margin-top: 4px;
+}
+
+.money__bottomline-note {
+  display: block;
+  font-size: var(--type-caption);
+  font-weight: 500;
+  opacity: 0.85;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The openable breakdown inside a hero total: the items the total
+   is made of, bookings and other items in their own groups, so the
+   Other lump is never just a figure. */
+.money__breakdown {
+  margin-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+  padding-top: 12px;
+}
+
+.money__breakdown summary {
+  cursor: pointer;
+  font-size: var(--type-caption);
+  font-weight: 700;
+}
+
+.money__breakdown-group {
+  font-size: var(--type-label);
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  opacity: 0.85;
+  margin: 12px 0 4px;
+}
+
+.money__breakdown-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 4px 0;
+}
+
+.money__breakdown-title {
+  font-weight: 650;
+  flex: 1 1 55%;
+}
+
+.money__breakdown-meta {
+  font-size: var(--type-caption);
+  opacity: 0.92;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Still due: money that leaves the traveler's pocket later gets the
    amber warning family, set apart from money already counted. */
 .money__due {
@@ -11295,6 +11391,7 @@ a.where-am-i__action {
   font-size: var(--type-title);
 }
 .money__total,
+.money__bottomline,
 .money__due-line,
 .money__stay,
 .money__day,
@@ -11307,11 +11404,13 @@ a.where-am-i__action {
   font-variant-numeric: tabular-nums;
 }
 .money__total,
+.money__bottomline,
 .album__page {
   animation: ui3-settle var(--spring-dur) var(--spring) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .money__total,
+  .money__bottomline,
   .album__page {
     animation: none;
   }
@@ -11353,6 +11452,36 @@ a.where-am-i__action {
 .money__total-converted,
 .money__due-converted {
   font-size: var(--type-caption);
+}
+.money__bottomline {
+  background: linear-gradient(130deg, var(--role-booking-strong), var(--role-booking) 60%, #8a5cff);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+}
+.money__bottomline-currency {
+  font-size: var(--type-label);
+  letter-spacing: 0.14em;
+}
+.money__bottomline-amount {
+  font-size: var(--type-display);
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.money__bottomline-status {
+  font-size: var(--type-label);
+  letter-spacing: 0.14em;
+}
+.money__bottomline-note,
+.money__breakdown summary,
+.money__breakdown-meta {
+  font-size: var(--type-caption);
+}
+.money__breakdown-group {
+  font-size: var(--type-label);
+  letter-spacing: 0.12em;
+}
+.money__breakdown-title {
+  font-size: var(--type-body);
 }
 .money__summary-line {
   font-size: var(--type-body);

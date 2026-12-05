@@ -3,6 +3,7 @@ import { Repo } from '../src/services/repo';
 import { MemoryStore } from '../src/services/store';
 import { App, buildReadinessNextForTomorrow } from '../src/ui/app';
 import { buildMoneyView } from '../src/core/money';
+import { makeFxRate, withRate, type FxSettings } from '../src/core/fx';
 import type { BookingDetails, Branch, Check, Day, Item, Trip } from '../src/core/types';
 import type { ParseService } from '../src/services/parse';
 import type { LocateService, NotifyService } from '../src/services/capabilities';
@@ -56,7 +57,7 @@ describe('readiness retire through the repo', () => {
 
 type AppRenderers = {
   dayCard(trip: Trip, day: Day): Promise<string>;
-  moneyOverviewHtml(view: ReturnType<typeof buildMoneyView>): string;
+  moneyOverviewHtml(view: ReturnType<typeof buildMoneyView>, fx?: FxSettings): string;
   moneySplitSection(trip: Trip, items: Item[]): Promise<string>;
 };
 
@@ -254,6 +255,44 @@ describe('app Plan and Money renderers', () => {
     expect(html).toContain('Stay cost 390.00 EUR · 3 nights');
     // No balance recorded: no balance wording is invented for the row.
     expect(html).not.toContain('Balance due at property');
+  });
+
+  it('leads Money with the home currency bottom line and opens the Other lump', () => {
+    const stay = makeItem({
+      kind: 'booking',
+      title: 'Sample Guesthouse',
+      costAmount: 539,
+      costCurrency: 'EUR',
+      booking: makeBooking({
+        subtype: 'hotel',
+        provider: 'Sample Stays',
+        reference: 'SAMPLE-LIS-H003',
+        checkInDate: '2027-05-14',
+        nights: 1,
+      }),
+    });
+    const tour = makeItem({
+      kind: 'anchor',
+      title: 'River tour',
+      costAmount: 61,
+      costCurrency: 'EUR',
+    });
+    const fx = withRate(
+      { homeCurrency: null, rates: {} },
+      makeFxRate('EUR', 'USD', 1.08, '2026-11-20')!,
+    );
+    const view = buildMoneyView({ trip, days: [day], items: [stay, tour] });
+    const html = makeRenderers().moneyOverviewHtml(view, fx);
+    // The headline is the one home currency figure: 600 EUR at 1.08.
+    expect(html).toContain('money__bottomline-amount">648.00</span>');
+    expect(html).toContain('Total spend in your home currency');
+    expect(html.indexOf('money__bottomline')).toBeLessThan(html.indexOf('money__total-amount'));
+    // The EUR total opens to its items; the Other 61.00 is the tour,
+    // named, not a lump.
+    expect(html).toContain('What this was spent on');
+    expect(html).toContain('Sample Guesthouse');
+    expect(html).toContain('River tour');
+    expect(html).toContain('61.00 EUR');
   });
 
   it('renders a cost free day as a No costs logged row, not a missing day', () => {
