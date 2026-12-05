@@ -4289,7 +4289,7 @@ export class App {
       s.icsPrompt +
       '</h3><p class="muted">' +
       s.icsNote +
-      '</p><p><input type="file" id="ics-file" accept=".ics,text/calendar" /></p>';
+      '</p><p><input type="file" id="ics-file" accept=".ics,text/calendar" aria-label="Choose a calendar file" /></p>';
     for (const note of this.icsNotes) {
       out += '<p class="muted">' + esc(note) + '</p>';
     }
@@ -8803,7 +8803,7 @@ export class App {
       '</fieldset></div>' +
       (shareText === null
         ? '<p class="muted export-error" role="alert">Withheld for safety: ' + esc(shareError) + '</p>'
-        : '<p class="share-preview__label">What the recipient sees</p><pre class="share-preview" aria-label="What the recipient sees">' +
+        : '<p class="share-preview__label">What the recipient sees</p><pre class="share-preview" tabindex="0" aria-label="What the recipient sees">' +
           esc(shareText) +
           '</pre>' +
           '<p><a class="button share-download" href="' +
@@ -9254,7 +9254,7 @@ export class App {
         )
         .join('') +
       '</select></label></p>' +
-      '<p><input type="file" id="statement-file" accept=".csv,text/csv" /></p>';
+      '<p><input type="file" id="statement-file" accept=".csv,text/csv" aria-label="Choose a statement file" /></p>';
     if (this.statementError && this.statementTripId === trip.id) {
       out += '<p class="money__statement-error">' + esc(this.statementError) + '</p>';
     }

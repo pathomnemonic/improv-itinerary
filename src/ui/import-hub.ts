@@ -44,7 +44,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
   const add = !!opts.addToTrip;
   return (
     '<div class="import-hub' + (add ? ' import-hub--add' : '') + '">' +
-    '<section class="import-hub__ai"><h3>Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
+    '<section class="import-hub__ai"><h3 role="heading" aria-level="2">Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
     '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI you like. Copy our prompt, give it your plan, then paste its reply below. Nothing from your old itinerary gets lost: people, place notes, links and extras are kept.</p>' +
     (add
       ? ''
@@ -81,7 +81,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<button type="button" class="btn-tertiary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
     '</div><p class="muted import-hub__hint"' + gate(add, 'any') + '>If your AI starts chatting or asking questions instead of sending the file, copy the line above and paste it in.</p>' +
     '<p class="import-hub__copied muted" id="import-copied" role="status"></p></section>' +
-    '<section class="import-hub__paste"><h3>Paste the AI reply here</h3>' +
+    '<section class="import-hub__paste"><h3 role="heading" aria-level="2">Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
     '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +

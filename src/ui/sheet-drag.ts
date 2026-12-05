@@ -61,7 +61,7 @@ export function attachSheetDrag(sheet: HTMLElement, handle: HTMLElement, initial
     apply(o[name]);
     const h = (sheet.getBoundingClientRect?.().height ?? 0) || sheet.offsetHeight || 0;
     onSnap?.(name, Math.max(0, h - o[name]));
-    handle.setAttribute('aria-valuetext', name === 'full' ? 'Fully open' : name === 'quarter' ? 'Map on top' : name === 'half' ? 'Half open' : 'Peeking');
+    handle.setAttribute('aria-label', 'Resize the day panel: ' + (name === 'full' ? 'fully open' : name === 'quarter' ? 'map on top' : name === 'half' ? 'half open' : 'peeking'));
   };
   const down = (e: PointerEvent): void => {
     dragging = true;

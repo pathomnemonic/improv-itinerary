@@ -11856,13 +11856,14 @@ a.where-am-i__action {
   display: block;
   font-size: var(--type-body);
   font-weight: 700;
-  color: var(--ink);
+  /* The peeking face is a teal card, so its words are the light shell ink. */
+  color: var(--ink-shell);
 }
 .pivot-card__peek-line {
   display: block;
   margin-top: 2px;
-  color: var(--muted);
   font-size: var(--type-caption);
+  color: var(--ink-shell);
 }
 /* Iteration 15, set P finding 7 (fork deck front card step):
    the front to field step was only 2–3 units per channel, so the
@@ -16930,4 +16931,17 @@ body::before {
   .packing__item:focus-within .packing__remove {
     opacity: 1;
   }
+}
+
+/* The Done button is a fixed teal in every palette, so its label is a fixed
+   light ink too (the shell ink turns dark in Sand). */
+.today-checks__complete,
+.today-checks__complete.checks-row__toggle {
+  color: #fff4e2;
+}
+
+/* Wrapped follows the palette's ground, so its section labels use the
+   palette's amber text, which is tuned for contrast on that ground. */
+.wrapped__section {
+  color: var(--amber-text);
 }

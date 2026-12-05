@@ -2137,6 +2137,7 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
           makeWalker(gait, mascotPoseFor({ gait, dayPhase: 'inside' })),
           makeWalkerTag(),
         );
+        overlay.setAttribute('role', 'group');
         overlay.setAttribute('aria-label', S.nowLabel(minutesToLabel(state.nowMin)));
         const fraction = placement.type === 'segment' ? placement.fraction : 0;
         overlay.style.top = Math.round(fraction * 1000) / 10 + '%';
