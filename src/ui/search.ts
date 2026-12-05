@@ -13,7 +13,7 @@ import { searchTrip } from '../core/search';
 
 export const SEARCH_STRINGS = {
   label: 'Search trip',
-  placeholder: 'Search days, places, bookings and tasks',
+  placeholder: 'Search days, places, tasks, or ask: where is my hotel?',
   noResults: 'No results found.',
   emptyQuery: 'Type to search your trip.',
   noDay: 'No day',
@@ -53,6 +53,8 @@ export interface SearchViewOptions {
   onSelect: (dayId: string | null, itemId: string | null) => void;
   filters?: SearchFilters;
   initialQuery?: string;
+  /** Plain question answerer (core/ask.ts); null falls back to search. */
+  ask?: (query: string) => { title: string; lines: readonly string[]; dayId: string | null } | null;
 }
 
 export interface SearchViewHandle {
@@ -158,10 +160,24 @@ export function mountSearchView(
       list.append(el('p', 'search__empty', s.emptyQuery));
       return;
     }
-    if (groups.length === 0) {
+    if (groups.length === 0 && !options.ask?.(query)) {
       list.append(el('p', 'search__empty search__empty--no-results', s.noResults));
       return;
     }
+    const answer = options.ask?.(query) ?? null;
+    if (answer) {
+      const card = el('section', 'search__answer');
+      card.append(el('h2', 'search__answer-title', answer.title));
+      for (const line of answer.lines) card.append(el('p', 'search__answer-line', line));
+      if (answer.dayId) {
+        const go = el('button', 'btn-tertiary search__answer-go', 'Show it in the plan');
+        go.setAttribute('type', 'button');
+        go.addEventListener('click', () => options.onSelect(answer.dayId, null));
+        card.append(go);
+      }
+      list.append(card);
+    }
+    if (groups.length === 0 && answer) return;
     for (const group of groups) {
       const section = el('section', 'search__group');
       section.append(el('h2', 'search__group-heading', groupHeading(group)));
