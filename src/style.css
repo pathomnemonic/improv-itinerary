@@ -16945,3 +16945,44 @@ body::before {
 .wrapped__section {
   color: var(--amber-text);
 }
+
+/* Text fields never outgrow their row at large text sizes (Dec 5). */
+input[type='text'],
+input[type='search'],
+input[type='number'],
+input:not([type]),
+textarea,
+select {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Large text: the quick bar wraps instead of overlapping, the Add or ask
+   button centres its plus, and Before you go stacks when it must (Dec 5). */
+.today-quickbar {
+  flex-wrap: wrap;
+}
+.today-quickbar__btn {
+  flex: 1 1 auto;
+}
+.capture-fab {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+a.readiness-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+a.readiness-summary .readiness-summary__text {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+a.readiness-summary .readiness-meter {
+  flex: 1 1 100%;
+  order: 3;
+}
