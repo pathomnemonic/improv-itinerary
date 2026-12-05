@@ -444,7 +444,24 @@ export function mount(container: HTMLElement, options: TodayHeaderOptions): Toda
       label.textContent = row.label;
       const text = document.createElement('span');
       text.className = 'today-header__text';
-      text.textContent = row.text;
+      const sepAt = row.key === 'now' ? row.text.indexOf(' \u00b7 ') : -1;
+      if (sepAt > 0) {
+        // Name first, time left on its own line. The separator stays in the
+        // text for screen readers and copy, and is hidden by the stylesheet.
+        const sub = document.createElement('span');
+        sub.className = 'today-header__sub';
+        const sep = document.createElement('span');
+        sep.className = 'today-header__sep';
+        sep.textContent = ' \u00b7 ';
+        const rest = document.createElement('span');
+        rest.textContent = row.text.slice(sepAt + 3);
+        sub.append(sep, rest);
+        const name = document.createElement('span');
+        name.textContent = row.text.slice(0, sepAt);
+        text.append(name, sub);
+      } else {
+        text.textContent = row.text;
+      }
       line.append(label, text);
       if (row.key === 'now' && data.now !== null && data.now.progress !== null) {
         // The stop's progress as a thin fill under its title: a quiet
