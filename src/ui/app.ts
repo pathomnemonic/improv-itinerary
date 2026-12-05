@@ -37,6 +37,7 @@ import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
+import { tickHaptic } from '../services/haptics-capacitor';
 import { navDirection } from './nav-direction';
 import { attachReorder } from './reorder-drag';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
@@ -1070,6 +1071,12 @@ export class App {
     this.recoveryNotice = recovery;
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
+    if (typeof root.addEventListener === 'function') {
+      // A light tick under the thumb when switching tabs (native only).
+      root.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement | null)?.closest?.('.tab-bar__link')) void tickHaptic();
+      });
+    }
     if (typeof root.addEventListener === 'function') attachDaySwipe(root);
     if (typeof root.addEventListener === 'function') {
       attachReorder(root, '.cut-order > li', '.cut-order__handle', {

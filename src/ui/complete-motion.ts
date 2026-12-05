@@ -4,6 +4,8 @@
 // action is never lost or doubled: the original click is held for one beat
 // and replayed once. Reduced motion skips the beat entirely.
 
+import { primaryConfirmHaptic } from '../services/haptics-capacitor';
+
 const TRIGGER = '.today-checks__complete, .packing__toggle, .checks-row .today-checks__complete';
 const ROW = 'li';
 export const COMPLETE_BEAT_MS = 220;
@@ -29,6 +31,7 @@ export function attachCompleteMotion(root: HTMLElement): () => void {
     e.preventDefault();
     e.stopPropagation();
     row.classList.add('row--completing');
+    void primaryConfirmHaptic();
     window.setTimeout(() => {
       replaying.add(btn);
       btn.click();
