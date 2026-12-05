@@ -37,6 +37,7 @@ import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
+import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
 import { askTrip } from '../core/ask';
 import { choresIn } from '../core/chores';
 import { dedupeChecks } from '../core/check-dedupe';
@@ -2055,6 +2056,11 @@ export class App {
       '<div class="theme-options" role="radiogroup" aria-label="Color scheme">' +
       themePickerHtml(readTheme()) +
       '</div></section>' +
+      '<section class="card settings-card settings-card--calm"><h2>Calm mode</h2>' +
+      '<p class="muted">Quiet screens for a tired traveler: no animation, softer colours. Stored on this device only.</p>' +
+      '<div class="calm-options" role="radiogroup" aria-label="Calm mode">' +
+      calmPickerHtml(readCalm()) +
+      '</div></section>' +
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
@@ -2096,6 +2102,15 @@ export class App {
         if (isThemeChoice(value)) {
           setTheme(value);
           applyTheme(value);
+        }
+      });
+    });
+    this.root.querySelectorAll('input[name="calm"]').forEach((el) => {
+      el.addEventListener('change', () => {
+        const value = (el as HTMLInputElement).value;
+        if (isCalmChoice(value)) {
+          setCalm(value);
+          applyCalm(value);
         }
       });
     });

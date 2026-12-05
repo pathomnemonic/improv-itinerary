@@ -1,8 +1,10 @@
 import { App } from './ui/app';
 import { applyTheme, watchSystemTheme } from './ui/theme-settings';
+import { watchCalm } from './ui/calm-mode';
 
 applyTheme();
 watchSystemTheme();
+watchCalm();
 import { Repo } from './services/repo';
 import { SqliteStore } from './services/store';
 import { TieredParseService } from './services/parse';
