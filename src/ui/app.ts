@@ -237,6 +237,7 @@ import {
   branchVoteSubjectId,
   mount as mountSwapDeck,
 } from './swap-deck';
+import { mount as mountIdeaList } from './idea-list';
 import {
   canStayLonger,
   mount as mountExpansion,
@@ -3964,11 +3965,10 @@ export class App {
       esc(trip.title) +
       ': people, lists, memories and settings.</p></header><main class="trip-hub">' +
       this.safeStatus() +
-      '<section class="card hub-card hub-card--lists"><h2>Lists</h2><ul class="plain hub-links">' +
-      memoryLink('#/trip/' + trip.id + '/checks', s.checklist + ': deadlines and entry rules') +
-      memoryLink('#/trip/' + trip.id + '/packing', s.packing) +
+      '<section class="card hub-card hub-card--lists"><h2>To do</h2><ul class="plain hub-links">' +
+      memoryLink('#/trip/' + trip.id + '/checks', 'Checklist and packing') +
       '</ul></section>' +
-      '<section class="card hub-card"><h2>Add from your AI</h2><p class="muted">Bring in a second source, a missing part of the trip, or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
+      '<section class="card hub-card"><h2>Add more to this trip</h2><p class="muted">Paste in another plan or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
       photosCardHtml +
       galleryCardHtml +
       companionsHtml +
@@ -7149,13 +7149,13 @@ export class App {
         const benchGapMinutes = bestGap ? bestGap.minutes : 60;
         const benchSlot = document.createElement('div');
         decksEl.appendChild(benchSlot);
+        const ideaDayLabel = day.date === todayIso() ? 'today' : dateLabel(day.date);
         this.mounts.push(
-          mountSwapDeck(benchSlot, {
-            slotLabel: 'Ideas for open time',
-            placed: null,
+          mountIdeaList(benchSlot, {
+            dayLabel: ideaDayLabel,
             candidates: deckBenchIdeas,
             gapMinutes: benchGapMinutes,
-            onPlace: (candidateId: string) => {
+            onAdd: (candidateId: string) => {
               void (async () => {
                 const candidate = deckBenchIdeas.find((i) => i.id === candidateId);
                 if (!candidate) return;

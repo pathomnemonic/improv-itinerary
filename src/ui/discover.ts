@@ -22,7 +22,7 @@ import {
 } from '../core/discover';
 
 export const DISCOVER_STRINGS = {
-  heading: 'Discover',
+  heading: 'Find new',
   empty: 'No catalog for this trip yet. Discover covers the catalog cities among your destinations.',
   forDay: (dayNumber: number) => 'Recommended for day ' + dayNumber,
   addToDay: 'Add to day',

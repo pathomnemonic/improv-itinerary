@@ -12,7 +12,7 @@ import type { Branch, Item, Vote, VoteChoice } from '../core/types';
 import { branchOptionSubjectId, talliesFor, type VoteTally } from '../core/votes';
 
 export const SWAP_DECK_STRINGS = {
-  placeLabel: 'Place this one',
+  placeLabel: 'Add to this slot',
   placedBadge: 'Placed',
   previewBadge: 'Preview',
   prevLabel: 'Previous idea',

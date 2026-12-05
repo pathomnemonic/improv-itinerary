@@ -111,8 +111,8 @@ describe('canonical copy (ChatGPT audit, Nov 30, 2026)', () => {
     expect(done.checkLine).toBe('Task done');
   });
 
-  it('packing keeps itself separate from Tasks in the canonical word', () => {
-    expect(PACKING_STRINGS.note).toContain('separate from Tasks');
+  it('packing note does not mention the retired Tasks word', () => {
+    expect(PACKING_STRINGS.note).not.toContain('Tasks');
     expect(PACKING_STRINGS.note).not.toContain('To-do');
   });
 });

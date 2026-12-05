@@ -7,11 +7,11 @@ import type { Day, Item, Trip } from '../core/types';
 import { buildLearnPlan, type Lesson } from '../core/learn';
 
 export const LEARN_STRINGS = {
-  heading: 'Learn the trip',
+  heading: 'Learn',
   dayHeading: (dayNumber: number, date: string) => 'Day ' + dayNumber + ' · ' + date,
-  empty: 'No lessons yet. Lessons appear when the trip reaches a place with a phrase pack.',
+  empty: 'No lessons yet. They appear when the trip reaches a place with a phrase pack.',
   omitted: (countries: string[]) =>
-    'No phrase pack yet for ' + countries.join(', ') + ', so no lessons there.',
+    'Phrase lessons for ' + countries.join(', ') + ' are not available yet.',
 };
 
 const S = LEARN_STRINGS;
@@ -81,7 +81,7 @@ export function mount(container: HTMLElement, options: LearnOptions): LearnHandl
     heading.textContent = S.heading;
     root.appendChild(heading);
 
-    if (plan.days.length === 0) {
+    if (plan.days.length === 0 && plan.omittedCountries.length === 0) {
       const p = document.createElement('p');
       p.className = 'learn__empty kit-empty';
       p.textContent = S.empty;

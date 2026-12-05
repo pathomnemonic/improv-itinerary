@@ -36,10 +36,10 @@ describe('bench ideas deck wiring in renderToday', () => {
   });
 
   it('a bench ideas deck is mounted in #today-decks, after the branch decks', () => {
-    const benchDeckAt = decks.indexOf("slotLabel: 'Ideas for open time'");
+    const benchDeckAt = decks.indexOf('mountIdeaList(benchSlot, {');
     expect(benchDeckAt).toBeGreaterThan(-1);
     expect(benchDeckAt).toBeGreaterThan(decks.indexOf('branchDeckInput(items, branch)'));
-    expect(decks).toContain('mountSwapDeck(benchSlot, {');
+    expect(decks).toContain('mountIdeaList(benchSlot, {');
   });
 
   it('the deck candidates are the bench ideas list, with the synthetic home base candidate filtered out', () => {
