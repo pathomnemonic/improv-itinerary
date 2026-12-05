@@ -16753,3 +16753,29 @@ a.readiness-summary .readiness-meter {
   color: var(--muted);
   font-size: var(--type-caption);
 }
+
+/* Time-of-day light (Dec 5): a faint wash at the top of the screen that
+   follows the hour. Behind everything, never over content. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 38vh;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity var(--motion-slow) ease;
+}
+:root[data-light='dawn'] body::before {
+  background: radial-gradient(120% 100% at 50% 0, rgb(255 170 120 / 0.2), transparent 70%);
+  opacity: 1;
+}
+:root[data-light='dusk'] body::before {
+  background: radial-gradient(120% 100% at 50% 0, rgb(255 184 77 / 0.16), rgb(150 90 190 / 0.08) 45%, transparent 75%);
+  opacity: 1;
+}
+:root[data-calm='on'] body::before,
+:root[data-theme='sand'] body::before,
+:root[data-theme='midnight'] body::before {
+  opacity: 0;
+}
