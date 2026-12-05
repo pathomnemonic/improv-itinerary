@@ -31,6 +31,8 @@ import {
 } from '../parse/doc-import';
 import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
+import { buildPrep, tripStage } from '../core/trip-stage';
+import { afterHtml, prepHtml } from './today-stage';
 import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
 import { aiPromptText } from '../parse/ai-prompt';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
@@ -768,6 +770,9 @@ export class App {
   // re-render of the receive route does not parse the same share twice.
   private shareParsedKey = '';
   private shareIdea: SharedPlaceIdea | null = null;
+  // The trip whose day view the traveler asked to see before it starts or
+  // after it ends (Preview day one, Look back at the last day).
+  private todayPreviewTripId: string | null = null;
   // Files that arrived through the native share extension and are not
   // text the parser can read (a photo, a PDF pass). They are named in
   // the share view; the drain that produced them is one time, so the
@@ -5016,6 +5021,28 @@ export class App {
       setOfflineTilesFromPack(null);
     }
     if (seq !== this.renderSeq) return;
+    // Outside the trip Today leads with the stage, not a day: a countdown
+    // and what to do before it starts, a summary after it ends. The day
+    // view stays one tap away (Preview day one, Look back).
+    const stageKey = todayIso();
+    const stage = days.length > 0 ? tripStage(trip, stageKey) : 'during';
+    if (stage !== 'during' && this.todayPreviewTripId !== tripId) {
+      const stageItems = await this.repo.listTripItems(tripId);
+      if (seq !== this.renderSeq) return;
+      if (stage === 'before') {
+        const stageChecks = await this.repo.listChecks(tripId);
+        const stagePacking = await this.repo.listPackingItems(tripId);
+        if (seq !== this.renderSeq) return;
+        const prep = buildPrep({ trip, days, items: stageItems, checks: stageChecks, packing: stagePacking, todayKey: stageKey });
+        this.root.innerHTML = prepHtml(trip, prep) + this.tabBar(tripId, 'today');
+      } else {
+        const bookings = stageItems.filter((i) => i.kind === 'booking' && i.status !== 'dropped').length;
+        this.root.innerHTML = afterHtml(trip, { tripDays: days.length, bookings }) + this.tabBar(tripId, 'today');
+      }
+      this.bindCommon();
+      return;
+    }
+    if (this.todayPreviewTripId !== null && this.todayPreviewTripId !== tripId) this.todayPreviewTripId = null;
     // Before the trip, the first day; during it, today's day; after it
     // ends, the last day, so Today opens on the traveler's most recent
     // day rather than rewinding to day one.
@@ -10717,6 +10744,11 @@ export class App {
     }
     if (action === 'doc-import-cancel') {
       this.docImport = null;
+      await this.render();
+      return;
+    }
+    if (action === 'today-preview' && data.trip) {
+      this.todayPreviewTripId = data.trip;
       await this.render();
       return;
     }
