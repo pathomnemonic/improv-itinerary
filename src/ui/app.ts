@@ -3305,17 +3305,26 @@ export class App {
     // City safety note pins: the first day in each city carries that
     // city's Essentials safety notes at the top of its day card.
     const cityPins = cityNotePins(days, allItems);
+    // Simple view (the shared low power mode, toggled by the plan
+    // controls button below): while it is on, each day renders as
+    // the plain day list instead of its rich card, the same list
+    // Today shows in this mode. The mounts land after the HTML,
+    // below. Without this branch the button changed nothing on
+    // this view: the flag was set and the same cards came back.
+    const simpleView = isLowPowerEnabled();
     const cards: string[] = [];
     for (const day of days) {
       const pin = pins.get(day.id);
       if (pin) cards.push(this.countryPin(trip, pin.event, pin.ready, pin.total));
       cards.push(
-        await this.dayCard(
-          trip,
-          day,
-          stayPresenceForDay(day, days, allItems),
-          cityPins.get(day.id) ?? null,
-        ),
+        simpleView
+          ? this.simpleDaySection(day)
+          : await this.dayCard(
+              trip,
+              day,
+              stayPresenceForDay(day, days, allItems),
+              cityPins.get(day.id) ?? null,
+            ),
       );
     }
     // To-dos that landed in the days (an import, or typed in): offer to
@@ -3689,7 +3698,7 @@ export class App {
       '</header><main>' +
       '<p class="plan-controls"><button class="btn-tertiary" data-action="low-power">' +
       icon('eye', { size: 18 }) +
-      'Simple view' +
+      (simpleView ? 'Full view' : 'Simple view') +
       '</button></p>' +
       '<div id="trip-search"></div>' +
       choresNotice +
@@ -3759,6 +3768,34 @@ export class App {
       '</main>' +
       this.tabBar(trip.id, 'plan');
     this.bindCommon();
+    // Simple view: mount the plain day list into each day's host,
+    // the same list Today mounts in this mode. Picking a stop
+    // leaves the mode and re renders the full itinerary, the same
+    // exit Today's list offers.
+    if (simpleView) {
+      for (const day of days) {
+        const simpleEl = this.root.querySelector('#simple-day-' + day.id);
+        if (!simpleEl) continue;
+        const dayItems = allItems.filter((i) => i.dayId === day.id);
+        const branches = await this.repo.listBranches(day.id);
+        const selections = new Map(branches.map((b) => [b.id, b.selectedOptionId] as const));
+        this.mounts.push(
+          mountDayList(simpleEl as HTMLElement, {
+            day,
+            items: visibleUnderBranch(dayItems, selections),
+            branches,
+            destinations: trip.destinations,
+            nowMin: nowMinutes(),
+            isToday: day.date === todayIso(),
+            stayPresence: stayPresenceForDay(day, days, allItems),
+            onSelect: () => {
+              setLowPowerEnabled(false);
+              void this.render();
+            },
+          }),
+        );
+      }
+    }
     // Mount the pending changed confirmation replan review, if any.
     const changedReplanEl = this.root.querySelector('#changed-replan');
     if (changedReplanEl && this.changedReplan && this.changedReplan.tripId === trip.id) {
@@ -4505,6 +4542,23 @@ export class App {
           item.id +
           '">No set time</button>') +
       '</div>'
+    );
+  }
+
+  // The Simple view form of a day on the Itinerary view: the day's
+  // heading over a host the plain day list mounts into (see the
+  // mounts in renderTrip), keeping the day anchor the search and
+  // scroll paths use.
+  private simpleDaySection(day: Day): string {
+    return (
+      '<section class="card day day--simple" id="day-' +
+      day.id +
+      '"><h2>' +
+      dateLabel(day.date) +
+      (day.title ? ' · ' + esc(day.title) : '') +
+      '</h2><div id="simple-day-' +
+      day.id +
+      '"></div></section>'
     );
   }
 
@@ -10715,11 +10769,17 @@ export class App {
       return;
     }
     if (action === 'low-power') {
-      // One tap into Keep it simple: the persisted device local flag
+      // The Simple view toggle: the persisted device local flag
       // makes the Today route render the Now screen plus the plain
-      // day list. (The action name predates the mode's rename and is
-      // kept so existing markup keeps working.)
-      setLowPowerEnabled(true);
+      // day list, and the Itinerary route render each day as that
+      // same plain list. It toggles: on the Itinerary view the
+      // button is the traveler's way back to the full view, and on
+      // Today the button only shows while the mode is off (the Now
+      // screen carries its own switch), so toggling here can only
+      // turn Today on, exactly as before. (The action name predates
+      // the mode's rename and is kept so existing markup keeps
+      // working.)
+      setLowPowerEnabled(!isLowPowerEnabled());
       await this.render();
       return;
     }
