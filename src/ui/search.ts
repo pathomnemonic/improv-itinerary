@@ -13,7 +13,7 @@ import { searchTrip } from '../core/search';
 
 export const SEARCH_STRINGS = {
   label: 'Search trip',
-  placeholder: 'Search plans and tasks, or ask',
+  placeholder: 'Search plans and tasks',
   noResults: 'No results found.',
   emptyQuery: 'Type to search your trip.',
   noDay: 'No day',

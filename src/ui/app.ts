@@ -513,6 +513,18 @@ export function preferredScrollBehavior(): ScrollBehavior {
   return reduced ? 'auto' : 'smooth';
 }
 
+/**
+ * Whether a keyboard is plausible on this device, read the same
+ * matchMedia way as preferredScrollBehavior above: a fine pointer
+ * (mouse, trackpad, a tablet with a keyboard case) is the signal.
+ * Keyboard hint text renders only where this holds; on a touch only
+ * phone the hint names a key the traveler cannot press.
+ */
+export function hasFinePointer(): boolean {
+  const w = globalThis as { matchMedia?: (q: string) => { matches: boolean } };
+  return typeof w.matchMedia === 'function' && w.matchMedia('(pointer: fine)').matches;
+}
+
 const AUTHOR = 'local';
 
 // Expense categories and their labels (money completion): the one
@@ -3352,7 +3364,10 @@ export class App {
     // To-dos that landed in the days (an import, or typed in): offer to
     // move them to the Checklist, where they belong, in one tap.
     const chores = choresIn(allItems);
-    const choresNotice = chores.length
+    const choresDismissed = chores.length
+      ? await this.repo.isChoresNoticeDismissed(trip.id)
+      : false;
+    const choresNotice = chores.length && !choresDismissed
       ? '<section class="card chores-notice import-notice"><p><b>' +
         chores.length +
         (chores.length === 1 ? ' to-do is' : ' to-dos are') +
@@ -3360,7 +3375,9 @@ export class App {
         chores.slice(0, 4).map((c) => '<li>' + esc(c.title) + '</li>').join('') +
         '</ul><p><button class="btn-primary" data-action="chores-move" data-trip="' +
         esc(trip.id) +
-        '">Move to Checklist</button></p></section>'
+        '">Move to Checklist</button> <button class="btn-tertiary" data-action="chores-dismiss" data-trip="' +
+        esc(trip.id) +
+        '">Dismiss</button></p></section>'
       : '';
     // The builder's bench overflow notice, when this trip was just
     // built with overflow: one plain line at the top, dismissible.
@@ -4220,10 +4237,12 @@ export class App {
       esc(trip.title) +
       ': people, lists, memories and settings.</p></header><main class="trip-hub">' +
       this.safeStatus() +
-      '<section class="card hub-card hub-card--lists"><h2>To do</h2><ul class="plain hub-links">' +
-      memoryLink('#/trip/' + trip.id + '/checks', 'Checklist and packing') +
-      '</ul></section>' +
-      '<section class="card hub-card"><h2>Add or ask</h2><p class="muted">Paste a booking, or type a question or a place. Press n on a keyboard.</p><p><button type="button" class="btn-secondary" data-action="capture-open" data-trip="' + esc(trip.id) + '">Add or ask</button></p></section>' +
+      '<section class="card hub-card hub-card--lists"><h2><a href="#/trip/' +
+      esc(trip.id) +
+      '/checks">To do</a></h2></section>' +
+      '<section class="card hub-card"><h2>Add or ask</h2><p class="muted">Paste a booking, or type a question or a place.' +
+      (hasFinePointer() ? ' Press n on a keyboard.' : '') +
+      '</p><p><button type="button" class="btn-secondary" data-action="capture-open" data-trip="' + esc(trip.id) + '">Add or ask</button></p></section>' +
       '<section class="card hub-card"><h2>Add more to this trip</h2><p class="muted">Paste in another plan or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
       photosCardHtml +
       galleryCardHtml +
@@ -11205,6 +11224,11 @@ export class App {
       };
       this.expenseError = null;
       await this.repo.saveExpense(expense);
+      await this.render();
+      return;
+    }
+    if (action === 'chores-dismiss' && data.trip) {
+      await this.repo.dismissChoresNotice(data.trip);
       await this.render();
       return;
     }

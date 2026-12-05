@@ -102,7 +102,7 @@ export function compareBranch(
         'With "' + option.label + '", timed items run from ' +
         minutesToLabel(span.startMin) + ' to ' + minutesToLabel(span.endMin) +
         ' (' + formatHours(spanMinutes) + ' hours), past a plausible ' +
-        formatHours(plausible) + ' hour day. Consider demoting one to the bench.';
+        formatHours(plausible) + ' hour day. Consider moving one to Ideas.';
     } else {
       warning = overloadWarning(scenario);
     }

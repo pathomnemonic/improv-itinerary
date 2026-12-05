@@ -178,7 +178,7 @@ describe('overload warning', () => {
     const items = Array.from({ length: 7 }, (_, i) =>
       item({ startMin: 480 + i * 60, endMin: 510 + i * 60 }),
     );
-    expect(overloadWarning(items)).toContain('demoting one to the bench');
+    expect(overloadWarning(items)).toContain('moving one to Ideas');
   });
 
   it('stays quiet on a normal day', () => {
