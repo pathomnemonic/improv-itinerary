@@ -32,7 +32,8 @@ import {
 import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { safeStatusHtml, currentOnline } from './safe-status';
-import { showUndoBar, commitUndoBar } from './undo-bar';
+import { showUndoBar } from './undo-bar';
+import { startTour, closeTour } from './sample-tour';
 import { buildPrep, tripStage } from '../core/trip-stage';
 import { afterHtml, prepHtml } from './today-stage';
 import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
@@ -1730,16 +1731,45 @@ export class App {
 
   // ---------- Product layer: walkthrough and glance ----------
 
+  // The first run's sample trip: load the demo trip, show its day (even
+  // outside its dates), and walk the five tabs with a pointer each.
+  private async startSampleTour(): Promise<void> {
+    markOnboardingSeen();
+    const [{ buildDemoFixture }, { importFixture }] = await Promise.all([
+      import('../data/fixture-demo'),
+      import('../data/import-fixture'),
+    ]);
+    const fixture = buildDemoFixture();
+    const existing = await this.repo.getTrip(fixture.trip.id);
+    if (!existing) await importFixture(this.repo, fixture);
+    const base = '#/trip/' + fixture.trip.id;
+    this.todayPreviewTripId = fixture.trip.id;
+    startTour(
+      (route) => {
+        location.hash = base + route;
+      },
+      () => {
+        closeTour();
+        location.hash = '#/';
+      },
+    );
+  }
+
   private renderOnboarding(): void {
     const state = { index: 0 };
-    wireOnboarding(this.root, state, () => {
-      markOnboardingSeen();
-      if (this.route()[0] === 'welcome') {
-        location.hash = '#/';
-      } else {
-        void this.render();
-      }
-    });
+    wireOnboarding(
+      this.root,
+      state,
+      () => {
+        markOnboardingSeen();
+        if (this.route()[0] === 'welcome') {
+          location.hash = '#/';
+        } else {
+          void this.render();
+        }
+      },
+      () => void this.startSampleTour(),
+    );
   }
 
   /** Publish the current glance for the native widgets, or clear
