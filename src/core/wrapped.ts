@@ -51,7 +51,7 @@
 // - itemsPlanned counts the plan itself: non bench items the traveler
 //   kept, meaning status 'planned' or 'done'. Dropped items are excluded,
 //   and bench items are ideas, not the plan, so they never inflate the
-//   denominator. Bench ideas that were never used are reported on their
+//   denominator. Ideas that were never used are reported on their
 //   own line as benchIdeasUnused. itemsDone counts done items in the same
 //   population, so completionRatio = itemsDone / itemsPlanned falls in
 //   [0, 1]. When nothing was planned the ratio is null, not 0: 0 would
@@ -133,7 +133,7 @@ export interface WrappedStats {
   itemsPlanned: number;
   // Null when nothing was planned: there is no ratio to report.
   completionRatio: number | null;
-  // Bench ideas still sitting unused at trip end (kind bench, status
+  // Ideas still sitting unused at trip end (kind bench, status
   // planned). Reported apart so they never inflate the plan counts.
   benchIdeasUnused: number;
   swaps: number;

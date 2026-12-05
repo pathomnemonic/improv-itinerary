@@ -368,7 +368,7 @@ export function departureHorizon(input: HorizonInput): HorizonResult {
       // the stop's own card, where its Fixed badge vouches for
       // the start, and with nothing saying which fact was which
       // the two read as a contradiction (set K judging). The
-      // target here is always a fixed plan (the day's next
+      // target here is always a booked plan (the day's next
       // anchor or booking), so the claim is always true.
       // Iteration 14: the unscheduled span and the buffer are
       // named as the two intervals they are, without calling

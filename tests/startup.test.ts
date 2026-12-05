@@ -172,7 +172,7 @@ describe('startup core', () => {
     expect(dayCityLabel([], 'Lisbon')).toBe('Lisbon');
     expect(dayCityLabel([], null)).toBe('');
 
-    // Only the first fixed plan decides: a later flight does not
+    // Only the first booked plan decides: a later flight does not
     // rename a day that starts with a stay.
     expect(dayCityLabel([hotel, flight], 'Lisbon')).toBe('Lisbon');
   });
@@ -192,7 +192,7 @@ describe('startup core', () => {
     expect(STARTUP_STEPS.map((s) => STARTUP_STEP_LABELS[s])).toEqual([
       'Start',
       'Add your bookings',
-      'Fixed plans',
+      'Booked plans',
       'Pick your places',
     ]);
   });
@@ -243,10 +243,10 @@ describe('startup core', () => {
       value: 'All open',
       caption: 'Nothing booked yet',
     });
-    // One Fixed plan: there is no "between" to measure, and the
+    // One Booked plan: there is no "between" to measure, and the
     // rest of the day is open around it.
     expect(openSummary(anchorsByDay([d1], [booking('a', 'd1', 520, 680)]))).toEqual({
-      value: 'One Fixed plan',
+      value: 'One Booked plan',
       caption: 'The rest of the day is open around it',
     });
     // Two plans with a real gap: the measured open time, as before.
@@ -256,7 +256,7 @@ describe('startup core', () => {
     // Two plans back to back: no open time between them, said so.
     expect(
       openSummary(anchorsByDay([d1, d2], [booking('a', 'd1', 580, 640), booking('b', 'd1', 640, 700)])),
-    ).toEqual({ value: 'None', caption: 'No open time between your Fixed plans' });
+    ).toEqual({ value: 'None', caption: 'No open time between your Booked plans' });
   });
 
   it('picks the arrival city of the last flight as the primary city', () => {
@@ -566,7 +566,7 @@ describe('startup view', () => {
   it('screen 3 summary: a one day, one flight trip gets one date and a calm open line', () => {
     // The set F frame 06 case: a single flight on a one day trip.
     // The summary printed the same date twice around "to", and
-    // "No open time between Fixed plans" over "Nothing scheduled",
+    // "No open time between Booked plans" over "Nothing scheduled",
     // which reads as a contradiction: there is no between yet, and
     // the rest of the day is open around the one plan.
     const root = renderView({
@@ -579,14 +579,14 @@ describe('startup view', () => {
     expect(root.textContent).toContain('1 fixed day');
     expect(root.textContent).toContain('Fri, May 14');
     expect(root.textContent).not.toContain('Fri, May 14 to Fri, May 14');
-    expect(root.textContent).toContain('One Fixed plan');
+    expect(root.textContent).toContain('One Booked plan');
     expect(root.textContent).toContain('The rest of the day is open around it');
-    expect(root.textContent).not.toContain('No open time between Fixed plans');
+    expect(root.textContent).not.toContain('No open time between Booked plans');
   });
 
-  it('screen 3 summary: the day count names the days holding fixed plans', () => {
+  it('screen 3 summary: the day count names the days holding booked plans', () => {
     // Iteration 10, set K judging: the strip's count names its
-    // subject. A three day trip with fixed plans on one day reads
+    // subject. A three day trip with booked plans on one day reads
     // "1 fixed day", not the trip's whole length; the date range
     // beneath still spans the trip.
     const root = renderView({
@@ -743,8 +743,8 @@ describe('startup view', () => {
   it('every screen shows its step of 5 with its label and one primary action', () => {
     const expected: Record<StartupStep, { head: string; dots: string; primary: string }> = {
       start: { head: 'Step 1 of 5 · Start', dots: '●○○○○', primary: 'Start a trip' },
-      add: { head: 'Step 2 of 5 · Add your bookings', dots: '●●○○○', primary: 'See my Fixed plans' },
-      anchors: { head: 'Step 3 of 5 · Fixed plans', dots: '●●●○○', primary: 'Now pick your places' },
+      add: { head: 'Step 2 of 5 · Add your bookings', dots: '●●○○○', primary: 'See my Booked plans' },
+      anchors: { head: 'Step 3 of 5 · Booked plans', dots: '●●●○○', primary: 'Now pick your places' },
       pick: { head: 'Step 4 of 5 · Pick your places', dots: '●●●●○', primary: 'Build my first day' },
     };
     for (const step of STARTUP_STEPS) {
@@ -839,8 +839,8 @@ describe('startup view', () => {
     click('Find bookings in this text');
     expect(pasted).toHaveLength(1);
     expect(container.textContent).toContain('Step 2 of 5');
-    // See my Fixed plans advances to step 3.
-    click('See my Fixed plans');
+    // See my Booked plans advances to step 3.
+    click('See my Booked plans');
     expect(container.textContent).toContain('Step 3 of 5');
     expect(container.textContent).toContain('Here is what is fixed');
     // Step 4, pick places.
@@ -899,7 +899,7 @@ describe('startup CSS: the anchor card edge (iteration 6)', () => {
     return css.slice(start, css.indexOf('}', start));
   };
 
-  it('marks a Fixed plan with a slim left edge accent, never a full border', () => {
+  it('marks a Booked plan with a slim left edge accent, never a full border', () => {
     // Set G judging: the 3px violet border on all four sides was
     // the loudest element on the summary screen and read as a
     // selection state.

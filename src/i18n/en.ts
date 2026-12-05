@@ -51,13 +51,13 @@ export const strings = {
   benchIt: 'Move to Ideas',
   startTime: 'Start time',
   endTime: 'End time, optional',
-  addAnchor: 'Add a fixed plan',
+  addAnchor: 'Add a booking',
   bench: 'Ideas',
-  // Bookings are Fixed plans (core/derive), so the heading names
-  // the one concept (iteration 8: "Fixed plans and bookings"
+  // Bookings are Booked plans (core/derive), so the heading names
+  // the one concept (iteration 8: "Booked plans and bookings"
   // blurred the term by listing a member as if it were a second
   // class).
-  anchors: 'Fixed plans',
+  anchors: 'Booked plans',
   today: 'Today',
   plan: 'Itinerary',
   kit: 'Wallet',
@@ -104,7 +104,7 @@ export const strings = {
   shareNote:
     'The share view shows where the traveler is and when. Prices, booking references, addresses, and notes are stripped out.',
   runningLate: 'Running late',
-  runningLateDone: 'Ideas fell away for today. Fixed plans hold.',
+  runningLateDone: 'Ideas fell away for today. Booked plans hold.',
   nowAndNext: 'Now and next',
   leaveBy: 'Leave by',
   fitsThisGap: 'From your Ideas, fitting the available time',
@@ -131,7 +131,7 @@ export const strings = {
   // views have always tagged it "Choice"; Plan and the group
   // votes rows said "Your call" for the same mechanism.
   branchLabel: 'Choice',
-  otherBranchCount: 'items sit on the other branch',
+  otherBranchCount: 'items sit on the other choice',
   checkDeadline: 'Due',
   costHidden: 'Cost stays private and never appears in the share view.',
 };

@@ -133,9 +133,9 @@ function ticketReason(item: Item): string {
 function itemReason(item: Item): string {
   switch (item.kind) {
     case 'anchor':
-      return 'Fixed plan for the day, keep details offline';
+      return 'Booked plan for the day, keep details offline';
     case 'bench':
-      return 'Bench option for the day, keep details offline';
+      return 'Idea for the day, keep details offline';
     default:
       return 'Keep item details offline';
   }

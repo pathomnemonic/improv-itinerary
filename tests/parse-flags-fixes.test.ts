@@ -255,7 +255,7 @@ describe('finding 4: the startup note tells the truth about a changed reimport',
       'Added from your booking confirmation.',
     );
     expect(startupPasteNote({ ...base, items: [{}] } as never)).toContain(
-      'They are your Fixed plans on the next screen.',
+      'They are your Booked plans on the next screen.',
     );
     expect(
       startupPasteNote({ ...base, skippedDuplicates: [{}] } as never),

@@ -150,7 +150,7 @@ describe('buildDayList ordering', () => {
     );
     // A booking carries the Fixed marker, like an anchor
     // (iteration 7): the marker states the standing in the plan,
-    // and a booking is a fixed plan, never a class of its own
+    // and a booking is a booked plan, never a class of its own
     // beside Fixed.
     expect(booking?.type === 'stop' && booking.kindLabel).toBe('Fixed');
     expect(booking?.type === 'stop' && booking.text).toContain('Fixed');

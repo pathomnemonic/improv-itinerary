@@ -26,7 +26,7 @@ export const DISCOVER_STRINGS = {
   empty: 'No catalog for this trip yet. Discover covers the catalog cities among your destinations.',
   forDay: (dayNumber: number) => 'Recommended for day ' + dayNumber,
   addToDay: 'Add to day',
-  addToBench: 'Bench',
+  addToBench: 'Save idea',
   added: 'Added',
   minutes: (n: number) => n + ' min',
   popularity: (n: number) => 'Popularity ' + n + ' of 5',

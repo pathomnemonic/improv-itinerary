@@ -29,7 +29,7 @@ import { dateLabel, durationWords } from '../core/time';
 export const STARTUP_STRINGS = {
   promise: 'Your trip, improvised around what is already booked.',
   promiseBody:
-    'Flights and hotels become your Fixed plans. Everything between them stays open, with good ideas ready the moment you want one.',
+    'Flights and hotels become your Booked plans. Everything between them stays open, with good ideas ready the moment you want one.',
   startTrip: 'Start a trip',
   signIn: 'Sign in',
   noForms: 'No forms to start. Bring whatever bookings you already have.',
@@ -48,15 +48,15 @@ export const STARTUP_STRINGS = {
   manualBody: 'Just a name and the times. Nothing else is required. One tap adds it with first pass times you can refine later.',
   addFlight: '+ Flight',
   addHotel: '+ Hotel',
-  seeAnchors: 'See my Fixed plans',
+  seeAnchors: 'See my Booked plans',
   skipBookings: 'Skip for now',
   skipNote:
     'Start with an empty trip. Days will not be timed, and ideas will not know where you are sleeping, until a booking is added.',
   anchorsTitle: 'Here is what is fixed',
   anchorsBody:
-    'Your bookings are your Fixed plans. One booking is enough to build a day around; everything else is yours to fill or leave open.',
+    'Your bookings are your Booked plans. One booking is enough to build a day around; everything else is yours to fill or leave open.',
   anchorsEmpty:
-    'Nothing booked yet. Bookings you add show here as Fixed plans, with the open time around them. Every day is open, on purpose.',
+    'Nothing booked yet. Bookings you add show here as Booked plans, with the open time around them. Every day is open, on purpose.',
   pickPlaces: 'Now pick your places',
   addLater: 'I will add places later',
   pickTitle: 'What do you want to see?',
@@ -227,7 +227,7 @@ export function mount(container: HTMLElement, options: StartupViewOptions): Star
           startMin: 9 * 60 + 40,
           booking: { subtype: 'flight' },
         } as unknown as Item,
-        'Your first Fixed plan. The day bends around it, never the other way.',
+        'Your first Booked plan. The day bends around it, never the other way.',
       ),
     );
     const strip = openStrip('5 h 20');
@@ -326,7 +326,7 @@ export function mount(container: HTMLElement, options: StartupViewOptions): Star
       const block = h('div', 'startup__dayblock');
       const label = h('div', 'startup__daylabel');
       // A transit day names both cities in travel order (iteration
-      // 7, shell leg): the first fixed plan's route decides, and a
+      // 7, shell leg): the first booked plan's route decides, and a
       // day that stays put keeps the single city label.
       const cityText = dayCityLabel(row.anchors, state.city);
       const city = cityText ? ' · ' + cityText : '';
@@ -372,7 +372,7 @@ export function mount(container: HTMLElement, options: StartupViewOptions): Star
     const sum = h('div', 'startup__sumstrip');
     const left = h('div', '');
     // The count names its subject (iteration 10, set K judging):
-    // the days holding fixed plans, not the trip's whole length.
+    // the days holding booked plans, not the trip's whole length.
     // "1 day" floated beside the date range and the plan count
     // with nothing saying which days it counted, and on a longer
     // trip it counted days with nothing fixed at all. The date

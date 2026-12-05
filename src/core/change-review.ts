@@ -155,7 +155,7 @@ function joinSummary(parts: string[]): string {
 }
 
 /** The next fixed point on the day after a moment: the earliest
- *  timed booking, which never moves. Bench ideas that fall away are
+ *  timed booking, which never moves. Ideas that fall away are
  *  explained against it when one exists. */
 function nextFixedPoint(items: Item[], afterMin: number): Item | null {
   const fixed = items
@@ -167,7 +167,7 @@ function nextFixedPoint(items: Item[], afterMin: number): Item | null {
 function benchRemovalReason(items: Item[], afterMin: number): string {
   const fixed = nextFixedPoint(items, afterMin);
   const base =
-    'Bench ideas fall away first when the day runs late, so bookings and timed stops keep their places.';
+    'Ideas fall away first when the day runs late, so bookings and timed stops keep their places.';
   if (fixed && fixed.startMin !== null) {
     return (
       base +
