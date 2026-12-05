@@ -33,3 +33,10 @@ describe('nextRowIndex', () => {
     expect(nextRowIndex(0, 0, 1)).toBe(-1);
   });
 });
+
+describe('day arrows', () => {
+  it('maps arrows to day steps', () => {
+    expect(k('ArrowRight')).toEqual({ kind: 'day', delta: 1 });
+    expect(k('ArrowLeft')).toEqual({ kind: 'day', delta: -1 });
+  });
+});
