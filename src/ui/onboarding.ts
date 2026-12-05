@@ -177,9 +177,10 @@ export function onboardingSlideHtml(index: number): string {
     '</div>' +
     '<p class="onboarding__actions">' +
     (last
-      ? '<button type="button" class="btn-primary" data-onboarding="done">Start planning</button>'
+      ? '<button type="button" class="btn-primary" data-onboarding="sample">Look around a sample trip</button>' +
+        ' <button type="button" class="btn-secondary" data-onboarding="done">Start planning</button>'
       : '<button type="button" class="btn-primary" data-onboarding="next">Next</button>') +
-    ' <button type="button" class="btn-secondary" data-onboarding="skip">Skip the tour</button>' +
+    ' <button type="button" class="btn-tertiary" data-onboarding="skip">Skip the tour</button>' +
     '</p>' +
     '</section></main>'
   );
@@ -192,6 +193,7 @@ export function wireOnboarding(
   root: HTMLElement,
   state: { index: number },
   onFinish: () => void,
+  onSample?: () => void,
 ): void {
   const render = (): void => {
     root.innerHTML = onboardingSlideHtml(state.index);
@@ -202,6 +204,9 @@ export function wireOnboarding(
       state.index += 1;
       render();
     });
+    if (onSample) {
+      host.querySelector('[data-onboarding="sample"]')?.addEventListener('click', onSample);
+    }
     for (const action of ['done', 'skip']) {
       host
         .querySelector('[data-onboarding="' + action + '"]')
