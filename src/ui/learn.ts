@@ -3,6 +3,7 @@
 // core/learn.ts and owns no state beyond it. Framework free. All text is
 // written with textContent, never innerHTML.
 
+import { emptyArt } from './states';
 import type { Day, Item, Trip } from '../core/types';
 import { buildLearnPlan, type Lesson } from '../core/learn';
 
@@ -82,6 +83,10 @@ export function mount(container: HTMLElement, options: LearnOptions): LearnHandl
     root.appendChild(heading);
 
     if (plan.days.length === 0 && plan.omittedCountries.length === 0) {
+      const art = document.createElement('div');
+      art.className = 'learn__empty-art';
+      art.innerHTML = emptyArt('no-lessons');
+      root.appendChild(art);
       const p = document.createElement('p');
       p.className = 'learn__empty kit-empty';
       p.textContent = S.empty;
