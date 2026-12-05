@@ -36,6 +36,7 @@ import { showUndoBar } from './undo-bar';
 import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
+import { attachDaySwipe } from './day-swipe';
 import { askTrip } from '../core/ask';
 import { choresIn } from '../core/chores';
 import { dedupeChecks } from '../core/check-dedupe';
@@ -1063,6 +1064,7 @@ export class App {
     this.recoveryNotice = recovery;
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
+    if (typeof root.addEventListener === 'function') attachDaySwipe(root);
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       attachShortcuts(document, root);
     }

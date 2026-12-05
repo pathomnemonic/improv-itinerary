@@ -9,7 +9,8 @@
 export type ShortcutAction =
   | { kind: 'tab'; index: number }
   | { kind: 'search' }
-  | { kind: 'row'; delta: 1 | -1 };
+  | { kind: 'row'; delta: 1 | -1 }
+  | { kind: 'day'; delta: 1 | -1 };
 
 export interface KeyLike {
   key: string;
@@ -27,6 +28,8 @@ export function shortcutFor(e: KeyLike): ShortcutAction | null {
   if (e.key === '/') return { kind: 'search' };
   if (e.key === 'j') return { kind: 'row', delta: 1 };
   if (e.key === 'k') return { kind: 'row', delta: -1 };
+  if (e.key === 'ArrowRight') return { kind: 'day', delta: 1 };
+  if (e.key === 'ArrowLeft') return { kind: 'day', delta: -1 };
   return null;
 }
 
@@ -82,6 +85,16 @@ export function attachShortcuts(doc: Document, root: HTMLElement): () => void {
       if (input) {
         e.preventDefault();
         input.focus();
+      }
+      return;
+    }
+    if (action.kind === 'day') {
+      // Today only: step to the next day, or back to today.
+      const sel = action.delta === 1 ? '[data-action="today-peek"]' : '[data-action="today-peek-back"]';
+      const btn = root.querySelector<HTMLElement>(sel);
+      if (btn) {
+        e.preventDefault();
+        btn.click();
       }
       return;
     }
