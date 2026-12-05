@@ -16154,3 +16154,17 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 .idea-list .idea-list__rows > .idea-list__row {
   padding: var(--space-4) var(--space-5);
 }
+
+/* --- Up next card: one left edge, a quieter outline ------------------- */
+.expansion--next-action {
+  border-color: var(--hairline-strong);
+}
+.expansion--next-action > div:first-child {
+  padding: var(--space-4);
+}
+.expansion--next-action .expansion__title,
+.expansion--next-action .expansion__gloss,
+.expansion--next-action .expansion__rows {
+  margin-left: 0;
+  margin-right: 0;
+}
