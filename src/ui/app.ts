@@ -777,6 +777,8 @@ export class App {
   // A trip whose delete is waiting out the undo window: hidden from Home,
   // removed for good when the bar closes (see undo-bar.ts).
   private pendingTripDelete: string | null = null;
+  // Home has been through its once per launch check for a trip under way.
+  private launchRouted = false;
   private shareIdea: SharedPlaceIdea | null = null;
   // The trip whose day view the traveler asked to see before it starts or
   // after it ends (Preview day one, Look back at the last day).
@@ -1394,6 +1396,18 @@ export class App {
     // QA and proof fixture trips never list on Home (UI phase 3):
     // they are capture and test scaffolding sharing the store.
     const visibleTrips = visibleTripsForHome(trips);
+    // Opening the app mid trip lands on Today, once per launch: nobody
+    // should have to pick a tab for the obvious next thing. Only when
+    // exactly one trip is under way, so there is no guess to get wrong.
+    if (!this.launchRouted) {
+      this.launchRouted = true;
+      const under = visibleTrips.filter((t) => tripStage(t, todayIso()) === 'during');
+      if (under.length === 1 && !this.route().length) {
+        // The hash change renders Today; Home paints meanwhile, so
+        // nothing is ever blank.
+        location.hash = '#/trip/' + under[0].id + '/today';
+      }
+    }
     const GEAR = icon('settings');
     // Real destination covers (iteration 4, item 3): a trip card
     // shows the first ledger photo from the trip's own places under
@@ -1419,7 +1433,7 @@ export class App {
         return (
           '<li class="trip-row"><a class="trip-row__link" href="#/trip/' +
           t.id +
-          '"><span class="trip-row__cover' +
+          '/today"><span class="trip-row__cover' +
           (cover ? ' trip-row__cover--photo' : n > 0 ? ' trip-row__cover--accent-' + n : '') +
           '" aria-hidden="true">' +
           (cover
