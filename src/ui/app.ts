@@ -37,6 +37,7 @@ import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
+import { navDirection } from './nav-direction';
 import { attachReorder } from './reorder-drag';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -1148,7 +1149,10 @@ export class App {
     // A move between screens cross fades with a small rise (View
     // Transitions API, skipped under reduced motion and where the
     // browser lacks it). Data driven re-renders do not animate.
+    let lastHash = location.hash;
     window.addEventListener('hashchange', () => {
+      document.documentElement.dataset.navDir = navDirection(lastHash, location.hash);
+      lastHash = location.hash;
       const doc = document as Document & {
         startViewTransition?: (cb: () => Promise<void>) => {
           ready?: Promise<unknown>;
