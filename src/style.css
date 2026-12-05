@@ -16599,3 +16599,63 @@ main[data-day-map-sheet='on'] .day-view__content {
   width: auto;
   min-width: 0;
 }
+
+/* Up next: hours and notes fold behind one quiet line (Dec 5). */
+.expansion__more {
+  margin-top: var(--space-2);
+}
+.expansion__more-summary {
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: var(--type-caption);
+  font-weight: 700;
+  color: var(--amber-text);
+}
+.expansion__more[open] > .expansion__more-summary {
+  margin-bottom: var(--space-2);
+}
+
+/* Safety pin folds behind its title so the day's plan leads (Dec 5). */
+.city-note-pin__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap-min);
+  cursor: pointer;
+  list-style: none;
+}
+.city-note-pin__summary::-webkit-details-marker {
+  display: none;
+}
+.city-note-pin__summary::after {
+  content: '\203A';
+  font-size: var(--type-title);
+  color: var(--amber-text);
+  transition: transform var(--motion-fast) ease;
+}
+.city-note-pin[open] > .city-note-pin__summary::after {
+  transform: rotate(90deg);
+}
+.city-note-pin__title {
+  font-size: var(--type-caption);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber-text);
+}
+/* Itinerary: Before you go as one slim row. */
+a.readiness-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+a.readiness-summary .readiness-meter {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+}
