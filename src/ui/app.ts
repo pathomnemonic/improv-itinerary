@@ -204,7 +204,7 @@ import {
   safetyBuddyEditionGoogleDoc,
   type GoogleDocFile,
 } from '../core/google-doc';
-import { phrasesForPlace } from '../data/phrases';
+import { countryKey, phrasesForPlace } from '../data/phrases';
 import { mount as mountEveningRecap } from './evening-recap';
 import { mount as mountWrapped } from './wrapped';
 import { mount as mountTomorrowPack } from './tomorrow-pack';
@@ -812,6 +812,11 @@ export class App {
   private dayPreview: { tripId: string; date: string } | null = null;
   // The Itinerary day to scroll to once it renders.
   private scrollToDay: string | null = null;
+  // The country whose Essentials block to scroll to once it renders,
+  // named by the country pin's deep link (the essentials route's
+  // country segment). Consumed at the end of the same render, after
+  // the scroll to top reset, exactly like the day scroll above.
+  private scrollToCountry: string | null = null;
   private shareIdea: SharedPlaceIdea | null = null;
   // The trip whose day view the traveler asked to see before it starts or
   // after it ends (Preview day one, Look back at the last day).
@@ -1308,7 +1313,7 @@ export class App {
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wrapped') {
       await this.renderWrapped(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'essentials') {
-      await this.renderEssentials(parts[1]);
+      await this.renderEssentials(parts[1], parts[3] ?? null);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'exports') {
       await this.renderExports(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'money') {
@@ -1348,6 +1353,22 @@ export class App {
       const id = this.scrollToDay;
       this.scrollToDay = null;
       document.getElementById('day-' + id)?.scrollIntoView({ behavior: preferredScrollBehavior() });
+    }
+    if (this.scrollToCountry) {
+      const wanted = countryKey(this.scrollToCountry);
+      this.scrollToCountry = null;
+      if (wanted) {
+        // The named country's own block on the Essentials page: its
+        // safety section when it has one, else its entry card (both
+        // carry the country as a data attribute, and the safety
+        // section stands first in the page). The fold is the
+        // countryKey one, so a pin's spelling and the content's
+        // spelling meet ('Turkey' the pin, 'Türkiye' the content).
+        const target = Array.from(this.root.querySelectorAll('[data-country]')).find(
+          (el) => countryKey((el as HTMLElement).dataset.country ?? '') === wanted,
+        );
+        target?.scrollIntoView({ behavior: preferredScrollBehavior() });
+      }
     }
   }
 
@@ -5175,13 +5196,18 @@ export class App {
   }
 
   // The pinned country review card above the first day in a new country
-  // on the Plan view. Tapping it opens that country's readiness review
-  // in Essentials.
+  // on the Plan view. Tapping it opens that country's own content in
+  // Essentials: the route names the country, and the shell scrolls
+  // its block (safety section, or entry card where the country has
+  // no safety section) into view instead of leaving the traveler at
+  // the top of the whole page.
   private countryPin(trip: Trip, event: EntryEvent, ready: number, total: number): string {
     return (
       '<a class="card country-card" href="#/trip/' +
       trip.id +
-      '/essentials"><strong>Review ' +
+      '/essentials/' +
+      encodeURIComponent(event.country) +
+      '"><strong>Review ' +
       esc(event.country) +
       ' info</strong>' +
       (total > 0
@@ -8566,7 +8592,20 @@ export class App {
 
   // ---------- Essentials view ----------
 
-  private async renderEssentials(tripId: string): Promise<void> {
+  private async renderEssentials(tripId: string, focusCountrySegment?: string | null): Promise<void> {
+    // The country pin's deep link names its country as the route's
+    // last segment: remember it for the end of render, which scrolls
+    // that country's block into view once the page stands. A plain
+    // Essentials visit names nothing and opens at the top as before.
+    if (focusCountrySegment) {
+      let focus = focusCountrySegment;
+      try {
+        focus = decodeURIComponent(focusCountrySegment);
+      } catch {
+        // An unencoded name stands as it arrived.
+      }
+      this.scrollToCountry = focus;
+    }
     const trip = await this.repo.getTrip(tripId);
     if (!trip) {
       this.root.innerHTML = notFoundHtml('trip');

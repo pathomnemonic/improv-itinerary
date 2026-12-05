@@ -166,6 +166,11 @@ export function mount(
       data.checkState === 'done' && data.windowState === 'overdue' ? 'done' : data.windowState;
     card.className = 'entry-card entry-card--' + stateClass;
     card.dataset.ruleId = data.ruleId;
+    // The country pin's deep link target for countries with no
+    // safety section (Vietnam, Cambodia): the shell scrolls the
+    // named country's block into view, and for those countries this
+    // card is the country's content on the Essentials page.
+    card.dataset.country = data.country;
 
     const title = document.createElement('h3');
     title.className = 'entry-card__form';
