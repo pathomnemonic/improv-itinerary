@@ -4123,7 +4123,10 @@ export class App {
             ? '<p class="muted">Last check in: ' + esc(safetyState.lastCheckInISO) + '</p>'
             : '') +
           (this.safetyMessage ? '<p class="warn">' + esc(this.safetyMessage) + '</p>' : '')
-        : '<p class="muted">Safety check in alerts need an account and a synced trip, so your buddy can be reached. The safety buddy edition on the exports page works without either.</p>') +
+        : '<p class="muted">Safety check in alerts need an account and a synced trip, so your buddy can be reached. The safety buddy edition on the exports page works without either.</p>' +
+          '<p class="hub-card__action"><a class="button" href="#/trip/' +
+          trip.id +
+          '/exports">Open the safety buddy edition</a></p>') +
       '</section>';
     // Active share links for this trip, each with its revoke button.
     // Revoked links stay in the record (findShareLink excludes them)
