@@ -16779,3 +16779,24 @@ body::before {
 :root[data-theme='midnight'] body::before {
   opacity: 0;
 }
+
+/* Three quick actions share one row without wrapping (Dec 5). */
+.today-quickbar__btn {
+  white-space: nowrap;
+  padding-inline: var(--space-3);
+  min-width: 0;
+}
+.expansion__more-summary {
+  list-style: none;
+}
+.expansion__more-summary::-webkit-details-marker {
+  display: none;
+}
+.expansion__more-summary::after {
+  content: '\203A';
+  margin-left: var(--space-2);
+  transition: transform var(--motion-fast) ease;
+}
+.expansion__more[open] > .expansion__more-summary::after {
+  transform: rotate(90deg);
+}
