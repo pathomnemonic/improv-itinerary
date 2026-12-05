@@ -7,6 +7,8 @@
 // Pure decision helpers are exported for tests; attachSwipe is the thin
 // pointer-event wiring on top.
 
+import { primaryConfirmHaptic, tickHaptic } from '../services/haptics-capacitor';
+
 export type SwipeDecision = 'right' | 'left' | 'none';
 
 /** Fraction of the row width a drag must pass to count as a swipe. */
@@ -74,6 +76,7 @@ export function attachSwipe(row: HTMLElement, options: SwipeOptions): SwipeHandl
   let axis: 'x' | 'y' | 'undecided' = 'undecided';
   let pointerId = -1;
   let dx = 0;
+  let crossed = false;
 
   const setOffset = (value: number): void => {
     row.style.transform = value === 0 ? '' : 'translateX(' + value + 'px)';
@@ -89,6 +92,7 @@ export function attachSwipe(row: HTMLElement, options: SwipeOptions): SwipeHandl
       return;
     }
     const handler = commit === 'right' ? options.onRight : options.onLeft;
+    if (handler) void primaryConfirmHaptic();
     if (!handler) {
       setOffset(0);
       return;
@@ -113,6 +117,7 @@ export function attachSwipe(row: HTMLElement, options: SwipeOptions): SwipeHandl
     startX = e.clientX;
     startY = e.clientY;
     dx = 0;
+    crossed = false;
   };
 
   const onMove = (e: PointerEvent): void => {
@@ -134,6 +139,13 @@ export function attachSwipe(row: HTMLElement, options: SwipeOptions): SwipeHandl
     const width = row.getBoundingClientRect().width || 1;
     dx = swipeDamp(mx, width);
     setOffset(dx);
+    // One light tick as the drag crosses the commit point, and again if it
+    // comes back: the finger feels where "let go now" begins.
+    const nowCrossed = swipeDecision(dx, width) !== 'none';
+    if (nowCrossed !== crossed) {
+      crossed = nowCrossed;
+      void tickHaptic();
+    }
   };
 
   const onUp = (e: PointerEvent): void => {

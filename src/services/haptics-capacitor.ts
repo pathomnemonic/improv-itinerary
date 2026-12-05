@@ -24,6 +24,16 @@ export class CapacitorHapticsService {
     this.impactFn = impactFn;
   }
 
+  /** One light impact: a gentle tick for a gesture crossing a threshold. */
+  async tick(): Promise<void> {
+    if (!this.isNative()) return;
+    try {
+      await this.impactFn(ImpactStyle.Light);
+    } catch {
+      // Best effort, as above.
+    }
+  }
+
   /** One medium impact: the primary confirmation buzz. */
   async confirm(): Promise<void> {
     if (!this.isNative()) return;
@@ -37,6 +47,11 @@ export class CapacitorHapticsService {
 }
 
 const shared = new CapacitorHapticsService();
+
+/** A light tick: a gesture crossing its commit point. */
+export function tickHaptic(): Promise<void> {
+  return shared.tick();
+}
 
 /** Fire the primary confirmation haptic (change review Apply). */
 export function primaryConfirmHaptic(): Promise<void> {
