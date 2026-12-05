@@ -37,6 +37,7 @@ import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
+import { buildStatusMessage } from '../core/status-share';
 import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
 import { askTrip } from '../core/ask';
 import { choresIn } from '../core/chores';
@@ -5533,6 +5534,13 @@ export class App {
       'Simple view' +
       '</button>' +
       this.peekButton(days, day.date, previewDate !== null) +
+      (next
+        ? '<button class="today-quickbar__btn" data-action="share-status" data-title="' +
+          esc(next.title) +
+          '" data-start="' +
+          (next.startMin === null ? '' : String(next.startMin)) +
+          '">Share status</button>'
+        : '') +
       '</nav><main>' +
       this.previewBanner(trip.id, day, previewDate !== null) +
       // The Today header (iteration 11, leg B): one compact block
@@ -10518,6 +10526,23 @@ export class App {
       // (it reads the field, not this flag), and nothing is written.
       this.recoveryNoticeDismissed = true;
       await this.render();
+      return;
+    }
+    if (action === 'share-status') {
+      const startMin = data.start ? Number(data.start) : null;
+      const message = buildStatusMessage({
+        title: data.title ?? '',
+        startMin: startMin !== null && Number.isFinite(startMin) ? startMin : null,
+        started: startMin !== null && Number.isFinite(startMin) && startMin <= nowMinutes(),
+      });
+      if (!message) return;
+      const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
+      try {
+        if (typeof nav.share === 'function') await nav.share({ text: message });
+        else await navigator.clipboard.writeText(message);
+      } catch {
+        // The person closed the share sheet: nothing to do.
+      }
       return;
     }
     if (action === 'low-power') {
