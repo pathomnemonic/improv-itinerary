@@ -249,7 +249,7 @@ describe('feedback: shaping and sending', () => {
 
 describe('onboarding: shown once, and only once', () => {
   it('is three screens: plan, improvise, bench', () => {
-    expect(ONBOARDING_SLIDES.map((s) => s.id)).toEqual(['plan', 'improvise', 'bench']);
+    expect(ONBOARDING_SLIDES.map((s) => s.id)).toEqual(['plan', 'improvise', 'bench', 'tabs']);
   });
 
   it('shows on a fresh install, never after it is marked seen', () => {

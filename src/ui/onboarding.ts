@@ -10,7 +10,7 @@ export const ONBOARDING_KEY = 'improv-itinerary.onboarding';
 export const ONBOARDING_VERSION = 1;
 
 export interface OnboardingSlide {
-  id: 'plan' | 'improvise' | 'bench';
+  id: 'plan' | 'improvise' | 'bench' | 'tabs';
   title: string;
   body: string;
 }
@@ -31,6 +31,11 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
     title: 'Keep a bench',
     body: 'Ideas you might do sit on the bench, ready to swap in when a gap opens or the weather turns. Nothing on the bench is a promise; everything on it is an option.',
   },
+  {
+    id: 'tabs',
+    title: 'Where things live',
+    body: 'Today is the day you are on. Itinerary is every day. Wallet holds tickets, documents, essentials and money. Explore is ideas, discovery and local know-how. Trip is companions, checklists, memories and settings.',
+  },
 ];
 
 
@@ -39,6 +44,16 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
  *  title and body carry the meaning. Colors come from the role tokens
  *  in the stylesheet (currentColor and the --ob-* custom properties). */
 const ONBOARDING_ART: Record<string, string> = {
+  tabs:
+    '<svg viewBox="0 0 220 160" fill="none" aria-hidden="true">' +
+    '<rect x="12" y="104" width="196" height="40" rx="14" class="ob-card ob-card--b"/>' +
+    '<circle cx="34" cy="124" r="7" class="ob-node ob-node--choice"/>' +
+    '<circle cx="72" cy="124" r="7" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="110" cy="124" r="7" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="148" cy="124" r="7" class="ob-node ob-node--fixed"/>' +
+    '<circle cx="186" cy="124" r="7" class="ob-node ob-node--fixed"/>' +
+    '<rect x="40" y="30" width="140" height="14" rx="7" class="ob-chip"/>' +
+    '<rect x="60" y="58" width="100" height="14" rx="7" class="ob-chip"/></svg>',
   plan:
     '<svg viewBox="0 0 220 160" fill="none" aria-hidden="true">' +
     '<path d="M60 20 C60 60 160 60 160 100 S60 120 60 140" class="ob-path"/>' +
