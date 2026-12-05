@@ -12,6 +12,12 @@ export interface AskAnswer {
   dayId: string | null;
 }
 
+function friendly(key: string): string {
+  const d = new Date(key + 'T00:00:00Z');
+  if (Number.isNaN(d.getTime())) return key;
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
 function nextKey(key: string): string {
   const d = new Date(key + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + 1);
@@ -20,7 +26,7 @@ function nextKey(key: string): string {
 
 function dayAnswer(index: SearchIndex, dateKey: string, label: string): AskAnswer | null {
   const day = index.days.find((d) => d.date === dateKey);
-  if (!day) return { title: label, lines: ['Nothing is planned for ' + dateKey + '.'], dayId: null };
+  if (!day) return { title: label, lines: ['Nothing is planned for ' + friendly(dateKey) + '.'], dayId: null };
   const lines = index.entries
     .filter((e) => e.dayId === day.id && e.kind !== 'check' && e.kind !== 'bench' && e.status !== 'dropped')
     .map((e) => e.title);
@@ -55,7 +61,7 @@ export function askTrip(index: SearchIndex, rawQuery: string, todayKey: string):
       if (hits.length === 0) continue;
       return {
         title: topic.label,
-        lines: hits.slice(0, 3).map((h) => h.r.title + (h.date ? ' · ' + h.date : '')),
+        lines: hits.slice(0, 3).map((h) => h.r.title + (h.date ? ' · ' + friendly(h.date) : '')),
         dayId: hits[0].dayId,
       };
     }
