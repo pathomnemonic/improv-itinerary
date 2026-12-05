@@ -32,10 +32,10 @@ export const HIGHLIGHTS_STRINGS = {
   // entry's origin and its destination day: an idea that was never
   // in the plan is added, a removed item is restored, and a target
   // that is not today names its day.
-  promoteToday: "Add to today's swap slots",
-  promoteRestoreToday: "Restore to today's swap slots",
-  promoteDay: (dayLabel: string) => 'Add as a swap slot idea · ' + dayLabel,
-  promoteRestoreDay: (dayLabel: string) => 'Restore as a swap slot idea · ' + dayLabel,
+  promoteToday: 'Add to today',
+  promoteRestoreToday: 'Put back in today',
+  promoteDay: (dayLabel: string) => 'Add to ' + dayLabel,
+  promoteRestoreDay: (dayLabel: string) => 'Put back in ' + dayLabel,
   duration: (minutes: number) => 'about ' + durationWords(minutes),
   atTime: (startMin: number) => 'was at ' + minutesToLabel(startMin),
 };
