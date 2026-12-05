@@ -2224,12 +2224,26 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
         }
         dl.append(dt, dd);
       }
-      body.appendChild(dl);
+      // On the Up next card the first screen is the answer (what, when,
+      // directions). Hours, notes and their attribution fold behind one
+      // quiet line; the other expansions keep them open.
+      let rowsHost: HTMLElement = body;
+      if (state.nextAction) {
+        const details = document.createElement('details');
+        details.className = 'expansion__more';
+        const summary = document.createElement('summary');
+        summary.className = 'expansion__more-summary';
+        summary.textContent = 'Hours and notes';
+        details.appendChild(summary);
+        body.appendChild(details);
+        rowsHost = details;
+      }
+      rowsHost.appendChild(dl);
       if (state.placeHours) {
         const note = document.createElement('p');
         note.className = 'expansion__hours-note';
         note.textContent = PLACE_HOURS_ATTRIBUTION;
-        body.appendChild(note);
+        rowsHost.appendChild(note);
       }
     }
 

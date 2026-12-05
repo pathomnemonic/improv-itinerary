@@ -75,14 +75,14 @@ function esc(value: string): string {
  */
 export function cityNotePinHtml(pin: CityNotePin, tripId: string): string {
   return (
-    '<div class="city-note-pin"><h3 class="city-note-pin__title">Safety in ' +
+    '<details class="city-note-pin"><summary class="city-note-pin__summary"><span class="city-note-pin__title">Safety in ' +
     esc(pin.city) +
-    '</h3><ul class="city-note-pin__notes">' +
+    '</span></summary><ul class="city-note-pin__notes">' +
     pin.notes.map((note) => '<li>' + esc(note) + '</li>').join('') +
     '</ul><p class="city-note-pin__more"><a href="#/trip/' +
     esc(tripId) +
     '/essentials">Full Essentials for ' +
     esc(pin.city) +
-    '</a></p></div>'
+    '</a></p></details>'
   );
 }
