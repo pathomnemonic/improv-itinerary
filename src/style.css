@@ -16510,3 +16510,34 @@ main[data-day-map-sheet='on'] .day-view__content {
     margin: 0;
   }
 }
+
+/* Mouse and keyboard (Dec 5): rows answer a pointer, and the keyboard shows
+   where it is. Touch keeps its gestures; none of this changes touch. */
+@media (hover: hover) and (pointer: fine) {
+  .today-checks__item,
+  .packing__item,
+  .idea-list__row,
+  .plan-days > * {
+    transition: background-color var(--motion-fast) ease;
+  }
+  .today-checks__item:hover,
+  .packing__item:hover,
+  .idea-list__row:hover {
+    background-color: rgb(var(--ink-shell-rgb) / 0.06);
+  }
+  .swipe-row {
+    cursor: grab;
+  }
+  .swipe-row--dragging {
+    cursor: grabbing;
+    user-select: none;
+  }
+  .tab-bar__link:hover {
+    color: var(--ink-shell);
+  }
+}
+.today-checks__item:focus-within,
+.packing__item:focus-within,
+.idea-list__row:focus-within {
+  background-color: rgb(var(--ink-shell-rgb) / 0.06);
+}
