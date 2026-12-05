@@ -292,12 +292,10 @@ describe('app Plan and Money renderers', () => {
 });
 
 type AppChrome = {
-  tabBar(tripId: string, active: 'today' | 'plan' | 'kit' | 'trip'): string;
-  planStrip(tripId: string, active: 'itinerary' | 'bench' | 'learn'): string;
-  kitStrip(
-    tripId: string,
-    active: 'tasks' | 'documents' | 'essentials' | 'money',
-  ): string;
+  tabBar(tripId: string, active: 'today' | 'plan' | 'wallet' | 'explore' | 'trip'): string;
+  planStrip(tripId: string, active: 'bench' | 'learn' | 'discover' | 'guide'): string;
+  kitStrip(tripId: string, active: 'documents' | 'essentials' | 'money'): string;
+  tripStrip(tripId: string, active: 'tasks' | 'packing'): string;
   groupVotesHtml(trip: Trip): Promise<string>;
 };
 
@@ -312,7 +310,7 @@ function makeChrome(): AppChrome {
   ) as unknown as AppChrome;
 }
 
-describe('app navigation chrome (four tabs)', () => {
+describe('app navigation chrome (five tabs)', () => {
   const trip: Trip = {
     id: 'trip_1',
     title: 'Chrome Trip',
@@ -323,41 +321,51 @@ describe('app navigation chrome (four tabs)', () => {
     createdAtISO: '2026-11-01T00:00:00Z',
   };
 
-  it('renders the four tabs: Today, Plan, Kit, Trip', () => {
+  it('renders the five tabs: Today, Itinerary, Wallet, Explore, Trip', () => {
     const html = makeChrome().tabBar('trip_1', 'plan');
     expect(html).toContain('href="#/trip/trip_1/today"');
-    expect(html).toContain('href="#/trip/trip_1"');
     expect(html).toContain('href="#/trip/trip_1/kit"');
+    expect(html).toContain('href="#/trip/trip_1/highlights"');
     expect(html).toContain('href="#/trip/trip_1/trip"');
-    expect(html).toContain('>Today</a>');
-    expect(html).toContain('>Plan</a>');
-    expect(html).toContain('>Kit</a>');
-    expect(html).toContain('>Trip</a>');
+    for (const label of ['Today', 'Itinerary', 'Wallet', 'Explore', 'Trip']) {
+      expect(html).toContain('>' + label + '</a>');
+    }
+    expect(html.match(/class="tab-bar__link/g)).toHaveLength(5);
     // The active tab is marked, and only it.
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toContain('tab-bar__link--active" href="#/trip/trip_1"');
   });
 
-  it('presents the bench and Learn as sections of Plan, not tabs', () => {
+  it('presents saved ideas, Find new, Learn and the Guide as sections of Explore', () => {
     const html = makeChrome().planStrip('trip_1', 'bench');
-    expect(html).toContain('href="#/trip/trip_1"');
     expect(html).toContain('href="#/trip/trip_1/highlights"');
-    expect(html).toContain('Ideas and highlights');
+    expect(html).toContain('>Saved ideas</a>');
+    expect(html).toContain('href="#/trip/trip_1/discover"');
+    expect(html).toContain('>Find new</a>');
     expect(html).toContain('href="#/trip/trip_1/learn"');
-    expect(html).toContain('Learn the trip');
+    expect(html).toContain('>Learn</a>');
+    expect(html).toContain('href="#/trip/trip_1/guide"');
+    expect(html).toContain('>Guide</a>');
   });
 
-  it('groups Tasks, Documents, Essentials, and Money inside Kit', () => {
+  it('groups Documents, Essentials and Money inside Wallet', () => {
     const html = makeChrome().kitStrip('trip_1', 'documents');
-    expect(html).toContain('href="#/trip/trip_1/checks"');
-    expect(html).toContain('>Tasks</a>');
     expect(html).toContain('href="#/trip/trip_1/vault"');
     expect(html).toContain('>Documents</a>');
     expect(html).toContain('href="#/trip/trip_1/essentials"');
     expect(html).toContain('>Essentials</a>');
     expect(html).toContain('href="#/trip/trip_1/money"');
     expect(html).toContain('>Money</a>');
+    expect(html).not.toContain('/checks');
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+  });
+
+  it('keeps the Checklist and Packing lists under the Trip tab', () => {
+    const html = makeChrome().tripStrip('trip_1', 'packing');
+    expect(html).toContain('href="#/trip/trip_1/checks"');
+    expect(html).toContain('>Checklist</a>');
+    expect(html).toContain('href="#/trip/trip_1/packing"');
+    expect(html).toContain('>Packing</a>');
   });
 
   it('summarizes group votes on branches for the Trip tab', async () => {
