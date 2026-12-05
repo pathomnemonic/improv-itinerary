@@ -15737,3 +15737,25 @@ main[data-day-map-sheet='on'] .day-map .leaflet-top {
   width: 100%;
   min-height: var(--tap-min);
 }
+
+/* Import hub: the first question, plan or scratch. Until it is answered only
+   the two choices show; the gated blocks carry [hidden], which the grid
+   rules above would otherwise override. */
+.import-hub [data-intent-show][hidden] { display: none; }
+.import-hub__intent { display: grid; gap: var(--space-2); margin: var(--space-3) 0; }
+.import-hub__intent-btn {
+  display: grid;
+  gap: var(--space-1);
+  text-align: left;
+  min-height: var(--tap-min);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.import-hub__intent-btn b { font-size: var(--type-title); }
+.import-hub__intent-btn span { font-size: var(--type-caption); opacity: 0.8; }
+.import-hub__intent-btn[aria-pressed='true'] { border-color: var(--amber-bright, #ffb84d); box-shadow: inset 0 0 0 1px var(--amber-bright, #ffb84d); }

@@ -28,13 +28,31 @@ function field(name: keyof TripBrief, label: string, placeholder: string, multi 
   );
 }
 
+// Until the traveler says whether they already have a plan or are starting
+// from scratch, only that question shows. Each gated block says who it is for;
+// adding to an existing trip is always a conversion, so nothing is gated there.
+function gate(add: boolean, who: 'plan' | 'convert' | 'any'): string {
+  return add ? '' : ' data-intent-show="' + who + '" hidden';
+}
+
+/** Whether a gated block shows once the traveler has answered the question. */
+export function intentShows(who: string | undefined, chosen: string | undefined): boolean {
+  return who === 'any' || who === chosen;
+}
+
 export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
   const add = !!opts.addToTrip;
   return (
     '<div class="import-hub' + (add ? ' import-hub--add' : '') + '">' +
     '<section class="import-hub__ai"><h3>Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
     '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI you like. Copy our prompt, give it your plan, then paste its reply below. Nothing from your old itinerary gets lost: people, place notes, links and extras are kept.</p>' +
-    '<details class="import-hub__tips"><summary>Which AI, and which settings?</summary>' +
+    (add
+      ? ''
+      : '<div class="import-hub__intent" role="group" aria-label="What are you doing?">' +
+        '<button type="button" class="import-hub__intent-btn" data-intent="convert" aria-pressed="false"><b>I already have a plan</b><span>Bring in an itinerary, notes or bookings from somewhere else.</span></button>' +
+        '<button type="button" class="import-hub__intent-btn" data-intent="plan" aria-pressed="false"><b>Start from scratch</b><span>Have your AI plan a new trip with me.</span></button>' +
+        '</div>') +
+    '<details class="import-hub__tips"' + gate(add, 'any') + '><summary>Which AI, and which settings?</summary>' +
     '<ul class="import-hub__tip-list">' +
     '<li><b>Use the strongest model you have.</b> Pick the most capable option in the app (often called Thinking, Extended or Pro), not a fast or mini one. This is a long, careful job.</li>' +
     '<li><b>Turn on web search.</b> The AI can then check opening hours and give you real links instead of guessing.</li>' +
@@ -42,7 +60,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<li><b>Paid plans give longer replies.</b> If the reply stops early, the app tells you and gives you a message that asks for the rest.</li>' +
     '<li><b>Read the warnings.</b> Anything the AI was unsure of is marked, and the app lists what to double check before you rely on it.</li>' +
     '</ul><p class="muted">This is our current advice. We are still testing which AIs and settings do best.</p></details>' +
-    (add ? '' : '<details class="import-hub__brief" open><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
+    (add ? '' : '<details class="import-hub__brief" open' + gate(add, 'plan') + '><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
     '<p class="muted">Write it however you like: loose, short, half finished. Your AI works out the details and builds the whole trip in one reply instead of interviewing you. Anything you leave blank it assumes and tells you.</p>' +
     '<div class="import-hub__fields">' +
     field('where', 'Where to', 'Lisbon and Porto, or just somewhere warm in southern Europe') +
@@ -56,12 +74,12 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     field('booked', 'Already booked', 'Flight lands Friday morning, hotel booked for 3 nights. Or paste a confirmation email here as is.', true, 4) +
     field('extra', 'Anything else', 'It is our anniversary, we hate rushing, no seafood', true) +
     '</div></details>') +
-    '<p class="muted import-hub__convert-hint"><b>Planned it somewhere else?</b> Copy the convert prompt, then paste your itinerary, notes and booking emails into your AI right after it, or attach your files (PDFs and screenshots work too). Your AI reads all of it; this app only reads its reply.</p>' +
-        '<div class="import-hub__prompts">' +
-    (add ? '' : '<button type="button" class="btn-secondary" data-import-prompt="plan">Copy prompt: plan a new trip</button>') +
-    '<button type="button" class="btn-secondary" data-import-prompt="convert">Copy prompt: convert my plan</button>' +
+    '<p class="muted import-hub__convert-hint"' + gate(add, 'convert') + '><b>Planned it somewhere else?</b> Copy the convert prompt, then paste your itinerary, notes and booking emails into your AI right after it, or attach your files (PDFs and screenshots work too). Your AI reads all of it; this app only reads its reply.</p>' +
+        '<div class="import-hub__prompts"' + gate(add, 'any') + '>' +
+    (add ? '' : '<button type="button" class="btn-secondary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
+    '<button type="button" class="btn-secondary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
     '<button type="button" class="btn-tertiary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
-    '</div><p class="muted import-hub__hint">If your AI starts chatting or asking questions instead of sending the file, copy the line above and paste it in.</p>' +
+    '</div><p class="muted import-hub__hint"' + gate(add, 'any') + '>If your AI starts chatting or asking questions instead of sending the file, copy the line above and paste it in.</p>' +
     '<p class="import-hub__copied muted" id="import-copied" role="status"></p></section>' +
     '<section class="import-hub__paste"><h3>Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
@@ -179,6 +197,19 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
     el.addEventListener('input', () => {
       (brief[key] as string) = el.value;
       saveBrief(store, brief);
+    });
+  });
+  // The first question: already have a plan, or starting from scratch.
+  const gated = root.querySelectorAll<HTMLElement>('[data-intent-show]');
+  const intentBtns = root.querySelectorAll<HTMLElement>('[data-intent]');
+  intentBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const chosen = btn.dataset.intent;
+      intentBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      gated.forEach((el) => {
+        const who = el.dataset.intentShow;
+        el.hidden = !intentShows(who, chosen);
+      });
     });
   });
   const promptFor = (mode: PromptMode): string =>
