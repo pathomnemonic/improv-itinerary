@@ -9,7 +9,7 @@ import type { Repo } from '../services/repo';
 import { emlToText, looksLikeEml } from '../parse/eml';
 import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
 import type { Trip } from '../core/types';
-import { itineraryPromptText, looksLikeItineraryJson, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
+import { itineraryPromptText, looksLikeItineraryJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan } from '../parse/apply-plan';
 import { dateLabel } from '../core/time';
 
@@ -99,14 +99,27 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
   );
 }
 
+// The "only part of the trip" warning is replaced, while it is open, by the
+// Add the rest block above; repeating it here would contradict that block.
+function shownWarnings(plan: ImportPlan): string[] {
+  return plan.partial ? plan.warnings.filter((w) => !w.startsWith('Your AI says this is only part')) : plan.warnings;
+}
+
 export function planReviewHtml(plan: ImportPlan, addToTrip = false): string {
   const entries = plan.days.reduce((n, d) => n + d.entries.length, 0);
   const bookings = plan.days.reduce((n, d) => n + d.entries.filter((e) => 'item' in e && e.item.type === 'booking').length, 0);
   const choices = plan.days.reduce((n, d) => n + d.entries.filter((e) => 'choice' in e).length, 0);
   const li = (n: number, one: string, many: string): string => '<li>' + n + ' ' + (n === 1 ? one : many) + '</li>';
   return (
-    '<section class="card doc-import"><h2>' + (addToTrip ? 'Add this to your trip?' : 'Import this trip?') + '</h2>' +
-    (plan.partial ? '<p class="warn" role="status">Your AI only finished part of this trip. Import it, then <button type="button" class="btn-tertiary" data-copy-rest>copy the message that asks for the rest</button> and add its reply on the next screen.</p>' : '') +
+    '<section class="card doc-import"><h2>' + (plan.partial ? 'Part of your trip is in' : addToTrip ? 'Add this to your trip?' : 'Import this trip?') + '</h2>' +
+    (plan.partial
+      ? '<div class="import-rest" role="status"><h3>Your AI is not finished yet</h3>' +
+        '<p class="warn">It stopped at: ' + esc(plan.partial) + '. Add the rest before you import, so nothing is missing from the trip.</p>' +
+        '<ol class="import-rest__steps"><li><button type="button" class="btn-secondary" data-copy-rest>Copy the message that asks for the rest</button></li>' +
+        '<li>Paste it into the same chat with your AI.</li>' +
+        '<li>Paste its reply here:<label class="sr-only" for="plan-rest-text">The rest of the trip</label><textarea id="plan-rest-text" rows="5" placeholder="Paste the rest of the trip here"></textarea>' +
+        '<button type="button" class="btn-primary" data-action="plan-rest-add">Add the rest</button><p class="warn" id="plan-rest-error" role="alert"></p></li></ol></div>'
+      : '') +
     '<p><strong>' +
     esc(plan.title) +
     '</strong><br/><span class="muted">' +
@@ -143,11 +156,15 @@ export function planReviewHtml(plan: ImportPlan, addToTrip = false): string {
       )
       .join('') +
     '</ol>' +
-    (plan.warnings.length
-      ? '<h3>Check these</h3><ul class="plain doc-import__notes">' + plan.warnings.map((w) => '<li class="muted">' + esc(w) + '</li>').join('') + '</ul>'
+    (shownWarnings(plan).length
+      ? '<h3>Check these</h3><ul class="plain doc-import__notes">' + shownWarnings(plan).map((w) => '<li class="muted">' + esc(w) + '</li>').join('') + '</ul>'
       : '') +
-    '<p><button class="btn-primary" data-action="plan-import-confirm">' + (addToTrip ? 'Add to trip' : 'Import ' + esc(plan.title)) +
-    '</button> <button class="btn-secondary" data-action="plan-import-back">Back</button></p></section>'
+    (plan.partial
+      ? '<p><button class="btn-primary" disabled data-action="plan-import-locked">Add the rest to import</button> <button class="btn-secondary" data-action="plan-import-back">Back</button></p>' +
+        '<details class="import-rest__skip"><summary>Import only this part</summary><p class="muted">The trip will be missing everything after ' + esc(plan.partial) + '. You can add the rest later from the trip page.</p><p><button class="btn-tertiary" data-action="plan-import-confirm">Import this part anyway</button></p></details>'
+      : '<p><button class="btn-primary" data-action="plan-import-confirm">' + (addToTrip ? 'Add to trip' : 'Import ' + esc(plan.title)) +
+        '</button> <button class="btn-secondary" data-action="plan-import-back">Back</button></p>') +
+    '</section>'
   );
 }
 
@@ -273,25 +290,44 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
       }
       return;
     }
-    const plan = result.plan;
     if (!review || !form) return;
-    review.innerHTML = planReviewHtml(plan, !!deps.existing);
-    review.querySelector('[data-copy-rest]')?.addEventListener('click', () => void copyText(continueText(plan.partial ?? '')));
-    review.hidden = false;
-    form.querySelectorAll<HTMLElement>('.import-hub__ai, .import-hub__paste, #doc-import-review').forEach((n) => (n.hidden = true));
-    review.querySelector('[data-action="plan-import-back"]')?.addEventListener('click', () => {
-      review.hidden = true;
-      form.querySelectorAll<HTMLElement>('.import-hub__ai, .import-hub__paste, #doc-import-review').forEach((n) => (n.hidden = false));
-    });
-    review.querySelector('[data-action="plan-import-confirm"]')?.addEventListener('click', (ev) => {
-      (ev.currentTarget as HTMLButtonElement).disabled = true;
-      void applyImportPlan(deps.repo, plan, deps.author, deps.existing).then(
-        (res) => deps.onImported(res.trip.id),
-        (e) => {
-          review.hidden = true;
-          if (err) err.textContent = 'The import failed: ' + (e instanceof Error ? e.message : 'unknown error');
-        },
-      );
-    });
+    const showReview = (plan: ImportPlan): void => {
+      review.innerHTML = planReviewHtml(plan, !!deps.existing);
+      review.querySelector('[data-copy-rest]')?.addEventListener('click', () => void copyText(continueText(plan.partial ?? '')));
+      review.hidden = false;
+      form.querySelectorAll<HTMLElement>('.import-hub__ai, .import-hub__paste, #doc-import-review').forEach((n) => (n.hidden = true));
+      review.querySelector('[data-action="plan-import-back"]')?.addEventListener('click', () => {
+        review.hidden = true;
+        form.querySelectorAll<HTMLElement>('.import-hub__ai, .import-hub__paste, #doc-import-review').forEach((n) => (n.hidden = false));
+      });
+      // The second round: the review will not offer a normal import until the
+      // AI's remaining reply has been added (or the traveler chooses to skip).
+      review.querySelector('[data-action="plan-rest-add"]')?.addEventListener('click', () => {
+        const restErr = review.querySelector('#plan-rest-error') as HTMLElement | null;
+        const rest = (review.querySelector('#plan-rest-text') as HTMLTextAreaElement | null)?.value ?? '';
+        if (restErr) restErr.textContent = '';
+        if (!rest.trim() || !looksLikeItineraryJson(rest)) {
+          if (restErr) restErr.textContent = 'Paste your AI\'s reply to the message you copied.';
+          return;
+        }
+        const more = parseItineraryJson(rest);
+        if (!more.ok) {
+          if (restErr) restErr.textContent = more.error + ' Ask your AI to fix it, then paste the new reply.';
+          return;
+        }
+        showReview(mergeImportPlans(plan, more.plan));
+      });
+      review.querySelector('[data-action="plan-import-confirm"]')?.addEventListener('click', (ev) => {
+        (ev.currentTarget as HTMLButtonElement).disabled = true;
+        void applyImportPlan(deps.repo, plan, deps.author, deps.existing).then(
+          (res) => deps.onImported(res.trip.id),
+          (e) => {
+            review.hidden = true;
+            if (err) err.textContent = 'The import failed: ' + (e instanceof Error ? e.message : 'unknown error');
+          },
+        );
+      });
+    };
+    showReview(result.plan);
   });
 }

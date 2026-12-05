@@ -15786,3 +15786,14 @@ ul.plain > li.trip-row { position: relative; }
 .back-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-weight: 700; }
 ul.plain > li.trip-row .trip-row__more { color: #fff; background: rgba(20, 12, 6, 0.55); }
 ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
+
+/* Import review when the AI stopped early: the rest comes first. */
+.import-rest { padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); border: 1px solid var(--amber-bright, #ffb84d); background: var(--surface); margin-bottom: var(--space-3); }
+.import-rest h3 { margin: 0 0 var(--space-2); }
+.import-rest__steps { display: grid; gap: var(--space-3); padding-left: var(--space-4); margin: var(--space-2) 0 0; }
+.import-rest textarea { width: 100%; box-sizing: border-box; margin: var(--space-2) 0; border-radius: var(--radius-control); }
+.import-rest__skip { margin-top: var(--space-3); }
+.import-rest__skip > summary { min-height: var(--tap-min); display: flex; align-items: center; cursor: pointer; }
+.import-rest .warn:empty { display: none; }
+.import-rest .warn { margin: 0 0 var(--space-2); }
+.doc-import button:disabled { background: var(--surface); color: var(--muted, #6b6252); border: 1px solid var(--hairline); box-shadow: none; cursor: not-allowed; }
