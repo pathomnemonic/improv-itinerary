@@ -7262,24 +7262,105 @@ section.today-shell > h3 {
 }
 
 @media print {
+  /* Print is the paper backup: the itinerary itself, black on white,
+     with none of the app's chrome. Everything interactive stays on
+     screen: the tab bar and its spacer, the floating capture button,
+     search, the Plan toolbox, sheets and the undo bar. */
   .tab-bar,
   .tab-bar-spacer,
-  .section-strip {
-    display: none;
+  .section-strip,
+  .capture-fab,
+  .capture-sheet,
+  .plan-controls,
+  .plan-tools,
+  .search,
+  .sheet,
+  .today-quickbar,
+  .undo-bar,
+  .back-link,
+  .day-share {
+    display: none !important;
   }
 
+  /* The exports page carries one card that exists for paper (Print
+     essentials, below). Printing there prints that card alone, never
+     the share cards, live link buttons and download offers around it. */
+  #app:has(.export-card--print) > header,
+  #app:has(.export-card--print) .exports-summary,
+  #app:has(.export-card--print) .export-card:not(.export-card--print) {
+    display: none !important;
+  }
+
+  .export-card--print button {
+    display: none !important;
+  }
+
+  @page {
+    margin: 12mm;
+  }
+
+  /* White page, black text, whatever theme or palette is live: the
+     dark shells' cream ink would otherwise sit on the paper ground
+     as near white, and tinted card grounds would eat toner without
+     adding information. */
+  html,
   body {
-    background: var(--paper);
-  }
-
-  #app:has(.today-shell) {
-    background: var(--paper);
+    background: #fff !important;
   }
 
   #app {
     box-shadow: none;
     max-width: none;
-    background: var(--paper);
+    background: #fff !important;
+  }
+
+  #app:has(.today-shell) {
+    background: #fff !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  /* Nothing is clipped to a screen height or squeezed into screen
+     columns: containers give their full height, and the Plan days
+     run in a single column, one day to a page. */
+  #app,
+  main,
+  .plan-days,
+  .card,
+  .day {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  .plan-days {
+    display: block !important;
+  }
+
+  .plan-days > .day {
+    break-before: page;
+  }
+
+  .plan-days > .day:first-child {
+    break-before: auto;
+  }
+
+  .card:not(.day) {
+    break-inside: avoid;
+  }
+
+  img {
+    max-width: 100%;
   }
 }
 
