@@ -16,6 +16,10 @@ A travel itinerary app: anchors, bookings, and a bench of optional Ideas; decisi
 
 The owner's standing criterion (Dec 4, 2026): the UI must be the most beautiful, stunning and intuitive it can possibly be. It outranks feature count. Every UI slice is judged in the rendered app (screenshots at phone size, at 200% text, with a tired thumb), not by tests alone, and the commit says what was looked at. When a screen is merely correct, keep going.
 
+## Standing requirement: every screen size and input
+
+The app is built phone first, but it must work well on tablets and computers too, with touch, mouse and keyboard. Every UI slice is judged at phone (320 to 430), tablet (about 820) and desktop (1440) widths. Wide screens use the space (side navigation, two panes) instead of a centered phone column. Every gesture (swipe, drag, long press) has a mouse and keyboard equivalent; hover and focus states exist. Orion's native build is not the only target: the web build is a product too.
+
 ## Commands
 
 - Tests: `npx vitest run` (about 5,176 tests, 366 files, all passing on Dec 4, 2026)
