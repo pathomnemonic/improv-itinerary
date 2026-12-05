@@ -438,7 +438,10 @@ export function mount(container: HTMLElement, options: TodayHeaderOptions): Toda
     root.setAttribute('aria-label', data.ariaLabel || 'Now, leave by, and next');
     for (const row of data.rows) {
       const line = document.createElement('p');
-      line.className = 'today-header__row today-header__row--' + row.key;
+      line.className =
+        'today-header__row today-header__row--' +
+        row.key +
+        (row.key === 'leaveBy' && data.action === 'check-travel-time' ? ' today-header__row--unknown' : '');
       const label = document.createElement('span');
       label.className = 'today-header__label';
       label.textContent = row.label;
