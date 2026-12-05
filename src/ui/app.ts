@@ -35,6 +35,7 @@ import { safeStatusHtml, currentOnline } from './safe-status';
 import { showUndoBar } from './undo-bar';
 import { askTrip } from '../core/ask';
 import { choresIn } from '../core/chores';
+import { dedupeChecks } from '../core/check-dedupe';
 import { linkifySegments } from './expansion';
 import { startTour, closeTour } from './sample-tour';
 import { buildPrep, tripStage } from '../core/trip-stage';
@@ -2968,6 +2969,82 @@ export class App {
     ]);
   }
 
+  // The "Before you go" list derived from the trip's own data (documents in
+  // the vault, bookings): shown on the Checklist page, summarized on the
+  // Itinerary. Empty outside the readiness window.
+  private async readinessCard(
+    trip: Trip,
+    days: Day[],
+    allItems: Item[],
+  ): Promise<{ html: string; summary: string; pct: number } | null> {
+    if (!isReadinessWindow(trip, todayIso())) return null;
+    const vaultDocs = await Promise.resolve()
+      .then(() => this.vault.list({ tripId: trip.id }))
+      .catch(() => []);
+    let readinessHtml = '';
+      const manualDone = await this.repo.readinessManualDone(trip.id);
+      const rawReadiness = buildDepartureReadiness({
+        trip,
+        days,
+        items: allItems,
+        documents: vaultDocs,
+      });
+      const manualIds = new Set(
+        rawReadiness.filter((e) => e.state === 'manual').map((e) => e.id),
+      );
+      const readinessEntries = resolveDepartureReadiness(rawReadiness, manualDone);
+      const readinessRow = (entry: (typeof readinessEntries)[number]): string => {
+        const mark = entry.state === 'done' ? '✓ ' : entry.state === 'open' ? '○ ' : '· ';
+        const toggle = manualIds.has(entry.id)
+          ? ' <button class="btn-tertiary" data-action="readiness-toggle" data-trip="' +
+            trip.id +
+            '" data-entry="' +
+            esc(entry.id) +
+            '" data-done="' +
+            (entry.state === 'done' ? '0' : '1') +
+            '">' +
+            (entry.state === 'done' ? 'Undo' : 'Mark done') +
+            '</button>'
+          : '';
+        return (
+          '<li>' +
+          mark +
+          esc(entry.label) +
+          (entry.evidence ? ' <span class="muted">' + esc(entry.evidence) + '</span>' : '') +
+          toggle +
+          '</li>'
+        );
+      };
+      // What still needs you leads; what is already proven folds away.
+      const pending = readinessEntries.filter((e) => e.state !== 'done');
+      const proven = readinessEntries.filter((e) => e.state === 'done');
+      const pct = readinessEntries.length
+        ? Math.round((proven.length / readinessEntries.length) * 100)
+        : 100;
+      readinessHtml =
+        '<section class="card departure-readiness"><h2>Before you go</h2>' +
+        '<p class="muted">' +
+        esc(readinessSummary(readinessEntries)) +
+        '. Items tick themselves off when the trip data proves them.</p>' +
+        '<span class="readiness-meter" role="progressbar" aria-label="Ready for the trip" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+        pct +
+        '"><span class="readiness-meter__fill" style="width:' +
+        pct +
+        '%"></span></span>' +
+        (pending.length
+          ? '<ul class="plain">' + pending.map(readinessRow).join('') + '</ul>'
+          : '') +
+        (proven.length
+          ? '<details class="readiness-done"><summary>Ready (' +
+            proven.length +
+            ')</summary><ul class="plain">' +
+            proven.map(readinessRow).join('') +
+            '</ul></details>'
+          : '') +
+        '</section>';
+        return { html: readinessHtml, summary: readinessSummary(readinessEntries), pct };
+  }
+
   // ---------- Trip view with day cards (the Plan tab) ----------
 
   private async renderTrip(tripId: string): Promise<void> {
@@ -3107,69 +3184,14 @@ export class App {
           .join('') +
         '</ul></section>'
       : '';
-    let readinessHtml = '';
-    if (isReadinessWindow(trip, todayIso())) {
-      const manualDone = await this.repo.readinessManualDone(trip.id);
-      const rawReadiness = buildDepartureReadiness({
-        trip,
-        days,
-        items: allItems,
-        documents: vaultDocs,
-      });
-      const manualIds = new Set(
-        rawReadiness.filter((e) => e.state === 'manual').map((e) => e.id),
-      );
-      const readinessEntries = resolveDepartureReadiness(rawReadiness, manualDone);
-      const readinessRow = (entry: (typeof readinessEntries)[number]): string => {
-        const mark = entry.state === 'done' ? '✓ ' : entry.state === 'open' ? '○ ' : '· ';
-        const toggle = manualIds.has(entry.id)
-          ? ' <button class="btn-tertiary" data-action="readiness-toggle" data-trip="' +
-            trip.id +
-            '" data-entry="' +
-            esc(entry.id) +
-            '" data-done="' +
-            (entry.state === 'done' ? '0' : '1') +
-            '">' +
-            (entry.state === 'done' ? 'Undo' : 'Mark done') +
-            '</button>'
-          : '';
-        return (
-          '<li>' +
-          mark +
-          esc(entry.label) +
-          (entry.evidence ? ' <span class="muted">' + esc(entry.evidence) + '</span>' : '') +
-          toggle +
-          '</li>'
-        );
-      };
-      // What still needs you leads; what is already proven folds away.
-      const pending = readinessEntries.filter((e) => e.state !== 'done');
-      const proven = readinessEntries.filter((e) => e.state === 'done');
-      const pct = readinessEntries.length
-        ? Math.round((proven.length / readinessEntries.length) * 100)
-        : 100;
-      readinessHtml =
-        '<section class="card departure-readiness"><h2>Before you go</h2>' +
-        '<p class="muted">' +
-        esc(readinessSummary(readinessEntries)) +
-        '. Items tick themselves off when the trip data proves them.</p>' +
-        '<span class="readiness-meter" role="progressbar" aria-label="Ready for the trip" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
-        pct +
-        '"><span class="readiness-meter__fill" style="width:' +
-        pct +
-        '%"></span></span>' +
-        (pending.length
-          ? '<ul class="plain">' + pending.map(readinessRow).join('') + '</ul>'
-          : '') +
-        (proven.length
-          ? '<details class="readiness-done"><summary>Ready (' +
-            proven.length +
-            ')</summary><ul class="plain">' +
-            proven.map(readinessRow).join('') +
-            '</ul></details>'
-          : '') +
-        '</section>';
-    }
+    const readiness = await this.readinessCard(trip, days, allItems);
+    const readinessHtml = readiness
+      ? '<a class="card readiness-summary" href="#/trip/' + esc(trip.id) + '/checks"><span class="readiness-summary__text"><b>Before you go</b> ' +
+        esc(readiness.summary) +
+        '</span><span class="readiness-meter" aria-hidden="true"><span class="readiness-meter__fill" style="width:' +
+        readiness.pct +
+        '%"></span></span><span class="readiness-summary__go">See your to-dos ›</span></a>'
+      : '';
     // The trip's offline pack: status and the download/remove
     // actions. Opening a pack is a local read (services/offline-
     // packs.ts), so this renders with the network off too.
@@ -5487,7 +5509,7 @@ export class App {
         }),
       );
     }
-    const allChecks = await this.repo.listChecks(tripId);
+    const allChecks = dedupeChecks(await this.repo.listChecks(tripId));
     const tripItems = await this.repo.listTripItems(tripId);
     // All branches across every day on this trip, so the multi day
     // disruption preview can pass each following day's own recorded
@@ -5508,6 +5530,8 @@ export class App {
           days,
           now: new Date().toISOString(),
           zone: dayZone,
+          limit: 3,
+          allHref: '#/trip/' + trip.id + '/checks',
           onComplete: async (checkId) => {
             const c = allChecks.find((x) => x.id === checkId);
             if (c) {
@@ -9874,37 +9898,51 @@ export class App {
       this.root.innerHTML = notFoundHtml('trip');
       return;
     }
-    const checks = await this.repo.listChecks(tripId);
+    const checks = dedupeChecks(await this.repo.listChecks(tripId));
     const days = await this.repo.listDays(tripId);
     const dayLabel = (id: string | null): string => {
       const d = days.find((x) => x.id === id);
       return d ? dateLabel(d.date) : 'Trip level';
     };
-    const rows = checks
-      .map(
-        (c) =>
-          '<li class="checks-row' +
-          (c.done ? ' checks-row--done done' : '') +
-          '"><span class="checks-row__title">' +
-          esc(c.title) +
-          '</span>' +
-          (c.notes
-            ? '<details class="checks-row__notes"><summary>Details</summary><p>' + linkifyHtml(c.notes) + '</p></details>'
-            : '') +
-          ' <span class="muted checks-row__meta">' +
-          s.checkDeadline +
-          ' ' +
-          dateLabel(c.deadline) +
+    const readiness = await this.readinessCard(trip, days, await this.allTripItems(tripId));
+    const today = todayIso();
+    const fmt = (key: string): string => dateLabel(key);
+    const row = (c: Check): string =>
+      '<li class="today-checks__item checks-row' +
+      (c.done ? ' checks-row--done done' : '') +
+      '"><span class="today-checks__title checks-row__title">' +
+      esc(c.title) +
+      '</span>' +
+      (c.notes
+        ? '<details class="checks-row__notes"><summary>Details</summary><p>' + linkifyHtml(c.notes) + '</p></details>'
+        : '') +
+      '<span class="today-checks__meta checks-row__meta">' +
+      (c.done ? 'Done' : s.checkDeadline + ' ' + fmt(c.deadline)) +
+      (c.dayId ? ' · ' + dayLabel(c.dayId) : '') +
+      '</span><button class="today-checks__complete checks-row__toggle' +
+      (c.done ? ' btn-secondary' : '') +
+      '" data-action="check-toggle" data-check="' +
+      c.id +
+      '">' +
+      (c.done ? 'Reopen' : 'Done') +
+      '</button></li>';
+    const byDeadline = (x: Check, y: Check): number => x.deadline.localeCompare(y.deadline);
+    const open = checks.filter((c) => !c.done).sort(byDeadline);
+    const overdue = open.filter((c) => c.deadline < today);
+    const coming = open.filter((c) => c.deadline >= today);
+    const finished = checks.filter((c) => c.done).sort(byDeadline);
+    const group = (title: string, list: Check[], mod = ''): string =>
+      list.length
+        ? '<div class="today-checks__group' + (mod ? ' today-checks__group--' + mod : '') + '"><h3>' +
+          title +
           ' · ' +
-          dayLabel(c.dayId) +
-          '</span> ' +
-          '<button class="btn-secondary checks-row__toggle" data-action="check-toggle" data-check="' +
-          c.id +
-          '">' +
-          (c.done ? 'Reopen' : s.complete) +
-          '</button></li>',
-      )
-      .join('');
+          list.length +
+          '</h3><ul class="today-checks__list checks-list">' +
+          list.map(row).join('') +
+          '</ul></div>'
+        : '';
+    const rows =
+      group('Overdue', overdue, 'overdue') + group('Coming up', coming) + group('Done', finished);
     this.root.innerHTML =
       '<header><a href="#/trip/' +
       trip.id +
@@ -9914,14 +9952,15 @@ export class App {
       s.tasks +
       '</h1></header><main>' +
       this.tripStrip(trip.id, 'tasks') +
-      '<section class="card checks-card"><h2>' +
+      (readiness ? readiness.html : '') +
+      '<section class="card checks-card today-checks"><h2>' +
       'Checklist' +
-      '</h2><ul class="plain checks-list">' +
+      '</h2>' +
       (rows ||
-        '<li class="checks-empty">' +
+        '<ul class="plain"><li class="checks-empty">' +
           emptyStateHtml('no-tasks', { href: '#/trip/' + trip.id + '/packing' }) +
-          '</li>') +
-      '</ul></section>' +
+          '</li></ul>') +
+      '</section>' +
       '<section class="card checks-packing-card"><h2>' +
       s.packing +
       '</h2><p class="muted">The packing list lives with the tasks: packed once, checked off here.</p>' +
