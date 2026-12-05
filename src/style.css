@@ -16993,3 +16993,37 @@ a.readiness-summary .readiness-meter {
   font-size: var(--type-title);
   font-weight: 700;
 }
+
+/* Itinerary day cards open with a photograph when one of the day's places
+   has an openly licensed one (Dec 5). The credit stays on the photo. */
+.day__hero {
+  position: relative;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-3);
+  aspect-ratio: 16 / 7;
+  overflow: hidden;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--teal-card);
+}
+.day__hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.day__hero::after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.55), transparent);
+  pointer-events: none;
+}
+.day__hero-credit {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-2);
+  z-index: 1;
+  max-width: calc(100% - var(--space-6));
+  font-size: var(--type-micro);
+  color: #fff4e2;
+  overflow-wrap: anywhere;
+}

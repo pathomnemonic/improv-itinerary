@@ -5021,12 +5021,30 @@ export class App {
     // The day's place accent, the same hash the journey hero uses, so
     // a place wears the same colors in Plan and in Today.
     const dayPlace = cityForDay(day, items);
+    // A photograph leads the day when one of its places has an openly
+    // licensed photo; the credit and licence travel with it, as the
+    // licence requires. Days with no such photo look as they did.
+    const heroEntry = [...visible]
+      .sort((a, b) => (a.startMin ?? 1e9) - (b.startMin ?? 1e9) || a.sortOrder - b.sortOrder)
+      .map((it) => placePhotoFor(it))
+      .find((e) => e !== null && e.imageRef.startsWith('https://')) ?? null;
+    const heroHtml = heroEntry
+      ? '<figure class="day__hero"><img src="' +
+        esc(sizedPhotoRef(heroEntry.imageRef, 960)) +
+        '" alt="" loading="lazy" decoding="async" /><figcaption class="day__hero-credit">Photo: ' +
+        esc(heroEntry.credit) +
+        ', ' +
+        esc(heroEntry.license) +
+        '</figcaption></figure>'
+      : '';
     return (
       '<section class="card day day--accent-' +
       heroAccentIndex(dayPlace?.city ?? null) +
       '" id="day-' +
       day.id +
-      '"><h2>' +
+      '">' +
+      heroHtml +
+      '<h2>' +
       dateLabel(day.date) +
       (day.title ? ' · ' + esc(day.title) : '') +
       ' <span id="forecast-' +
