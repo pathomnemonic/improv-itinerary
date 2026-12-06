@@ -9800,7 +9800,7 @@ export class App {
             groupItems.map(row).join('') +
             '</ul>';
       return (
-        '<details class="money__breakdown"><summary>What this was spent on</summary>' +
+        '<details class="money__breakdown"><summary>What this adds up from</summary>' +
         group('Bookings', items.filter((i) => i.booking)) +
         group('Other', items.filter((i) => !i.booking)) +
         '</details>'

@@ -119,7 +119,7 @@ const DROPPED_BOOKING = makeItem({
 });
 
 const NO_CURRENCY = makeItem({
-  kind: 'bench',
+  kind: 'anchor',
   title: 'Mystery snack',
   costAmount: 12,
   costCurrency: null,

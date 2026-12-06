@@ -94,12 +94,14 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     (add ? '' : '<button type="button" class="btn-secondary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
     '<button type="button" class="btn-secondary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
     '<button type="button" class="btn-tertiary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
+    '<button type="button" class="btn-tertiary" data-import-rest>Copy: ask my AI to send the rest</button>' +
     '</div>' +
     '<p class="import-hub__copied muted" id="import-copied" role="status"></p>' +
     '<p class="import-step__nav"><button type="button" class="btn-primary" data-step-go="3">I have my AI\u2019s reply</button></p></section>' +
     '<div class="import-step" data-step="3" hidden><section class="import-hub__paste"><h3 role="heading" aria-level="2">Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
+    '<p class="muted">Pasted only the first part? Your AI may have stopped early, or you may want to come back later. <button type="button" class="btn-tertiary" data-import-rest>Copy: ask my AI to send the rest</button> Paste that into the same chat, then paste the next reply here as well.</p>' +
     '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +
     '<p class="muted">Pasting a document, a Google Doc, a Muse page or any itinerary text straight into the box above also works, but it is in beta: it finds dates, bookings and places, and can miss notes and details. For the most complete import, run it through your AI with our prompt first.</p>' +
     '<p class="import-hub__file"><label class="btn-tertiary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
@@ -282,6 +284,16 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
       if (copied) copied.textContent = ok ? 'Copied. Paste it into the same chat, then paste its reply below.' : SEND_NOW_TEXT;
     });
   });
+
+  root.querySelectorAll('[data-import-rest]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const text = continueText('');
+      void copyText(text).then((ok) => {
+        const note = root.querySelector('#import-copied');
+        if (note) note.textContent = ok ? 'Copied. Paste it into the same chat, then paste the next reply here.' : text;
+      });
+    }),
+  );
 
   root.querySelectorAll<HTMLElement>('[data-import-prompt]').forEach((btn) => {
     btn.addEventListener('click', () => {

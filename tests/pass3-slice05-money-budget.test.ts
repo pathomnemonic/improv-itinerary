@@ -165,13 +165,12 @@ describe('pass3 slice05 #7: a spend recorded as both a done item and a ledger ex
 });
 
 describe('pass3 slice05 #8: the bench difference between the Money and Budget views is deliberate', () => {
-  it('money totals include a costed bench idea; budget planned excludes it', () => {
+  it('neither view counts a costed idea that is still on the bench', () => {
     const bench = makeItem({ kind: 'bench', costAmount: 999, costCurrency: 'EUR' });
     const money = buildMoneyView({ trip: TRIP, days: DAYS, items: [bench] });
     expect(money.benchTotal).toBe(1);
-    expect(money.spendByCurrency).toEqual([
-      { currency: 'EUR', bookings: 0, other: 999, total: 999 },
-    ]);
+    // An idea is a maybe, not a cost: the owner's rule (Dec 2026).
+    expect(money.spendByCurrency).toEqual([]);
     const budget = buildBudgetView({
       trip: TRIP,
       days: DAYS,

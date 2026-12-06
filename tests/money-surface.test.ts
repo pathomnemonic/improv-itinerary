@@ -424,7 +424,7 @@ describe('money bottom line', () => {
 
   it('opens each currency total to its items, Other itemised by name', async () => {
     const html = (await makeMoneyRenderers()).moneyOverviewHtml(view, settings);
-    expect(html).toContain('What this was spent on');
+    expect(html).toContain('What this adds up from');
     expect(html).toContain('money__breakdown-group">Bookings</p>');
     expect(html).toContain('money__breakdown-group">Other</p>');
     expect(html).toContain('Hotel Euro');

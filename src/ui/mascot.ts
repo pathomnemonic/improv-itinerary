@@ -111,16 +111,16 @@ function applyLook(look: AvatarLook): void {
  *  cream bedroll on top, deep orange front pocket. */
 function packParts(): SVGElement[] {
   return [
-    svgEl('rect', { x: '7.5', y: '13.5', width: '9.5', height: '13.5', rx: '3.5', fill: PACK }),
-    svgEl('rect', { x: '8', y: '10.8', width: '8.5', height: '4.4', rx: '2.2', fill: ROLL }),
-    svgEl('rect', { x: '10.2', y: '19', width: '5', height: '4.6', rx: '1.5', fill: PACK_DEEP }),
+    svgEl('rect', { x: '11', y: '16', width: '8', height: '12', rx: '3.2', fill: PACK }),
+    svgEl('rect', { x: '11.4', y: '14.2', width: '7.2', height: '3.6', rx: '1.8', fill: ROLL }),
+    svgEl('rect', { x: '12', y: '21', width: '4.4', height: '4.4', rx: '1.4', fill: PACK_DEEP }),
   ];
 }
 
 /** Head with the hat anchor: a wide soft brim and a low crown in
  *  warm sand with a rust band, over two dot eyes and the pose's
  *  mouth. The finished pose closes the eyes in contentment. */
-function headParts(pose: MascotPose): SVGElement[] {
+function headParts(pose: MascotPose, dx = -2.5): SVGElement[] {
   const parts: SVGElement[] = [
     svgEl('circle', { cx: '23', cy: '9.2', r: '4.7', fill: SKIN }),
   ];
@@ -150,37 +150,46 @@ function headParts(pose: MascotPose): SVGElement[] {
   parts.push(mouths[pose]);
   // The hat: crown first, then the brim across the brow. Five styles, one
   // anchor: a hat that always reads in every pose.
+  const hatParts: SVGElement[] = [];
   if (HAT_STYLE === 'cap') {
-    parts.push(
+    hatParts.push(
       svgEl('path', { d: 'M18.6 7.6 A4.6 4.6 0 0 1 27.4 7.6 Z', fill: HAT }),
       svgEl('path', { d: 'M22 7.2 L30.4 8.4 L22 9 Z', fill: HAT_BAND }),
     );
   } else if (HAT_STYLE === 'bucket') {
-    parts.push(
+    hatParts.push(
       svgEl('path', { d: 'M19.2 7.4 A3.8 4.2 0 0 1 26.8 7.4 Z', fill: HAT }),
       svgEl('path', { d: 'M19.2 7.4 A3.8 4.2 0 0 1 26.8 7.4 L26.8 8.2 L19.2 8.2 Z', fill: HAT_BAND }),
       svgEl('ellipse', { cx: '23', cy: '8.3', rx: '6.8', ry: '1.5', fill: HAT }),
     );
   } else if (HAT_STYLE === 'sun') {
-    parts.push(
+    hatParts.push(
       svgEl('path', { d: 'M19.6 7.4 A3.6 3.2 0 0 1 26.4 7.4 Z', fill: HAT }),
       svgEl('path', { d: 'M19.6 7.4 A3.6 3.2 0 0 1 26.4 7.4 L26.4 8.2 L19.6 8.2 Z', fill: HAT_BAND }),
       svgEl('ellipse', { cx: '23', cy: '8.2', rx: '10.6', ry: '2', fill: HAT }),
     );
   } else if (HAT_STYLE === 'beanie') {
-    parts.push(
+    hatParts.push(
       svgEl('path', { d: 'M18.4 8 A4.6 5.4 0 0 1 27.6 8 Z', fill: HAT }),
       svgEl('rect', { x: '18.2', y: '7', width: '9.6', height: '2', rx: '1', fill: HAT_BAND }),
       svgEl('circle', { cx: '23', cy: '2.4', r: '1.4', fill: HAT_BAND }),
     );
   } else {
-    parts.push(
+    hatParts.push(
       svgEl('path', { d: 'M18.6 7.2 A4.6 4.2 0 0 1 27.4 7.2 Z', fill: HAT }),
       svgEl('path', { d: 'M18.6 7.2 A4.6 4.2 0 0 1 27.4 7.2 L27.4 8.1 L18.6 8.1 Z', fill: HAT_BAND }),
       svgEl('ellipse', { cx: '23', cy: '8.2', rx: '8.6', ry: '1.9', fill: HAT }),
     );
   }
-  return parts;
+  const hatG = document.createElementNS(SVG_NS, 'g');
+  // Lifted so the brim clears the eyes.
+  hatG.setAttribute('transform', 'translate(0 -1.6)');
+  hatG.append(...hatParts);
+  parts.push(hatG as unknown as SVGElement);
+  const g = document.createElementNS(SVG_NS, 'g');
+  g.setAttribute('transform', 'translate(' + dx + ' -0.8)');
+  g.append(...parts);
+  return [g as unknown as SVGElement];
 }
 
 function limb(d: string, stroke: string, width: string, cls?: string): SVGElement {
@@ -218,10 +227,10 @@ export function mascotGlyph(pose: MascotPose, look?: AvatarLook): SVGSVGElement 
       svgEl('rect', { x: '5.6', y: '31.5', width: '6.4', height: '5.2', rx: '1.7', fill: PACK_DEEP }),
       limb('M24.2 28 L18.8 33 L25.5 36.8', TROUSERS, '4.2'),
       limb('M23.2 17.5 L18.5 24.5', SHIRT_DARK, '3.6'),
-      limb('M23.8 13.8 L24.8 27', SHIRT, '6.6'),
+      limb('M24.5 15 L24.5 27', SHIRT, '6.2'),
       limb('M24.8 27 L31 31.8 L23.8 35.8', TROUSERS, '4.2'),
       limb('M24.2 17.5 L29.8 24.8', SHIRT, '3.8'),
-      ...headParts(pose),
+      ...headParts(pose, 1.5),
     );
     return svg;
   }
@@ -234,34 +243,34 @@ export function mascotGlyph(pose: MascotPose, look?: AvatarLook): SVGSVGElement 
     // the stylesheet's gait animation (and its reduced motion
     // block) drives him exactly as it always has.
     bob.append(
-      limb('M21 27 L15.5 36.5', TROUSERS, '4', 'legB'),
+      limb('M19.8 27 L15.5 36.5', TROUSERS, '4', 'legB'),
       limb('M20.5 17.5 L15 24', SHIRT_DARK, '3.4', 'armB'),
       ...packParts(),
-      limb('M20 14.5 L21.5 27', SHIRT, '5.5'),
+      limb('M20.5 15 L20.5 27', SHIRT, '6'),
       limb('M20.5 17.5 L26.5 24', SHIRT, '3.4', 'armF'),
-      limb('M21.5 27 L27.5 36.5', TROUSERS, '4', 'legF'),
+      limb('M21.4 27 L27.5 36.5', TROUSERS, '4', 'legF'),
       ...headParts(pose),
     );
   } else if (pose === 'ready') {
     // Standing ready: feet planted, arms easy at his sides, the
     // neutral smile. The before the day and at a stop pose.
     bob.append(
-      limb('M21 27 L19 37', TROUSERS, '4'),
-      limb('M21.5 27 L24 37', TROUSERS, '4'),
+      limb('M19.8 27 L19 37', TROUSERS, '4'),
+      limb('M21.4 27 L24 37', TROUSERS, '4'),
       ...packParts(),
-      limb('M20 14.5 L21.5 27', SHIRT, '5.5'),
-      limb('M20.5 17 L16.8 23.5', SHIRT_DARK, '3.4'),
-      limb('M20.8 17 L25.5 23', SHIRT, '3.4'),
+      limb('M20.5 15 L20.5 27', SHIRT, '6'),
+      limb('M18.6 17 L16.4 25', SHIRT_DARK, '3.4'),
+      limb('M22.4 17 L24.6 25', SHIRT, '3.4'),
       ...headParts(pose),
     );
   } else if (pose === 'waiting') {
     // Waiting, not resting: standing, arms folded, one toe
     // tapping, the flat thinking mouth. The pack stays on.
     bob.append(
-      limb('M21 27 L19.2 37', TROUSERS, '4'),
-      limb('M21.5 27 L24.5 34.5 L27.5 35.5', TROUSERS, '4'),
+      limb('M19.8 27 L19.2 37', TROUSERS, '4'),
+      limb('M21.4 27 L24.5 34.5 L27.5 35.5', TROUSERS, '4'),
       ...packParts(),
-      limb('M20 14.5 L21.5 27', SHIRT, '5.5'),
+      limb('M20.5 15 L20.5 27', SHIRT, '6'),
       limb('M20.5 17.5 L26 20.5', SHIRT_DARK, '3.4'),
       limb('M20.8 20.5 L26.2 17.8', SHIRT, '3.4'),
       ...headParts(pose),
@@ -270,10 +279,10 @@ export function mascotGlyph(pose: MascotPose, look?: AvatarLook): SVGSVGElement 
     // Pivot: one hand up on the hat, the other out palm up, a
     // half step turned toward the new plan. Calm, never alarmed.
     bob.append(
-      limb('M21 27 L18.5 36.5', TROUSERS, '4'),
-      limb('M21.5 27 L26 36', TROUSERS, '4'),
+      limb('M19.8 27 L18.5 36.5', TROUSERS, '4'),
+      limb('M21.4 27 L26 36', TROUSERS, '4'),
       ...packParts(),
-      limb('M20 14.5 L21.5 27', SHIRT, '5.5'),
+      limb('M20.5 15 L20.5 27', SHIRT, '6'),
       limb('M20.5 17 L24.5 10.8 L27.5 8.6', SHIRT_DARK, '3.4'),
       limb('M20.8 17.5 L28.5 21.5', SHIRT, '3.4'),
       svgEl('circle', { cx: '29.6', cy: '21.2', r: '1.6', fill: SKIN }),

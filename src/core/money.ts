@@ -1,3 +1,4 @@
+import { isStatementImport } from './statement';
 import type { Check, CostSplit, Day, Item, Trip } from './types';
 import {
   costByDay,
@@ -176,6 +177,12 @@ function compareDates(a: string | null, b: string | null): number {
   return compareText(a, b);
 }
 
+// An idea still on the bench is a maybe, not a cost. A bench item counts
+// once it is done, or when it is a statement line (money already spent).
+function countsAsSpend(i: Item): boolean {
+  return i.kind !== 'bench' || i.status === 'done' || isStatementImport(i);
+}
+
 export function buildMoneyView(input: MoneyViewInput): MoneyView {
   const { trip } = input;
   const tripDays = input.days.filter((d) => d.tripId === trip.id);
@@ -236,8 +243,11 @@ export function buildMoneyView(input: MoneyViewInput): MoneyView {
     .sort((a, b) => compareText(a.currency, b.currency));
 
   // --- Spend by currency, bookings split from everything else. ---
-  const bookingRollup = sumByCurrency(live.filter((i) => i.kind === 'booking'));
-  const otherRollup = sumByCurrency(live.filter((i) => i.kind !== 'booking'));
+  // Ideas on the bench are not in the plan yet: an idea's price is a
+  // maybe, never part of what the trip costs.
+  const planned = live.filter(countsAsSpend);
+  const bookingRollup = sumByCurrency(planned.filter((i) => i.kind === 'booking'));
+  const otherRollup = sumByCurrency(planned.filter((i) => i.kind !== 'booking'));
   const byCurrency = new Map<string, CurrencySpend>();
   for (const t of bookingRollup.totals) {
     byCurrency.set(t.currency, { currency: t.currency, bookings: t.amount, other: 0, total: t.amount });
@@ -260,7 +270,7 @@ export function buildMoneyView(input: MoneyViewInput): MoneyView {
   // back to a booking's check in date); within a date, bookings come
   // before other items, then title, so the order is deterministic. ---
   const itemsByCurrency = new Map<string, CurrencySpendItem[]>();
-  for (const item of live) {
+  for (const item of planned) {
     if (item.costAmount === null || !Number.isFinite(item.costAmount)) continue;
     const currency = normalizeCurrency(item.costCurrency);
     if (currency === null) continue;
@@ -291,7 +301,7 @@ export function buildMoneyView(input: MoneyViewInput): MoneyView {
   // no costs is part of the trip's shape, not a gap in the table: it
   // comes back with empty totals and the view renders it as a quiet
   // "No costs logged" row. ---
-  const spendByDay: DaySpend[] = costByDay(tripDays, tripItems)
+  const spendByDay: DaySpend[] = costByDay(tripDays, tripItems.filter(countsAsSpend))
     .map((d) => ({
       dayId: d.dayId,
       date: d.date,

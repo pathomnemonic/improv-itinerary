@@ -289,7 +289,7 @@ describe('app Plan and Money renderers', () => {
     expect(html.indexOf('money__bottomline')).toBeLessThan(html.indexOf('money__total-amount'));
     // The EUR total opens to its items; the Other 61.00 is the tour,
     // named, not a lump.
-    expect(html).toContain('What this was spent on');
+    expect(html).toContain('What this adds up from');
     expect(html).toContain('Sample Guesthouse');
     expect(html).toContain('River tour');
     expect(html).toContain('61.00 EUR');
