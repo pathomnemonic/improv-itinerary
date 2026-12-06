@@ -35,6 +35,7 @@ import { reflowDay, type ReflowUndo, type ReflowUndoEntry } from './reflow';
 import { effectiveCutOrder } from './cut-order';
 import { scaleBufferMinutes, type Pacing } from './leaveby';
 import { minutesToLabel } from './time';
+import { closedOnDate } from './closed-days';
 
 export const TIME_FLEX_LABEL: Record<TimeFlex, string> = {
   fixed: 'Set time',
@@ -94,6 +95,10 @@ export function skipOrder(day: Day, items: Item[]): Item[] {
     .filter((i) => i.dayId === day.id && isSkippable(i))
     .map((item, index) => ({ item, index }))
     .sort((a, b) => {
+      // Likely shut today goes first: there is no point walking there.
+      const sa = closedOnDate(a.item, day.date)?.closed ? 0 : 1;
+      const sb = closedOnDate(b.item, day.date)?.closed ? 0 : 1;
+      if (sa !== sb) return sa - sb;
       const ia = IMPORTANCE_ORDER[importanceOf(a.item, day.date)];
       const ib = IMPORTANCE_ORDER[importanceOf(b.item, day.date)];
       if (ia !== ib) return ia - ib;
@@ -175,6 +180,8 @@ export interface AdjustProposal {
   undo: ReflowUndo;
   events: ItemEvent[];
   changed: boolean;
+  /** True when at least one travel allowance came from real routing. */
+  routed: boolean;
 }
 
 export interface AdjustInput {
@@ -185,6 +192,9 @@ export interface AdjustInput {
   branchSelections?: Map<string, string | null>;
   /** The traveler's pacing setting: scales the time allowed between stops. */
   pacing?: Pacing;
+  /** Routed minutes between two stops when a routing source knows them
+   *  (null when it does not). Preferred over the straight line estimate. */
+  legMinutes?: (a: Item, b: Item) => number | null;
   atISO?: string;
   makeId?: (prefix: string) => string;
 }
@@ -239,6 +249,17 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
   const notes: string[] = [];
   let working: Item[] = all.slice();
   let delay = 0;
+
+  let routed = false;
+  const hop = (a: Item, b: Item): number => {
+    const r = input.legMinutes?.(a, b);
+    if (r != null && Number.isFinite(r)) {
+      routed = true;
+      // Routed time plus a few minutes to get out the door and find the way.
+      return scaleBufferMinutes(Math.max(1, Math.round(r)) + 3, input.pacing);
+    }
+    return travelBetweenMin(a, b, input.pacing);
+  };
 
   const dropItem = (id: string): void => {
     working = working.map((i) => (i.id === id ? { ...i, status: 'dropped' as const } : i));
@@ -295,7 +316,7 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
       let total = 0;
       for (let i = 0; i < ks.length; i++) {
         total += lengthOf(ks[i]);
-        if (i > 0) total += travelBetweenMin(ks[i - 1], ks[i], input.pacing);
+        if (i > 0) total += hop(ks[i - 1], ks[i]);
       }
       return total;
     };
@@ -381,7 +402,17 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
   const stays: AdjustStay[] = live
     .filter((i) => !movedIds.has(i.id) && !skips.has(i.id))
     .sort((a, b) => (a.startMin ?? 1e6) - (b.startMin ?? 1e6))
-    .map((i) => ({ itemId: i.id, title: i.title, why: stayWhy(i) }));
+    .map((i) => {
+      const closed = closedOnDate(i, day.date);
+      return {
+        itemId: i.id,
+        title: i.title,
+        why: closed?.closed ? 'May be closed today (' + closed.label + '). Check before you go.' : stayWhy(i),
+      };
+    });
+  for (const s of stays) {
+    if (s.why.startsWith('May be closed')) notes.push(s.title + ' may be closed today (' + s.why.slice(s.why.indexOf('(') + 1, s.why.indexOf(')')) + '). Check before you go.');
+  }
 
   // Travel and buffers, inside the day: say what was counted.
   const timedKept = working
@@ -390,7 +421,7 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
   let tightest: { a: Item; b: Item; gap: number; need: number } | null = null;
   for (let i = 1; i < timedKept.length; i++) {
     const gap = (timedKept[i].startMin as number) - endOf(timedKept[i - 1]);
-    const needMin = travelBetweenMin(timedKept[i - 1], timedKept[i], input.pacing);
+    const needMin = hop(timedKept[i - 1], timedKept[i]);
     if (gap < needMin && (!tightest || gap - needMin < tightest.gap - tightest.need)) {
       tightest = { a: timedKept[i - 1], b: timedKept[i], gap, need: needMin };
     }
@@ -440,5 +471,6 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
     undo: { dayId: day.id, delayMinutes: delay, entries, kind: 'reflow' },
     events,
     changed: entries.length > 0,
+    routed,
   };
 }

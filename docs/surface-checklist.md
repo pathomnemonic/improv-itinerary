@@ -28,3 +28,5 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 
 - Saved places files (`src/parse/places-file.ts`): Google Takeout GeoJSON, list CSV, KML and GPX in the import hub's "Open a file". Documented in `docs/import-format.md`. No new UI.
 - Adjust my day, ease reasons ("It is raining", "I am tired") and the late minutes stepper; pacing scales the travel allowance.
+
+- Adjust my day, opening days: a stop whose own wording says "closed Mondays" is flagged and skipped first (`src/core/closed-days.ts`). Walking times come from map routing when reachable (`routed`), else a straight line estimate.

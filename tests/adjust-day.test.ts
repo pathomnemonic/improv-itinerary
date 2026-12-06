@@ -151,3 +151,30 @@ describe('ease: rain and tired', () => {
     expect(travelBetweenMin(a, b, 'tight')).toBeLessThan(travelBetweenMin(a, b, 'balanced'));
   });
 });
+
+describe('opening days', () => {
+  it('flags a stop that is probably shut today and skips it first', () => {
+    const mon = { ...DAY, date: '2027-05-17' };
+    const shut = item({ kind: 'bench', title: 'Museum', conditions: { dayOfWeek: 'Tue to Sun, closed Mondays' } });
+    const other = item({ kind: 'bench', title: 'Garden' });
+    expect(skipOrder(mon, [other, shut])[0].id).toBe(shut.id);
+    const p = proposeAdjustment({ day: mon, items: [shut, other], nowMin: 600, situation: { type: 'skip', itemId: other.id }, atISO: '2027-05-17T10:00:00Z', makeId: (x) => x + '_1' });
+    expect(p.notes.join(' ')).toContain('Museum may be closed today');
+    expect(p.stays.find((s) => s.title === 'Museum')?.why).toContain('May be closed');
+  });
+});
+
+describe('routed legs', () => {
+  it('prefers routed minutes over the straight line and says so', () => {
+    const a = item({ startMin: 600, endMin: 660 });
+    const b = item({ startMin: 670, endMin: 720 });
+    const plain = run([a, b], { type: 'late', minutes: 0 });
+    expect(plain.routed).toBe(false);
+    const withRoute = proposeAdjustment({
+      day: DAY, items: [a, b], nowMin: 600, situation: { type: 'late', minutes: 0 },
+      legMinutes: () => 25, atISO: '2027-05-15T10:00:00Z', makeId: (x) => x + '_x',
+    });
+    expect(withRoute.routed).toBe(true);
+    expect(withRoute.notes.join(' ')).toContain('about 28');
+  });
+});

@@ -477,8 +477,8 @@ import {
 import { editChange } from '../core/edit-undo';
 import { recordEditUndo } from '../services/apply-edit-undo';
 import {
+  DayRouteService,
   createDefaultDayRouteService,
-  type DayRouteService,
 } from '../services/day-route';
 import { planWeatherSwaps } from '../core/weather-swap';
 import {
@@ -1005,6 +1005,11 @@ export class App {
   // The day route service (parity build step 2): OSRM routed lines
   // and tables for the day map, cached on device by stop sequence.
   private dayRoute: DayRouteService = createDefaultDayRouteService();
+  // Walking routes for Adjust my day. The public foot routing server answers
+  // on the "driving" path segment; the profile is chosen by the host.
+  private footRoute: DayRouteService = new DayRouteService((url, init) => fetch(url, init), {
+    baseUrl: 'https://routing.openstreetmap.de/routed-foot',
+  });
   // The forecast provider behind the weather seam: the geography
   // routed composite (services/weather.ts RoutedForecastProvider),
   // which serves US days from the National Weather Service and every
@@ -6000,8 +6005,9 @@ export class App {
           adjustSection = adjustChooseHtml(day, visible, now, behindMin);
         } else {
           const sit = this.adjustSituation(this.adjust);
+          const legMinutes = sit ? await this.routedLegs(day, items, trip) : undefined;
           adjustSection = sit
-            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections, pacing: readPacing() }))
+            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections, pacing: readPacing(), legMinutes }))
             : adjustChooseHtml(day, visible, now, behindMin);
         }
       } else {
@@ -13012,7 +13018,7 @@ export class App {
       const zone = dayZoneFor(day, items, trip.destinations);
       const local = zone ? utcToLocalInZone(zone, new Date()) : null;
       const nowMin = local ? local.minutes : nowMinutes();
-      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections, pacing: readPacing() });
+      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections, pacing: readPacing(), legMinutes: await this.routedLegs(day, items, trip) });
       const orig = new Map(items.map((i) => [i.id, i] as const));
       for (const r of proposal.items) {
         const o = orig.get(r.id);
@@ -13081,6 +13087,31 @@ export class App {
       ) +
       '</span>'
     );
+  }
+
+  /** Routed minutes between the day's timed stops, or a lookup that knows
+   *  nothing when routing is unavailable (offline, blocked, no coordinates). */
+  private async routedLegs(day: Day, items: Item[], trip: Trip | null): Promise<(a: Item, b: Item) => number | null> {
+    try {
+      const city = cityForDay(day, items)?.city ?? null;
+      const stops = buildDayStops(
+        items.filter((i) => i.dayId === day.id && i.status === 'planned'),
+        (item) => item.coords ?? catalogCoordsForItem(item, city),
+      );
+      if (stops.length < 2 || stops.length > 20) return () => null;
+      const table = await this.footRoute.tableForStops(stops);
+      if (!table) return () => null;
+      const at = new Map(stops.map((st, idx) => [st.item.id, idx] as const));
+      return (a, b) => {
+        const i = at.get(a.id);
+        const j = at.get(b.id);
+        if (i === undefined || j === undefined) return null;
+        const sec = table[i]?.[j];
+        return typeof sec === 'number' && Number.isFinite(sec) ? sec / 60 : null;
+      };
+    } catch {
+      return () => null;
+    }
   }
 
   private adjustSituation(st: AdjustState): Situation | null {

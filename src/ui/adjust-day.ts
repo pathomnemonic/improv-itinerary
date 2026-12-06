@@ -140,6 +140,7 @@ export function adjustReviewHtml(p: AdjustProposal): string {
     (moves ? '<h3>Moves</h3><ul class="plain adjust-list">' + moves + '</ul>' : '') +
     (skips ? '<h3>Skipped</h3><ul class="plain adjust-list">' + skips + '</ul>' : '') +
     (stays ? '<details class="adjust-stays"' + (moves || skips ? '' : ' open') + '><summary>What stays (' + p.stays.length + ')</summary><ul class="plain adjust-list">' + stays + '</ul></details>' : '') +
+    (p.routed ? '<p class="muted adjust-source">Walking time between stops comes from map routing.</p>' : '') +
     '<p class="adjust-actions">' +
     (p.changed
       ? '<button type="button" class="btn-primary" data-action="adjust-apply">Use this day</button>'
