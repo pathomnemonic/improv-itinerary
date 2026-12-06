@@ -41,18 +41,30 @@ export function intentShows(who: string | undefined, chosen: string | undefined)
   return who === 'any' || who === chosen;
 }
 
+/** The step strip: one circle per step, the current one filled by wiring. */
+function stepperHtml(add: boolean): string {
+  const labels = add ? ['Ask your AI', 'Paste the reply'] : ['Your goal', 'Ask your AI', 'Paste the reply'];
+  const first = add ? 2 : 1;
+  return (
+    '<ol class="import-steps" aria-label="Import steps">' +
+    labels.map((l, n) => '<li data-step-dot="' + (first + n) + '"><span class="import-steps__n">' + (n + 1) + '</span><span class="import-steps__l">' + l + '</span></li>').join('') +
+    '</ol><p class="import-step__back-row"><button type="button" class="btn-tertiary" data-step-go="back" hidden>\u2039 Back</button></p>'
+  );
+}
+
 export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
   const add = !!opts.addToTrip;
   return (
-    '<div class="import-hub' + (add ? ' import-hub--add' : '') + '">' +
-    '<section class="import-hub__ai"><h3 role="heading" aria-level="2">Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
-    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI. Copy our prompt, give it your plan, paste its reply below. Nothing from your old plan is lost.</p>' +
+    '<div class="import-hub' + (add ? ' import-hub--add' : '') + '" data-first-step="' + (add ? 2 : 1) + '">' +
+    stepperHtml(add) +
     (add
       ? ''
-      : '<div class="import-hub__intent" role="group" aria-label="What are you doing?">' +
+      : '<section class="import-step" data-step="1"><h3 role="heading" aria-level="2">What are you doing?</h3><div class="import-hub__intent" role="group" aria-label="What are you doing?">' +
         '<button type="button" class="import-hub__intent-btn" data-intent="convert" aria-pressed="false"><b>I already have a plan</b><span>Bring in an itinerary, notes or bookings from somewhere else.</span></button>' +
         '<button type="button" class="import-hub__intent-btn" data-intent="plan" aria-pressed="false"><b>Start from scratch</b><span>Have your AI plan a new trip with me.</span></button>' +
-        '</div>') +
+        '</div></section>') +
+    '<section class="import-hub__ai import-step" data-step="2"' + (add ? '' : ' hidden') + '><h3 role="heading" aria-level="2">Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
+    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI. Copy our prompt, give it your plan, paste its reply below. Nothing from your old plan is lost.</p>' +
     '<details class="import-hub__tips"' + gate(add, 'any') + '><summary>Which AI, and which settings?</summary>' +
     '<ul class="import-hub__tip-list">' +
     '<li><b>Use the strongest model you have.</b> Pick the most capable option in the app (often called Thinking, Extended or Pro), not a fast or mini one. This is a long, careful job.</li>' +
@@ -82,8 +94,9 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<button type="button" class="btn-secondary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
     '<button type="button" class="btn-tertiary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
     '</div>' +
-    '<p class="import-hub__copied muted" id="import-copied" role="status"></p></section>' +
-    '<section class="import-hub__paste"><h3 role="heading" aria-level="2">Paste the AI reply here</h3>' +
+    '<p class="import-hub__copied muted" id="import-copied" role="status"></p>' +
+    '<p class="import-step__nav"><button type="button" class="btn-primary" data-step-go="3">I have my AI\u2019s reply</button></p></section>' +
+    '<div class="import-step" data-step="3" hidden><section class="import-hub__paste"><h3 role="heading" aria-level="2">Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
     '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +
@@ -97,7 +110,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '</ul></details></details></section>' +
     '<p><button type="button" class="btn-primary" id="doc-import-review">Review the import</button></p>' +
     '<p id="doc-import-error" class="warn" role="alert"></p>' +
-    '<div id="import-hub-review" hidden></div></div>'
+    '<div id="import-hub-review" hidden></div></div></div>'
   );
 }
 
@@ -231,6 +244,34 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
       });
     });
   });
+  // The walkthrough: one step on screen at a time.
+  const steps = root.querySelectorAll<HTMLElement>('[data-step]');
+  const dots = root.querySelectorAll<HTMLElement>('[data-step-dot]');
+  const backBtn = root.querySelector<HTMLElement>('[data-step-go="back"]');
+  const firstStep = Number(form?.dataset.firstStep ?? '1') || 1;
+  let current = firstStep;
+  const showStep = (n: number): void => {
+    current = Math.max(firstStep, Math.min(3, n));
+    steps.forEach((el) => {
+      el.hidden = Number(el.dataset.step) !== current;
+    });
+    dots.forEach((el) => {
+      const d = Number(el.dataset.stepDot);
+      el.classList.toggle('is-current', d === current);
+      el.classList.toggle('is-done', d < current);
+      if (d === current) el.setAttribute('aria-current', 'step');
+      else el.removeAttribute('aria-current');
+    });
+    if (backBtn) backBtn.hidden = current <= firstStep;
+  };
+  showStep(firstStep);
+  root.querySelectorAll<HTMLElement>('[data-step-go]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const go = btn.dataset.stepGo;
+      showStep(go === 'back' ? current - 1 : Number(go));
+    });
+  });
+  intentBtns.forEach((btn) => btn.addEventListener('click', () => showStep(2)));
   const promptFor = (mode: PromptMode): string =>
     itineraryPromptText(mode, mode === 'plan' && briefHasContent(brief) ? briefText(brief) : undefined);
   root.querySelector('[data-import-sendnow]')?.addEventListener('click', () => {
