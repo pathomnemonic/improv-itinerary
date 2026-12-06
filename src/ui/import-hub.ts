@@ -198,7 +198,7 @@ export interface ImportHubDeps {
   existing?: Trip;
 }
 
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     const nav = globalThis.navigator as unknown as { clipboard?: { writeText(t: string): Promise<void> } };
     if (!nav.clipboard) return false;

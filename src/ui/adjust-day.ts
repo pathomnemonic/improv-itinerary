@@ -109,7 +109,8 @@ export function adjustChooseHtml(day: Day, items: Item[], nowMin: number, behind
     (skipRows
       ? '<p class="muted">Most skippable first.</p><ul class="plain adjust-skip-list">' + skipRows + '</ul>'
       : '<p class="muted">Everything left today is booked or marked must do.</p>') +
-    '</div></section>'
+    '</div>' +
+    '<p class="adjust-ai"><button type="button" class="btn-tertiary" data-action="adjust-ask-ai" data-day="' + esc(day.id) + '">Ask my AI instead</button> <span class="muted">Copies today\u2019s plan to paste into your own AI chat.</span></p></section>'
   );
 }
 
