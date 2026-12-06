@@ -17404,3 +17404,11 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
 .money-chart__lines li{display:flex;justify-content:space-between;gap:var(--space-3)}
 .money-chart__lines small{color:var(--muted)}
 .money-chart__row>summary:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+/* Wide Today: the map lives behind the side panel, so the day takes the
+   whole panel instead of one of two grid columns. */
+@media (min-width: 900px) {
+  .today-shell .day-view--map-on .day-view__stage { grid-template-columns: minmax(0, 1fr); }
+}
+.header-settings { min-width: var(--tap-min); min-height: var(--tap-min); }
+.money__breakdown > summary { min-height: var(--tap-min); display: flex; align-items: center; cursor: pointer; }
+.hub-card--lists h2 a { display: inline-flex; align-items: center; min-height: var(--tap-min); }

@@ -11,5 +11,8 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 | Tutorial | `src/ui/sample-tour.ts`, `src/ui/onboarding.ts` | A tab, a gesture or a main control changes. |
 | Watch companion | `src/core/watch.ts`, `docs/watch-companion.md` | What Today shows (blocks, phases, ideas, leave by) changes. |
 | Wrapped and recap | `src/core/wrapped.ts`, `src/core/recap.ts` | A new kind of data (photos, places, money) exists to be counted. |
-| Exports and print | `src/core/editions.ts`, `src/core/share.ts` | A new field exists: decide in or out of each edition. Allowlist fails closed. |
-| Essentials | `src/ui/essentials-safety.ts` | A country or place gets its own page. |
+| Exports and print | `src/core/editions.ts`, `src/core/share.ts`, `src/ui/print-editions.ts` (the branded paper sheet: lost phone, essentials, complete, pick) | A new field exists: decide in or out of each edition. Allowlist fails closed. |
+| Essentials | `src/ui/essentials-safety.ts`, the country picker in `renderEssentials` | A country or place gets its own page, or a country gains entry rules. |
+| Money | `src/ui/money-chart.ts`, `src/core/money.ts` | A cost field or item kind is added: the chart groups by booking subtype. |
+| Wrapped story deck | `storyCards` in `src/ui/wrapped.ts` | A new stat is worth a card of its own. |
+| Share links | `SHARE_INACTIVE_NOTE`, `SHARE_LOCAL_ONLY_LINE` in `src/ui/app.ts` | Online sharing is switched on: the local only wording must go. |
