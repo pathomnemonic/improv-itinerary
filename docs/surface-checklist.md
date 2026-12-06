@@ -39,3 +39,4 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 - Stop editor: every stop has an Edit pencil (name, start, end, notes) saved with one undo. Before this, existing stops could not be renamed or retimed.
 - Wallet tab shows the soonest ticket passes first when the vault is unlocked and the trip has tickets.
 - `tools/audit-all-sizes.sh` runs the design audit at 390, 390 with 200% text, 820 and 1440.
+- Weather ambience: on Today and on the Itinerary day in view, a faint sky layer (rain, sun, snow, fog, storm) sits behind the content from the day's forecast, never catches a tap, and is off with reduced motion or calm mode. The traveler gains a jacket (cold or snow), an umbrella (rain) or sweat drops (hot). No new AI prompt or tour text needed.

@@ -15,6 +15,8 @@ export interface ForecastChipOptions {
   place: string | null;
   /** The day's ISO date (yyyy-mm-dd). */
   dateISO: string;
+  /** Called once with the forecast when there is one (for the ambience). */
+  onForecast?: (forecast: DailyForecast) => void;
 }
 
 export interface ForecastChipHandle {
@@ -43,6 +45,11 @@ export function mount(
         if (destroyed || forecast === null) return;
         chip.textContent = forecastChipText(forecast);
         chip.hidden = false;
+        try {
+          options.onForecast?.(forecast);
+        } catch {
+          // The ambience is decoration: it never breaks the chip.
+        }
       })
       .catch(() => {
         // A provider that throws anyway still means no chip.
