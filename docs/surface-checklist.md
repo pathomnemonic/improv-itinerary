@@ -17,3 +17,4 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 | Wrapped story deck | `storyCards` in `src/ui/wrapped.ts` | A new stat is worth a card of its own. |
 | Share links | `SHARE_INACTIVE_NOTE`, `SHARE_LOCAL_ONLY_LINE` in `src/ui/app.ts` | Online sharing is switched on: the local only wording must go. |
 | Your profile (Settings) | `src/ui/profile.ts`, Settings card, import brief passport pre-fill | `tests/profile.test.ts` |
+| Traveler avatar | `src/ui/avatar.ts`, `avatar-picker.ts`, `mascotGlyph(pose, look)`, `#/traveler` first-run screen, Settings card | `tests/avatar.test.ts`. A new pose or hat must draw for every look. |

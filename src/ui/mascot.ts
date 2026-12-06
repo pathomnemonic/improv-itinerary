@@ -29,6 +29,8 @@
 // The canvas matches the Journey walker's (40 by 44), so the
 // glyph drops into the existing time marker disc unchanged.
 
+import { avatarDef, readLook, skinColor, type AvatarLook } from './avatar';
+
 export type MascotPose = 'ready' | 'walking' | 'waiting' | 'pivot' | 'finished';
 
 /** The five poses of the first slice, in build order. */
@@ -78,16 +80,32 @@ function svgEl(tag: string, attrs: Record<string, string>): SVGElement {
   return el;
 }
 
-const INK = '#4a3f3a';
-const SKIN = '#f2b183';
-const PACK = '#f97f10';
-const PACK_DEEP = '#e85d04';
-const ROLL = '#f7e3b2';
-const HAT = '#e8c87a';
-const HAT_BAND = '#b3541e';
-const SHIRT = '#0f5e63';
-const SHIRT_DARK = '#0b4a4e';
-const TROUSERS = '#37424a';
+let INK = '#4a3f3a';
+let SKIN = '#f2b183';
+let PACK = '#f97f10';
+let PACK_DEEP = '#e85d04';
+let ROLL = '#f7e3b2';
+let HAT = '#e8c87a';
+let HAT_BAND = '#b3541e';
+let SHIRT = '#0f5e63';
+let SHIRT_DARK = '#0b4a4e';
+let TROUSERS = '#37424a';
+let HAT_STYLE: string = 'soft';
+
+/** Load the traveler's chosen look into the drawing colours. */
+function applyLook(look: AvatarLook): void {
+  const d = avatarDef(look.avatar);
+  SKIN = skinColor(look.skin);
+  PACK = d.pack;
+  PACK_DEEP = d.packDeep;
+  ROLL = d.roll;
+  HAT = d.hatColor;
+  HAT_BAND = d.hatBand;
+  SHIRT = d.shirt;
+  SHIRT_DARK = d.shirtDark;
+  TROUSERS = d.trousers;
+  HAT_STYLE = d.hat;
+}
 
 /** The daypack on his back, the settled icon's pack: orange body,
  *  cream bedroll on top, deep orange front pocket. */
@@ -130,12 +148,38 @@ function headParts(pose: MascotPose): SVGElement[] {
     finished: svgEl('path', { d: 'M21.6 12.1 Q23.3 13.5 25 12.1', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
   };
   parts.push(mouths[pose]);
-  // The hat: crown first, then the wide brim across the brow.
-  parts.push(
-    svgEl('path', { d: 'M18.6 7.2 A4.6 4.2 0 0 1 27.4 7.2 Z', fill: HAT }),
-    svgEl('path', { d: 'M18.6 7.2 A4.6 4.2 0 0 1 27.4 7.2 L27.4 8.1 L18.6 8.1 Z', fill: HAT_BAND }),
-    svgEl('ellipse', { cx: '23', cy: '8.2', rx: '8.6', ry: '1.9', fill: HAT }),
-  );
+  // The hat: crown first, then the brim across the brow. Five styles, one
+  // anchor: a hat that always reads in every pose.
+  if (HAT_STYLE === 'cap') {
+    parts.push(
+      svgEl('path', { d: 'M18.6 7.6 A4.6 4.6 0 0 1 27.4 7.6 Z', fill: HAT }),
+      svgEl('path', { d: 'M22 7.2 L30.4 8.4 L22 9 Z', fill: HAT_BAND }),
+    );
+  } else if (HAT_STYLE === 'bucket') {
+    parts.push(
+      svgEl('path', { d: 'M19.2 7.4 A3.8 4.2 0 0 1 26.8 7.4 Z', fill: HAT }),
+      svgEl('path', { d: 'M19.2 7.4 A3.8 4.2 0 0 1 26.8 7.4 L26.8 8.2 L19.2 8.2 Z', fill: HAT_BAND }),
+      svgEl('ellipse', { cx: '23', cy: '8.3', rx: '6.8', ry: '1.5', fill: HAT }),
+    );
+  } else if (HAT_STYLE === 'sun') {
+    parts.push(
+      svgEl('path', { d: 'M19.6 7.4 A3.6 3.2 0 0 1 26.4 7.4 Z', fill: HAT }),
+      svgEl('path', { d: 'M19.6 7.4 A3.6 3.2 0 0 1 26.4 7.4 L26.4 8.2 L19.6 8.2 Z', fill: HAT_BAND }),
+      svgEl('ellipse', { cx: '23', cy: '8.2', rx: '10.6', ry: '2', fill: HAT }),
+    );
+  } else if (HAT_STYLE === 'beanie') {
+    parts.push(
+      svgEl('path', { d: 'M18.4 8 A4.6 5.4 0 0 1 27.6 8 Z', fill: HAT }),
+      svgEl('rect', { x: '18.2', y: '7', width: '9.6', height: '2', rx: '1', fill: HAT_BAND }),
+      svgEl('circle', { cx: '23', cy: '2.4', r: '1.4', fill: HAT_BAND }),
+    );
+  } else {
+    parts.push(
+      svgEl('path', { d: 'M18.6 7.2 A4.6 4.2 0 0 1 27.4 7.2 Z', fill: HAT }),
+      svgEl('path', { d: 'M18.6 7.2 A4.6 4.2 0 0 1 27.4 7.2 L27.4 8.1 L18.6 8.1 Z', fill: HAT_BAND }),
+      svgEl('ellipse', { cx: '23', cy: '8.2', rx: '8.6', ry: '1.9', fill: HAT }),
+    );
+  }
   return parts;
 }
 
@@ -155,7 +199,8 @@ function limb(d: string, stroke: string, width: string, cls?: string): SVGElemen
 /** The traveler's inline SVG for one pose. Decorative by
  *  contract: aria-hidden, with the state always printed in words
  *  by the surface that places him. */
-export function mascotGlyph(pose: MascotPose): SVGSVGElement {
+export function mascotGlyph(pose: MascotPose, look?: AvatarLook): SVGSVGElement {
+  applyLook(look ?? readLook());
   const svg = document.createElementNS(SVG_NS, 'svg') as unknown as SVGSVGElement;
   svg.setAttribute('viewBox', '0 0 40 44');
   svg.setAttribute('width', '36');

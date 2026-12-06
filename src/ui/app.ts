@@ -125,6 +125,8 @@ import {
 } from '../core/time';
 import type { Branch, Check, Companion, Day, EmergencyContact, GuideNote, Item, ShareLink, Trip, VoteChoice } from '../core/types';
 import { newId } from '../core/types';
+import { avatarChosen, readLook, saveLook } from './avatar';
+import { avatarPickerHtml, wireAvatarPicker } from './avatar-picker';
 import { loadProfile, saveProfile, profileCardHtml, profileStore } from './profile';
 import {
   OWNER_COMPANION_ID,
@@ -1350,6 +1352,8 @@ export class App {
       } else {
         await this.renderHome();
       }
+    } else if (parts[0] === 'traveler') {
+      this.renderTravelerSetup();
     } else if (parts[0] === 'glance') {
       await this.renderGlance();
     } else if (parts[0] === 'start') {
@@ -2015,6 +2019,25 @@ export class App {
     );
   }
 
+  /** First run, after the tour: pick who walks the journey. */
+  private renderTravelerSetup(): void {
+    const look = readLook();
+    this.root.innerHTML =
+      '<main class="onboarding traveler-setup"><p class="onboarding__brand">Improv Itinerary</p>' +
+      '<section class="card onboarding__card"><h1 class="onboarding__title">Pick your traveler</h1>' +
+      '<p class="onboarding__body">This is who walks your day on the journey view. You can change it any time in Settings.</p>' +
+      avatarPickerHtml(look) +
+      '<p class="onboarding__actions"><button type="button" class="btn-primary" id="traveler-go">Continue</button></p></section></main>';
+    wireAvatarPicker(this.root, look);
+    this.root.querySelector('#traveler-go')?.addEventListener('click', () => {
+      // Continuing without touching anything keeps the default, and counts as chosen.
+      const cur = this.root.querySelector<HTMLInputElement>('input[name="avatar"]:checked')?.value;
+      const skin = this.root.querySelector<HTMLInputElement>('input[name="skin"]:checked')?.value;
+      saveLook({ avatar: (cur ?? look.avatar) as typeof look.avatar, skin: skin ?? look.skin });
+      location.hash = '#/';
+    });
+  }
+
   private renderOnboarding(): void {
     const state = { index: 0 };
     wireOnboarding(
@@ -2022,7 +2045,9 @@ export class App {
       state,
       () => {
         markOnboardingSeen();
-        if (this.route()[0] === 'welcome') {
+        if (!avatarChosen()) {
+          location.hash = '#/traveler';
+        } else if (this.route()[0] === 'welcome') {
           location.hash = '#/';
         } else {
           void this.render();
@@ -2252,6 +2277,7 @@ export class App {
       '</a><h1>Settings</h1></header><main class="settings-page">' +
       this.safeRecoveryNoticeHtml() +
       profileCardHtml(loadProfile(profileStore()), (await this.repo.getFxSettings()).homeCurrency) +
+      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day on the journey view. Stored on this device only.</p>' + avatarPickerHtml(readLook()) + '</section>' +
       '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
       '<p class="muted">Pick the colors that read best where you are. Stored on this device only.</p>' +
       '<div class="theme-options" role="radiogroup" aria-label="Color scheme">' +
@@ -2365,6 +2391,7 @@ export class App {
       this.republishGlance();
     });
     this.wireProfileSettings();
+    wireAvatarPicker(this.root, readLook());
     wireBundledModelSettings(this.root, getBundledModelManager());
     await this.wireCalendarSyncSettings();
     await this.wirePushShareSettings();
