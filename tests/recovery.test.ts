@@ -676,7 +676,7 @@ describe('expansion recovery presentation', () => {
       'Cancellation deadline: ' + dateLabel('2027-03-09') + '.',
       'Later that day',
       'Porto walking tour at ' + minutesToLabel(840),
-      'If this flight falls through:',
+      'If this flight is missed or cancelled:',
     ];
     let at = -1;
     for (const needle of order) {

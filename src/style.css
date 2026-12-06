@@ -41,12 +41,12 @@
      peek). Contrast pairings for the new ladder are pinned in
      tests/dark-scheme.test.ts. */
   /* Theme-able shell colors (palettes below override these). */
-  --ink-shell: #f3e9d2;
+  --ink-shell: #eaf5f4;
   --warn-ground: #47231f;
   --health-ground: #0d4540;
   --warn-ground-press: #3a1c18;
-  --ink-shell-rgb: 243 233 210;
-  --on-deep: #f3e9d2;
+  --ink-shell-rgb: 234 245 244;
+  --on-deep: #eaf5f4;
   --teal-top: #0a2530;
   --teal-glass-rgb: 8 31 40;
   --teal-panel-rgb: 14 50 61;
@@ -54,9 +54,9 @@
   --paper-light: #fff8f1;
   --paper-deep: #0b2831;
   --surface: #123a46;
-  --ink: #f3e9d2;
-  --ink-soft: #e9ddc0;
-  --muted: #c9ba97;
+  --ink: #eaf5f4;
+  --ink-soft: #d3e6e5;
+  --muted: #a9c6c6;
   --hairline: #2b4c58;
   --hairline-strong: #476b78;
   /* A field's boundary is what identifies it as a control, so it
@@ -93,7 +93,7 @@
   --amber: #e08e00;
   --amber-dark: #ffb84d;
   --amber-ink: #4a3200;
-  --amber-tint: #faeece;
+  --amber-tint: #ffd37a;
   --teal: #3cbfae;
   --teal-ink: #053d3b;
   --teal-tint: #ddeeed;
@@ -490,7 +490,7 @@ button:disabled {
 }
 
 button.chosen {
-  background: linear-gradient(120deg, var(--amber-tint), #ffe1a1);
+  background: linear-gradient(120deg, var(--amber-tint), #ffc857);
   border-color: var(--amber);
   color: var(--amber-ink);
   font-weight: 800;
@@ -1429,7 +1429,7 @@ main .card ul.plain li a:hover {
 .swap-deck__card {
   position: relative;
   z-index: 3;
-  background: linear-gradient(120deg, var(--amber-tint), #ffe1a1);
+  background: linear-gradient(120deg, var(--amber-tint), #ffc857);
   border: 2px solid var(--amber);
   border-radius: 18px;
   color: var(--amber-ink);
@@ -1471,7 +1471,7 @@ main .card ul.plain li a:hover {
   font-size: var(--type-caption);
   font-weight: 700;
   line-height: 1.25;
-  background: #ffe9b8;
+  background: #ffc857;
   color: #7a5a10;
   border: 1.5px solid #e8c877;
   border-top: none;
@@ -4955,7 +4955,7 @@ input[type="radio"]:focus-visible {
 /* Still due: money that leaves the traveler's pocket later gets the
    amber warning family, set apart from money already counted. */
 .money__due {
-  background: linear-gradient(120deg, var(--amber-tint), #ffe9b8);
+  background: linear-gradient(120deg, var(--amber-tint), #ffc857);
   border: 1.5px solid #e8c877;
   border-radius: 20px;
   padding: 16px 18px;
@@ -5126,7 +5126,7 @@ input[type="radio"]:focus-visible {
 }
 
 .export-card--infographic .export-card__head {
-  background: linear-gradient(120deg, #ffe9b8, #fdf3e3);
+  background: linear-gradient(120deg, #ffc857, #fdf3e3);
 }
 
 .export-card--print .export-card__head {
@@ -5620,7 +5620,7 @@ input[type="radio"]:focus-visible {
   border-radius: 10px;
   border: 1px solid rgba(244, 236, 212, 0.4);
   background: rgba(244, 236, 212, 0.1);
-  color: #f8f1dc;
+  color: #eaf5f4;
   font-size: var(--type-micro);
   font-weight: 700;
   text-decoration: none;
@@ -6656,7 +6656,7 @@ section.today-shell > h3 {
   height: 50px;
   left: 26px;
   margin-top: -5px;
-  background: #f8f1dc;
+  background: #eaf5f4;
   border-radius: 50%;
   padding: 7px;
   box-shadow:
@@ -9230,7 +9230,7 @@ ul.plain > li.trip-row {
   background: rgb(var(--ink-shell-rgb) / 0.55);
 }
 .journey__node {
-  border-color: #f8f1dc;
+  border-color: #eaf5f4;
   box-shadow: 0 0 0 2px rgba(16, 36, 38, 0.45);
 }
 .journey__gap-pill {
@@ -14907,7 +14907,7 @@ main:has(> .hub-card--tasks) {
   --map-route-casing: rgb(8 31 40 / 0.85);
   --map-pin: #ffb84d;
   --map-pin-ink: #0b2831;
-  --map-pin-fixed: #f3e9d2;
+  --map-pin-fixed: #eaf5f4;
   --map-pin-fixed-ink: #0b2831;
   --map-pin-ring: #0b2831;
 }
@@ -15198,7 +15198,7 @@ img {
 /* The pill's ground is a fixed dark teal in every palette, so its text
    is a fixed light cream (Sand's --ink-shell is dark and was unreadable). */
 .journey__gap-pill:not([hidden]) {
-  color: #f6ecd8;
+  color: #eaf5f4;
   box-shadow: none;
 }
 .journey__gap-btn {
@@ -17541,3 +17541,43 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
 .family-now__what{font-size:var(--type-title);}
 .family-now__note,.family-foot{font-size:var(--type-caption);}
 .share-day--today{border-color:var(--amber);}
+
+/* Itinerary: the plan comes first. Search opens on demand; the readiness,
+   calendar and backup cards follow the days instead of leading them. */
+#trip-search:not([data-open]) { display: none; }
+.plan-after { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+.plan-after:empty { display: none; }
+
+/* Today's To do: a compact summary, not the whole list. Titles take two lines
+   at most, the due date sits under the title, Done is a small button on the
+   right. Tap the word "To do" or "See all" for the full-size list. */
+.today-shell .today-checks > h2 { font-size: var(--type-callout); margin-bottom: var(--space-2); }
+.today-shell .today-checks > h2 a { color: inherit; text-decoration: none; }
+.today-shell .today-checks > h2 a::after { content: " ›"; color: var(--amber-text); }
+.today-shell .today-checks__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title done" "meta done";
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.today-shell .today-checks__item .today-checks__title {
+  grid-area: title;
+  flex: none;
+  font-size: var(--type-label);
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.today-shell .today-checks__item .today-checks__meta { grid-area: meta; font-size: var(--type-caption); }
+.today-shell .today-checks__item button[data-check-id] {
+  grid-area: done;
+  align-self: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  font-size: var(--type-label);
+}
+.today-shell .today-checks__all { font-size: var(--type-label); }

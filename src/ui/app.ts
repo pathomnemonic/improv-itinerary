@@ -3919,11 +3919,13 @@ export class App {
       benchNotice +
       changedNotice +
       changedReplanHtml +
-      calSyncHtml +
+      '<div class="plan-days">' + cards.join('') + '</div>' +
+      '<div class="plan-after">' +
       readinessHtml +
+      calSyncHtml +
       backupHtml +
       albumBanner +
-      '<div class="plan-days">' + cards.join('') + '</div>' +
+      '</div>' +
       offlinePackHtml +
       '<div class="plan-tools"><h2 class="plan-tools__title">Add to this trip</h2>' +
       '<section class="card parse-review"><h2>' +
@@ -11193,6 +11195,8 @@ export class App {
       return;
     }
     if (action === 'plan-search') {
+      const box = this.root.querySelector<HTMLElement>('#trip-search');
+      if (box) box.dataset.open = '1';
       const input = this.root.querySelector<HTMLInputElement>('.search__input');
       input?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
       input?.focus();

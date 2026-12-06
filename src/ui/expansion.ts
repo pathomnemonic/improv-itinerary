@@ -1695,7 +1695,10 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
       block.className = 'expansion__plan-b';
       const heading = document.createElement('h4');
       heading.className = 'expansion__plan-b-title';
-      heading.textContent = S.planB;
+      // A flight or other transport has no "backup": the useful thing is what to do
+      // when it is missed or cancelled, so the heading says that instead.
+      const sub = item.booking?.subtype;
+      heading.textContent = sub === 'flight' || sub === 'transport' ? 'If it goes wrong' : S.planB;
       block.appendChild(heading);
       // The recovery presentation (ideal form round 1, proposal 4):
       // the assembled view ahead of the Plan B text, ordered first

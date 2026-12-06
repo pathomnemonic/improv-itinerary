@@ -136,7 +136,7 @@ describe('buildPlanB', () => {
       makeItem({ id: 'sunrise', kind: 'bench', title: 'Sunrise viewpoint', startMin: 360, endMin: 420 }),
     ];
     const plan = buildPlanB({ booking, days, items, checks: [] });
-    expect(plan?.intro).toBe('If this flight falls through:');
+    expect(plan?.intro).toBe('If this flight is missed or cancelled:');
     // Timed transport first in time order of the pool sort (own day,
     // timed before untimed, then bench order): the coach, then the
     // later flight. The sightseeing picks are not alternatives.
@@ -175,8 +175,8 @@ describe('buildPlanB', () => {
     expect(plan?.alternatives).toEqual([]);
     expect(plan?.noAlternativeLine).toBe(planBNoTransportLine('Sample Air'));
     expect(plan?.lines).toContain(planBNoTransportLine('Sample Air'));
-    expect(planBNoTransportLine('Sample Air')).toContain('Rebooking with Sample Air');
-    expect(planBNoTransportLine('')).toContain('Rebooking with the carrier');
+    expect(planBNoTransportLine('Sample Air')).toContain('rebook with Sample Air');
+    expect(planBNoTransportLine('')).toContain('rebook with the carrier');
   });
 
   it('a tour booking keeps the bench alternatives it always had', () => {
@@ -407,8 +407,8 @@ describe('expansion Plan B block', () => {
     const handle = mount(container as unknown as HTMLElement, { item: booking, planB: plan });
     const blocks = findAll(container, 'div').filter((d) => d.className === 'expansion__plan-b');
     expect(blocks).toHaveLength(1);
-    expect(blocks[0].textContent).toContain('Plan B');
-    expect(blocks[0].textContent).toContain('If this flight falls through:');
+    expect(blocks[0].textContent).toContain('If it goes wrong');
+    expect(blocks[0].textContent).toContain('If this flight is missed or cancelled:');
     expect(blocks[0].textContent).toContain(planBNoTransportLine('Sample Air'));
     expect(blocks[0].textContent).toContain('Check in closes: Mar 13, 2027, 12:00 PM UTC.');
     handle.destroy();

@@ -43,7 +43,8 @@ describe('family link plan', () => {
     const json = JSON.stringify(p.payload);
     expect(titles(p)).toContain('Walk in Alfama');
     expect(json).not.toContain('PRIVATE NOTE');
-    expect(json).not.toContain('99');
+    expect(json).not.toContain('EUR');
+    expect(json).not.toContain('cost');
     expect(json).not.toContain('Secret title');
     expect(p.payload.title).toBe('Our trip');
   });

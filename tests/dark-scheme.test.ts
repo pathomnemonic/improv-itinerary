@@ -47,9 +47,9 @@ describe('dark unification: the ladder is the dark teal family', () => {
     expect(tokenValue('--paper')).toBe('#0e323d');
     expect(tokenValue('--surface')).toBe('#123a46');
     expect(tokenValue('--paper-deep')).toBe('#0b2831');
-    expect(tokenValue('--ink')).toBe('#f3e9d2');
-    expect(tokenValue('--ink-soft')).toBe('#e9ddc0');
-    expect(tokenValue('--muted')).toBe('#c9ba97');
+    expect(tokenValue('--ink')).toBe('#eaf5f4');
+    expect(tokenValue('--ink-soft')).toBe('#d3e6e5');
+    expect(tokenValue('--muted')).toBe('#a9c6c6');
     // The ladder is the same family the Today shell and the tab
     // bar already wore: paper is the teal panel, surface is the
     // teal card, paper deep is the teal deep.
@@ -96,8 +96,8 @@ describe('dark unification: the ladder is the dark teal family', () => {
       ['.btn-primary', '#b73a28', '#fdf5ec'],
       ['.btn-drop--armed', '#b3261e', '#fdf5ec'],
       ['.change-review__badge--removal', '#b3261e', '#fdf5ec'],
-      ['.today-checks__complete', '#0f766e', '#f3e9d2'],
-      ['.card.day li.plan-row .time', '#2a7030', '#f3e9d2'],
+      ['.today-checks__complete', '#0f766e', '#eaf5f4'],
+      ['.card.day li.plan-row .time', '#2a7030', '#eaf5f4'],
     ];
     for (const [selector, fill, cream] of fills) {
       expect(ruleLastFor(selector), selector).toContain('background: ' + fill);
@@ -106,7 +106,7 @@ describe('dark unification: the ladder is the dark teal family', () => {
     // The violet fills are one grouped rule in the layer.
     const violetFill = layer.slice(layer.indexOf('.expansion__ticket'));
     expect(violetFill).toContain('background: #6c4fd8');
-    expect(contrastRatio('#f3e9d2', '#6c4fd8')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#eaf5f4', '#6c4fd8')).toBeGreaterThanOrEqual(4.5);
     expect(ruleLastFor('input.switch:checked')).toContain('background: #0f766e');
     expect(ruleLastFor('.onboarding__dot--on')).toContain('background: #b73a28');
   });

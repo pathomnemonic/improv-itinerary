@@ -143,7 +143,15 @@ export function mount(container: HTMLElement, options: TodayChecksOptions): Toda
   root.setAttribute('aria-label', S.heading);
   const heading = document.createElement('h2');
   heading.id = 'today-checks-heading';
-  heading.textContent = S.heading;
+  if (options.allHref) {
+    // The word itself opens the whole list.
+    const link = document.createElement('a');
+    link.href = options.allHref;
+    link.textContent = S.heading;
+    heading.appendChild(link);
+  } else {
+    heading.textContent = S.heading;
+  }
   heading.tabIndex = -1;
   const body = document.createElement('div');
   const status = document.createElement('p');

@@ -198,9 +198,9 @@ function alternativeWhen(candidate: Item, day: Day, bookingDay: Day): string {
 }
 
 const INTRO_BY_SUBTYPE: Record<string, string> = {
-  flight: 'If this flight falls through:',
+  flight: 'If this flight is missed or cancelled:',
   hotel: 'If this stay falls through:',
-  transport: 'If this transport falls through:',
+  transport: 'If this leg is missed or cancelled:',
   tour: 'If this tour falls through:',
   other: 'If this booking falls through:',
 };
@@ -214,10 +214,7 @@ export const PLAN_B_NO_ALTERNATIVE_LINE =
 export function planBNoTransportLine(provider: string): string {
   const who = provider.trim();
   return (
-    'No other transport is saved on this trip, so there is no fallback on the plan. ' +
-    (who
-      ? 'Rebooking with ' + who + ' is the way to fix this leg.'
-      : 'Rebooking with the carrier is the way to fix this leg.')
+    'Nothing else is booked for this leg, so rebook with ' + (who ? who : 'the carrier') + '.'
   );
 }
 

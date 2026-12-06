@@ -263,7 +263,7 @@ describe('recovery first action on the Now view', () => {
     const view = buildNowView({ trip, days, items: [train, alt], now: at(9, 0), checks: [] });
     expect(view.recoveryFirstAction).toContain('Instead: Ferry fallback');
     const bare = buildNowView({ trip, days, items: [train], now: at(9, 0), checks: [] });
-    expect(bare.recoveryFirstAction).toContain('No other transport is saved');
+    expect(bare.recoveryFirstAction).toContain('Nothing else is booked for this leg');
   });
 });
 

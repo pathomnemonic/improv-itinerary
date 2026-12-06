@@ -71,7 +71,7 @@ describe('design language: text grounds', () => {
     expect(rule).toContain('background: var(--health-ground)');
     const ground = css.match(/:root \{[^}]*--health-ground:\s*(#[0-9a-fA-F]{6})/);
     expect(ground, 'the default palette must name a hex ground').not.toBeNull();
-    const [ink, muted, bullet] = ['#f3e9d2', '#c9ba97', '#3cbfae'];
+    const [ink, muted, bullet] = ['#eaf5f4', '#a9c6c6', '#3cbfae'];
     expect(contrast(ink, (ground as RegExpMatchArray)[1])).toBeGreaterThanOrEqual(7);
     expect(contrast(muted, (ground as RegExpMatchArray)[1])).toBeGreaterThanOrEqual(4.5);
     expect(contrast(bullet, (ground as RegExpMatchArray)[1])).toBeGreaterThanOrEqual(4.5);
@@ -108,8 +108,8 @@ describe('design language: one primary action fill', () => {
   });
 
   it('cream words pass AA on the fill and on its hover', () => {
-    expect(contrast('#f3e9d2', tokenOf('--action-fill'))).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#f3e9d2', tokenOf('--action-fill-hover'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#eaf5f4', tokenOf('--action-fill'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#eaf5f4', tokenOf('--action-fill-hover'))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('the hover is the same family and darker than the rest fill', () => {
@@ -122,7 +122,7 @@ describe('design language: one primary action fill', () => {
       const body = m[2];
       if (!/background:\s*var\(--btn-primary-bg(?:-hover)?\)/.test(body)) continue;
       const color = body.match(/(?<![-a-z])color:\s*([^;]+);/);
-      if (color && !/(#f3e9d2|var\(--on-deep\))/i.test(color[1])) bad.push(m[1].trim().split('\n').pop() + ' -> ' + color[1]);
+      if (color && !/(#eaf5f4|var\(--on-deep\))/i.test(color[1])) bad.push(m[1].trim().split('\n').pop() + ' -> ' + color[1]);
     }
     expect(bad).toEqual([]);
   });
@@ -237,7 +237,7 @@ describe('design language: small text contrast', () => {
 
   it('the check due date is muted ink, not a dim teal, on the dark card', () => {
     expect(lastBody('.today-checks__meta')).toMatch(/color:\s*var\(--muted\);/);
-    expect(contrast('#c9ba97', '#123a46')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#a9c6c6', '#123a46')).toBeGreaterThanOrEqual(4.5);
   });
 });
 
