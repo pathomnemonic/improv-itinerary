@@ -35,3 +35,7 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 - Adjust my day review has a collapsed "The whole day after this" list.
 
 - Adjust my day, "I found something to do": adds a stop at a time, skips what it clashes with, never moves a booking; one undo puts it back to Backup plans.
+
+- Stop editor: every stop has an Edit pencil (name, start, end, notes) saved with one undo. Before this, existing stops could not be renamed or retimed.
+- Wallet tab shows the soonest ticket passes first when the vault is unlocked and the trip has tickets.
+- `tools/audit-all-sizes.sh` runs the design audit at 390, 390 with 200% text, 820 and 1440.

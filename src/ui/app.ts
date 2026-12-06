@@ -5257,6 +5257,7 @@ export class App {
                 s.promote +
                 '</button>'
               : '') +
+            '<button type="button" class="btn-secondary plan-row__edit" data-action="item-edit" data-item="' + item.id + '" aria-label="Edit ' + esc(item.title) + '">' + icon('pencil') + ' Edit</button>' +
             this.howItCountsHtml(item, day.date) +
             (canDemote(item)
               ? '<button class="btn-secondary" data-action="item-demote" data-item="' + item.id + '">' + s.demote + '</button>'
@@ -13035,6 +13036,75 @@ export class App {
       }
       this.adjust = next;
       await this.render();
+      return;
+    }
+    if (action === 'item-edit' && data.item) {
+      // The pencil on a stop: its name, times and notes turn into a form in
+      // place. Save keeps them (one undo), Cancel or Escape leaves it as it was.
+      const host = el.closest('.plan-row__actions') as HTMLElement | null;
+      const item = await this.repo.getItem(data.item);
+      if (!host || !item || host.querySelector('form')) return;
+      const timeVal = (m: number | null): string =>
+        m === null ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+      const timed = item.startMin !== null;
+      host.innerHTML =
+        '<form class="stop-edit" novalidate>' +
+        '<label>Name <input class="stop-edit__title" name="title" type="text" maxlength="120" value="' + esc(item.title) + '" /></label>' +
+        (timed
+          ? '<span class="stop-edit__times"><label>Starts <input name="start" type="time" value="' + timeVal(item.startMin) + '" /></label>' +
+            '<label>Ends <input name="end" type="time" value="' + timeVal(item.endMin) + '" /></label></span>'
+          : '') +
+        '<label>Notes <textarea name="notes" rows="3" maxlength="2000">' + esc(item.notes) + '</textarea></label>' +
+        '<p class="stop-edit__err muted" role="alert" hidden></p>' +
+        '<span class="stop-edit__buttons"><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-stop-cancel>Cancel</button></span></form>';
+      const form = host.querySelector('form') as HTMLFormElement;
+      const titleInput = form.elements.namedItem('title') as HTMLInputElement;
+      titleInput.focus();
+      const cancel = (): void => void this.render();
+      form.querySelector('[data-stop-cancel]')?.addEventListener('click', cancel);
+      form.addEventListener('keydown', (ev) => {
+        if ((ev as KeyboardEvent).key === 'Escape') cancel();
+      });
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const err = form.querySelector('.stop-edit__err') as HTMLElement;
+        const parse = (v: string): number | null => {
+          const m = /^(\d{1,2}):(\d{2})$/.exec(v);
+          return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+        };
+        const title = titleInput.value.trim();
+        if (!title) {
+          err.textContent = 'A stop needs a name.';
+          err.hidden = false;
+          return;
+        }
+        let startMin = item.startMin;
+        let endMin = item.endMin;
+        if (timed) {
+          const s0 = parse((form.elements.namedItem('start') as HTMLInputElement).value);
+          const e0raw = (form.elements.namedItem('end') as HTMLInputElement).value;
+          const e0 = e0raw ? parse(e0raw) : null;
+          if (s0 === null) {
+            err.textContent = 'Pick a start time.';
+            err.hidden = false;
+            return;
+          }
+          if (e0 !== null && e0 <= s0) {
+            err.textContent = 'It has to end after it starts.';
+            err.hidden = false;
+            return;
+          }
+          startMin = s0;
+          endMin = e0;
+        }
+        const notes = (form.elements.namedItem('notes') as HTMLTextAreaElement).value;
+        void (async () => {
+          if (title !== item.title || notes !== item.notes || startMin !== item.startMin || endMin !== item.endMin) {
+            await this.repo.saveItemUndoable({ ...item, title, notes, startMin, endMin }, 'Stop edited');
+          }
+          await this.render();
+        })();
+      });
       return;
     }
     if (action === 'reset-skip-habits') {

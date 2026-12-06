@@ -1,0 +1,959 @@
+{
+ "today": {
+  "primaries": [
+   "Check the travel time"
+  ],
+  "tapTargets": [],
+  "lowContrast": [
+   {
+    "el": "span.journey__transfer-mode",
+    "size": 12,
+    "ratio": 1.03,
+    "text": "Tram"
+   },
+   {
+    "el": "p.day-map__summary",
+    "size": 12,
+    "ratio": 1.02,
+    "text": "Day’s travel: 2.6 km · 5 min"
+   }
+  ],
+  "offScale": [
+   {
+    "px": 16,
+    "count": 23,
+    "elements": [
+     "span.expansion-transfer__title",
+     "span.expansion-transfer__time",
+     "p.journey__branch-note",
+     "p.evening-recap__offline-heading",
+     "p.evening-recap__offline-confirmation",
+     "p.evening-recap__offline-list-heading"
+    ]
+   },
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link.tab-bar__link--active",
+     "a.tab-bar__link"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Today: Sat, May 15 "
+ },
+ "(plan)": {
+  "primaries": [
+   "Choose this plan"
+  ],
+  "tapTargets": [
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Time"
+   },
+   {
+    "el": "span.counts-group__label",
+    "w": 64,
+    "h": 19,
+    "text": "Matters"
+   }
+  ],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 16,
+    "count": 61,
+    "elements": [
+     "button.plan-day-rail__day",
+     "button.plan-day-rail__day.plan-day-rail__day--today",
+     "span",
+     "li",
+     "a",
+     "span.plan-row__preview.muted"
+    ]
+   },
+   {
+    "px": 19,
+    "count": 5,
+    "elements": [
+     "span.title-edit__text",
+     "h2"
+    ]
+   },
+   {
+    "px": 14.5,
+    "count": 1,
+    "elements": [
+     "p.trip-meta"
+    ]
+   },
+   {
+    "px": 15.5,
+    "count": 25,
+    "elements": [
+     "span.title"
+    ]
+   },
+   {
+    "px": 16.5,
+    "count": 5,
+    "elements": [
+     "small"
+    ]
+   },
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Lisbon and Porto long weekend (sample)"
+ },
+ "checks": {
+  "primaries": [],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 16,
+    "count": 1,
+    "elements": [
+     "summary"
+    ]
+   },
+   {
+    "px": 19,
+    "count": 1,
+    "elements": [
+     "h2"
+    ]
+   },
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Checklist"
+ },
+ "vault": {
+  "primaries": [
+   "Unlock"
+  ],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Documents"
+ },
+ "wrapped": {
+  "primaries": [],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 85,
+    "count": 3,
+    "elements": [
+     "span.wrapped__story-big"
+    ]
+   },
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Trip Wrapped"
+ },
+ "essentials": {
+  "primaries": [],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 16,
+    "count": 1,
+    "elements": [
+     "label.essentials-picker__label"
+    ]
+   },
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Essentials"
+ },
+ "exports": {
+  "primaries": [
+   "Add contact",
+   "Print or save as PDF"
+  ],
+  "tapTargets": [],
+  "lowContrast": [
+   {
+    "el": "span.ps-head__k",
+    "size": 12,
+    "ratio": 4.41,
+    "text": "Keep this page"
+   },
+   {
+    "el": "span.ps-head__k",
+    "size": 12,
+    "ratio": 4.41,
+    "text": "Everything booked"
+   }
+  ],
+  "offScale": [
+   {
+    "px": 4,
+    "count": 3,
+    "elements": [
+     "text"
+    ]
+   },
+   {
+    "px": 5,
+    "count": 4,
+    "elements": [
+     "text"
+    ]
+   },
+   {
+    "px": 16,
+    "count": 8,
+    "elements": [
+     "b",
+     "small"
+    ]
+   },
+   {
+    "px": 19,
+    "count": 1,
+    "elements": [
+     "h2"
+    ]
+   },
+   {
+    "px": 3.6,
+    "count": 2,
+    "elements": [
+     "text"
+    ]
+   },
+   {
+    "px": 4.8,
+    "count": 1,
+    "elements": [
+     "text"
+    ]
+   },
+   {
+    "px": 5.2,
+    "count": 4,
+    "elements": [
+     "text"
+    ]
+   },
+   {
+    "px": 2.6,
+    "count": 4,
+    "elements": [
+     "text"
+    ]
+   },
+   {
+    "px": 4.2,
+    "count": 1,
+    "elements": [
+     "text"
+    ]
+   },
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Exports"
+ },
+ "money": {
+  "primaries": [
+   "Save rates",
+   "Add expense"
+  ],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 16,
+    "count": 59,
+    "elements": [
+     "label",
+     "span.money-chart__label",
+     "span.money-chart__amt",
+     "span",
+     "b",
+     "span.money__budget-label"
+    ]
+   },
+   {
+    "px": 19,
+    "count": 3,
+    "elements": [
+     "h2"
+    ]
+   },
+   {
+    "px": 13.3,
+    "count": 11,
+    "elements": [
+     "small"
+    ]
+   },
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Money"
+ },
+ "album": {
+  "primaries": [],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Album"
+ },
+ "trails": {
+  "primaries": [],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 5.5,
+    "count": 1,
+    "elements": [
+     "text"
+    ]
+   },
+   {
+    "px": 5.2,
+    "count": 3,
+    "elements": [
+     "text"
+    ]
+   },
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Trail and poster"
+ },
+ "learn": {
+  "primaries": [],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Learn"
+ },
+ "highlights": {
+  "primaries": [
+   "Add",
+   "Add",
+   "Add",
+   "Add",
+   "Add",
+   "Add",
+   "Add",
+   "Add",
+   "Add",
+   "Add",
+   "Add"
+  ],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 16,
+    "count": 33,
+    "elements": [
+     "summary.highlights__schedule-open",
+     "label"
+    ]
+   },
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Saved ideas"
+ },
+ "discover": {
+  "primaries": [],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 16,
+    "count": 37,
+    "elements": [
+     "button.discover__chip.discover__chip--active",
+     "button.discover__chip",
+     "p.discover__gloss",
+     "p.discover__meta",
+     "p.discover__reason"
+    ]
+   },
+   {
+    "px": 19,
+    "count": 5,
+    "elements": [
+     "h2"
+    ]
+   },
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Find new"
+ },
+ "packing": {
+  "primaries": [
+   "Add"
+  ],
+  "tapTargets": [],
+  "lowContrast": [
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   },
+   {
+    "el": "button.btn-secondary.packing__toggle",
+    "size": 11,
+    "ratio": 1,
+    "text": "Mark packed"
+   }
+  ],
+  "offScale": [
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Packing"
+ },
+ "kit": {
+  "primaries": [],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Wallet"
+ },
+ "trip": {
+  "primaries": [],
+  "tapTargets": [],
+  "lowContrast": [],
+  "offScale": [
+   {
+    "px": 11.2,
+    "count": 5,
+    "elements": [
+     "a.tab-bar__link",
+     "a.tab-bar__link.tab-bar__link--active"
+    ]
+   }
+  ],
+  "overflowX": 0,
+  "heading": "Trip"
+ }
+}
