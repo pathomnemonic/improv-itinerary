@@ -1,3 +1,5 @@
+import { installTips } from './ui/tip';
+import { startUpdateChecks } from './ui/update-check';
 import { App } from './ui/app';
 import { applyTheme, watchSystemTheme } from './ui/theme-settings';
 import { watchCalm } from './ui/calm-mode';
@@ -117,6 +119,8 @@ async function boot(): Promise<void> {
   const pushShare = client ? new PushShareService(new SupabasePushShareGateway(client)) : null;
   const root = document.getElementById('app');
   if (!root) return;
+  installTips();
+  startUpdateChecks();
   const app = new App(
     root,
     repo,

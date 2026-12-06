@@ -17581,3 +17581,172 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
   font-size: var(--type-label);
 }
 .today-shell .today-checks__all { font-size: var(--type-label); }
+
+/* --- Marker popups: a lock (or any data-tip marker) says what it means --- */
+[class~="fixed-badge"] {
+  position: relative;
+  cursor: help;
+}
+[class~="fixed-badge"]::after {
+  content: '';
+  position: absolute;
+  inset: -12px -10px;
+}
+.fixed-badge__lock {
+  width: 14px;
+  height: 14px;
+}
+.tip-pop {
+  position: fixed;
+  z-index: 60;
+  max-width: 240px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+
+/* --- Update banner: a newer version is ready --- */
+.update-banner {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--space-6) * 2 + env(safe-area-inset-bottom, 0px));
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--amber);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  font-size: var(--type-caption);
+  max-width: calc(100vw - 16px);
+}
+.update-banner__go {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: var(--amber);
+  color: #1a1206;
+  font-weight: 800;
+}
+.update-banner__later {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--type-body);
+}
+
+/* --- Simple view: a whole day in one glance ---------------------------
+   One line per stop (time and name), the lock for what is fixed, no
+   notes, no gap rows, no card around the list, and the day's name once. */
+.plan-days section.day--simple {
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.plan-days section.day--simple > h2 {
+  display: none;
+}
+.day--simple .day-list__dayhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  padding: 0 0 var(--space-1);
+}
+.day--simple .day-list__dayhead-date,
+.day--simple .day-list__dayhead-main {
+  font-size: var(--type-body);
+  font-weight: 800;
+}
+.day--simple .day-list__dayhead-main::before {
+  content: '· ';
+}
+.day--simple .day-list__dayhead-span,
+.day--simple .day-list__dayhead-zone,
+.day--simple .day-list__row-note,
+.day--simple .day-list__time-note,
+.day--simple li.day-list__row--gap {
+  display: none;
+}
+.day--simple .day-list__list {
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+.day--simple .day-list__row {
+  padding-block: 2px;
+  border: 0;
+}
+.day--simple .day-list__row-select {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0;
+}
+.day--simple .day-list__row-sub {
+  display: inline-flex;
+  margin: 0;
+}
+.day--simple .day-list__row-main {
+  font-size: var(--type-caption);
+}
+.day--simple .day-list__day-note,
+.day--simple .day-list__staying,
+.day--simple .day-list__ideas-title,
+.day--simple .day-list__list--ideas {
+  display: none;
+}
+.day--simple .day-list__row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.day--simple .day-list__row-sub {
+  flex: none;
+}
+section.day--simple::before,
+section.day--simple::after {
+  display: none;
+}
+.plan-days section.day--simple {
+  border-radius: var(--radius-card);
+}
+.day--simple .day-list__row-sub:not(:has(.fixed-badge)) {
+  display: none;
+}
+.day--simple .day-list__time {
+  white-space: nowrap;
+}
+.day--simple .day-list__row-select {
+  text-align: left;
+}
+.day--simple .day-list__row-main {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-1);
+}
+.day--simple .day-list {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+}
+.day--simple .day-list__dayhead-main::before {
+  content: none;
+}
+.day--simple .day-list__row--branch .day-list__option,
+.day--simple .day-list__row--branch .day-list__row-sub {
+  display: none;
+}

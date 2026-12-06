@@ -861,7 +861,18 @@ export function mount(container: HTMLElement, options: DayListOptions): DayListH
       main.className = 'day-list__row-main';
       const time = document.createElement('span');
       time.className = 'day-list__time';
-      time.textContent = timeText;
+      // "Fixed start" is a wordy restatement of the lock; it rides in
+      // its own span so the compact Simple view can leave it out.
+      const fixedTail = ' · ' + S.fixedStart;
+      if (timeText.endsWith(fixedTail)) {
+        time.appendChild(document.createTextNode(timeText.slice(0, -fixedTail.length)));
+        const note = document.createElement('span');
+        note.className = 'day-list__time-note';
+        note.textContent = fixedTail;
+        time.appendChild(note);
+      } else {
+        time.textContent = timeText;
+      }
       main.appendChild(time);
       // A real separator between the time words and the name
       // (iteration 8, set I judging): a bare space let a time text
@@ -903,7 +914,10 @@ export function mount(container: HTMLElement, options: DayListOptions): DayListH
         sub.appendChild(badge);
         const rest = [row.stateText, row.context].filter((p) => p !== '');
         if (rest.length > 0) {
-          sub.appendChild(document.createTextNode(' · ' + rest.join(' · ')));
+          const note = document.createElement('span');
+          note.className = 'day-list__row-note';
+          note.textContent = ' · ' + rest.join(' · ');
+          sub.appendChild(note);
         }
         parts.push(sub);
         return parts;

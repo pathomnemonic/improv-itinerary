@@ -13,6 +13,8 @@
 
 export const FIXED_BADGE_CLASS = 'fixed-badge';
 export const FIXED_LABEL = 'Fixed';
+/** What the lock stands for, shown in the small popup on a tap or click. */
+export const FIXED_TIP = 'Fixed: this is booked or set, so the app never moves it on its own.';
 
 const LOCK_PATH = 'M3.5 5.5 V4 a2.5 2.5 0 0 1 5 0 v1.5';
 
@@ -21,11 +23,16 @@ export function fixedBadgeHtml(): string {
   return (
     '<span class="' +
     FIXED_BADGE_CLASS +
-    '"><svg class="fixed-badge__lock" viewBox="0 0 12 12" aria-hidden="true"><path d="' +
+    '" role="button" tabindex="0" data-tip="' +
+    FIXED_TIP +
+    '" aria-label="' +
+    FIXED_LABEL +
+    '. Tap for what it means"><svg class="fixed-badge__lock" viewBox="0 0 12 12" aria-hidden="true"><path d="' +
     LOCK_PATH +
     '" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2.2" y="5.2" width="7.6" height="5.6" rx="1.2" fill="currentColor"/></svg>' +
+    '<span class="visually-hidden">' +
     FIXED_LABEL +
-    '</span>'
+    '</span></span>'
   );
 }
 
@@ -34,6 +41,10 @@ export function fixedBadgeElement(): HTMLElement {
   const NS = 'http://www.w3.org/2000/svg';
   const badge = document.createElement('span');
   badge.className = FIXED_BADGE_CLASS;
+  badge.setAttribute('role', 'button');
+  badge.setAttribute('tabindex', '0');
+  badge.setAttribute('data-tip', FIXED_TIP);
+  badge.setAttribute('aria-label', FIXED_LABEL + '. Tap for what it means');
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 12 12');
   svg.setAttribute('class', 'fixed-badge__lock');
@@ -52,6 +63,9 @@ export function fixedBadgeElement(): HTMLElement {
   bodyRect.setAttribute('fill', 'currentColor');
   svg.append(shackle, bodyRect);
   badge.appendChild(svg);
-  badge.appendChild(document.createTextNode(FIXED_LABEL));
+  const word = document.createElement('span');
+  word.className = 'visually-hidden';
+  word.textContent = FIXED_LABEL;
+  badge.appendChild(word);
   return badge;
 }
