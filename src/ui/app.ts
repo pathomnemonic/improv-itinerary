@@ -9313,6 +9313,7 @@ export class App {
     const printSheet = printSheetHtml({
       tripTitle: trip.title,
       dates: trip.startDate + ' to ' + trip.endDate,
+      dayCount: days.length,
       sections: sectionsForEdition(this.printEdition, this.printCustom),
       documents: vaultNames,
       contacts: contactLines,
