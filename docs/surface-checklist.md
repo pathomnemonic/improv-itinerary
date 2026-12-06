@@ -16,3 +16,4 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 | Money | `src/ui/money-chart.ts`, `src/core/money.ts` | A cost field or item kind is added: the chart groups by booking subtype. |
 | Wrapped story deck | `storyCards` in `src/ui/wrapped.ts` | A new stat is worth a card of its own. |
 | Share links | `SHARE_INACTIVE_NOTE`, `SHARE_LOCAL_ONLY_LINE` in `src/ui/app.ts` | Online sharing is switched on: the local only wording must go. |
+| Your profile (Settings) | `src/ui/profile.ts`, Settings card, import brief passport pre-fill | `tests/profile.test.ts` |

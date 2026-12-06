@@ -125,6 +125,7 @@ import {
 } from '../core/time';
 import type { Branch, Check, Companion, Day, EmergencyContact, GuideNote, Item, ShareLink, Trip, VoteChoice } from '../core/types';
 import { newId } from '../core/types';
+import { loadProfile, saveProfile, profileCardHtml, profileStore } from './profile';
 import {
   OWNER_COMPANION_ID,
   branchOptionSubjectId,
@@ -2250,6 +2251,7 @@ export class App {
       s.appName +
       '</a><h1>Settings</h1></header><main class="settings-page">' +
       this.safeRecoveryNoticeHtml() +
+      profileCardHtml(loadProfile(profileStore()), (await this.repo.getFxSettings()).homeCurrency) +
       '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
       '<p class="muted">Pick the colors that read best where you are. Stored on this device only.</p>' +
       '<div class="theme-options" role="radiogroup" aria-label="Color scheme">' +
@@ -2362,6 +2364,7 @@ export class App {
       // the new shape at once, not at the next publish.
       this.republishGlance();
     });
+    this.wireProfileSettings();
     wireBundledModelSettings(this.root, getBundledModelManager());
     await this.wireCalendarSyncSettings();
     await this.wirePushShareSettings();
@@ -4557,6 +4560,23 @@ export class App {
     return companions.some((c) => c.id === this.voteAsCompanionId)
       ? this.voteAsCompanionId
       : OWNER_COMPANION_ID;
+  }
+
+  private wireProfileSettings(): void {
+    const name = this.root.querySelector('#profile-name') as HTMLInputElement | null;
+    const passport = this.root.querySelector('#profile-passport') as HTMLInputElement | null;
+    const cur = this.root.querySelector('#profile-currency') as HTMLInputElement | null;
+    const save = (): void => {
+      saveProfile(profileStore(), { name: name?.value.trim() ?? '', passport: passport?.value.trim() ?? '' });
+    };
+    name?.addEventListener('change', save);
+    passport?.addEventListener('change', save);
+    cur?.addEventListener('change', async () => {
+      const code = cur.value.trim().toUpperCase();
+      if (code !== '' && !/^[A-Z]{3}$/.test(code)) return;
+      const fx = await this.repo.getFxSettings();
+      await this.repo.saveFxSettings({ ...fx, homeCurrency: code === '' ? null : code });
+    });
   }
 
   private companionName(companions: Companion[], companionId: string): string {

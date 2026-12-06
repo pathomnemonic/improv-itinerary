@@ -17486,3 +17486,6 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
   .print-sheet .ps-sec--itin{break-inside:auto;}
 }
 .import-hub__beta{margin-bottom:var(--space-3);}
+
+.profile__field{display:flex;flex-direction:column;gap:var(--space-1);margin-top:var(--space-3);font-size:var(--type-label);color:var(--muted);}
+.profile__field input{min-height:var(--tap-min);padding:0 var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font-size:var(--type-field);}

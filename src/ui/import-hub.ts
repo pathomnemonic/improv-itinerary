@@ -7,6 +7,7 @@
 
 import type { Repo } from '../services/repo';
 import { emlToText, looksLikeEml } from '../parse/eml';
+import { loadProfile } from './profile';
 import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
 import type { Trip } from '../core/types';
 import { itineraryPromptText, looksLikeItineraryJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
@@ -222,6 +223,8 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
     }
   })();
   const brief: TripBrief = loadBrief(store);
+  // A passport saved in Settings fills the brief until the traveler types one here.
+  if (brief.passport.trim() === '') brief.passport = loadProfile(store).passport;
   const briefEls = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-brief]');
   briefEls.forEach((el) => {
     const key = el.dataset.brief as keyof TripBrief;
