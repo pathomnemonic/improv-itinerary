@@ -448,6 +448,7 @@ import { NagerHolidayProvider } from '../services/holidays';
 import { transitLegBetween } from '../core/gtfs';
 import { gtfsFeedForCity } from '../data/gtfs-registry';
 import { GtfsFeedService } from '../services/gtfs-feed';
+import { LiveTransitService, liveLegLine, replanDelayMin } from '../services/transit-live';
 import { promoteHighlight } from '../core/highlights';
 import { distanceFrom, ideasForDay, planPosition, scheduleIdea } from '../core/idea-suggest';
 import { itemCoords } from '../core/item-coords';
@@ -1132,6 +1133,11 @@ export class App {
   // GTFS transit feeds for the registry cities (services/gtfs-feed.ts):
   // one instance so a city's feed is fetched once per session.
   private transit = new GtfsFeedService();
+  // Live transit (open GTFS Realtime feeds). The web build reads only feeds a
+  // browser may fetch; the native build reads all of them.
+  private liveTransit = new LiveTransitService((url, init) => fetch(url, init), Capacitor.isNativePlatform());
+  /** Minutes a live feed says today's transit is running late, per day id. */
+  private liveDelayByDay = new Map<string, number>();
   // The last stay longer reflow applied on Today, so it can be undone
   // exactly (undoReflow) from the same view.
   private stayUndo: { tripId: string; dayId: string; undo: ReflowUndo; historyId?: string } | null =
@@ -4401,6 +4407,10 @@ export class App {
           });
         }
         const lines: string[] = [];
+        const clock = (sec: number): string => {
+          const d = new Date(sec * 1000);
+          return minutesToLabel(d.getHours() * 60 + d.getMinutes());
+        };
         for (let k = 0; k + 1 < stops.length && lines.length < 3; k++) {
           const from = stops[k];
           const to = stops[k + 1];
@@ -4410,7 +4420,16 @@ export class App {
             { lat: to.lat, lng: to.lng },
             from.endMin * 60,
           );
-          if (leg) lines.push(leg.line);
+          if (leg) {
+            lines.push(leg.line);
+            // Live times for the leg, or one plain line saying it is the timetable.
+            const startSec = Math.floor(Date.parse(day.date + 'T00:00:00') / 1000) + from.endMin * 60;
+            const live = await this.liveTransit.forLeg(city, leg, startSec);
+            const extra = liveLegLine(live, clock);
+            if (extra) lines.push(extra);
+            const late = replanDelayMin(live);
+            if (late > 0) this.liveDelayByDay.set(day.id, Math.max(this.liveDelayByDay.get(day.id) ?? 0, late));
+          }
         }
         if (lines.length > 0 && host.isConnected) {
           host.innerHTML = lines
@@ -6209,6 +6228,8 @@ export class App {
         } catch {
           behindMin = 0;
         }
+        // A live feed that states a long transit delay counts as running behind.
+        behindMin = Math.max(behindMin, this.liveDelayByDay.get(day.id) ?? 0);
         if (this.adjust.step === 'choose') {
           adjustSection = adjustChooseHtml(day, visible, now, behindMin);
         } else {
