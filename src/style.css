@@ -208,7 +208,7 @@ h1 {
 }
 
 h2 {
-  font-size: 19px;
+  font-size: var(--type-title);
   font-weight: 800;
   line-height: 1.25;
   margin: 0 0 10px;
@@ -376,7 +376,7 @@ header nav button {
 }
 
 .card.day h2 {
-  font-size: 19px;
+  font-size: var(--type-title);
   /* The day title role is the display serif in every view: the
      Today day line (.journey__dayhead-main, pass 3 layer) already
      wears it, and the Plan day title was the one surface still in
@@ -423,7 +423,7 @@ li.done > span:first-child {
 
 .title {
   font-weight: 700;
-  font-size: 15.5px;
+  font-size: var(--type-body);
 }
 
 .tag {
@@ -672,7 +672,7 @@ a {
 
 /* Home trip list */
 main .card ul.plain li a {
-  font-size: 16.5px;
+  font-size: var(--type-field);
   font-weight: 800;
   color: var(--ink);
   text-decoration: none;
@@ -2271,7 +2271,7 @@ button.expansion__join {
 }
 
 .ticket-pass__field--reference dd {
-  font-size: 19px;
+  font-size: var(--type-title);
   letter-spacing: 1px;
   color: var(--violet-ink);
 }
@@ -2840,7 +2840,7 @@ button.expansion__join {
 }
 
 .wrapped__line {
-  font-size: 15.5px;
+  font-size: var(--type-body);
   font-weight: 600;
   line-height: 1.45;
   padding: 8px 0 8px 14px;
@@ -3114,7 +3114,7 @@ button.expansion__join {
 }
 
 .essentials-safety > h2 {
-  font-size: 19px;
+  font-size: var(--type-title);
   font-weight: 800;
   margin: 0 0 10px;
 }
@@ -3179,7 +3179,7 @@ button.expansion__join {
 }
 
 .essentials-safety__number-label {
-  font-size: 14.5px;
+  font-size: var(--type-button);
   font-weight: 700;
 }
 
@@ -3201,7 +3201,7 @@ button.expansion__join {
 
 .essentials-safety__note {
   position: relative;
-  font-size: 14.5px;
+  font-size: var(--type-button);
   line-height: 1.5;
   padding: 7px 0 7px 16px;
 }
@@ -3239,7 +3239,7 @@ button.expansion__join {
 /* The standing no signal line: once per screen, above the country
    cards, in the emergency group's visual language. */
 .essentials-safety__standing-line {
-  font-size: 14.5px;
+  font-size: var(--type-button);
   font-weight: 700;
   line-height: 1.5;
   background: #f9ebe7;
@@ -3482,7 +3482,7 @@ a.button {
   border-radius: 16px;
   box-shadow: var(--shadow-card);
   padding: 14px 16px;
-  font-size: 15.5px;
+  font-size: var(--type-body);
   margin-bottom: 14px;
 }
 
@@ -4426,7 +4426,7 @@ a.button {
 }
 
 .album__caption {
-  font-size: 14.5px;
+  font-size: var(--type-button);
   line-height: 1.5;
   padding: 7px 0 7px 14px;
   border-left: 3px solid var(--amber);
@@ -4552,7 +4552,7 @@ a.button {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 15.5px;
+  font-size: var(--type-body);
   font-weight: 700;
   margin: 0;
   cursor: pointer;
@@ -4649,7 +4649,7 @@ input[type="radio"]:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 15.5px;
+  font-size: var(--type-body);
   font-weight: 700;
   color: var(--ink);
   text-decoration: none;
@@ -4664,7 +4664,7 @@ input[type="radio"]:focus-visible {
 /* ---------- Plan (trip view) ---------- */
 
 .trip-meta {
-  font-size: 14.5px;
+  font-size: var(--type-button);
   font-weight: 650;
   color: var(--ink-soft);
   margin: 2px 0 4px;
@@ -4677,7 +4677,7 @@ input[type="radio"]:focus-visible {
 }
 
 .plan-tools__title {
-  font-size: 19px;
+  font-size: var(--type-title);
   font-weight: 800;
   margin: 0 0 10px;
 }
@@ -4751,7 +4751,7 @@ input[type="radio"]:focus-visible {
 }
 
 .card.day li.plan-row .title {
-  font-size: 15.5px;
+  font-size: var(--type-body);
 }
 
 /* The Plan branch block wears the journey's branch language: a
@@ -4997,7 +4997,7 @@ input[type="radio"]:focus-visible {
 
 .money__stay-title {
   font-weight: 750;
-  font-size: 15.5px;
+  font-size: var(--type-body);
   flex: 1 1 55%;
 }
 
@@ -5104,7 +5104,7 @@ input[type="radio"]:focus-visible {
 .share-section {
   display: block;
   padding: 4px 0;
-  font-size: 14.5px;
+  font-size: var(--type-button);
 }
 
 .share-section__hint {
@@ -18297,3 +18297,11 @@ section[class~="export-card"] > [class~="export-card__head"] {
 @media (prefers-reduced-motion: reduce) {
   .today-quickbar__btn--live::before { animation: none; }
 }
+
+/* Browser default small text (13.33px) sits on the scale. */
+small { font-size: var(--type-caption); }
+
+/* While a stop is being edited the floating add button steps aside, so it can
+   never sit on Save. */
+body:has(.stop-edit) .capture-fab,
+body:has(.title-edit__form) .capture-fab { display: none; }

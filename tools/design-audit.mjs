@@ -67,7 +67,7 @@ const ROUTES = process.env.ROUTES ? process.env.ROUTES.split(',') : ALL_ROUTES;
 // role. (Typed fields are 16px too, but they carry a value, not a text node.)
 // At TEXT_SCALE=2 the list doubles, so an element that stays at its old
 // size is one whose size ignores the platform text setting (a px literal).
-const SCALE_PX = [34, 24, 22, 18, 15, 14, 13, 12, 11];
+const SCALE_PX = [34, 24, 22, 18, 16, 15, 14, 13, 12, 11, 11.2]; // the type tokens, field (16) and tab (0.7rem) included
 fs.mkdirSync(OUT, { recursive: true });
 
 const MIME = {

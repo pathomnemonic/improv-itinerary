@@ -221,7 +221,7 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
     timeLabel.appendChild(time);
     const go = document.createElement('button');
     go.type = 'button';
-    go.className = 'btn-primary highlights__schedule-go';
+    go.className = 'btn-secondary highlights__schedule-go';
     go.textContent = S.scheduleConfirm;
     go.addEventListener('click', () => {
       const m = /^(\d{2}):(\d{2})$/.exec(time.value);
