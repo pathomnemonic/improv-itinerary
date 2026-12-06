@@ -36,6 +36,7 @@ import { effectiveCutOrder } from './cut-order';
 import { scaleBufferMinutes, type Pacing } from './leaveby';
 import { minutesToLabel } from './time';
 import { closedOnDate } from './closed-days';
+import { habitScore, type SkipHabits } from './skip-habits';
 
 export const TIME_FLEX_LABEL: Record<TimeFlex, string> = {
   fixed: 'Set time',
@@ -88,7 +89,7 @@ export function isSkippable(item: Item): boolean {
  * first, then loosest time, then the traveler's cut order, then the AI's
  * rank (worst first), then the order they sit on the day.
  */
-export function skipOrder(day: Day, items: Item[]): Item[] {
+export function skipOrder(day: Day, items: Item[], habits?: SkipHabits): Item[] {
   const cut = effectiveCutOrder(day, items);
   const cutIndex = new Map(cut.map((i, idx) => [i.id, idx] as const));
   return items
@@ -105,6 +106,13 @@ export function skipOrder(day: Day, items: Item[]): Item[] {
       const fa = FLEX_ORDER[timeFlexOf(a.item)];
       const fb = FLEX_ORDER[timeFlexOf(b.item)];
       if (fa !== fb) return fa - fb;
+      // Habits sit before the automatic cut order but never override one the
+      // traveler set themselves.
+      if (habits && !(day.cutOrder && day.cutOrder.length > 0)) {
+        const ha = habitScore(habits, a.item.title);
+        const hb = habitScore(habits, b.item.title);
+        if (ha !== hb) return hb - ha;
+      }
       const ca = cutIndex.get(a.item.id) ?? Infinity;
       const cb = cutIndex.get(b.item.id) ?? Infinity;
       if (ca !== cb) return ca - cb;
@@ -192,6 +200,8 @@ export interface AdjustInput {
   branchSelections?: Map<string, string | null>;
   /** The traveler's pacing setting: scales the time allowed between stops. */
   pacing?: Pacing;
+  /** What this traveler tends to skip (device local), a gentle tie break. */
+  habits?: SkipHabits;
   /** Routed minutes between two stops when a routing source knows them
    *  (null when it does not). Preferred over the straight line estimate. */
   legMinutes?: (a: Item, b: Item) => number | null;
@@ -298,7 +308,7 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
     const remaining = live.filter((i) => i.endMin == null || endOf(i) > nowMin || !isTimed(i));
     const fixedKept = remaining.filter((i) => !isSkippable(i));
     // Timed stops that sit wholly after the deadline go first, in skip order.
-    const order = skipOrder(day, remaining);
+    const order = skipOrder(day, remaining, input.habits);
     for (const item of order) {
       if (isTimed(item) && (item.startMin as number) >= until) {
         skips.set(item.id, 'It starts after ' + minutesToLabel(until) + '.');
@@ -342,7 +352,7 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
     }
     if (!rain && skips.size === 0) {
       // Nothing is marked: ease off by letting the nice to haves go.
-      for (const i of skipOrder(day, remaining)) {
+      for (const i of skipOrder(day, remaining, input.habits)) {
         if (importanceOf(i, day.date) === 'nice') skips.set(i.id, 'A nice to have, so it goes first when you are tired.');
       }
     }

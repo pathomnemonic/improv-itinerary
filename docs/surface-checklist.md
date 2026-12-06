@@ -30,3 +30,6 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 - Adjust my day, ease reasons ("It is raining", "I am tired") and the late minutes stepper; pacing scales the travel allowance.
 
 - Adjust my day, opening days: a stop whose own wording says "closed Mondays" is flagged and skipped first (`src/core/closed-days.ts`). Walking times come from map routing when reachable (`routed`), else a straight line estimate.
+
+- Skip habits (`src/core/skip-habits.ts`): device-local word tallies from skips and finished stops; a tie break in Adjust my day's skip order only. Shown as one line in Settings with "Forget this". Never synced or shared.
+- Adjust my day review has a collapsed "The whole day after this" list.

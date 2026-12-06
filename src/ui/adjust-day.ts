@@ -125,6 +125,24 @@ export function adjustReviewHtml(p: AdjustProposal): string {
         '<li class="adjust-row"><b>' + esc(s.title) + '</b><span class="adjust-row__why">' + esc(s.why) + '</span></li>',
     )
     .join('');
+  const skipped = new Set(p.skips.map((x) => x.itemId));
+  const moved = new Map(p.moves.map((m) => [m.itemId, m] as const));
+  const dayAfter = p.items
+    .filter((i) => i.dayId === p.dayId && (i.status === 'planned' || skipped.has(i.id)) && !i.branchId)
+    .sort((a, b) => (a.startMin ?? 1e6) - (b.startMin ?? 1e6) || a.sortOrder - b.sortOrder)
+    .map((i) => {
+      const mv = moved.get(i.id);
+      const gone = skipped.has(i.id);
+      const when = i.startMin === null ? 'Anytime' : minutesToLabel(i.startMin);
+      return (
+        '<li class="adjust-after__row' + (gone ? ' is-skipped' : '') + (mv ? ' is-moved' : '') + '">' +
+        '<span class="adjust-after__time">' + esc(gone ? 'Skipped' : when) + '</span>' +
+        '<span class="adjust-after__title">' + esc(i.title) + '</span>' +
+        (mv ? '<span class="adjust-after__was">was ' + esc(minutesToLabel(mv.fromStartMin)) + '</span>' : '') +
+        '</li>'
+      );
+    })
+    .join('');
   return (
     '<section class="adjust-panel card" aria-label="Your revised day">' +
     '<div class="adjust-panel__head"><h2>Your revised day</h2>' +
@@ -140,6 +158,7 @@ export function adjustReviewHtml(p: AdjustProposal): string {
     (moves ? '<h3>Moves</h3><ul class="plain adjust-list">' + moves + '</ul>' : '') +
     (skips ? '<h3>Skipped</h3><ul class="plain adjust-list">' + skips + '</ul>' : '') +
     (stays ? '<details class="adjust-stays"' + (moves || skips ? '' : ' open') + '><summary>What stays (' + p.stays.length + ')</summary><ul class="plain adjust-list">' + stays + '</ul></details>' : '') +
+    (dayAfter ? '<details class="adjust-after"><summary>The whole day after this</summary><ol class="plain adjust-after__list">' + dayAfter + '</ol></details>' : '') +
     (p.routed ? '<p class="muted adjust-source">Walking time between stops comes from map routing.</p>' : '') +
     '<p class="adjust-actions">' +
     (p.changed

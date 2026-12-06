@@ -387,6 +387,8 @@ import {
   placeQueryFor,
 } from '../core/leaveby';
 import { readPacing, setPacing } from './pacing-settings';
+import { clearHabits, readHabits, writeHabits } from './skip-habits-store';
+import { habitsSummary, recordKept, recordSkips } from '../core/skip-habits';
 import { applyTheme, isThemeChoice, readTheme, setTheme, themePickerHtml } from './theme-settings';
 import {
   NOTIFICATION_TOGGLE_GROUPS,
@@ -2363,6 +2365,9 @@ export class App {
       '<div class="pacing-options">' +
       pacingRadios +
       '</div>' +
+      (habitsSummary(readHabits())
+        ? '<p class="muted habits-line">' + esc(habitsSummary(readHabits()) as string) + ' Adjust my day offers those first. Kept on this device. <button type="button" class="btn-tertiary" data-action="reset-skip-habits">Forget this</button></p>'
+        : '') +
       '</section>' +
       '<section class="card settings-card settings-card--glance"><h2>Home screen widget</h2>' +
       '<p class="muted">The widget shows your trip, the day count, and what is next, on the home ' +
@@ -6007,7 +6012,7 @@ export class App {
           const sit = this.adjustSituation(this.adjust);
           const legMinutes = sit ? await this.routedLegs(day, items, trip) : undefined;
           adjustSection = sit
-            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections, pacing: readPacing(), legMinutes }))
+            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections, pacing: readPacing(), habits: readHabits(), legMinutes }))
             : adjustChooseHtml(day, visible, now, behindMin);
         }
       } else {
@@ -12792,6 +12797,12 @@ export class App {
       return;
     }
     if (action === 'item-done' && data.item) {
+      try {
+        const done = await this.repo.getItem(data.item);
+        if (done) writeHabits(recordKept(readHabits(), [done.title]));
+      } catch {
+        // Learning is optional.
+      }
       await this.setItemStatus(data.item, 'done');
       await this.render();
       return;
@@ -12999,6 +13010,11 @@ export class App {
       await this.render();
       return;
     }
+    if (action === 'reset-skip-habits') {
+      clearHabits();
+      await this.render();
+      return;
+    }
     if (action === 'adjust-late-step' && this.adjust && this.adjust.kind === 'late') {
       const m = (this.adjust.lateMin ?? 30) + (Number(data.step) || 0);
       this.adjust = { ...this.adjust, lateMin: Math.max(5, Math.min(240, m)) };
@@ -13018,13 +13034,14 @@ export class App {
       const zone = dayZoneFor(day, items, trip.destinations);
       const local = zone ? utcToLocalInZone(zone, new Date()) : null;
       const nowMin = local ? local.minutes : nowMinutes();
-      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections, pacing: readPacing(), legMinutes: await this.routedLegs(day, items, trip) });
+      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections, pacing: readPacing(), habits: readHabits(), legMinutes: await this.routedLegs(day, items, trip) });
       const orig = new Map(items.map((i) => [i.id, i] as const));
       for (const r of proposal.items) {
         const o = orig.get(r.id);
         if (o && (o.startMin !== r.startMin || o.endMin !== r.endMin || o.status !== r.status)) await this.repo.saveItem(r);
       }
       for (const ev of proposal.events) await this.repo.logEvent(st.tripId, ev.itemId, ev.type, ev.detail);
+      if (proposal.skips.length) writeHabits(recordSkips(readHabits(), proposal.skips.map((x) => x.title)));
       let historyId: string | null = null;
       if (proposal.undo.entries.length > 0) {
         const rec = await this.repo.undoHistory().record(

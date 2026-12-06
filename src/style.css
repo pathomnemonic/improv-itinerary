@@ -18050,3 +18050,10 @@ section[class~="export-card"] > [class~="export-card__head"] {
 
 .adjust-step { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
 .adjust-step__now { font-weight: 700; min-width: 7ch; text-align: center; }
+
+.adjust-after { margin: var(--space-2) 0; }
+.adjust-after__list { display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+.adjust-after__row { display: grid; grid-template-columns: 7ch 1fr; column-gap: var(--space-2); align-items: baseline; }
+.adjust-after__time { font-variant-numeric: tabular-nums; font-weight: 700; }
+.adjust-after__row.is-skipped .adjust-after__title { text-decoration: line-through; opacity: 0.7; }
+.adjust-after__was { grid-column: 2; font-size: var(--type-caption); opacity: 0.8; }
