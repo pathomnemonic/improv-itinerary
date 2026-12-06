@@ -45,6 +45,10 @@ import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { locationCardHtml, locationEnabled, setLocationEnabled } from './location-settings';
 import { energyMeterHtml } from './energy-meter';
+import { Capacitor } from '@capacitor/core';
+import { buildArrivalCards, scheduledArrivals, type Arrival } from '../core/arrival';
+import { ArrivalService } from '../services/arrival';
+import { arrivalBannerHtml, arrivalStackHtml, mountArrivalStack } from './arrival';
 import { dayLoad } from '../core/energy';
 import { buildStatusMessage } from '../core/status-share';
 import { decodeJsonFragment } from '../core/family-link';
@@ -752,6 +756,57 @@ export class App {
   private repo: Repo;
   private parser: ParseService;
   private locate: LocateService;
+  private arrivalSvc: ArrivalService | null = null;
+  private arrivalWatch: ReturnType<typeof setInterval> | null = null;
+
+  private arrivals(): ArrivalService {
+    if (!this.arrivalSvc) {
+      const none = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
+      const kv = typeof localStorage === 'undefined' ? none : localStorage;
+      this.arrivalSvc = new ArrivalService(kv, this.notifyService, () => Date.now(), Capacitor.isNativePlatform());
+    }
+    return this.arrivalSvc;
+  }
+
+  /** Pinned stops on the days that belong to a city: they place its centre. */
+  private cityPoints(days: Day[], items: Item[], city: string): { lat: number; lng: number }[] {
+    const ids = new Set(
+      days.filter((d) => cityForDay(d, items.filter((i) => i.dayId === d.id))?.city.toLowerCase() === city.toLowerCase()).map((d) => d.id),
+    );
+    return items.filter((i) => ids.has(i.dayId) && i.coords).map((i) => ({ lat: (i.coords as { lat: number }).lat, lng: (i.coords as { lng: number }).lng }));
+  }
+
+  /** Check both arrival triggers for a trip; opens nothing by itself. */
+  private async checkArrival(tripId: string): Promise<void> {
+    try {
+      const trip = await this.repo.getTrip(tripId);
+      if (!trip || trip.fixture) return;
+      const days = await this.repo.listDays(tripId);
+      const items = await this.repo.listTripItems(tripId);
+      const p = await this.measuredPosition(true);
+      const fired = await this.arrivals().check({
+        trip,
+        days,
+        items,
+        fix: p ? { lat: p.lat, lng: p.lng } : null,
+        todayIso: todayIso(),
+        cityExtra: (city) => this.cityPoints(days, items, city),
+      });
+      if (fired && this.route()[2] === 'today') await this.render();
+    } catch {
+      // Arrival mode never breaks the screen it runs behind.
+    }
+  }
+
+  private startArrivalWatch(tripId: string): void {
+    if (this.arrivalWatch !== null) return;
+    this.arrivalWatch = setInterval(() => {
+      const r = this.route();
+      if (r[0] === 'trip' && r[1]) void this.checkArrival(r[1]);
+      else void this.checkArrival(tripId);
+    }, 60_000);
+  }
+
   private locShare: LocationShareService | null = null;
   private shareWatch: ReturnType<typeof setInterval> | null = null;
 
@@ -1454,6 +1509,43 @@ export class App {
         this.root.innerHTML = locationViewHtml(payload, Date.now());
       } catch {
         this.root.innerHTML = locationErrorHtml();
+      }
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'arrive') {
+      const trip = await this.repo.getTrip(parts[1]);
+      if (!trip) {
+        this.root.innerHTML = notFoundHtml('trip');
+      } else {
+        const days = await this.repo.listDays(trip.id);
+        const items = await this.repo.listTripItems(trip.id);
+        const active = this.arrivals().active(trip.id);
+        const arrivalList = scheduledArrivals(trip, days, items);
+        const nowMs = Date.now();
+        const pick =
+          active ??
+          [...arrivalList].filter((a) => a.atMs <= nowMs).sort((a, b) => b.atMs - a.atMs)[0] ??
+          arrivalList[0];
+        if (!pick) {
+          this.root.innerHTML = notFoundHtml('trip');
+        } else {
+          const hotel = items
+            .filter((i) => i.kind === 'booking' && i.booking?.subtype === 'hotel' && i.booking.address && cityForDay(days.find((d) => d.id === i.dayId) as Day, items.filter((x) => x.dayId === i.dayId))?.city.toLowerCase() === pick.city.toLowerCase())
+            .sort((a, b) => a.sortOrder - b.sortOrder)[0];
+          const p = await this.measuredPosition(true);
+          const cards = buildArrivalCards({
+            tripId: trip.id,
+            city: pick.city,
+            guide: await this.repo.listGuideNotes(trip.id),
+            fix: p ? { lat: p.lat, lng: p.lng } : null,
+            now: new Date(),
+            dateIso: todayIso(),
+            stay: hotel?.booking ? { title: hotel.title, address: hotel.booking.address } : null,
+            directionsUrl: (q) => this.locate.directionsUrl(q),
+            extraPoints: this.cityPoints(days, items, pick.city),
+          });
+          if (renderSeqAtEntry !== this.renderSeq) return;
+          this.root.innerHTML = arrivalStackHtml(pick.city, trip.id, cards);
+          this.mounts.push(mountArrivalStack(this.root));
+        }
       }
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'family') {
       const trip = await this.repo.getTrip(parts[1]);
@@ -6187,6 +6279,7 @@ export class App {
       // forms below it. Mounted below, after the next stop and its
       // travel time are known.
       adjustSection +
+      (previewDate === null && this.arrivals().active(trip.id) ? arrivalBannerHtml(this.arrivals().active(trip.id) as Arrival) : '') +
       (previewDate === null && !this.adjust ? energyMeterHtml(dayLoad(visible, { pacing }), trip.id, day.id) : '') +
       '<div id="today-header"></div>' +
       // daySkin variant area: 'darkTeal' is the settled default and
@@ -6385,6 +6478,8 @@ export class App {
         pacing,
         zone: dayZone,
       });
+      void this.checkArrival(trip.id);
+      this.startArrivalWatch(trip.id);
       void dispatchAlerts(this.notifyService, this.repo, trip.id, alertCandidates).catch(
         () => undefined,
       );
@@ -13134,6 +13229,11 @@ export class App {
     if (action === 'adjust-open' && data.trip && data.day) {
       this.adjust = { tripId: data.trip, dayId: data.day, step: 'choose' };
       this.adjustApplied = null;
+      await this.render();
+      return;
+    }
+    if (action === 'arrival-dismiss' && data.key) {
+      this.arrivals().dismiss(data.key);
       await this.render();
       return;
     }

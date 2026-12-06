@@ -8,6 +8,8 @@ export interface NotifyMessage {
   title: string;
   body: string;
   atISO?: string;
+  /** An in-app hash route to open when the notification is tapped, e.g. '#/trip/x/arrive'. */
+  route?: string;
 }
 
 export interface NotifyService {
@@ -20,7 +22,18 @@ export class LocalNotifyService implements NotifyService {
   async notify(message: NotifyMessage): Promise<void> {
     this.sent.push(message);
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      new Notification(message.title, { body: message.body });
+      const n = new Notification(message.title, { body: message.body });
+      const route = message.route;
+      if (route) {
+        n.onclick = () => {
+          try {
+            window.focus();
+            location.hash = route;
+          } catch {
+            // Not in a window: nothing to open.
+          }
+        };
+      }
     }
   }
 }

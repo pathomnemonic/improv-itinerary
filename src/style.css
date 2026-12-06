@@ -18319,3 +18319,56 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .energy--over .energy__level { color: var(--btn-danger-ink, #d4543f); }
 .energy__why, .energy__act { margin: 0; }
 .adjust-energy { margin: 0; }
+
+/* ---------- Arrival mode ---------- */
+.arrival-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--amber);
+  background: var(--surface);
+}
+.arrival-banner__open { flex: 1; display: grid; gap: 2px; color: var(--ink); text-decoration: none; }
+.arrival-banner__kicker { font-size: var(--type-label); font-weight: 700; color: var(--muted); }
+.arrival-banner__title { font-size: var(--type-title); font-weight: 800; }
+.arrival-banner__sub { font-size: var(--type-caption); color: var(--muted); }
+.arrival__note { margin: 0 0 var(--space-3); }
+.arrival-stack {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  gap: var(--space-3);
+  scrollbar-width: none;
+  outline-offset: 4px;
+}
+.arrival-stack::-webkit-scrollbar { display: none; }
+.arrival-card {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  box-sizing: border-box;
+  min-height: 52vh;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--ink);
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+.arrival-card h2 { margin: 0; font-size: var(--type-callout); }
+.arrival-card__lead { margin: 0; color: var(--muted); }
+.arrival-card__lines { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--type-body); }
+.arrival-card__tag { display: block; font-size: var(--type-caption); color: var(--muted); font-style: normal; }
+.arrival-card__actions { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.arrival-card__actions a { text-decoration: none; display: inline-flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--space-4); }
+.arrival-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); }
+.arrival-nav__dots { display: flex; gap: 6px; }
+.arrival-nav__dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--hairline-strong, var(--hairline)); }
+.arrival-nav__dots i.is-on { background: var(--amber); }
+@media (min-width: 900px) {
+  .arrival-stack { max-width: 640px; margin-inline: auto; }
+}
