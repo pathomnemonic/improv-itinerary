@@ -56,11 +56,18 @@ function timeLabel(start: number | null, end: number | null): string {
 export function diffPlanAgainstTrip(plan: ImportPlan, days: readonly Day[], items: readonly Item[]): PlanDiff {
   const dayById = new Map(days.map((d) => [d.id, d]));
   const byKey = new Map<string, Item>();
+  // Stops already in Backup plans: a re-sent plan that still carries them
+  // as dropped is not new.
+  const droppedKeys = new Set<string>();
   for (const it of items) {
-    if (it.status === 'dropped') continue;
     const day = dayById.get(it.dayId);
     if (!day) continue;
-    byKey.set(day.date + '|' + normTitle(it.title), it);
+    const key = day.date + '|' + normTitle(it.title);
+    if (it.status === 'dropped') {
+      droppedKeys.add(key);
+      continue;
+    }
+    byKey.set(key, it);
   }
   const adds: DiffAdd[] = [];
   const changes: DiffChange[] = [];
@@ -70,6 +77,10 @@ export function diffPlanAgainstTrip(plan: ImportPlan, days: readonly Day[], item
 
   const consider = (date: string, p: PlanItem): void => {
     const found = byKey.get(date + '|' + normTitle(p.title));
+    if (!found && droppedKeys.has(date + '|' + normTitle(p.title))) {
+      unchanged += 1;
+      return;
+    }
     if (!found) {
       adds.push({ date, title: p.title, when: p.type === 'idea' ? 'idea' : timeLabel(p.startMin, p.endMin), idea: p.type === 'idea' });
       return;

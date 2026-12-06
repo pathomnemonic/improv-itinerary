@@ -39,4 +39,19 @@ describe('re-import diff', () => {
     expect(html).toMatch(/data-diff="remove"[^>]*\/>/);
     expect(html).not.toMatch(/data-diff="remove"[^>]*checked/);
   });
+
+  it('a stop already in Backup plans is not offered as new again', async () => {
+    const repo = new Repo(new MemoryStore());
+    const body = [
+      { type: 'anchor', title: 'Day trip', status: 'dropped' },
+      { type: 'anchor', title: 'Museum', start: '10:00' },
+    ];
+    const first = await applyImportPlan(repo, plan(doc(body)), 'me');
+    const d = diffPlanAgainstTrip(
+      plan(doc(body)),
+      await repo.listDays(first.trip.id),
+      await repo.listTripItems(first.trip.id),
+    );
+    expect(d.adds).toEqual([]);
+  });
 });
