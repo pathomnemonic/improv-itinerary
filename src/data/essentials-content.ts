@@ -41,9 +41,9 @@ export interface EmergencyNumber {
  * this note must never be read or reworded as one.
  */
 export const ESSENTIALS_CONTENT_SOURCE_NOTE =
-  'Source: Southeast Asia handbook content atlas (docs/content-atlas.md); ' +
-  'this content was authored from it on Nov 28, 2026. The atlas is named ' +
-  'as the source, not as a verification.';
+  'Written for this app from general travel guidance in November 2026, ' +
+  'not as a verification. Confirm emergency numbers and rules with an ' +
+  'official source before you rely on them.';
 
 export interface CountryEssentials {
   /** Display name; also the lookup key for country named destinations. */

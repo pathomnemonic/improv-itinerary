@@ -20,7 +20,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     route: '',
     title: 'Itinerary',
-    body: 'Every day of the trip, with the free time shown between stops. Tap a stop to open it: its address, tickets and price are right inside. The row of dates jumps between days.',
+    body: 'Every day of the trip, with gaps of 40 minutes or more shown as free time. Tap a stop to open it: its address, tickets and price are right inside. The row of dates jumps between days.',
   },
   {
     route: '/kit',
