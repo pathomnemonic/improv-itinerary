@@ -34,8 +34,8 @@ export const INFOGRAPHIC_HEIGHT_MM = 420;
 // The app's color language (src/style.css and core/line-poster.ts): warm
 // paper, ink, the coral gradient, violet for bookings, leaf for anchors.
 export const INFOGRAPHIC_COLORS = {
-  paper: '#fff8f1',
-  frame: '#e3d5c0',
+  paper: '#f4f9f9',
+  frame: '#d3e4e5',
   ink: '#1f1a2e',
   inkSoft: '#3d362e',
   muted: '#6b6252',
@@ -44,6 +44,16 @@ export const INFOGRAPHIC_COLORS = {
   coralStrong: '#c2412d',
   violet: '#6c4fd8',
   leaf: '#2a7030',
+  // The designed page (Dec 6): a deep teal masthead with white type and gold
+  // accents, a cool white body, white day cards. No cream anywhere.
+  teal: '#0a3340',
+  tealMid: '#12586a',
+  tealGlow: '#1b8a94',
+  gold: '#ffc857',
+  ice: '#eaf5f4',
+  body: '#f4f9f9',
+  card: '#ffffff',
+  cardLine: '#d3e4e5',
 } as const;
 
 const C = INFOGRAPHIC_COLORS;
@@ -60,7 +70,9 @@ const CENTER_X = INFOGRAPHIC_WIDTH_MM / 2;
 // The day route spine: a vertical route line down the left of the days
 // block, one node per day stop, day text anchored to the right of it.
 const SPINE_X = LEFT + 2.3;
-const DAY_TEXT_X = LEFT + 10;
+const DAY_TEXT_X = LEFT + 23;
+const CARD_X = LEFT + 7;
+const BADGE_X = LEFT + 15;
 
 // Round to two decimals and print plainly, so the output is byte stable.
 function num(n: number): string {
@@ -126,9 +138,9 @@ function routeNode(x: number, y: number, endPoint: boolean): string {
     '" cy="' +
     num(y) +
     '" r="2.3" fill="' +
-    C.paper +
+    C.card +
     '" stroke="' +
-    C.coralStrong +
+    C.coralFrom +
     '" stroke-width="1.1"/>';
   if (endPoint) {
     s +=
@@ -137,131 +149,140 @@ function routeNode(x: number, y: number, endPoint: boolean): string {
   return s;
 }
 
+function dayNumber(iso: string): string {
+  return String(Number(iso.slice(8, 10)));
+}
+function weekdayWord(iso: string): string {
+  const d = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))));
+  return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()];
+}
+function monthWord(iso: string): string {
+  return ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][Number(iso.slice(5, 7)) - 1] ?? '';
+}
+
 export function renderInfographicSvg(edition: InfographicEdition): string {
   // The places the route band draws: the edition's route when the plan
   // names places, otherwise the trip's destinations, which are payload
-  // too. (A trip whose filtered plan items are all untimed or placeless
-  // still travels between its destinations; without this the band, and
-  // the route with it, vanished from the page entirely.)
+  // too.
   const places: readonly string[] = edition.route.length > 0 ? edition.route : edition.destinations;
 
-  // Pass one: lay out. Every y is absolute, from the top margin down.
-  let y = MARGIN;
-  const titleY = y + 11;
-  y = titleY;
+  // ---- Pass one: lay out. Every y is absolute. ----
+  const kickerY = 17;
+  const titleY = 31;
   let destinationsY: number | null = null;
+  let y = titleY;
   if (edition.destinations.length > 0) {
-    destinationsY = y + 8;
+    destinationsY = y + 9;
     y = destinationsY;
   }
-  const spanY = y + 7;
-  y = spanY;
+  const chipY = y + 9;
+  y = chipY;
 
-  // The route band: one node per place on a gently waving line.
   let band: { lineY: number; points: { x: number; y: number }[] } | null = null;
   if (places.length > 0) {
-    const bandTop = y + 6;
-    const lineY = bandTop + 5;
+    const lineY = y + 14;
     const n = places.length;
-    const inset = 10;
+    const inset = 14;
     const points = places.map((_, i) => ({
       x: n === 1 ? CENTER_X : LEFT + inset + (i * (CONTENT_W - inset * 2)) / (n - 1),
       y: lineY + (n === 1 ? 0 : Math.round(Math.sin(i * 1.35) * 220) / 100),
     }));
     band = { lineY, points };
-    y = bandTop + 21;
+    y = lineY + 20;
   } else {
-    y += 6;
+    y += 8;
   }
-  const dividerY = y;
+  const mastheadH = y + 6;
+  y = mastheadH + 12;
 
-  // The days, each anchored to a node on the vertical route spine. The
-  // node sits on the day's header line; items follow under it.
   interface DayLayout {
+    top: number;
     headerY: number;
     nodeY: number;
     itemYs: number[];
+    bottom: number;
   }
   const dayLayouts: DayLayout[] = [];
   edition.days.forEach((day) => {
-    const headerY = y + 7;
-    const itemYs = day.items.map((_, i) => headerY + (i + 1) * 4.9);
-    dayLayouts.push({ headerY, nodeY: headerY - 1.8, itemYs });
-    y = headerY + day.items.length * 4.9 + 3.6;
+    const top = y;
+    const headerY = top + 8.4;
+    const itemYs = day.items.map((_, i) => headerY + 3.2 + (i + 1) * 4.9);
+    const bottom = (day.items.length > 0 ? itemYs[itemYs.length - 1] : headerY + 1) + 3.4;
+    dayLayouts.push({ top, headerY, nodeY: headerY - 1.6, itemYs, bottom });
+    y = bottom + 4;
   });
+  const footerTop = y + 4;
+  const pageHeight = footerTop + 15;
 
-  // The canvas height is the content height: the last day plus a bottom
-  // margin, nothing more. No empty bands above or below the content.
-  const pageHeight = y + MARGIN - 3.6;
-
-  // Pass two: emit, in paint order (route lines under their nodes and
-  // text).
+  // ---- Pass two: emit, in paint order. ----
   const body: string[] = [];
-  body.push(textEl(CENTER_X, titleY, 11, C.ink, 'middle', truncate(edition.title, 60), 800, DISPLAY_FONT));
+  // Masthead: a deep teal block with soft glow circles and a gold rule.
+  body.push('<rect x="0" y="0" width="' + INFOGRAPHIC_WIDTH_MM + '" height="' + num(mastheadH) + '" fill="url(#masthead)"/>');
+  body.push(
+    '<clipPath id="mh-clip"><rect x="0" y="0" width="' + INFOGRAPHIC_WIDTH_MM + '" height="' + num(mastheadH) + '"/></clipPath>' +
+      '<g clip-path="url(#mh-clip)"><circle cx="262" cy="-6" r="58" fill="' + C.tealGlow + '" opacity="0.28"/>' +
+      '<circle cx="28" cy="' + num(mastheadH + 4) + '" r="44" fill="' + C.tealGlow + '" opacity="0.16"/></g>',
+  );
+  body.push('<rect x="' + LEFT + '" y="' + num(mastheadH - 1.2) + '" width="' + CONTENT_W + '" height="0.9" rx="0.45" fill="url(#route-line)"/>');
+  body.push(textEl(CENTER_X, titleY, 13, '#ffffff', 'middle', truncate(edition.title, 54), 800, DISPLAY_FONT));
+  body.push(textEl(CENTER_X, kickerY, 3.6, C.gold, 'middle', 'A TRIP, ON ONE PAGE', 700));
   if (destinationsY !== null) {
-    body.push(
-      textEl(CENTER_X, destinationsY, 4.6, C.muted, 'middle', truncate(edition.destinations.join(' · '), 118)),
-    );
+    body.push(textEl(CENTER_X, destinationsY, 4.8, C.ice, 'middle', truncate(edition.destinations.join(' · '), 118)));
   }
   const dayCountLabel = edition.dayCount === 1 ? '1 day' : edition.dayCount + ' days';
   const span =
     edition.dayCount > 0
       ? dayCountLabel + ' · ' + dateLabel(edition.startDate) + ' – ' + dateLabel(edition.endDate)
       : dayCountLabel;
-  body.push(textEl(CENTER_X, spanY, 4.6, C.muted, 'middle', span));
+  const chipW = Math.min(CONTENT_W, span.length * 2.5 + 12);
+  body.push('<rect x="' + num(CENTER_X - chipW / 2) + '" y="' + num(chipY - 4.6) + '" width="' + num(chipW) + '" height="7.2" rx="3.6" fill="' + C.gold + '"/>');
+  body.push(textEl(CENTER_X, chipY, 4, C.teal, 'middle', span, 700));
 
   if (band !== null) {
     const n = band.points.length;
-    // The route line runs the full width of the band even for a single
-    // place, so the route is always a drawn line, never just a dot.
     const d =
       n === 1
-        ? 'M ' + num(LEFT + 10) + ' ' + num(band.lineY) + ' L ' + num(RIGHT - 10) + ' ' + num(band.lineY)
+        ? 'M ' + num(LEFT + 14) + ' ' + num(band.lineY) + ' L ' + num(RIGHT - 14) + ' ' + num(band.lineY)
         : 'M ' + band.points.map((p) => num(p.x) + ' ' + num(p.y)).join(' L ');
     body.push(
-      '<path class="route-line" d="' +
-        d +
-        '" fill="none" stroke="url(#route-line)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+      '<path class="route-line" d="' + d + '" fill="none" stroke="url(#route-line)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
     );
     const labelMax = n === 1 ? 40 : Math.max(6, Math.floor(CONTENT_W / Math.max(1, n - 1) / 2.1));
     band.points.forEach((p, i) => {
       body.push(routeNode(p.x, p.y, i === 0 || i === n - 1));
-      body.push(textEl(p.x, band.lineY + 11.5, 3.8, C.inkSoft, 'middle', truncate(places[i], labelMax)));
+      body.push(textEl(p.x, band.lineY + 10.5, 4, '#ffffff', 'middle', truncate(places[i], labelMax), 600));
     });
   }
-  body.push(
-    '<line x1="' + LEFT + '" y1="' + num(dividerY) + '" x2="' + RIGHT + '" y2="' + num(dividerY) + '" stroke="' + C.frame + '" stroke-width="0.6"/>',
-  );
 
-  // The day spine: the route line continued down through every day stop.
+  // The day spine, then a card per day.
   if (dayLayouts.length > 0) {
     const first = dayLayouts[0].nodeY;
     const last = dayLayouts[dayLayouts.length - 1].nodeY;
     const d =
-      'M ' +
-      num(SPINE_X) +
-      ' ' +
-      num(dayLayouts.length === 1 ? first - 3 : first) +
-      ' L ' +
-      num(SPINE_X) +
-      ' ' +
-      num(dayLayouts.length === 1 ? last + 3 : last);
-    body.push(
-      '<path class="route-line" d="' +
-        d +
-        '" fill="none" stroke="url(#route-line)" stroke-width="1.8" stroke-linecap="round"/>',
-    );
+      'M ' + num(SPINE_X) + ' ' + num(dayLayouts.length === 1 ? first - 3 : first) +
+      ' L ' + num(SPINE_X) + ' ' + num(dayLayouts.length === 1 ? last + 3 : last);
+    body.push('<path class="route-line" d="' + d + '" fill="none" stroke="url(#route-line)" stroke-width="1.8" stroke-linecap="round"/>');
     dayLayouts.forEach((layout, i) => {
       body.push(routeNode(SPINE_X, layout.nodeY, i === 0 || i === dayLayouts.length - 1));
     });
   }
-
   edition.days.forEach((day, dayIndex) => {
     const layout = dayLayouts[dayIndex];
-    let header = dateLabel(day.date);
-    if (day.place !== null) header += ' — ' + day.place;
-    if (day.title && day.title !== day.place) header += ' · ' + day.title;
-    body.push(textEl(DAY_TEXT_X, layout.headerY, 5, C.ink, 'start', truncate(header, 70), 600));
+    // Card.
+    body.push(
+      '<rect x="' + CARD_X + '" y="' + num(layout.top) + '" width="' + num(RIGHT - CARD_X) + '" height="' + num(layout.bottom - layout.top) +
+        '" rx="2.6" fill="' + C.card + '" stroke="' + C.cardLine + '" stroke-width="0.4"/>',
+    );
+    body.push('<rect x="' + CARD_X + '" y="' + num(layout.top + 2) + '" width="1.1" height="' + num(layout.bottom - layout.top - 4) + '" rx="0.55" fill="url(#route-line)"/>');
+    // Date badge.
+    body.push('<circle cx="' + BADGE_X + '" cy="' + num(layout.headerY - 1.1) + '" r="5.2" fill="' + C.teal + '"/>');
+    body.push(textEl(BADGE_X, layout.headerY - 0.6, 5.2, '#ffffff', 'middle', dayNumber(day.date), 800, DISPLAY_FONT));
+    body.push(textEl(BADGE_X, layout.headerY + 6.4, 2.6, C.muted, 'middle', monthWord(day.date), 700));
+    let header = weekdayWord(day.date);
+    // The place is only known from bookings and is carried forward between them,
+    // so it can be wrong for a day spent elsewhere; the route band carries it.
+    if (day.title) header += ' · ' + day.title;
+    body.push(textEl(DAY_TEXT_X, layout.headerY, 5, C.ink, 'start', truncate(header, 62), 700));
     const spanLabel =
       day.startLabel !== null && day.endLabel !== null
         ? day.startLabel === day.endLabel
@@ -269,51 +290,48 @@ export function renderInfographicSvg(edition: InfographicEdition): string {
           : day.startLabel + ' to ' + day.endLabel
         : (day.startLabel ?? day.endLabel ?? '');
     if (spanLabel) {
-      body.push(textEl(RIGHT, layout.headerY, 4.4, C.muted, 'end', spanLabel));
+      const w = spanLabel.length * 2.1 + 6;
+      body.push('<rect x="' + num(RIGHT - 3 - w) + '" y="' + num(layout.headerY - 4.6) + '" width="' + num(w) + '" height="6" rx="3" fill="' + C.body + '"/>');
+      body.push(textEl(RIGHT - 3 - w / 2, layout.headerY - 0.5, 3.4, C.tealMid, 'middle', spanLabel, 700));
     }
     day.items.forEach((item, itemIndex) => {
       const itemY = layout.itemYs[itemIndex];
       body.push(
-        '<circle cx="' +
-          num(DAY_TEXT_X + 1.2) +
-          '" cy="' +
-          num(itemY - 1.25) +
-          '" r="1.05" fill="' +
-          (item.kind === 'booking' ? C.violet : C.leaf) +
-          '"/>',
+        '<circle cx="' + num(DAY_TEXT_X + 1.2) + '" cy="' + num(itemY - 1.25) + '" r="1.15" fill="' + (item.kind === 'booking' ? C.violet : C.leaf) + '"/>',
       );
-      const prefix =
+      const time =
         item.startLabel !== null
           ? item.endLabel !== null && item.endLabel !== item.startLabel
-            ? item.startLabel + '–' + item.endLabel + '  '
-            : item.startLabel + '  '
+            ? item.startLabel + '–' + item.endLabel
+            : item.startLabel
           : '';
-      body.push(textEl(DAY_TEXT_X + 5, itemY, 3.9, C.inkSoft, 'start', truncate(prefix + item.title, 112)));
+      let tx = DAY_TEXT_X + 5;
+      if (time) {
+        body.push(textEl(tx, itemY, 3.7, C.tealMid, 'start', time, 700));
+        tx += time.length * 1.95 + 3;
+      }
+      body.push(textEl(tx, itemY, 3.9, C.inkSoft, 'start', truncate(item.title, Math.max(20, 104 - time.length)), item.kind === 'booking' ? 600 : undefined));
     });
   });
 
+  // Footer band.
+  body.push('<rect x="0" y="' + num(footerTop) + '" width="' + INFOGRAPHIC_WIDTH_MM + '" height="' + num(pageHeight - footerTop) + '" fill="url(#masthead)"/>');
+  body.push(textEl(LEFT, footerTop + 9.2, 4.2, '#ffffff', 'start', 'Improv Itinerary', 700, DISPLAY_FONT));
+  body.push(textEl(RIGHT, footerTop + 9.2, 3.6, C.ice, 'end', places.length > 0 ? truncate(places.join(' → '), 90) : dayCountLabel));
+
   const parts: string[] = [];
   parts.push(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="' +
-      INFOGRAPHIC_WIDTH_MM +
-      'mm" height="' +
-      num(pageHeight) +
-      'mm" viewBox="0 0 ' +
-      INFOGRAPHIC_WIDTH_MM +
-      ' ' +
-      num(pageHeight) +
-      '">',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="' + INFOGRAPHIC_WIDTH_MM + 'mm" height="' + num(pageHeight) + 'mm" viewBox="0 0 ' + INFOGRAPHIC_WIDTH_MM + ' ' + num(pageHeight) + '">',
   );
-  parts.push(
-    '<rect x="0" y="0" width="' + INFOGRAPHIC_WIDTH_MM + '" height="' + num(pageHeight) + '" fill="' + C.paper + '"/>',
-  );
-  parts.push(
-    '<rect x="8" y="8" width="' + (INFOGRAPHIC_WIDTH_MM - 16) + '" height="' + num(pageHeight - 16) + '" fill="none" stroke="' + C.frame + '" stroke-width="0.6"/>',
-  );
+  parts.push('<rect x="0" y="0" width="' + INFOGRAPHIC_WIDTH_MM + '" height="' + num(pageHeight) + '" fill="' + C.paper + '"/>');
   parts.push(
     '<defs><linearGradient id="route-line" x1="0" y1="0" x2="1" y2="0">' +
       '<stop offset="0" stop-color="' + C.coralFrom + '"/>' +
-      '<stop offset="1" stop-color="' + C.coralTo + '"/>' +
+      '<stop offset="1" stop-color="' + C.gold + '"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="masthead" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="' + C.teal + '"/>' +
+      '<stop offset="1" stop-color="' + C.tealMid + '"/>' +
       '</linearGradient></defs>',
   );
   parts.push(...body);
