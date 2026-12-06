@@ -17837,3 +17837,54 @@ section.day--simple::after {
   padding-block: 9px;
   margin-block: -9px;
 }
+
+/* --- Exports: no cream on teal. The cards take the app's own tokens
+   back (aliases taken on :root, where the palette's values live); only the
+   print sheet itself, a sheet of paper, keeps paper colors. --- */
+:root {
+  --app-surface: var(--surface);
+  --app-paper: var(--paper);
+  --app-paper-deep: var(--paper-deep);
+  --app-ink: var(--ink);
+  --app-ink-soft: var(--ink-soft);
+  --app-muted: var(--muted);
+  --app-hairline: var(--hairline);
+  --app-hairline-strong: var(--hairline-strong);
+  --app-field-border: var(--field-border);
+  --app-amber-dark: var(--amber-dark);
+  --app-coral-strong: var(--coral-strong);
+  --app-violet: var(--violet);
+  --app-violet-strong: var(--violet-strong);
+  --app-leaf-strong: var(--leaf-strong);
+  --app-teal: var(--teal);
+  --app-danger: var(--danger);
+}
+section[class~="export-card"] {
+  --surface: var(--app-surface);
+  --paper: var(--app-paper);
+  --paper-deep: var(--app-paper-deep);
+  --ink: var(--app-ink);
+  --ink-soft: var(--app-ink-soft);
+  --muted: var(--app-muted);
+  --hairline: var(--app-hairline);
+  --hairline-strong: var(--app-hairline-strong);
+  --field-border: var(--app-field-border);
+  --amber-dark: var(--app-amber-dark);
+  --coral-strong: var(--app-coral-strong);
+  --violet: var(--app-violet);
+  --violet-strong: var(--app-violet-strong);
+  --leaf-strong: var(--app-leaf-strong);
+  --teal: var(--app-teal);
+  --danger: var(--app-danger);
+  --shadow-card: none;
+  color: var(--app-ink);
+}
+article[class~="print-sheet"] {
+  --surface: #faeed9;
+  --ink: #110c1d;
+  --muted: #635844;
+}
+section[class~="export-card"] > [class~="export-card__head"] {
+  background: transparent;
+  border-bottom: 1px solid var(--app-hairline);
+}
