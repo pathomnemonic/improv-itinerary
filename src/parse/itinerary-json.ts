@@ -61,6 +61,9 @@ export interface PlanItem {
   // Ideas only: the weekday or part of the week it is best on, or closed
   // on ("Tue to Sun, closed Mondays").
   bestOn: string;
+  // Ideas only: the days the AI recommends it for, with a rank among
+  // that day's ideas (1 is best) and an optional suggested start.
+  suggest: { date: string; rank: number; startMin: number | null }[];
 }
 
 export interface PlanChoice {
@@ -410,7 +413,25 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
     weather: type === 'idea' ? oneOf(idea.weather, ['rain', 'dry', 'any'] as const) : null,
     energy: type === 'idea' ? oneOf(idea.energy, ['low', 'high', 'any'] as const) : null,
     bestOn: type === 'idea' ? str(pick(idea, 'bestOn', 'openDays', 'dayOfWeek')) : '',
+    suggest: type === 'idea' ? readSuggest(raw.suggest ?? raw.suggestions ?? idea.suggest) : [],
   };
+}
+
+function readSuggest(raw: unknown): PlanItem['suggest'] {
+  const out: PlanItem['suggest'] = [];
+  for (const e of Array.isArray(raw) ? raw : []) {
+    if (!isObj(e)) continue;
+    const date = normalizeDate(pick(e, 'day', 'date'));
+    if (!date) continue;
+    const rank = Number(pick(e, 'rank', 'order'));
+    const time = pick(e, 'time', 'start');
+    out.push({
+      date,
+      rank: Number.isFinite(rank) && rank >= 1 ? Math.round(rank) : 3,
+      startMin: time === undefined ? null : normalizeTime(time),
+    });
+  }
+  return out;
 }
 
 // ---------- The reader ----------
@@ -670,6 +691,7 @@ export const ITINERARY_JSON_EXAMPLE = `{
           "daypart": "evening",
           "durationMin": 60,
           "idea": { "weather": "dry", "energy": "low" },
+          "suggest": [{ "day": "2027-05-14", "rank": 1, "time": "18:30" }],
           "place": "Miradouro da Senhora do Monte, Graca",
           "notes": "Skip if it rains. Free. Why: the best free view, 10 minutes from the guesthouse."
         },
@@ -730,7 +752,7 @@ const RULES = [
   'THE REPLY. Reply with ONE JSON object inside a single code block marked json. No text before or after it. Dates are YYYY-MM-DD. Times are 24 hour HH:MM in the local time of the place. Leave a time out if it is not known; never guess one.',
   'ITEM TYPES. "type" is one of: "booking" (something already paid or reserved: flights, stays, tours, trains), "anchor" (a booked plan with a time that is not a booking), "idea" (optional, nice to have, not committed), or "choice" (a decision between 2 or more options for the same slot). Every day between startDate and endDate that has anything planned gets a "days" entry. Order items by time.',
   'THE DAYS. Build days a person can actually live: leave breathing room, put real transfers in as anchors ("Airport to the hotel by metro", with duration and a cost range), respect the traveler\'s pace, and keep a first day after a long flight light. Use a day\'s "rest" list ([{"start": "16:30", "end": "18:30", "label": "Nap"}]) for time that should stay deliberately empty. Check every place you schedule against its usual opening days and hours, against public holidays that fall on that date, and against the time it takes to get there. If a thing may be closed, or you are unsure, say so in its notes starting with "Verify:" and do not schedule it at a time you believe it is closed.',
-  'THE BENCH. This is where you do real work for the traveler. Find the optional things they will want when a slot opens up, and put each one under "idea" items on the relevant day, or in the top level "ideas" list when it belongs to no particular day. Aim for 5 to 8 ideas per destination (fewer for a short stay, more for a long one), chosen for variety: at least two that suit rain ("idea": {"weather": "rain"}), at least two low effort ones ("energy": "low"), some free ones, some for the evening, something for a slow morning, something for when energy is high. Give every idea "durationMin", a "cost" when you know the usual price (a range when it varies), a "place" (the neighbourhood or address, so the app can place it near the stay), "bestOn" when the week matters ("Tue to Sun, closed Mondays"), and a one sentence reason in "notes" that starts with "Why:". Do not repeat something already in the days. Do not invent places: only suggest real ones you are confident exist and are open to visitors.',
+  'THE BENCH. This is where you do real work for the traveler. Find the optional things they will want when a slot opens up, and put each one under "idea" items on the relevant day, or in the top level "ideas" list when it belongs to no particular day. Aim for 5 to 8 ideas per destination (fewer for a short stay, more for a long one), chosen for variety: at least two that suit rain ("idea": {"weather": "rain"}), at least two low effort ones ("energy": "low"), some free ones, some for the evening, something for a slow morning, something for when energy is high. Give every idea "durationMin", a "cost" when you know the usual price (a range when it varies), a "place" (the neighbourhood or address, so the app can place it near the stay), "bestOn" when the week matters ("Tue to Sun, closed Mondays"), and a one sentence reason in "notes" that starts with "Why:". Rank them for the traveler: give every idea a "suggest" list, one entry per day it fits, {"day": "YYYY-MM-DD", "rank": 1, "time": "18:30"}, where rank 1 is the best fit for that day, 2 the next, and so on (an idea that fits several days gets an entry for each, and may be ranked 1 on more than one). The "time" is a good start and may be left out. Only suggest a day when the idea is in or near the place the traveler is on that day: never put a Bangkok idea on a Taipei day. Put each idea in the city and day it belongs to; never default them to the first day or the first place. Do not repeat something already in the days. Do not invent places: only suggest real ones you are confident exist and are open to visitors.',
   'BACKUP PLANS. For each outdoor plan that depends on weather, add a matching idea that suits rain, placed nearby. An item the traveler or you considered and dropped keeps its place with "status": "dropped" (it goes to the backup plans list); never delete anything.',
   'DECISIONS. Where a slot is genuinely open (a dinner, a half day, a day trip versus a rest day), add a "choice" with 2 or 3 options and the trade off of each in its notes (cost, time, effort, what you give up). Do not pick for the traveler. At most one or two choices a day. Never turn something already booked into a choice.',
   'PRICES AND BOOKINGS. Never invent booking references, confirmation numbers or prices; use "" for a reference you do not have. A price you are estimating from general knowledge must say "Estimate:" in the notes. "cost": {"amount": 8, "max": 12, "currency": "EUR"} when the price is a range (amount is the low end). A booking may carry "ticketNumber" and "paidWith" (a label like "Amex ending 1234", never a full card number) and "cutoffs": deadlines the booking has, as [{"label": "Online check in closes", "at": "2027-05-14T06:40"}] (a date or a date and time): check in or bag drop closing, free cancellation ending, a pickup window, a ticket that must be collected. Only include cutoffs that were stated or that are standard for that kind of booking, and say which.',
@@ -740,7 +762,7 @@ const RULES = [
   'LENGTH. Be complete, however long it gets. If you truly cannot finish in one reply, send what you finished with "complete": false and "stoppedAt": "the last day or thing you included" at the top level of the object, and I will ask you to continue. Never cut off silently and never summarise the rest.',
   'IF YOU ARE RUNNING OUT OF ROOM. Not every AI can write a very long reply, so finish in this order and drop from the bottom: first the days with their bookings and times, then the checks, decisions and bench ideas, then the guide notes (emergency numbers and safety first), then links, then photos. Never leave the JSON half written: if you must stop, stop at the end of a day and say so with "complete": false.',
   'PHOTOS (last, optional). The app shows a real photo for a place when you give it a Wikimedia Commons file page. Only when everything above is finished, you have room left and you can browse the web: for the main places (not every item), add one line to that item\'s notes, "Photo: " followed by the address of a Commons file page, exactly like https://commons.wikimedia.org/wiki/File:Torre_de_Belem.jpg (open it first and make sure that file exists and shows the right place). Only Commons file pages: no other site, no image address, no search results page, never an invented file name. The app checks the licence itself and skips a photo it cannot use. If you are short of room or cannot browse, leave photos out completely; nothing depends on them.',
-  'USE NOTES. Use "notes" for the reason behind a choice, tips and alternatives you weighed. Keep each note under 300 characters.',
+  'USE NOTES. Use "notes" for the reason behind a choice, tips and alternatives you weighed. Be brief: a note is a few short bullet points, each starting with "- " on its own line, never a paragraph. Keep each note under 300 characters.',
   '"guide" notes hold practical knowledge that is not a plan item. "section" is one of: emergency, safety, health, money, connectivity, getting-around, arrival, customs, practical, stay, people, other. If something has no field, put it in a guide note instead of leaving it out.',
   'DESTINATION KNOWLEDGE: for EVERY country in the trip (and for each city where it differs), add guide notes from your own general knowledge even if the traveler never mentioned them, with "place" set to the country or city. Cover: "emergency" (the police, ambulance and fire numbers, the general emergency number, whether English is spoken, tourist police if any); "safety" (the crimes and scams that actually target visitors there, which areas or times need care, and what to do); "health" (water safety, recommended vaccines or health risks, pharmacies, what insurance to carry); "money" (currency, cards versus cash, ATM tips, tipping norms, and a typical daily spend for the traveler\'s budget level); "connectivity" (SIM or eSIM options, roaming); "getting-around" (the local transport apps and cards, taxi and ride apps, airport transfers); "customs" (etiquette, dress, laws visitors break by accident); "practical" (plug type and voltage, opening hours, public holidays and local events or festivals that fall during the trip, and days when things close); "arrival" (entry rule for the traveler\'s passport if known, arrival forms). One note per topic, each under 400 characters, plain sentences, no markdown.',
   'ASSUMPTIONS. Whenever the traveler did not tell you something that shaped the plan (budget, pace, mobility, food needs, passport, who is coming), make a sensible assumption and record all of them together in one guide note: section "other", title "Assumptions I made". Never make the traveler answer more questions than you asked at the start.',

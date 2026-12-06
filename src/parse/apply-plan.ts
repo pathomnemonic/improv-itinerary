@@ -76,6 +76,15 @@ function itemFrom(
     endMin: kind === 'bench' ? null : plan.endMin,
     durationMin: plan.durationMin,
     daypart: plan.daypart,
+    ...(kind === 'bench' && plan.suggest.length > 0
+      ? {
+          suggest: plan.suggest.map((x) => ({
+            date: x.date,
+            rank: x.rank,
+            ...(x.startMin !== null ? { startMin: x.startMin } : {}),
+          })),
+        }
+      : {}),
     leaveByBufferMin: null,
     conditions: benchConditions,
     booking,
@@ -189,7 +198,11 @@ export async function applyImportPlan(
     let order = 1000;
     for (const idea of plan.ideas) {
       order += 10;
-      const item = itemFrom(idea, trip, home, order, createdBy, now);
+      // An idea lives on the first day it is suggested for (never on day
+      // one by default); with no suggestion it stays on the home day.
+      const first = idea.suggest[0];
+      const target = first ? ((await findDay(repo, trip, first.date)) ?? home) : home;
+      const item = itemFrom(idea, trip, target, order, createdBy, now);
       await repo.saveItem(item);
       await repo.logEvent(trip.id, item.id, 'created', 'Imported from an itinerary');
       result.ideas += 1;
@@ -252,4 +265,9 @@ export async function applyImportPlan(
     result.contacts += 1;
   }
   return result;
+}
+
+async function findDay(repo: Repo, trip: Trip, date: string): Promise<Day | null> {
+  const days = await repo.listDays(trip.id);
+  return days.find((d) => d.date === date) ?? null;
 }

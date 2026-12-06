@@ -403,6 +403,7 @@ import { transitLegBetween } from '../core/gtfs';
 import { gtfsFeedForCity } from '../data/gtfs-registry';
 import { GtfsFeedService } from '../services/gtfs-feed';
 import { promoteHighlight } from '../core/highlights';
+import { scheduleIdea } from '../core/idea-suggest';
 import { buildPackingItem } from '../core/packing';
 import { buildEmergencyContact, formatEmergencyContacts } from '../core/emergency-contacts';
 import { formatLocalWallClockISO, openPhoto } from '../services/photos';
@@ -5040,53 +5041,10 @@ export class App {
       );
     };
 
-    // The day's cut order: the numbered drop priority a reflow follows
-    // when the day runs late. Entries the traveler has not ranked yet
-    // sit in plain bench order and say so; Earlier and Later move an
-    // entry in the ranking, which is stored on the day itself.
-    const cutEntries = cutOrderEntries(day, visible);
-    const cutHtml =
-      cutEntries.length === 0
-        ? ''
-        : '<h3>Skip first if late</h3>' +
-          '<p class="muted">If this day runs late, these go first, in this order.</p>' +
-          '<ol class="cut-order">' +
-          cutEntries
-            .map(
-              (e, idx) =>
-                '<li data-trip="' +
-                trip.id +
-                '" data-day="' +
-                day.id +
-                '" data-item="' +
-                e.itemId +
-                '"><span class="cut-order__handle" aria-hidden="true">⠿</span><span class="cut-order__title">' +
-                esc(e.title) +
-                '</span>' +
-                (e.explicit ? '' : ' <span class="muted">(in the order added)</span>') +
-                ' <span class="actions">' +
-                (idx > 0
-                  ? '<button class="btn-secondary" data-action="cut-up" data-trip="' +
-                    trip.id +
-                    '" data-day="' +
-                    day.id +
-                    '" data-item="' +
-                    e.itemId +
-                    '">Earlier</button> '
-                  : '') +
-                (idx < cutEntries.length - 1
-                  ? '<button class="btn-secondary" data-action="cut-down" data-trip="' +
-                    trip.id +
-                    '" data-day="' +
-                    day.id +
-                    '" data-item="' +
-                    e.itemId +
-                    '">Later</button>'
-                  : '') +
-                '</span></li>',
-            )
-            .join('') +
-          '</ol>';
+    // The cut order has no section of its own any more: the AI ranks each
+    // day's ideas (1, 2, 3) and a late day gives up the worst rank first
+    // (core/cut-order.ts); an order the traveler set earlier still applies.
+    const cutHtml = '';
 
     // The fork offer: two or more of the day's loose picks sharing a
     // daypart can become alternatives, on the traveler's word only.
@@ -8429,6 +8387,17 @@ export class App {
           days,
           items,
           currentDayId: currentDay?.id ?? null,
+          onSchedule: (itemId: string, dayId: string, startMin: number | null) => {
+            void (async () => {
+              const freshDays = await this.repo.listDays(tripId);
+              const day = freshDays.find((d) => d.id === dayId);
+              const idea = (await this.repo.listTripItems(tripId)).find((i) => i.id === itemId);
+              if (!day || !idea) return;
+              await this.repo.saveItem(scheduleIdea(idea, day, startMin));
+              await this.repo.logEvent(tripId, itemId, 'promoted', 'Added to the plan from Ideas');
+              await this.render();
+            })();
+          },
           onPromote: (itemId: string, targetDayId: string) => {
             void (async () => {
               const freshDays = await this.repo.listDays(tripId);

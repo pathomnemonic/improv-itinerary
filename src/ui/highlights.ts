@@ -18,6 +18,7 @@ import {
   type HighlightEntry,
 } from '../core/highlights';
 import { dateLabel, durationWords, minutesToLabel } from '../core/time';
+import { sortRank, type IdeaSort } from '../core/idea-suggest';
 
 export const HIGHLIGHTS_STRINGS = {
   heading: 'Highlights',
@@ -35,6 +36,14 @@ export const HIGHLIGHTS_STRINGS = {
   // that is not today names its day.
   promoteToday: 'Add to today',
   promoteRestoreToday: 'Put back in today',
+  sortRecommended: 'Most recommended',
+  sortToday: 'Best fit for today',
+  rankChip: (rank: number, dayLabel: string) => '#' + rank + ' for ' + dayLabel,
+  suggestedAt: (startMin: number) => 'Suggested ' + minutesToLabel(startMin),
+  schedule: 'Add to my plan',
+  scheduleDay: 'Day',
+  scheduleTime: 'Time (optional)',
+  scheduleConfirm: 'Add',
   promoteDay: (dayLabel: string) => 'Add to ' + dayLabel,
   promoteRestoreDay: (dayLabel: string) => 'Put back in ' + dayLabel,
   duration: (minutes: number) => 'about ' + durationWords(minutes),
@@ -55,6 +64,8 @@ export interface HighlightsOptions {
    * and get restore wording for entries whose target is today. */
   currentDayId: string | null;
   onPromote?: (itemId: string, targetDayId: string) => void;
+  /** Put an idea in the plan on a chosen day, at a chosen time or loosely. */
+  onSchedule?: (itemId: string, dayId: string, startMin: number | null) => void;
 }
 
 export interface HighlightsHandle {
@@ -65,6 +76,7 @@ export interface HighlightsHandle {
 export function mount(container: HTMLElement, options: HighlightsOptions): HighlightsHandle {
   let state = options;
   let destroyed = false;
+  let sort: IdeaSort = 'recommended';
 
   const root = document.createElement('section');
   root.className = 'highlights';
@@ -105,6 +117,24 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
       li.appendChild(notes);
     }
 
+    const suggestions = entry.item.suggest ?? [];
+    if (entry.source === 'bench' && suggestions.length > 0) {
+      const chips = document.createElement('span');
+      chips.className = 'highlights__ranks';
+      for (const sg of [...suggestions].sort((a, b) => (a.date < b.date ? -1 : 1))) {
+        const chip = document.createElement('span');
+        chip.className = 'highlights__rank' + (sg.rank === 1 ? ' highlights__rank--top' : '');
+        chip.textContent =
+          S.rankChip(sg.rank, dateLabel(sg.date)) +
+          (sg.startMin != null ? ' · ' + S.suggestedAt(sg.startMin) : '');
+        chips.appendChild(chip);
+      }
+      li.appendChild(chips);
+    }
+    if (entry.source === 'bench' && state.onSchedule) {
+      li.appendChild(scheduleControl(entry, state.onSchedule));
+    }
+
     const target = promotionTargetDay(
       state.trip,
       state.days,
@@ -133,6 +163,78 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
       li.appendChild(button);
     }
     return li;
+  }
+
+  function scheduleControl(
+    entry: HighlightEntry,
+    onSchedule: NonNullable<HighlightsOptions['onSchedule']>,
+  ): HTMLElement {
+    const box = document.createElement('details');
+    box.className = 'highlights__schedule';
+    const sum = document.createElement('summary');
+    sum.className = 'highlights__schedule-open';
+    sum.setAttribute('aria-label', S.schedule + ': ' + entry.item.title);
+    sum.textContent = '+ ' + S.schedule;
+    box.appendChild(sum);
+    const form = document.createElement('div');
+    form.className = 'highlights__schedule-form';
+    const dayLabel = document.createElement('label');
+    dayLabel.textContent = S.scheduleDay;
+    const daySel = document.createElement('select');
+    const wanted = entry.item.suggest?.[0]?.date ?? entry.date;
+    for (const d of [...state.days].sort((a, b) => (a.date < b.date ? -1 : 1))) {
+      const o = document.createElement('option');
+      o.value = d.id;
+      o.textContent = dateLabel(d.date) + (d.title ? ' · ' + d.title : '');
+      if (d.date === wanted) o.selected = true;
+      daySel.appendChild(o);
+    }
+    dayLabel.appendChild(daySel);
+    const timeLabel = document.createElement('label');
+    timeLabel.textContent = S.scheduleTime;
+    const time = document.createElement('input');
+    time.type = 'time';
+    const hint = entry.item.suggest?.[0]?.startMin;
+    if (hint != null) {
+      time.value =
+        String(Math.floor(hint / 60)).padStart(2, '0') + ':' + String(hint % 60).padStart(2, '0');
+    }
+    timeLabel.appendChild(time);
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'btn-primary highlights__schedule-go';
+    go.textContent = S.scheduleConfirm;
+    go.addEventListener('click', () => {
+      const m = /^(\d{2}):(\d{2})$/.exec(time.value);
+      onSchedule(entry.item.id, daySel.value, m ? Number(m[1]) * 60 + Number(m[2]) : null);
+    });
+    form.append(dayLabel, timeLabel, go);
+    box.appendChild(form);
+    return box;
+  }
+
+  function sortBar(): HTMLElement {
+    const bar = document.createElement('div');
+    bar.className = 'highlights__sort';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'Sort ideas');
+    const options: [IdeaSort, string][] = [
+      ['recommended', S.sortRecommended],
+      ['today', S.sortToday],
+    ];
+    for (const [value, label] of options) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'highlights__sort-btn';
+      b.textContent = label;
+      b.setAttribute('aria-pressed', sort === value ? 'true' : 'false');
+      b.addEventListener('click', () => {
+        sort = value;
+        render();
+      });
+      bar.appendChild(b);
+    }
+    return bar;
   }
 
   function render(): void {
@@ -166,7 +268,13 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
       root.appendChild(action);
       return;
     }
+    root.appendChild(sortBar());
+    const todayDate = state.days.find((d) => d.id === state.currentDayId)?.date ?? null;
     for (const group of groups) {
+      group.entries.sort(
+        (a, b) =>
+          sortRank(a.item, sort, todayDate) - sortRank(b.item, sort, todayDate),
+      );
       const section = document.createElement('div');
       section.className = 'highlights__group';
       section.dataset.place = group.place ?? '';

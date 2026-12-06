@@ -20,13 +20,23 @@ export function isDroppable(item: Item, dayId: string): boolean {
   return item.dayId === dayId && item.kind === 'bench' && item.status === 'planned';
 }
 
-function benchOrder(items: Item[]): Item[] {
+// The AI's rank for this day (1 is best). The worst rank is given up
+// first; ideas with no rank here keep plain bench order ahead of the
+// ranked ones. With no ranks anywhere this is exactly the old order.
+function dayRank(item: Item, date: string | undefined): number {
+  const r = date ? item.suggest?.find((s) => s.date === date)?.rank : undefined;
+  return r === undefined ? Infinity : r;
+}
+
+function benchOrder(items: Item[], date?: string): Item[] {
   return items
     .map((item, index) => ({ item, index }))
-    .sort(
-      (a, b) =>
-        a.item.sortOrder - b.item.sortOrder || a.index - b.index,
-    )
+    .sort((a, b) => {
+      const ra = dayRank(a.item, date);
+      const rb = dayRank(b.item, date);
+      if (ra !== rb) return ra === Infinity ? -1 : rb === Infinity ? 1 : rb - ra;
+      return a.item.sortOrder - b.item.sortOrder || a.index - b.index;
+    })
     .map(({ item }) => item);
 }
 
@@ -37,7 +47,7 @@ function benchOrder(items: Item[]): Item[] {
  * order. With no explicit order this is exactly bench order.
  */
 export function effectiveCutOrder(day: Day, items: Item[]): Item[] {
-  const droppable = benchOrder(items.filter((i) => isDroppable(i, day.id)));
+  const droppable = benchOrder(items.filter((i) => isDroppable(i, day.id)), day.date);
   const byId = new Map(droppable.map((i) => [i.id, i] as const));
   const ordered: Item[] = [];
   const seen = new Set<string>();

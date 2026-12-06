@@ -85,6 +85,19 @@ function candidateFor(item: Item): PlaceCandidate | null {
   return catalogPlaceForItem(item);
 }
 
+// The place an idea names for itself ("Where: Chinatown, Bangkok" in its
+// notes), resolved to the trip destination it mentions. This outranks the
+// day the idea happens to sit on: ideas imported in one batch all share
+// one home day, and must not all group under that day's city.
+export function namedDestination(trip: Trip, item: Item): string | null {
+  const m = /^Where:\s*(.+)$/im.exec(item.notes);
+  if (!m) return null;
+  const where = placeKey(m[1]);
+  return (
+    trip.destinations.find((d) => d.trim() !== '' && where.includes(placeKey(d))) ?? null
+  );
+}
+
 /** The place one item scopes to, derived from its day and its own data. */
 export function placeForItem(
   trip: Trip,
@@ -92,6 +105,10 @@ export function placeForItem(
   item: Item,
   items: readonly Item[],
 ): string | null {
+  if (item.kind === 'bench') {
+    const named = namedDestination(trip, item);
+    if (named) return named;
+  }
   if (day) {
     const fromDay = placeForDay(trip, day, items);
     if (fromDay !== null) return fromDay;
@@ -130,7 +147,11 @@ export function buildHighlights(
   const groups = new Map<string, HighlightGroup & { firstDate: string }>();
   for (const item of tripItems) {
     if (!isHighlight(item)) continue;
-    const day = dayById.get(item.dayId) ?? null;
+    const suggested = item.suggest?.[0]?.date;
+    const day =
+      (suggested ? tripDays.find((d) => d.date === suggested) : undefined) ??
+      dayById.get(item.dayId) ??
+      null;
     const place = placeForItem(trip, day, item, tripItems);
     const key = place === null ? '' : placeKey(place);
     let group = groups.get(key);

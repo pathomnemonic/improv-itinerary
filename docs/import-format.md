@@ -20,6 +20,7 @@ Beyond converting the traveler's plan, the prompt makes the AI do the discovery 
 | Asked of the AI | Format | Lands in |
 |---|---|---|
 | 5 to 8 bench ideas per destination, varied (rain, low effort, free, evening), each with duration, cost, place, a "Why:" reason | `idea` items, `idea.weather`, `idea.energy`, `idea.bestOn` | The bench; `bestOn` shows as "best on" and is stored in the item's conditions |
+| Ranked per day: `suggest` on each idea, `[{day, rank, time?}]`, rank 1 is the best fit for that day; an idea may be suggested for several days | `idea.suggest` (`Item.suggest`) | The idea lives on its first suggested day (never defaulted to day one) and groups under its own city; Ideas can sort by most recommended or best fit for today; a late day gives up the worst rank first (replaces the old Skip first list); scheduling an idea removes its other suggestions |
 | Rain alternatives for weather dependent plans, dropped options | `idea` with `weather: rain`; `status: dropped` | Bench; Backup plans |
 | Open decisions with trade offs | `choice` entries | Decision branches |
 | Readiness checklist with deadlines from the trip dates | `checks` | Checks |
@@ -57,3 +58,5 @@ The app never reads the traveler's own material. For a trip planned somewhere el
 - `format` and `version` (currently 1) identify the document; the reader is lenient about both.
 - `contacts`: emergency contacts the traveler named, each with a name, relationship and phone. They land in the emergency contacts store.
 - `leftovers`: anything the AI could not place, as `{about, text}`. Nothing the traveler gave is dropped; leftovers become Guide notes marked as the traveler's own words.
+
+- Notes are brief: a few short `- ` bullet lines, never a paragraph (prompt rule USE NOTES).

@@ -191,6 +191,12 @@ export interface BookingDetails {
   paidWith?: string;
 }
 
+export interface IdeaSuggestion {
+  date: string; // ISO date the idea is recommended for
+  rank: number; // 1 is the best fit for that day
+  startMin?: number | null; // a suggested start, minutes after midnight
+}
+
 export interface Item {
   id: string;
   tripId: string;
@@ -220,6 +226,13 @@ export interface Item {
   // its window's free time as a flexible band. Absent or null means
   // Anytime, exactly the pre daypart behavior.
   daypart?: Daypart | null;
+  // Bench only: the days this Idea is recommended for, each with its
+  // rank among that day's ideas (1 is the best fit) and, optionally, a
+  // suggested start. An Idea can be suggested for several days and stays
+  // on each until the traveler schedules it on one (a deliberate model
+  // change, Dec 6 2026; see core/idea-suggest.ts). Written by the AI's
+  // import or by the traveler; never a fabricated clock time.
+  suggest?: IdeaSuggestion[];
   // Minutes before startMin the traveler should leave. Null uses the app
   // default in the today view.
   leaveByBufferMin: number | null;
