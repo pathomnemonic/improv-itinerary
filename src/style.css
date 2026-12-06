@@ -18427,3 +18427,12 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   #plan-map-host .day-map { height: 100%; }
   #plan-map-host .day-map__canvas { height: 100%; min-height: 16rem; }
 }
+
+/* Map zoom buttons are a real tap target (Leaflet draws them at 30px). */
+.day-map .leaflet-control-zoom a,
+.plan-map-pane .leaflet-control-zoom a {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  line-height: var(--tap-min);
+  font-size: var(--type-callout);
+}
