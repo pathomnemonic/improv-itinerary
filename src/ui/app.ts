@@ -709,6 +709,10 @@ function linkifyHtml(text: string): string {
     .join('');
 }
 
+const SHARE_INACTIVE_NOTE =
+  'The link may have been revoked or expired, or the address may be incomplete. Until online sharing is switched on, a share link opens only on the device that made it, so it will not open in another browser or on someone else\u2019s phone. Ask the traveler for a fresh link. Or ask for the text or a print instead.';
+const SHARE_LOCAL_ONLY_LINE =
+  'Online sharing is not switched on yet, so this link opens only on this device. To send the plan to someone now, use Download the text or Print or save as PDF in Exports.';
 export class App {
   private repo: Repo;
   private parser: ParseService;
@@ -9269,6 +9273,7 @@ export class App {
           '">' +
           s.revokeShareLink +
           '</button></p>' +
+          (this.account ? '' : '<p class="muted share-honesty">' + SHARE_LOCAL_ONLY_LINE + '</p>') +
           noticeHtml
         );
       }
@@ -10865,7 +10870,7 @@ export class App {
     const snapshot = this.pushShare ? await this.pushShare.resolveDayShare(token) : null;
     if (!snapshot) {
       this.root.innerHTML =
-        '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">The link may have been revoked or expired, or the address may be incomplete. Ask the traveler for a fresh link.</p></section></main>';
+        '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">'+SHARE_INACTIVE_NOTE+'</p></section></main>';
       return;
     }
     const rows = daySnapshotLines(snapshot)
@@ -10898,7 +10903,7 @@ export class App {
   private async renderShare(token: string): Promise<void> {
     const link = await this.repo.findShareLink(token);
     if (!link) {
-      this.root.innerHTML = '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">The link may have been revoked, or the address may be incomplete. Ask the traveler for a fresh link.</p></section></main>';
+      this.root.innerHTML = '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">'+SHARE_INACTIVE_NOTE+'</p></section></main>';
       return;
     }
     // Edition links render the payload they carry, and only that
@@ -10934,7 +10939,7 @@ export class App {
       return;
     }
     if ((link as { edition?: unknown }).edition !== undefined) {
-      this.root.innerHTML = '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">The link may have been revoked, or the address may be incomplete. Ask the traveler for a fresh link.</p></section></main>';
+      this.root.innerHTML = '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">'+SHARE_INACTIVE_NOTE+'</p></section></main>';
       return;
     }
     const trip = await this.repo.getTrip(link.tripId);
@@ -10954,7 +10959,7 @@ export class App {
       share = sanitizeTripForShare(trip, days, allItems);
       assertShareSafe(share);
     } catch {
-      this.root.innerHTML = '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">The link may have been revoked, or the address may be incomplete. Ask the traveler for a fresh link.</p></section></main>';
+      this.root.innerHTML = '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">'+SHARE_INACTIVE_NOTE+'</p></section></main>';
       return;
     }
     const sections = share.days.map((day) => {
@@ -11826,7 +11831,8 @@ export class App {
       if (out) {
         out.innerHTML = serverFailed
           ? '<p>Could not create the share link. Check your connection and try again.</p>'
-          : '<p>Share link: <a href="#/share/' + token + '">#/share/' + token + '</a></p>';
+          : '<p>Share link: <a href="#/share/' + token + '">#/share/' + token + '</a></p>' +
+            (stored ? '' : '<p class="muted share-honesty">' + SHARE_LOCAL_ONLY_LINE + '</p>');
       }
       return;
     }

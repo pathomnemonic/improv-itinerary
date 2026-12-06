@@ -18,6 +18,10 @@ export const TRAILS_STRINGS = {
   downloadPoster: 'Download your travel route (SVG)',
   downloadName: 'line-you-walked.svg',
   emptyTrail: 'No places on this trail yet.',
+  // The route line needs somewhere to go: the poster is hidden below two
+  // stops and this says why, instead of showing a blank frame.
+  noRouteYet: 'Your travel route draws itself once your trip moves between two places.',
+  noRouteHow: 'Add a stop, flight or train in another city, or give your ideas a city, and the line appears here.',
   dayLabel: (n: number) => 'Day ' + n,
   daySpanLabel: (first: number, last: number) => 'Days ' + first + ' to ' + last,
   posterAlt: (title: string) => 'Poster of the route: ' + title,
@@ -217,6 +221,19 @@ export function mount(container: HTMLElement, options: TrailsOptions): TrailsHan
       root.appendChild(list);
     }
 
+    if (trail.stops.length < 2) {
+      const none = document.createElement('div');
+      none.className = 'trails__none';
+      const l1 = document.createElement('p');
+      l1.className = 'trails__none-title';
+      l1.textContent = S.noRouteYet;
+      const l2 = document.createElement('p');
+      l2.className = 'muted';
+      l2.textContent = S.noRouteHow;
+      none.append(l1, l2);
+      root.appendChild(none);
+      return;
+    }
     const posterHeading = document.createElement('h4');
     posterHeading.textContent = S.posterHeading;
     root.appendChild(posterHeading);

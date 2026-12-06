@@ -17356,3 +17356,5 @@ a.info-tile:hover { border-color: var(--leaf-strong); }
   .print-sheet__brand{color:#000 !important}
   .print-sheet__sec{break-inside:avoid}
 }
+.trails__none{margin-top:var(--space-4);padding:var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-control)}
+.trails__none-title{margin:0 0 var(--space-1);font-weight:700}
