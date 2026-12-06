@@ -119,3 +119,35 @@ describe('travel inside the day', () => {
     expect(p.notes.join(' ')).toMatch(/Tight/);
   });
 });
+
+describe('ease: rain and tired', () => {
+  it('rain skips only what is marked dry and names ideas that suit rain', () => {
+    const dry = item({ kind: 'bench', title: 'Viewpoint', conditions: { weather: 'dry' } });
+    const keep = item({ kind: 'anchor', title: 'Lunch', startMin: 720, endMin: 780 });
+    const wet = item({ kind: 'bench', title: 'Tile museum', conditions: { weather: 'rain' } });
+    const p = run([dry, keep, wet], { type: 'ease', reason: 'rain' });
+    expect(p.skips.map((s) => s.title)).toEqual(['Viewpoint']);
+    expect(p.notes.join(' ')).toContain('Tile museum');
+    expect(p.items.find((i) => i.id === keep.id)?.status).toBe('planned');
+  });
+  it('tired skips high energy, else nice to haves, never bookings or musts', () => {
+    const b = item({ kind: 'booking', title: 'Train', startMin: 700, endMin: 760 });
+    const must = item({ kind: 'bench', title: 'Must see', importance: 'must' });
+    const nice = item({ kind: 'bench', title: 'Bonus' });
+    const p = run([b, must, nice], { type: 'ease', reason: 'tired' });
+    expect(p.skips.map((s) => s.title)).toEqual(['Bonus']);
+    const hi = item({ kind: 'bench', title: 'Hike', conditions: { energy: 'high' } });
+    expect(run([b, nice, hi], { type: 'ease', reason: 'tired' }).skips.map((s) => s.title)).toEqual(['Hike']);
+  });
+  it('says so when nothing fits the reason', () => {
+    const p = run([item({ kind: 'booking', startMin: 700, endMin: 760 })], { type: 'ease', reason: 'rain' });
+    expect(p.changed).toBe(false);
+    expect(p.notes.length).toBeGreaterThan(0);
+  });
+  it('pacing scales the time allowed between stops', () => {
+    const a = item({ coords: { lat: 38.7, lng: -9.1 } });
+    const b = item({ coords: { lat: 38.72, lng: -9.1 } });
+    expect(travelBetweenMin(a, b, 'plenty')).toBeGreaterThan(travelBetweenMin(a, b, 'balanced'));
+    expect(travelBetweenMin(a, b, 'tight')).toBeLessThan(travelBetweenMin(a, b, 'balanced'));
+  });
+});

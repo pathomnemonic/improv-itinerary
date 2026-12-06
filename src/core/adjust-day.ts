@@ -33,6 +33,7 @@ import { newId } from './types';
 import { isTimed, visibleUnderBranch } from './derive';
 import { reflowDay, type ReflowUndo, type ReflowUndoEntry } from './reflow';
 import { effectiveCutOrder } from './cut-order';
+import { scaleBufferMinutes, type Pacing } from './leaveby';
 import { minutesToLabel } from './time';
 
 export const TIME_FLEX_LABEL: Record<TimeFlex, string> = {
@@ -112,7 +113,11 @@ export function skipOrder(day: Day, items: Item[]): Item[] {
 /** Minutes to allow between two stops: from their coordinates when both
  *  are known (about 4 minutes a kilometre by foot or transit, plus 5 to
  *  get out the door), else a flat 10. Never guessed finer than that. */
-export function travelBetweenMin(a: Item, b: Item): number {
+export function travelBetweenMin(a: Item, b: Item, pacing: Pacing = 'balanced'): number {
+  return scaleBufferMinutes(rawTravelMin(a, b), pacing);
+}
+
+function rawTravelMin(a: Item, b: Item): number {
   if (!a.coords || !b.coords) return 10;
   const R = 6371;
   const toRad = (d: number): number => (d * Math.PI) / 180;
@@ -130,7 +135,12 @@ export function travelBetweenMin(a: Item, b: Item): number {
 export type Situation =
   | { type: 'late'; minutes: number }
   | { type: 'short'; untilMin: number }
-  | { type: 'skip'; itemId: string };
+  | { type: 'skip'; itemId: string }
+  /** The day is wrong for the conditions: rain, or low energy. Skips what the
+   *  traveler marked as not suiting them and offers what does. */
+  | { type: 'ease'; reason: EaseReason };
+
+export type EaseReason = 'rain' | 'tired';
 
 export interface AdjustMove {
   itemId: string;
@@ -173,6 +183,8 @@ export interface AdjustInput {
   nowMin: number;
   situation: Situation;
   branchSelections?: Map<string, string | null>;
+  /** The traveler's pacing setting: scales the time allowed between stops. */
+  pacing?: Pacing;
   atISO?: string;
   makeId?: (prefix: string) => string;
 }
@@ -283,7 +295,7 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
       let total = 0;
       for (let i = 0; i < ks.length; i++) {
         total += lengthOf(ks[i]);
-        if (i > 0) total += travelBetweenMin(ks[i - 1], ks[i]);
+        if (i > 0) total += travelBetweenMin(ks[i - 1], ks[i], input.pacing);
       }
       return total;
     };
@@ -298,6 +310,35 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
       notes.push('Even with the rest skipped, what is fixed or must do still needs about ' + over + ' more minutes than you have.');
     }
     void fixedKept;
+    for (const id of skips.keys()) dropItem(id);
+  } else if (situation.type === 'ease') {
+    const rain = situation.reason === 'rain';
+    const remaining = live.filter((i) => i.kind !== 'booking' && isSkippable(i) && (!isTimed(i) || endOf(i) > nowMin));
+    for (const i of remaining) {
+      const c = i.conditions;
+      if (rain && c?.weather === 'dry') skips.set(i.id, 'Marked as needing dry weather.');
+      else if (!rain && c?.energy === 'high') skips.set(i.id, 'Marked as high energy.');
+    }
+    if (!rain && skips.size === 0) {
+      // Nothing is marked: ease off by letting the nice to haves go.
+      for (const i of skipOrder(day, remaining)) {
+        if (importanceOf(i, day.date) === 'nice') skips.set(i.id, 'A nice to have, so it goes first when you are tired.');
+      }
+    }
+    if (skips.size === 0) {
+      notes.push(rain ? 'Nothing left today is marked as needing dry weather.' : 'Nothing left today is a nice to have or marked high energy.');
+    }
+    const fit = all.filter(
+      (i) =>
+        i.kind === 'bench' && i.status === 'planned' && !i.branchId && !skips.has(i.id) &&
+        (rain ? i.conditions?.weather === 'rain' : i.conditions?.energy === 'low'),
+    );
+    if (fit.length) {
+      notes.push(
+        (rain ? 'Ideas that suit rain: ' : 'Ideas that are easy on energy: ') +
+          fit.slice(0, 3).map((i) => i.title).join(', ') + '.',
+      );
+    }
     for (const id of skips.keys()) dropItem(id);
   } else {
     const item = visible.find((i) => i.id === situation.itemId);
@@ -349,7 +390,7 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
   let tightest: { a: Item; b: Item; gap: number; need: number } | null = null;
   for (let i = 1; i < timedKept.length; i++) {
     const gap = (timedKept[i].startMin as number) - endOf(timedKept[i - 1]);
-    const needMin = travelBetweenMin(timedKept[i - 1], timedKept[i]);
+    const needMin = travelBetweenMin(timedKept[i - 1], timedKept[i], input.pacing);
     if (gap < needMin && (!tightest || gap - needMin < tightest.gap - tightest.need)) {
       tightest = { a: timedKept[i - 1], b: timedKept[i], gap, need: needMin };
     }
@@ -380,7 +421,9 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
       ? 'Running ' + delay + ' minutes late'
       : situation.type === 'short'
         ? 'Done by ' + minutesToLabel(situation.untilMin)
-        : 'Skip one thing';
+        : situation.type === 'ease'
+          ? situation.reason === 'rain' ? 'Wet weather' : 'Taking it easy'
+          : 'Skip one thing';
   const headline = parts.length
     ? label + ': ' + parts.join(' and ') + '. Bookings and fixed times stay.'
     : label + ': nothing needs to change.';

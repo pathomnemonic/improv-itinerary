@@ -21,7 +21,8 @@ export interface AdjustState {
   dayId: string;
   step: AdjustStep;
   /** Chosen situation kind while reviewing. */
-  kind?: 'late' | 'short' | 'skip';
+  kind?: 'late' | 'short' | 'skip' | 'ease';
+  easeReason?: 'rain' | 'tired';
   lateMin?: number;
   untilMin?: number;
   skipId?: string;
@@ -83,6 +84,11 @@ export function adjustChooseHtml(day: Day, items: Item[], nowMin: number, behind
     (behindMin > 0 && !lates.includes(behindMin) ? chip('adjust-pick', 'data-kind="late" data-min="' + behindMin + '"', behindMin + ' min (as I am)') : '') +
     lates.map((m) => chip('adjust-pick', 'data-kind="late" data-min="' + m + '"', m + ' min')).join('') +
     '</div></div>' +
+    '<div class="adjust-block"><h3>The day does not suit me</h3>' +
+    '<div class="adjust-chips">' +
+    chip('adjust-pick', 'data-kind="ease" data-reason="rain"', 'It is raining') +
+    chip('adjust-pick', 'data-kind="ease" data-reason="tired"', 'I am tired') +
+    '</div></div>' +
     '<div class="adjust-block"><h3>I need to be done by</h3>' +
     '<div class="adjust-until"><label class="sr-only" for="adjust-until-time">Done by</label>' +
     '<input id="adjust-until-time" type="time" value="' + timeValue(defaultUntil) + '" />' +
@@ -124,6 +130,12 @@ export function adjustReviewHtml(p: AdjustProposal): string {
     '<div class="adjust-panel__head"><h2>Your revised day</h2>' +
     '<button type="button" class="btn-tertiary" data-action="adjust-close">Close</button></div>' +
     '<p class="adjust-headline" role="status">' + esc(p.headline) + '</p>' +
+    (p.situation.type === 'late'
+      ? '<p class="adjust-step" role="group" aria-label="Minutes late">' +
+        '<button type="button" class="btn-tertiary" data-action="adjust-late-step" data-step="-15" aria-label="15 minutes less">\u2212 15</button>' +
+        '<span class="adjust-step__now">' + p.situation.minutes + ' min late</span>' +
+        '<button type="button" class="btn-tertiary" data-action="adjust-late-step" data-step="15" aria-label="15 minutes more">+ 15</button></p>'
+      : '') +
     (p.notes.length ? '<ul class="plain adjust-notes">' + p.notes.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') +
     (moves ? '<h3>Moves</h3><ul class="plain adjust-list">' + moves + '</ul>' : '') +
     (skips ? '<h3>Skipped</h3><ul class="plain adjust-list">' + skips + '</ul>' : '') +

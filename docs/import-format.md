@@ -66,3 +66,7 @@ The app never reads the traveler's own material. For a trip planned somewhere el
 ## Location (optional, Dec 6)
 
 Settings > Use my location is off until the traveler turns it on (`src/ui/location-settings.ts`). The app never reads the device position before that, except on an explicit tap. With it on, Today's map shows a pulsing "you are here" dot, stops are coloured done, here (green) or ahead, the path to the next stop glows and later legs are teal (`src/core/live-position.ts`). Ideas can sort by Closest to me, from the device position when shared, else from where the plan puts the traveler now. The position is read when needed and never stored or shared.
+
+## Saved places files (Dec 6)
+
+"Open a file" in the import hub also reads a map app's saved places: Google Takeout "Saved places" GeoJSON, a Google Maps list CSV (Title, Note, URL), KML and GPX waypoints (`src/parse/places-file.ts`). Each place becomes an idea on the bench through the normal review. Nothing is fetched; places without a pin simply have no coordinates.

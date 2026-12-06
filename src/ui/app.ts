@@ -6001,7 +6001,7 @@ export class App {
         } else {
           const sit = this.adjustSituation(this.adjust);
           adjustSection = sit
-            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections }))
+            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections, pacing: readPacing() }))
             : adjustChooseHtml(day, visible, now, behindMin);
         }
       } else {
@@ -12982,6 +12982,7 @@ export class App {
       const next: AdjustState = { ...this.adjust, step: 'review', kind: data.kind as AdjustState['kind'] };
       if (data.kind === 'late') next.lateMin = Number(data.min) || 30;
       if (data.kind === 'skip') next.skipId = data.item;
+      if (data.kind === 'ease') next.easeReason = data.reason === 'rain' ? 'rain' : 'tired';
       if (data.kind === 'short') {
         const v = (this.root.querySelector('#adjust-until-time') as HTMLInputElement | null)?.value ?? '';
         const m = /^(\d{1,2}):(\d{2})$/.exec(v);
@@ -12989,6 +12990,12 @@ export class App {
         next.untilMin = Number(m[1]) * 60 + Number(m[2]);
       }
       this.adjust = next;
+      await this.render();
+      return;
+    }
+    if (action === 'adjust-late-step' && this.adjust && this.adjust.kind === 'late') {
+      const m = (this.adjust.lateMin ?? 30) + (Number(data.step) || 0);
+      this.adjust = { ...this.adjust, lateMin: Math.max(5, Math.min(240, m)) };
       await this.render();
       return;
     }
@@ -13005,7 +13012,7 @@ export class App {
       const zone = dayZoneFor(day, items, trip.destinations);
       const local = zone ? utcToLocalInZone(zone, new Date()) : null;
       const nowMin = local ? local.minutes : nowMinutes();
-      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections });
+      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections, pacing: readPacing() });
       const orig = new Map(items.map((i) => [i.id, i] as const));
       for (const r of proposal.items) {
         const o = orig.get(r.id);
@@ -13080,6 +13087,7 @@ export class App {
     if (st.kind === 'late' && st.lateMin) return { type: 'late', minutes: st.lateMin };
     if (st.kind === 'short' && st.untilMin !== undefined) return { type: 'short', untilMin: st.untilMin };
     if (st.kind === 'skip' && st.skipId) return { type: 'skip', itemId: st.skipId };
+    if (st.kind === 'ease' && st.easeReason) return { type: 'ease', reason: st.easeReason };
     return null;
   }
 

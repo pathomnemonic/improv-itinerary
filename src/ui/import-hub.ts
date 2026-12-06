@@ -10,6 +10,7 @@ import { emlToText, looksLikeEml } from '../parse/eml';
 import { loadProfile } from './profile';
 import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
 import type { Trip } from '../core/types';
+import { placesToImportJson, readPlacesFile } from '../parse/places-file';
 import { itineraryPromptText, looksLikeItineraryJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan } from '../parse/apply-plan';
 import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, type PlanDiff } from '../parse/plan-diff';
@@ -104,7 +105,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<p class="muted">Pasted only the first part? Your AI may have stopped early, or you may want to come back later. <button type="button" class="btn-tertiary" data-import-rest>Copy: ask my AI to send the rest</button> Paste that into the same chat, then paste the next reply here as well.</p>' +
     '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +
     '<p class="muted">Pasting a document, a Google Doc, a Muse page or any itinerary text straight into the box above also works, but it is in beta: it finds dates, bookings and places, and can miss notes and details. For the most complete import, run it through your AI with our prompt first.</p>' +
-    '<p class="import-hub__file"><label class="btn-tertiary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
+    '<p class="import-hub__file"><label class="btn-tertiary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
     '<details class="import-hub__tips"><summary>Where does my itinerary live?</summary><ul class="plain">' +
     '<li><b>Google Docs:</b> File, Download, Plain text (or select all, copy, paste).</li>' +
     '<li><b>A booking email:</b> save it from your mail app (an .eml file) and open it here.</li>' +
@@ -323,7 +324,10 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
     void f.text().then((t) => {
       // A saved email is read into its text first, so a confirmation
       // dragged out of a mail app imports like pasted text.
-      if (text) text.value = looksLikeEml(t) ? emlToText(t) : t;
+      // A saved places file (Google Takeout, a list CSV, KML, GPX) becomes
+      // the app's own ideas import, so it reviews like any other.
+      const places = looksLikeItineraryJson(t) ? null : readPlacesFile(t);
+      if (text) text.value = places ? placesToImportJson(places, new Date().toISOString().slice(0, 10)) : looksLikeEml(t) ? emlToText(t) : t;
     });
   });
 

@@ -18047,3 +18047,6 @@ section[class~="export-card"] > [class~="export-card__head"] {
   color: #1a1206;
   font-weight: 800;
 }
+
+.adjust-step { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
+.adjust-step__now { font-weight: 700; min-width: 7ch; text-align: center; }

@@ -25,3 +25,6 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 - Marker popups: `data-tip` + `src/ui/tip.ts` (the Fixed lock).
 
 - Adjust my day: the hero button on Today (`src/ui/adjust-day.ts`, `core/adjust-day.ts`). Proposes a revised day (moves, skips, what stays, why, travel and buffers), applies with one undo. Items carry `timeFlex` and `importance` (model change Dec 6 2026); the AI prompt and `docs/import-format.md` ask for `flex` and `matters`; the opened stop has "How it counts".
+
+- Saved places files (`src/parse/places-file.ts`): Google Takeout GeoJSON, list CSV, KML and GPX in the import hub's "Open a file". Documented in `docs/import-format.md`. No new UI.
+- Adjust my day, ease reasons ("It is raining", "I am tired") and the late minutes stepper; pacing scales the travel allowance.
