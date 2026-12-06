@@ -267,6 +267,9 @@ export interface TransitLeg {
   routeName: string;
   headwayMin: number | null;
   line: string;
+  /** Ids a live feed is matched on; absent on legs built before they existed. */
+  routeId?: string;
+  fromStopId?: string;
 }
 
 /**
@@ -341,5 +344,7 @@ export function transitLegBetween(
     routeName,
     headwayMin: chosenHeadway,
     line,
+    routeId: chosenRouteId,
+    fromStopId: fromStop.stopId,
   };
 }
