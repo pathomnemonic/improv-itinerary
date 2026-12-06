@@ -13000,6 +13000,15 @@ export class App {
       if (data.kind === 'late') next.lateMin = Number(data.min) || 30;
       if (data.kind === 'skip') next.skipId = data.item;
       if (data.kind === 'ease') next.easeReason = data.reason === 'rain' ? 'rain' : 'tired';
+      if (data.kind === 'add') {
+        const title = (this.root.querySelector('#adjust-add-title') as HTMLInputElement | null)?.value.trim() ?? '';
+        const v = (this.root.querySelector('#adjust-add-time') as HTMLInputElement | null)?.value ?? '';
+        const m = /^(\d{1,2}):(\d{2})$/.exec(v);
+        if (!title || !m) return;
+        next.addTitle = title;
+        next.addStartMin = Number(m[1]) * 60 + Number(m[2]);
+        next.addDurationMin = Number((this.root.querySelector('#adjust-add-dur') as HTMLSelectElement | null)?.value) || 60;
+      }
       if (data.kind === 'short') {
         const v = (this.root.querySelector('#adjust-until-time') as HTMLInputElement | null)?.value ?? '';
         const m = /^(\d{1,2}):(\d{2})$/.exec(v);
@@ -13038,7 +13047,8 @@ export class App {
       const orig = new Map(items.map((i) => [i.id, i] as const));
       for (const r of proposal.items) {
         const o = orig.get(r.id);
-        if (o && (o.startMin !== r.startMin || o.endMin !== r.endMin || o.status !== r.status)) await this.repo.saveItem(r);
+        if (!o && r.dayId === day.id) await this.repo.saveItem(r);
+        else if (o && (o.startMin !== r.startMin || o.endMin !== r.endMin || o.status !== r.status)) await this.repo.saveItem(r);
       }
       for (const ev of proposal.events) await this.repo.logEvent(st.tripId, ev.itemId, ev.type, ev.detail);
       if (proposal.skips.length) writeHabits(recordSkips(readHabits(), proposal.skips.map((x) => x.title)));
@@ -13135,6 +13145,7 @@ export class App {
     if (st.kind === 'late' && st.lateMin) return { type: 'late', minutes: st.lateMin };
     if (st.kind === 'short' && st.untilMin !== undefined) return { type: 'short', untilMin: st.untilMin };
     if (st.kind === 'skip' && st.skipId) return { type: 'skip', itemId: st.skipId };
+    if (st.kind === 'add' && st.addTitle && st.addStartMin !== undefined) return { type: 'add', title: st.addTitle, startMin: st.addStartMin, durationMin: st.addDurationMin ?? 60 };
     if (st.kind === 'ease' && st.easeReason) return { type: 'ease', reason: st.easeReason };
     return null;
   }

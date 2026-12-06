@@ -178,3 +178,26 @@ describe('routed legs', () => {
     expect(withRoute.notes.join(' ')).toContain('about 28');
   });
 });
+
+describe('adding something found on the way', () => {
+  it('fits it in, skips what it clashes with, and undoes to Backup plans', () => {
+    const bench = item({ kind: 'bench', title: 'Garden', startMin: 900, endMin: 960 });
+    const train = item({ kind: 'booking', title: 'Train', startMin: 1000, endMin: 1060 });
+    const p = run([bench, train], { type: 'add', title: 'Cake stop', startMin: 910, durationMin: 60 });
+    const added = p.items.find((i) => i.title === 'Cake stop')!;
+    expect(added.status).toBe('planned');
+    expect(added.startMin).toBe(910);
+    expect(p.skips.map((s) => s.title)).toEqual(['Garden']);
+    expect(p.headline).toContain('adds it');
+    expect(p.changed).toBe(true);
+    const undone = undoReflow(p.items, p.undo).items;
+    expect(undone.find((i) => i.id === added.id)?.status).toBe('dropped');
+    expect(undone.find((i) => i.id === bench.id)?.status).toBe('planned');
+  });
+  it('warns when it overlaps a booking and leaves the booking alone', () => {
+    const train = item({ kind: 'booking', title: 'Train', startMin: 1000, endMin: 1060 });
+    const p = run([train], { type: 'add', title: 'Cake stop', startMin: 1030, durationMin: 60 });
+    expect(p.notes.join(' ')).toContain('overlaps Train');
+    expect(p.items.find((i) => i.id === train.id)?.startMin).toBe(1000);
+  });
+});

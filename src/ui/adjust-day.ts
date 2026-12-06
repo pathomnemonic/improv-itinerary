@@ -21,7 +21,10 @@ export interface AdjustState {
   dayId: string;
   step: AdjustStep;
   /** Chosen situation kind while reviewing. */
-  kind?: 'late' | 'short' | 'skip' | 'ease';
+  kind?: 'late' | 'short' | 'skip' | 'ease' | 'add';
+  addTitle?: string;
+  addStartMin?: number;
+  addDurationMin?: number;
   easeReason?: 'rain' | 'tired';
   lateMin?: number;
   untilMin?: number;
@@ -89,6 +92,14 @@ export function adjustChooseHtml(day: Day, items: Item[], nowMin: number, behind
     chip('adjust-pick', 'data-kind="ease" data-reason="rain"', 'It is raining') +
     chip('adjust-pick', 'data-kind="ease" data-reason="tired"', 'I am tired') +
     '</div></div>' +
+    '<div class="adjust-block"><h3>I found something to do</h3>' +
+    '<div class="adjust-add"><label class="sr-only" for="adjust-add-title">What is it</label>' +
+    '<input id="adjust-add-title" type="text" maxlength="80" placeholder="What is it?" autocomplete="off" />' +
+    '<label class="sr-only" for="adjust-add-time">Start</label>' +
+    '<input id="adjust-add-time" type="time" value="' + timeValue(Math.min(1320, nowMin + 60)) + '" />' +
+    '<label class="sr-only" for="adjust-add-dur">How long</label>' +
+    '<select id="adjust-add-dur"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option></select>' +
+    '<button type="button" class="btn-secondary" data-action="adjust-pick" data-kind="add">See the plan</button></div></div>' +
     '<div class="adjust-block"><h3>I need to be done by</h3>' +
     '<div class="adjust-until"><label class="sr-only" for="adjust-until-time">Done by</label>' +
     '<input id="adjust-until-time" type="time" value="' + timeValue(defaultUntil) + '" />' +

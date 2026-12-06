@@ -18057,3 +18057,6 @@ section[class~="export-card"] > [class~="export-card__head"] {
 .adjust-after__time { font-variant-numeric: tabular-nums; font-weight: 700; }
 .adjust-after__row.is-skipped .adjust-after__title { text-decoration: line-through; opacity: 0.7; }
 .adjust-after__was { grid-column: 2; font-size: var(--type-caption); opacity: 0.8; }
+
+.adjust-add { display: grid; grid-template-columns: 1fr; gap: var(--space-2); }
+@media (min-width: 560px) { .adjust-add { grid-template-columns: 2fr 1fr 1fr auto; align-items: center; } }

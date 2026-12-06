@@ -151,7 +151,9 @@ export type Situation =
   | { type: 'skip'; itemId: string }
   /** The day is wrong for the conditions: rain, or low energy. Skips what the
    *  traveler marked as not suiting them and offers what does. */
-  | { type: 'ease'; reason: EaseReason };
+  | { type: 'ease'; reason: EaseReason }
+  /** The traveler found something to do: fit it in at this time. */
+  | { type: 'add'; title: string; startMin: number; durationMin: number };
 
 export type EaseReason = 'rain' | 'tired';
 
@@ -249,7 +251,36 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
   const { day, nowMin, situation } = input;
   const atISO = input.atISO ?? new Date().toISOString();
   const makeId = input.makeId ?? newId;
-  const all = input.items;
+  let all = input.items;
+  if (situation.type === 'add') {
+    // The new stop starts as dropped so the undo record can put it back to
+    // exactly that (it lands in Backup plans), then it is planned below.
+    const created: Item = {
+      id: makeId('item'),
+      tripId: day.tripId,
+      dayId: day.id,
+      kind: 'anchor',
+      title: situation.title.trim() || 'Something new',
+      notes: '',
+      startMin: situation.startMin,
+      endMin: situation.startMin + Math.max(15, situation.durationMin),
+      durationMin: Math.max(15, situation.durationMin),
+      leaveByBufferMin: null,
+      conditions: null,
+      booking: null,
+      branchId: null,
+      branchOptionId: null,
+      status: 'dropped',
+      sortOrder: all.filter((i) => i.dayId === day.id).reduce((m, i) => Math.max(m, i.sortOrder), 0) + 10,
+      costAmount: null,
+      costCurrency: null,
+      createdBy: 'adjust-my-day',
+      visibility: 'private',
+      createdAtISO: atISO,
+      timeFlex: 'fixed',
+    };
+    all = [...all, created];
+  }
   const dayItems = all.filter((i) => i.dayId === day.id);
   const visible = input.branchSelections
     ? visibleUnderBranch(dayItems, input.branchSelections)
@@ -341,6 +372,19 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
       notes.push('Even with the rest skipped, what is fixed or must do still needs about ' + over + ' more minutes than you have.');
     }
     void fixedKept;
+    for (const id of skips.keys()) dropItem(id);
+  } else if (situation.type === 'add') {
+    const created = all[all.length - 1];
+    const s0 = created.startMin as number;
+    const e0 = created.endMin as number;
+    working = working.map((i) => (i.id === created.id ? { ...i, status: 'planned' as const } : i));
+    for (const i of live) {
+      if (!isTimed(i) || i.branchId) continue;
+      if ((i.startMin as number) < e0 && endOf(i) > s0) {
+        if (isSkippable(i)) skips.set(i.id, 'It clashes with ' + created.title + '.');
+        else notes.push(created.title + ' overlaps ' + i.title + ', which holds. Pick another time.');
+      }
+    }
     for (const id of skips.keys()) dropItem(id);
   } else if (situation.type === 'ease') {
     const rain = situation.reason === 'rain';
@@ -449,12 +493,17 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
     const item = beforeById.get(m.itemId) as Item;
     events.push({ id: makeId('evt'), tripId: item.tripId, itemId: item.id, type: 'moved', atISO, detail: 'Adjust my day: ' + minutesToLabel(m.fromStartMin) + ' to ' + minutesToLabel(m.toStartMin) });
   }
+  if (situation.type === 'add') {
+    const c = all[all.length - 1];
+    events.push({ id: makeId('evt'), tripId: c.tripId, itemId: c.id, type: 'created', atISO, detail: 'Adjust my day: added at ' + minutesToLabel(c.startMin as number) });
+  }
   for (const s of skipList) {
     const item = beforeById.get(s.itemId) as Item;
     events.push({ id: makeId('evt'), tripId: item.tripId, itemId: item.id, type: 'dropped', atISO, detail: 'Adjust my day: ' + s.why });
   }
 
   const parts: string[] = [];
+  if (situation.type === 'add') parts.push('adds it');
   if (moves.length) parts.push('moves ' + moves.length + (moves.length === 1 ? ' stop' : ' stops'));
   if (skipList.length) parts.push('skips ' + skipList.length);
   const label =
@@ -462,6 +511,8 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
       ? 'Running ' + delay + ' minutes late'
       : situation.type === 'short'
         ? 'Done by ' + minutesToLabel(situation.untilMin)
+        : situation.type === 'add'
+          ? 'Adding ' + (all[all.length - 1].title) + ' at ' + minutesToLabel(situation.startMin)
         : situation.type === 'ease'
           ? situation.reason === 'rain' ? 'Wet weather' : 'Taking it easy'
           : 'Skip one thing';

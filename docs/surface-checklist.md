@@ -33,3 +33,5 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 
 - Skip habits (`src/core/skip-habits.ts`): device-local word tallies from skips and finished stops; a tie break in Adjust my day's skip order only. Shown as one line in Settings with "Forget this". Never synced or shared.
 - Adjust my day review has a collapsed "The whole day after this" list.
+
+- Adjust my day, "I found something to do": adds a stop at a time, skips what it clashes with, never moves a booking; one undo puts it back to Backup plans.
