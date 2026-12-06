@@ -25,7 +25,7 @@ export interface AdjustState {
   addTitle?: string;
   addStartMin?: number;
   addDurationMin?: number;
-  easeReason?: 'rain' | 'tired';
+  easeReason?: 'rain' | 'tired' | 'heavy';
   lateMin?: number;
   untilMin?: number;
   skipId?: string;
@@ -91,6 +91,7 @@ export function adjustChooseHtml(day: Day, items: Item[], nowMin: number, behind
     '<div class="adjust-chips">' +
     chip('adjust-pick', 'data-kind="ease" data-reason="rain"', 'It is raining') +
     chip('adjust-pick', 'data-kind="ease" data-reason="tired"', 'I am tired') +
+    chip('adjust-pick', 'data-kind="ease" data-reason="heavy"', 'Make this day lighter') +
     '</div></div>' +
     '<div class="adjust-block"><h3>I found something to do</h3>' +
     '<div class="adjust-add"><label class="sr-only" for="adjust-add-title">What is it</label>' +
@@ -159,6 +160,7 @@ export function adjustReviewHtml(p: AdjustProposal): string {
     '<div class="adjust-panel__head"><h2>Your revised day</h2>' +
     '<button type="button" class="btn-tertiary" data-action="adjust-close">Close</button></div>' +
     '<p class="adjust-headline" role="status">' + esc(p.headline) + '</p>' +
+    (p.load.before.stops > 0 ? '<p class="muted adjust-energy">Energy ' + p.load.before.score + (p.load.after.score !== p.load.before.score ? ' to ' + p.load.after.score : '') + ' of ' + p.load.after.budget + '.</p>' : '') +
     (p.situation.type === 'late'
       ? '<p class="adjust-step" role="group" aria-label="Minutes late">' +
         '<button type="button" class="btn-tertiary" data-action="adjust-late-step" data-step="-15" aria-label="15 minutes less">\u2212 15</button>' +

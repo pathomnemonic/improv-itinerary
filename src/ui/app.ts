@@ -44,6 +44,8 @@ import { attachReorder } from './reorder-drag';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { locationCardHtml, locationEnabled, setLocationEnabled } from './location-settings';
+import { energyMeterHtml } from './energy-meter';
+import { dayLoad } from '../core/energy';
 import { buildStatusMessage } from '../core/status-share';
 import { decodeJsonFragment } from '../core/family-link';
 import { smsUrl, validateLocationPayload } from '../core/location-share';
@@ -6185,6 +6187,7 @@ export class App {
       // forms below it. Mounted below, after the next stop and its
       // travel time are known.
       adjustSection +
+      (previewDate === null && !this.adjust ? energyMeterHtml(dayLoad(visible, { pacing }), trip.id, day.id) : '') +
       '<div id="today-header"></div>' +
       // daySkin variant area: 'darkTeal' is the settled default and
       // wears the today-shell skin; another skin registers its own id
@@ -13134,6 +13137,12 @@ export class App {
       await this.render();
       return;
     }
+    if (action === 'energy-lighten' && data.trip && data.day) {
+      this.adjust = { tripId: data.trip, dayId: data.day, step: 'review', kind: 'ease', easeReason: 'heavy' };
+      this.adjustApplied = null;
+      await this.render();
+      return;
+    }
     if (action === 'adjust-close') {
       this.adjust = null;
       this.adjustApplied = null;
@@ -13149,7 +13158,7 @@ export class App {
       const next: AdjustState = { ...this.adjust, step: 'review', kind: data.kind as AdjustState['kind'] };
       if (data.kind === 'late') next.lateMin = Number(data.min) || 30;
       if (data.kind === 'skip') next.skipId = data.item;
-      if (data.kind === 'ease') next.easeReason = data.reason === 'rain' ? 'rain' : 'tired';
+      if (data.kind === 'ease') next.easeReason = data.reason === 'rain' ? 'rain' : data.reason === 'heavy' ? 'heavy' : 'tired';
       if (data.kind === 'add') {
         const title = (this.root.querySelector('#adjust-add-title') as HTMLInputElement | null)?.value.trim() ?? '';
         const v = (this.root.querySelector('#adjust-add-time') as HTMLInputElement | null)?.value ?? '';
