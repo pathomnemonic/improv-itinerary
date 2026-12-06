@@ -207,3 +207,11 @@ Locate button no longer hides under the side rail; the free-time pill starts at 
 
 ## Family link (Dec 6)
 `#/trip/:id/family` builds a link family open with no account: `<app url>#/f/<payload>`. The payload (allowlisted fields only, titles scanned for prices, references, phones, addresses) lives in the URL fragment, so there is no backend and nothing is uploaded. The traveler picks days, kinds, detail level, words to leave out (hide or show "A private plan") and single plans. "Right now" is computed from the plan and the trip city's time zone: planned, not GPS. For Orion: (1) real live location for family needs a backend (leg 2 sync plus a viewer token); the link format has room for a `v:2` that fetches it. (2) A link cannot be revoked; the Trip tab says so. (3) The web build must be hosted at a stable URL, and the Capacitor app should use that URL, not `capacitor://`, as the base for these links (`baseUrl` in the route). (4) Link viewing needs `DecompressionStream` (all current browsers); older ones show the "cannot be opened" page.
+
+## For Orion: Dec 6 additions to check on the hosted build
+
+- **Refresh prompt.** `vite build` now emits `version.json` (a build id) beside the app and bakes the same id in. The app reads it on open, on return to the tab and hourly, and offers a Refresh button when it differs. The host must serve `version.json` with no long cache (`Cache-Control: no-cache`). Native bundles have no hosted file, so no banner shows there.
+- **Calendar file.** The Trip tab card downloads an .ics copy. A live subscribe link needs a hosted, signed feed (backend).
+- **Money.** Ideas still on the bench no longer count toward the Money totals; done ideas and statement lines still do.
+- **Trip tab** is now a one screen tile grid; sections open beneath it.
+- **Design audit** counts a marker's stretched `::after` hit area toward the 44px target.
