@@ -19,3 +19,7 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 | Your profile (Settings) | `src/ui/profile.ts`, Settings card, import brief passport pre-fill | `tests/profile.test.ts` |
 | Traveler avatar | `src/ui/avatar.ts`, `avatar-picker.ts`, `mascotGlyph(pose, look)`, `#/traveler` first-run screen, Settings card | `tests/avatar.test.ts`. A new pose or hat must draw for every look. |
 | Family link | `src/core/family-link.ts`, `src/ui/family-builder.ts`, `family-view.ts`, routes `#/f/<payload>` and `#/trip/:id/family` | `tests/family-link.test.ts`. Any new Item field shown to family needs the share allowlist, the scan, and the viewer validator updated together. |
+
+- Calendar file: Trip tab card "Put it on your calendar" (`export-calendar`, services/calendar-export.ts). A live subscribe link needs hosting (Orion).
+- Update prompt: `src/ui/update-check.ts` reads `version.json` (emitted by vite.config.ts) and offers Refresh; needs the host to serve version.json uncached.
+- Marker popups: `data-tip` + `src/ui/tip.ts` (the Fixed lock).

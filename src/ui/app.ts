@@ -4430,6 +4430,7 @@ export class App {
       votesHtml +
       safetyHtml +
       '<div id="hub-collab"></div>' +
+      '<section class="card hub-card hub-card--calendar"><h2>Put it on your calendar</h2><p class="muted">Download your plan as a calendar file (.ics). Open it on your phone or computer to add every booking and plan to Apple Calendar, Google Calendar or Outlook. Open it again after changes and events update instead of doubling.</p><p><button class="btn-primary" data-action="export-calendar" data-trip="' + trip.id + '">Download calendar file</button></p><p class="muted">It is a copy of the plan today. It does not update by itself.</p></section>' +
       '<section class="card share-card"><h2>' +
       s.share +
       '</h2><p class="muted family-card__lead">The easiest way for family: a link that opens with no account. You choose what is in it, down to single plans and words to leave out.</p><p><a class="btn-primary" href="#/trip/' + esc(trip.id) + '/family">Make a link for family</a></p><p class="muted">' +
