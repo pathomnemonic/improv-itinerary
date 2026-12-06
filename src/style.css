@@ -17384,3 +17384,6 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
 @media (min-width:820px){.wrapped__story{max-width:34rem}}
 @media print{.wrapped__story-nav{display:none !important}.wrapped__story-track{display:block}.wrapped__story-card{min-height:0;break-inside:avoid;background:#fff !important;color:#000 !important}}
 :root{--type-story:calc(var(--type-display) * 2.5);}
+.photos-card__steps{margin:0 0 var(--space-2);padding-left:var(--space-5)}
+.photos-card__ai{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--hairline)}
+.photos-card__ai h3{margin:0 0 var(--space-1);font-size:var(--type-title)}

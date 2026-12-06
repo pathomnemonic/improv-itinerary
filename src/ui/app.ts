@@ -4253,13 +4253,15 @@ export class App {
     // Photos your AI pointed to on Wikimedia Commons that are not on this
     // device yet. Nothing is downloaded until the traveler taps the button.
     const pendingPhotos = await this.repo.pendingCommonsPhotos(tripId, await this.allTripItems(tripId)).catch(() => []);
-    const photosCardHtml = pendingPhotos.length
-      ? '<section class="card hub-card photos-card"><h2>Photos for your places</h2><p class="muted">' +
-        pendingPhotos.length + (pendingPhotos.length === 1 ? ' photo' : ' photos') +
-        ' found by your AI. They download from Wikimedia Commons and stay on this device.</p><p><button class="btn-secondary" data-action="commons-photos" data-trip="' + esc(trip.id) + '">Download photos</button></p><p class="muted" id="commons-photos-status" role="status"></p></section>'
+    // One Photos card: your own photos first, then the ones your AI found.
+    const aiPhotosHtml = pendingPhotos.length
+      ? '<div class="photos-card__ai"><h3>Photos your AI found</h3><p class="muted">' +
+        pendingPhotos.length + (pendingPhotos.length === 1 ? ' photo is' : ' photos are') +
+        ' ready for your places. They download from Wikimedia Commons, with credit, and stay on this device.</p><p><button class="btn-secondary" data-action="commons-photos" data-trip="' + esc(trip.id) + '">Download photos</button></p><p class="muted" id="commons-photos-status" role="status"></p></div>'
       : '';
+    const photosCardHtml = '';
     const galleryCardHtml =
-      '<section class="card hub-card photos-card"><h2>Trip photos</h2><p class="muted">Pick photos from your gallery and we match each to a place by when and where it was taken. Nothing leaves this device.</p><div id="gallery-import"></div></section>';
+      '<section class="card hub-card photos-card"><h2>Photos</h2><ol class="photos-card__steps"><li>Choose photos from your gallery.</li><li>We match each to a place by when and where it was taken.</li><li>Check the matches, then they go on your stops and into your recap.</li></ol><p class="muted">Nothing leaves this device.</p><div id="gallery-import"></div>' + aiPhotosHtml + '</section>';
     // Safety check ins (push and share build): the traveler may name
     // one trip member as their safety buddy for push, with the times
     // they plan to check in. The configuration is device local; the
