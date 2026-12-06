@@ -12,6 +12,21 @@ export type BookingSubtype = 'flight' | 'hotel' | 'tour' | 'transport' | 'other'
 // the builder clusters picks by.
 export type Daypart = 'morning' | 'afternoon' | 'evening';
 export type ItemStatus = 'planned' | 'done' | 'dropped';
+
+// How fixed an item's time is, and how much it matters. Two deliberate
+// model fields (Dec 6 2026), read by "Adjust my day" (core/adjust-day.ts)
+// to decide what slides, what stays and what is skipped first. Both are
+// optional: absent means the default for the item's kind, so every record
+// written before these existed behaves as it always did.
+//   timeFlex  'fixed'   the time is set by someone else (a booking, a ticket);
+//                       never moves
+//             'movable' the time is the plan's own; it can slide later
+//             'loose'   no real time; fits wherever there is room
+//   importance 'must'   the day fails without it; never skipped for you
+//              'want'   wanted, skipped only after the nice to haves
+//              'nice'   if there is time; skipped first
+export type TimeFlex = 'fixed' | 'movable' | 'loose';
+export type Importance = 'must' | 'want' | 'nice';
 export type Visibility = 'private' | 'shared';
 export type BranchScope = 'day' | 'evening' | 'block';
 export type ItemEventType =
@@ -238,6 +253,10 @@ export interface Item {
   // closest to me and travel time; never guessed from the title. A
   // deliberate model change, Dec 6 2026 (core/item-coords.ts).
   coords?: { lat: number; lng: number };
+  // How fixed the time is and how much the item matters (see TimeFlex and
+  // Importance above). Absent means the default for the kind.
+  timeFlex?: TimeFlex;
+  importance?: Importance;
   // Minutes before startMin the traveler should leave. Null uses the app
   // default in the today view.
   leaveByBufferMin: number | null;

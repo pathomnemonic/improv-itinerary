@@ -1,0 +1,400 @@
+// Adjust my day: the one way to answer "the day went sideways".
+//
+// The traveler says what happened (running late, only have until a time,
+// want to skip one thing) and this module proposes a revised day BEFORE
+// anything is written: what moves, what is skipped, what stays and why,
+// with travel time and buffers counted inside the day. Applying records
+// one undo (the same ReflowUndo the other disruption flows use), so the
+// whole change can be taken back.
+//
+// Two item fields drive it (core/types.ts, a deliberate Dec 6 2026
+// change): timeFlex (how fixed the time is) and importance (how much it
+// matters). Absent fields fall back to the item's kind, so a trip written
+// before they existed behaves sensibly:
+//   booking  fixed   must
+//   anchor   movable want
+//   bench    loose   nice   (want when the AI ranked it first for the day)
+//
+// Rules, in order of strength:
+//   1. Fixed items never move and are never skipped for the traveler.
+//   2. Must items are never skipped by the proposal; if they cannot fit it
+//      says so plainly instead of dropping them.
+//   3. Everything else is skipped lowest importance first, then the
+//      loosest time first, then the traveler's cut order and the AI's
+//      rank, so the skip order follows what matters, not just what is
+//      booked.
+//   4. Skipped items are never deleted: they go to Backup plans (status
+//      'dropped') and the undo puts them back.
+//
+// Purity: inputs are never mutated.
+
+import type { Day, Importance, Item, ItemEvent, TimeFlex } from './types';
+import { newId } from './types';
+import { isTimed, visibleUnderBranch } from './derive';
+import { reflowDay, type ReflowUndo, type ReflowUndoEntry } from './reflow';
+import { effectiveCutOrder } from './cut-order';
+import { minutesToLabel } from './time';
+
+export const TIME_FLEX_LABEL: Record<TimeFlex, string> = {
+  fixed: 'Set time',
+  movable: 'Can slide',
+  loose: 'Anytime',
+};
+export const TIME_FLEX_HELP: Record<TimeFlex, string> = {
+  fixed: 'Someone else set this time (a booking or ticket). It never moves.',
+  movable: 'The time is your own plan. It can slide later if the day runs behind.',
+  loose: 'No real time. It fits wherever there is room.',
+};
+export const IMPORTANCE_LABEL: Record<Importance, string> = {
+  must: 'Must do',
+  want: 'Want to',
+  nice: 'If there is time',
+};
+export const IMPORTANCE_HELP: Record<Importance, string> = {
+  must: 'The day is not the same without it. Never skipped for you.',
+  want: 'You want it. Skipped only after the nice to haves.',
+  nice: 'A bonus. Skipped first when time runs short.',
+};
+
+/** How fixed the item's time is: its own field, else the kind's default. */
+export function timeFlexOf(item: Item): TimeFlex {
+  if (item.timeFlex) return item.timeFlex;
+  if (item.kind === 'booking') return 'fixed';
+  if (item.kind === 'anchor') return 'movable';
+  return 'loose';
+}
+
+/** How much the item matters: its own field, else the kind's default. */
+export function importanceOf(item: Item, date?: string): Importance {
+  if (item.importance) return item.importance;
+  if (item.kind === 'booking') return 'must';
+  if (item.kind === 'anchor') return 'want';
+  const rank = date ? item.suggest?.find((s) => s.date === date)?.rank : undefined;
+  return rank === 1 ? 'want' : 'nice';
+}
+
+const IMPORTANCE_ORDER: Record<Importance, number> = { nice: 0, want: 1, must: 2 };
+const FLEX_ORDER: Record<TimeFlex, number> = { loose: 0, movable: 1, fixed: 2 };
+
+/** An item the proposal may skip: planned, not fixed, not a must. */
+export function isSkippable(item: Item): boolean {
+  return item.status === 'planned' && timeFlexOf(item) !== 'fixed' && importanceOf(item) !== 'must';
+}
+
+/**
+ * The day's skippable items in the order they would go: lowest importance
+ * first, then loosest time, then the traveler's cut order, then the AI's
+ * rank (worst first), then the order they sit on the day.
+ */
+export function skipOrder(day: Day, items: Item[]): Item[] {
+  const cut = effectiveCutOrder(day, items);
+  const cutIndex = new Map(cut.map((i, idx) => [i.id, idx] as const));
+  return items
+    .filter((i) => i.dayId === day.id && isSkippable(i))
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const ia = IMPORTANCE_ORDER[importanceOf(a.item, day.date)];
+      const ib = IMPORTANCE_ORDER[importanceOf(b.item, day.date)];
+      if (ia !== ib) return ia - ib;
+      const fa = FLEX_ORDER[timeFlexOf(a.item)];
+      const fb = FLEX_ORDER[timeFlexOf(b.item)];
+      if (fa !== fb) return fa - fb;
+      const ca = cutIndex.get(a.item.id) ?? Infinity;
+      const cb = cutIndex.get(b.item.id) ?? Infinity;
+      if (ca !== cb) return ca - cb;
+      return (b.item.startMin ?? 0) - (a.item.startMin ?? 0) || a.index - b.index;
+    })
+    .map(({ item }) => item);
+}
+
+// --- travel and buffers ----------------------------------------------------
+
+/** Minutes to allow between two stops: from their coordinates when both
+ *  are known (about 4 minutes a kilometre by foot or transit, plus 5 to
+ *  get out the door), else a flat 10. Never guessed finer than that. */
+export function travelBetweenMin(a: Item, b: Item): number {
+  if (!a.coords || !b.coords) return 10;
+  const R = 6371;
+  const toRad = (d: number): number => (d * Math.PI) / 180;
+  const dLat = toRad(b.coords.lat - a.coords.lat);
+  const dLng = toRad(b.coords.lng - a.coords.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.coords.lat)) * Math.cos(toRad(b.coords.lat)) * Math.sin(dLng / 2) ** 2;
+  const km = 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  return Math.max(5, Math.min(60, Math.round(km * 4 + 5)));
+}
+
+// --- the proposal -----------------------------------------------------------
+
+export type Situation =
+  | { type: 'late'; minutes: number }
+  | { type: 'short'; untilMin: number }
+  | { type: 'skip'; itemId: string };
+
+export interface AdjustMove {
+  itemId: string;
+  title: string;
+  fromStartMin: number;
+  toStartMin: number;
+  why: string;
+}
+export interface AdjustSkip {
+  itemId: string;
+  title: string;
+  why: string;
+}
+export interface AdjustStay {
+  itemId: string;
+  title: string;
+  why: string;
+}
+
+export interface AdjustProposal {
+  dayId: string;
+  situation: Situation;
+  /** The one line that says what this does. */
+  headline: string;
+  moves: AdjustMove[];
+  skips: AdjustSkip[];
+  stays: AdjustStay[];
+  /** Plain warnings: a must that cannot fit, travel counted, and so on. */
+  notes: string[];
+  /** The day's full item list with the proposal applied. */
+  items: Item[];
+  undo: ReflowUndo;
+  events: ItemEvent[];
+  changed: boolean;
+}
+
+export interface AdjustInput {
+  day: Day;
+  items: Item[];
+  nowMin: number;
+  situation: Situation;
+  branchSelections?: Map<string, string | null>;
+  atISO?: string;
+  makeId?: (prefix: string) => string;
+}
+
+function endOf(item: Item): number {
+  if (item.endMin != null) return item.endMin;
+  if (item.startMin != null && item.durationMin != null) return item.startMin + item.durationMin;
+  return item.startMin ?? 0;
+}
+function lengthOf(item: Item): number {
+  if (item.startMin != null && item.endMin != null) return Math.max(0, item.endMin - item.startMin);
+  return item.durationMin ?? 60;
+}
+
+function stayWhy(item: Item): string {
+  if (item.kind === 'booking') return 'Booked. Bookings never move.';
+  if (timeFlexOf(item) === 'fixed') return 'Its time is set, so it holds.';
+  if (importanceOf(item) === 'must') return 'You marked it must do, so it holds.';
+  return 'Still fits.';
+}
+
+function buildEntries(before: Item[], after: Item[]): ReflowUndoEntry[] {
+  const byId = new Map(before.map((i) => [i.id, i] as const));
+  const entries: ReflowUndoEntry[] = [];
+  for (const a of after) {
+    const o = byId.get(a.id);
+    if (o && (o.startMin !== a.startMin || o.endMin !== a.endMin || o.status !== a.status)) {
+      entries.push({
+        itemId: o.id,
+        startMin: o.startMin,
+        endMin: o.endMin,
+        status: o.status,
+        after: { startMin: a.startMin, endMin: a.endMin, status: a.status },
+      });
+    }
+  }
+  return entries;
+}
+
+export function proposeAdjustment(input: AdjustInput): AdjustProposal {
+  const { day, nowMin, situation } = input;
+  const atISO = input.atISO ?? new Date().toISOString();
+  const makeId = input.makeId ?? newId;
+  const all = input.items;
+  const dayItems = all.filter((i) => i.dayId === day.id);
+  const visible = input.branchSelections
+    ? visibleUnderBranch(dayItems, input.branchSelections)
+    : dayItems;
+  const live = visible.filter((i) => i.status === 'planned');
+  const skips = new Map<string, string>();
+  const notes: string[] = [];
+  let working: Item[] = all.slice();
+  let delay = 0;
+
+  const dropItem = (id: string): void => {
+    working = working.map((i) => (i.id === id ? { ...i, status: 'dropped' as const } : i));
+  };
+
+  if (situation.type === 'late') {
+    delay = Math.max(0, Math.round(situation.minutes));
+    // A fixed time on a non booking (a timed ticket) is hard, exactly like a
+    // booking: present it to the reflow as one, then put the kind back.
+    const hardened = new Set(
+      live.filter((i) => i.kind === 'anchor' && timeFlexOf(i) === 'fixed').map((i) => i.id),
+    );
+    const prepared = all.map((i) => (hardened.has(i.id) ? { ...i, kind: 'booking' as const } : i));
+    const result = reflowDay(day, prepared, delay, nowMin, {
+      atISO,
+      makeId,
+      branchSelections: input.branchSelections,
+      benchDrop: 'as-needed',
+    });
+    working = result.items.map((i) => (hardened.has(i.id) ? { ...i, kind: 'anchor' as const } : i));
+    for (const d of result.drops) skips.set(d.itemId, d.reason ?? 'No longer fits the shifted day.');
+    // A stop that cannot slide without landing on something fixed: skip it
+    // when it may be skipped, otherwise say so.
+    for (const sq of result.squeezes) {
+      const item = visible.find((i) => i.id === sq.itemId);
+      if (!item) continue;
+      if (isSkippable(item)) {
+        skips.set(item.id, 'It cannot slide later without landing on ' + sq.collision.title + '.');
+        dropItem(item.id);
+      } else {
+        notes.push(sq.title + ' cannot slide past ' + sq.collision.title + ' and it matters, so it stays put. You may arrive after it starts.');
+      }
+    }
+  } else if (situation.type === 'short') {
+    const until = situation.untilMin;
+    const remaining = live.filter((i) => i.endMin == null || endOf(i) > nowMin || !isTimed(i));
+    const fixedKept = remaining.filter((i) => !isSkippable(i));
+    // Timed stops that sit wholly after the deadline go first, in skip order.
+    const order = skipOrder(day, remaining);
+    for (const item of order) {
+      if (isTimed(item) && (item.startMin as number) >= until) {
+        skips.set(item.id, 'It starts after ' + minutesToLabel(until) + '.');
+      } else if (isTimed(item) && endOf(item) > until) {
+        skips.set(item.id, 'It would run past ' + minutesToLabel(until) + '.');
+      }
+    }
+    // Then the room left for everything else: time to get between stops
+    // and each stop's own length must fit between now and the deadline.
+    const kept = (): Item[] => remaining.filter((i) => !skips.has(i.id));
+    const need = (): number => {
+      const ks = kept()
+        .slice()
+        .sort((a, b) => (a.startMin ?? 1e6) - (b.startMin ?? 1e6) || a.sortOrder - b.sortOrder);
+      let total = 0;
+      for (let i = 0; i < ks.length; i++) {
+        total += lengthOf(ks[i]);
+        if (i > 0) total += travelBetweenMin(ks[i - 1], ks[i]);
+      }
+      return total;
+    };
+    const room = Math.max(0, until - nowMin);
+    for (const item of order) {
+      if (need() <= room) break;
+      if (skips.has(item.id)) continue;
+      skips.set(item.id, 'To finish by ' + minutesToLabel(until) + ', this is next in your skip order.');
+    }
+    if (need() > room) {
+      const over = need() - room;
+      notes.push('Even with the rest skipped, what is fixed or must do still needs about ' + over + ' more minutes than you have.');
+    }
+    void fixedKept;
+    for (const id of skips.keys()) dropItem(id);
+  } else {
+    const item = visible.find((i) => i.id === situation.itemId);
+    if (item && item.status === 'planned') {
+      skips.set(item.id, 'You chose to skip it.');
+      if (item.kind === 'booking') {
+        notes.push('This is a booking. Skipping it here does not cancel it: contact the provider if you need to.');
+      } else if (importanceOf(item, day.date) === 'must') {
+        notes.push('You marked this must do. It goes to Backup plans and can come back with Undo.');
+      }
+      dropItem(item.id);
+    }
+  }
+
+  // What was left unchanged, and why it holds.
+  const beforeById = new Map(all.map((i) => [i.id, i] as const));
+  const moves: AdjustMove[] = [];
+  for (const i of working) {
+    const o = beforeById.get(i.id);
+    if (!o || o.dayId !== day.id) continue;
+    if (o.startMin !== null && i.startMin !== null && o.startMin !== i.startMin && i.status === 'planned') {
+      moves.push({
+        itemId: i.id,
+        title: i.title,
+        fromStartMin: o.startMin,
+        toStartMin: i.startMin,
+        why:
+          delay > 0
+            ? 'Slides ' + (i.startMin - o.startMin) + ' minutes later with the day.'
+            : 'Moves to fit.',
+      });
+    }
+  }
+  const skipList: AdjustSkip[] = [...skips.entries()].map(([id, why]) => ({
+    id,
+    why,
+    title: beforeById.get(id)?.title ?? 'A stop',
+  })).map((s) => ({ itemId: s.id, title: s.title, why: s.why }));
+  const movedIds = new Set(moves.map((m) => m.itemId));
+  const stays: AdjustStay[] = live
+    .filter((i) => !movedIds.has(i.id) && !skips.has(i.id))
+    .sort((a, b) => (a.startMin ?? 1e6) - (b.startMin ?? 1e6))
+    .map((i) => ({ itemId: i.id, title: i.title, why: stayWhy(i) }));
+
+  // Travel and buffers, inside the day: say what was counted.
+  const timedKept = working
+    .filter((i) => i.dayId === day.id && i.status === 'planned' && isTimed(i))
+    .sort((a, b) => (a.startMin as number) - (b.startMin as number));
+  let tightest: { a: Item; b: Item; gap: number; need: number } | null = null;
+  for (let i = 1; i < timedKept.length; i++) {
+    const gap = (timedKept[i].startMin as number) - endOf(timedKept[i - 1]);
+    const needMin = travelBetweenMin(timedKept[i - 1], timedKept[i]);
+    if (gap < needMin && (!tightest || gap - needMin < tightest.gap - tightest.need)) {
+      tightest = { a: timedKept[i - 1], b: timedKept[i], gap, need: needMin };
+    }
+  }
+  if (tightest) {
+    notes.push(
+      'Tight: only ' + Math.max(0, tightest.gap) + ' minutes between ' + tightest.a.title + ' and ' + tightest.b.title +
+        ', and getting there takes about ' + tightest.need + '. Leave straight away.',
+    );
+  }
+
+  const entries = buildEntries(all, working);
+  const events: ItemEvent[] = [];
+  for (const m of moves) {
+    const item = beforeById.get(m.itemId) as Item;
+    events.push({ id: makeId('evt'), tripId: item.tripId, itemId: item.id, type: 'moved', atISO, detail: 'Adjust my day: ' + minutesToLabel(m.fromStartMin) + ' to ' + minutesToLabel(m.toStartMin) });
+  }
+  for (const s of skipList) {
+    const item = beforeById.get(s.itemId) as Item;
+    events.push({ id: makeId('evt'), tripId: item.tripId, itemId: item.id, type: 'dropped', atISO, detail: 'Adjust my day: ' + s.why });
+  }
+
+  const parts: string[] = [];
+  if (moves.length) parts.push('moves ' + moves.length + (moves.length === 1 ? ' stop' : ' stops'));
+  if (skipList.length) parts.push('skips ' + skipList.length);
+  const label =
+    situation.type === 'late'
+      ? 'Running ' + delay + ' minutes late'
+      : situation.type === 'short'
+        ? 'Done by ' + minutesToLabel(situation.untilMin)
+        : 'Skip one thing';
+  const headline = parts.length
+    ? label + ': ' + parts.join(' and ') + '. Bookings and fixed times stay.'
+    : label + ': nothing needs to change.';
+
+  return {
+    dayId: day.id,
+    situation,
+    headline,
+    moves,
+    skips: skipList,
+    stays,
+    notes,
+    items: working,
+    undo: { dayId: day.id, delayMinutes: delay, entries, kind: 'reflow' },
+    events,
+    changed: entries.length > 0,
+  };
+}
