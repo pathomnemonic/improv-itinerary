@@ -34,6 +34,10 @@ workflows:
       vars:
         VITE_SUPABASE_URL: https://replaqmcwynrxclunkck.supabase.co
         VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcGxhcW1jd3lucnhjbHVua2NrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk0NDM0ODMsImV4cCI6MjEwNTAxOTQ4M30.Eoe2ObROPcSWIi_7JypKo1IEjGprNS4mlRL68OyUW2k
+        VITE_TILE_URL: https://tiles.openfreemap.org/styles/liberty
+        VITE_TILE_ATTRIBUTION: © OpenMapTiles © OpenStreetMap contributors
+        VITE_OSRM_URL: https://routing.openstreetmap.de/routed-car
+        VITE_FLIGHT_STATUS_URL: https://replaqmcwynrxclunkck.supabase.co/functions/v1/flight-status
         BUNDLE_ID: com.improvitinerary.app
         XCODE_PROJECT: ios/App/App.xcodeproj
         XCODE_SCHEME: App
@@ -103,6 +107,10 @@ workflows:
       vars:
         VITE_SUPABASE_URL: https://replaqmcwynrxclunkck.supabase.co
         VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcGxhcW1jd3lucnhjbHVua2NrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk0NDM0ODMsImV4cCI6MjEwNTAxOTQ4M30.Eoe2ObROPcSWIi_7JypKo1IEjGprNS4mlRL68OyUW2k
+        VITE_TILE_URL: https://tiles.openfreemap.org/styles/liberty
+        VITE_TILE_ATTRIBUTION: © OpenMapTiles © OpenStreetMap contributors
+        VITE_OSRM_URL: https://routing.openstreetmap.de/routed-car
+        VITE_FLIGHT_STATUS_URL: https://replaqmcwynrxclunkck.supabase.co/functions/v1/flight-status
       groups:
         - improv_build   # secure variables: GCLOUD_SERVICE_ACCOUNT_CREDENTIALS (see setup note 2 above)
       android_signing:
