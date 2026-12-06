@@ -215,3 +215,10 @@ Locate button no longer hides under the side rail; the free-time pill starts at 
 - **Money.** Ideas still on the bench no longer count toward the Money totals; done ideas and statement lines still do.
 - **Trip tab** is now a one screen tile grid; sections open beneath it.
 - **Design audit** counts a marker's stretched `::after` hit area toward the 44px target.
+
+### For Orion: Adjust my day (Dec 6)
+
+- Today now leads with one hero button, "Plans changed? Adjust my day" (`src/ui/adjust-day.ts`, logic in `src/core/adjust-day.ts`). It proposes a revised day for "running late", "done by" and "skip this", shows moves, skips, what stays and why, applies with one tap, and undoes through the unified undo history. Bookings and fixed times never move.
+- Deliberate model change: optional `Item.timeFlex` (`fixed`, `movable`, `loose`) and `Item.importance` (`must`, `want`, `nice`). When absent they derive from the item kind. The skip order follows them. They are not in the share or export allowlists. The import JSON accepts `flex` and `matters`; the AI prompt and `docs/import-format.md` document them.
+- Choose-one alternatives were audited: picking an option demotes the others to the bench, a swap or undo restores them exactly, and dropped items stay in Backup plans. No change needed.
+- Verified in the browser at 390 (also 200% text), 820 and 1440: no horizontal overflow.

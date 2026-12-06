@@ -1,0 +1,153 @@
+// Adjust my day: the hero of Today. One prominent button opens one panel
+// that asks what happened, proposes a revised day, shows what changes, what
+// stays and why, and lets the person undo it. Presentation only: the
+// proposal comes from core/adjust-day.ts, and app.ts applies it.
+
+import type { Day, Item } from '../core/types';
+import {
+  IMPORTANCE_LABEL,
+  TIME_FLEX_LABEL,
+  importanceOf,
+  skipOrder,
+  timeFlexOf,
+  type AdjustProposal,
+} from '../core/adjust-day';
+import { minutesToLabel } from '../core/time';
+
+export type AdjustStep = 'choose' | 'review';
+
+export interface AdjustState {
+  tripId: string;
+  dayId: string;
+  step: AdjustStep;
+  /** Chosen situation kind while reviewing. */
+  kind?: 'late' | 'short' | 'skip';
+  lateMin?: number;
+  untilMin?: number;
+  skipId?: string;
+}
+
+export interface AdjustApplied {
+  tripId: string;
+  dayId: string;
+  headline: string;
+  historyId: string | null;
+}
+
+function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** The hero: the biggest, plainest control on Today. */
+export function adjustHeroHtml(tripId: string, dayId: string): string {
+  return (
+    '<section class="adjust-hero" aria-label="Adjust my day">' +
+    '<button type="button" class="adjust-hero__btn" data-action="adjust-open" data-trip="' + esc(tripId) + '" data-day="' + esc(dayId) + '">' +
+    '<span class="adjust-hero__title">Plans changed?</span>' +
+    '<span class="adjust-hero__sub">Adjust my day</span>' +
+    '</button></section>'
+  );
+}
+
+function chip(action: string, attrs: string, label: string): string {
+  return '<button type="button" class="adjust-chip" data-action="' + action + '" ' + attrs + '>' + esc(label) + '</button>';
+}
+
+function timeValue(min: number): string {
+  const m = ((Math.round(min) % 1440) + 1440) % 1440;
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+
+/** Step one: what happened. */
+export function adjustChooseHtml(day: Day, items: Item[], nowMin: number, behindMin: number): string {
+  const lates = [15, 30, 45, 60, 90];
+  const defaultUntil = Math.min(1380, Math.max(nowMin + 120, nowMin + 30));
+  const order = skipOrder(day, items.filter((i) => i.dayId === day.id));
+  const skipRows = order
+    .slice(0, 6)
+    .map(
+      (i) =>
+        '<li><button type="button" class="adjust-skip" data-action="adjust-pick" data-kind="skip" data-item="' + esc(i.id) + '">' +
+        '<span class="adjust-skip__title">' + esc(i.title) + '</span>' +
+        '<span class="adjust-skip__meta">' + esc(IMPORTANCE_LABEL[importanceOf(i, day.date)]) + '</span></button></li>',
+    )
+    .join('');
+  return (
+    '<section class="adjust-panel card" aria-label="Adjust my day">' +
+    '<div class="adjust-panel__head"><h2>What happened?</h2>' +
+    '<button type="button" class="btn-tertiary" data-action="adjust-close">Close</button></div>' +
+    '<p class="muted">Pick one. You will see exactly what changes before anything does, and you can undo it.</p>' +
+    '<div class="adjust-block"><h3>I am running late</h3>' +
+    (behindMin > 0 ? '<p class="muted">You look about ' + behindMin + ' minutes behind the plan.</p>' : '') +
+    '<div class="adjust-chips">' +
+    (behindMin > 0 && !lates.includes(behindMin) ? chip('adjust-pick', 'data-kind="late" data-min="' + behindMin + '"', behindMin + ' min (as I am)') : '') +
+    lates.map((m) => chip('adjust-pick', 'data-kind="late" data-min="' + m + '"', m + ' min')).join('') +
+    '</div></div>' +
+    '<div class="adjust-block"><h3>I need to be done by</h3>' +
+    '<div class="adjust-until"><label class="sr-only" for="adjust-until-time">Done by</label>' +
+    '<input id="adjust-until-time" type="time" value="' + timeValue(defaultUntil) + '" />' +
+    '<button type="button" class="btn-secondary" data-action="adjust-pick" data-kind="short">See the plan</button></div></div>' +
+    '<div class="adjust-block"><h3>Skip something</h3>' +
+    (skipRows
+      ? '<p class="muted">Most skippable first.</p><ul class="plain adjust-skip-list">' + skipRows + '</ul>'
+      : '<p class="muted">Everything left today is booked or marked must do.</p>') +
+    '</div></section>'
+  );
+}
+
+/** Step two: the proposed day. What changes, what stays, and why. */
+export function adjustReviewHtml(p: AdjustProposal): string {
+  const moves = p.moves
+    .map(
+      (m) =>
+        '<li class="adjust-row adjust-row--move"><b>' + esc(m.title) + '</b>' +
+        '<span class="adjust-row__what">' + esc(minutesToLabel(m.fromStartMin)) + ' to ' + esc(minutesToLabel(m.toStartMin)) + '</span>' +
+        '<span class="adjust-row__why">' + esc(m.why) + '</span></li>',
+    )
+    .join('');
+  const skips = p.skips
+    .map(
+      (s) =>
+        '<li class="adjust-row adjust-row--skip"><b>' + esc(s.title) + '</b>' +
+        '<span class="adjust-row__what">Skipped, kept in Backup plans</span>' +
+        '<span class="adjust-row__why">' + esc(s.why) + '</span></li>',
+    )
+    .join('');
+  const stays = p.stays
+    .map(
+      (s) =>
+        '<li class="adjust-row"><b>' + esc(s.title) + '</b><span class="adjust-row__why">' + esc(s.why) + '</span></li>',
+    )
+    .join('');
+  return (
+    '<section class="adjust-panel card" aria-label="Your revised day">' +
+    '<div class="adjust-panel__head"><h2>Your revised day</h2>' +
+    '<button type="button" class="btn-tertiary" data-action="adjust-close">Close</button></div>' +
+    '<p class="adjust-headline" role="status">' + esc(p.headline) + '</p>' +
+    (p.notes.length ? '<ul class="plain adjust-notes">' + p.notes.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') +
+    (moves ? '<h3>Moves</h3><ul class="plain adjust-list">' + moves + '</ul>' : '') +
+    (skips ? '<h3>Skipped</h3><ul class="plain adjust-list">' + skips + '</ul>' : '') +
+    (stays ? '<details class="adjust-stays"' + (moves || skips ? '' : ' open') + '><summary>What stays (' + p.stays.length + ')</summary><ul class="plain adjust-list">' + stays + '</ul></details>' : '') +
+    '<p class="adjust-actions">' +
+    (p.changed
+      ? '<button type="button" class="btn-primary" data-action="adjust-apply">Use this day</button>'
+      : '') +
+    '<button type="button" class="btn-secondary" data-action="adjust-back">Change what happened</button></p>' +
+    '</section>'
+  );
+}
+
+/** After applying: the confirmation, with the undo. */
+export function adjustAppliedHtml(a: AdjustApplied): string {
+  return (
+    '<section class="adjust-panel adjust-panel--done card" role="status">' +
+    '<p class="adjust-headline">Done. ' + esc(a.headline) + '</p>' +
+    '<p class="adjust-actions"><button type="button" class="btn-secondary" data-action="adjust-undo">Undo this change</button>' +
+    '<button type="button" class="btn-tertiary" data-action="adjust-close">Dismiss</button></p></section>'
+  );
+}
+
+/** A small read of how an item counts, for item editors and rows. */
+export function howItCountsLine(item: Item, date?: string): string {
+  return TIME_FLEX_LABEL[timeFlexOf(item)] + ' · ' + IMPORTANCE_LABEL[importanceOf(item, date)];
+}

@@ -188,6 +188,7 @@ function lengthOf(item: Item): number {
 }
 
 function stayWhy(item: Item): string {
+  if (item.branchId) return 'One of the choices for this slot. You decide later.';
   if (item.kind === 'booking') return 'Booked. Bookings never move.';
   if (timeFlexOf(item) === 'fixed') return 'Its time is set, so it holds.';
   if (importanceOf(item) === 'must') return 'You marked it must do, so it holds.';
@@ -343,7 +344,7 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
 
   // Travel and buffers, inside the day: say what was counted.
   const timedKept = working
-    .filter((i) => i.dayId === day.id && i.status === 'planned' && isTimed(i))
+    .filter((i) => i.dayId === day.id && i.status === 'planned' && isTimed(i) && !i.branchId)
     .sort((a, b) => (a.startMin as number) - (b.startMin as number));
   let tightest: { a: Item; b: Item; gap: number; need: number } | null = null;
   for (let i = 1; i < timedKept.length; i++) {

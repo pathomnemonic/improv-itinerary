@@ -87,6 +87,8 @@ function itemFrom(
         }
       : {}),
     ...(plan.coords ? { coords: plan.coords } : {}),
+    ...(plan.timeFlex ? { timeFlex: plan.timeFlex } : {}),
+    ...(plan.importance ? { importance: plan.importance } : {}),
     leaveByBufferMin: null,
     conditions: benchConditions,
     booking,

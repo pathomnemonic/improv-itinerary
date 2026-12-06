@@ -23,3 +23,5 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 - Calendar file: Trip tab card "Put it on your calendar" (`export-calendar`, services/calendar-export.ts). A live subscribe link needs hosting (Orion).
 - Update prompt: `src/ui/update-check.ts` reads `version.json` (emitted by vite.config.ts) and offers Refresh; needs the host to serve version.json uncached.
 - Marker popups: `data-tip` + `src/ui/tip.ts` (the Fixed lock).
+
+- Adjust my day: the hero button on Today (`src/ui/adjust-day.ts`, `core/adjust-day.ts`). Proposes a revised day (moves, skips, what stays, why, travel and buffers), applies with one undo. Items carry `timeFlex` and `importance` (model change Dec 6 2026); the AI prompt and `docs/import-format.md` ask for `flex` and `matters`; the opened stop has "How it counts".

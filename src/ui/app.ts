@@ -252,6 +252,22 @@ import { setOfflineTilesFromPack } from './offline-tiles';
 import { checkFlights, configuredFlightStatusProvider } from '../services/flight-status';
 import { isTextLikeShareFile, takeNativeShares } from '../services/share-inbox';
 import { fixedBadgeHtml } from './fixed-badge';
+import {
+  adjustAppliedHtml,
+  adjustChooseHtml,
+  adjustHeroHtml,
+  adjustReviewHtml,
+  type AdjustApplied,
+  type AdjustState,
+} from './adjust-day';
+import {
+  IMPORTANCE_LABEL,
+  TIME_FLEX_LABEL,
+  importanceOf,
+  proposeAdjustment,
+  timeFlexOf,
+  type Situation,
+} from '../core/adjust-day';
 import { infoTiles, noteBullets, notesHtml, tilesHtml, whereLine } from './info-tiles';
 import { blockHeightPx, cueForGap, gapHtml, gapsBetween } from './plan-timeline';
 import { resolveVariant } from './variants';
@@ -851,6 +867,9 @@ export class App {
   private launchRouted = false;
   // A day the traveler is peeking at from Today (not the real today).
   private dayPreview: { tripId: string; date: string } | null = null;
+  // Adjust my day: the open panel, and the last applied change with its undo.
+  private adjust: AdjustState | null = null;
+  private adjustApplied: (AdjustApplied & { undo: import('../core/reflow').ReflowUndo }) | null = null;
   // The Itinerary day to scroll to once it renders.
   private scrollToDay: string | null = null;
   // The country whose Essentials block to scroll to once it renders,
@@ -1341,6 +1360,8 @@ export class App {
       // A look at the day view outside the trip lasts only while you are
       // on Today: leaving it and coming back shows the overview again.
       this.todayPreviewTripId = null;
+      this.adjust = null;
+      this.adjustApplied = null;
     }
     paintFirstSkeleton(this.root, parts);
     if (parts[0] === 'welcome') {
@@ -5208,6 +5229,7 @@ export class App {
                 s.promote +
                 '</button>'
               : '') +
+            this.howItCountsHtml(item, day.date) +
             (canDemote(item)
               ? '<button class="btn-secondary" data-action="item-demote" data-item="' + item.id + '">' + s.demote + '</button>'
               : '') +
@@ -5959,6 +5981,33 @@ export class App {
     // FIX: check the generation before the first full-path DOM write.
     if (seq !== this.renderSeq) return;
 
+    // Adjust my day: the hero button, or the open panel (choose, review,
+    // or the applied confirmation with its undo).
+    let adjustSection = '';
+    if (previewDate === null) {
+      const mine = (st: { tripId: string; dayId: string } | null): boolean =>
+        st !== null && st.tripId === trip.id && st.dayId === day.id;
+      if (mine(this.adjustApplied)) {
+        adjustSection = adjustAppliedHtml(this.adjustApplied as AdjustApplied);
+      } else if (mine(this.adjust) && this.adjust) {
+        let behindMin = 0;
+        try {
+          behindMin = assessBehindSchedule({ day, items, branches, now: instant, nowMin: now, zone: dayZone }).behindMin;
+        } catch {
+          behindMin = 0;
+        }
+        if (this.adjust.step === 'choose') {
+          adjustSection = adjustChooseHtml(day, visible, now, behindMin);
+        } else {
+          const sit = this.adjustSituation(this.adjust);
+          adjustSection = sit
+            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections }))
+            : adjustChooseHtml(day, visible, now, behindMin);
+        }
+      } else {
+        adjustSection = adjustHeroHtml(trip.id, day.id);
+      }
+    }
     this.root.innerHTML =
       '<header><a href="#/trip/' +
       trip.id +
@@ -6010,6 +6059,7 @@ export class App {
       // Next (ui/today-header.ts), shared by the Journey and List
       // forms below it. Mounted below, after the next stop and its
       // travel time are known.
+      adjustSection +
       '<div id="today-header"></div>' +
       // daySkin variant area: 'darkTeal' is the settled default and
       // wears the today-shell skin; another skin registers its own id
@@ -6045,13 +6095,6 @@ export class App {
       (times.startMin !== null
         ? '<p class="muted">' + s.dayTimes + ': ' + minutesToLabel(times.startMin ?? 0) + ' to ' + minutesToLabel(times.endMin ?? 0) + '</p>'
         : '') +
-      '<p><button class="btn-secondary" data-action="running-late" data-day="' +
-      day.id +
-      '" data-trip="' +
-      trip.id +
-      '">' +
-      s.runningLate +
-      '</button></p>' +
       (this.lateMessage && this.lateMessageTripId === trip.id && this.lateMessageDayId === day.id
         ? '<p class="warn">' + esc(this.lateMessage) + '</p>'
         : '') +
@@ -6185,10 +6228,11 @@ export class App {
           nowMin: now,
           zone: dayZone,
           onReflow: () => {
-            const btn = this.root.querySelector<HTMLButtonElement>(
-              'button[data-action="running-late"]',
-            );
-            btn?.click();
+            // The behind card now opens Adjust my day, with how far
+            // behind you are offered first, instead of applying blind.
+            this.adjust = { tripId: trip.id, dayId: day.id, step: 'choose' };
+            this.adjustApplied = null;
+            void this.render();
           },
         }),
       );
@@ -12906,7 +12950,137 @@ export class App {
       }
       return;
     }
+    if ((action === 'item-flex' || action === 'item-importance') && data.item && data.val) {
+      const item = await this.findItem(data.item);
+      if (item) {
+        const next = { ...item };
+        if (action === 'item-flex' && ['fixed', 'movable', 'loose'].includes(data.val)) next.timeFlex = data.val as Item['timeFlex'];
+        if (action === 'item-importance' && ['must', 'want', 'nice'].includes(data.val)) next.importance = data.val as Item['importance'];
+        await this.repo.saveItemUndoable(next, 'Changed how it counts');
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'adjust-open' && data.trip && data.day) {
+      this.adjust = { tripId: data.trip, dayId: data.day, step: 'choose' };
+      this.adjustApplied = null;
+      await this.render();
+      return;
+    }
+    if (action === 'adjust-close') {
+      this.adjust = null;
+      this.adjustApplied = null;
+      await this.render();
+      return;
+    }
+    if (action === 'adjust-back' && this.adjust) {
+      this.adjust = { ...this.adjust, step: 'choose' };
+      await this.render();
+      return;
+    }
+    if (action === 'adjust-pick' && this.adjust) {
+      const next: AdjustState = { ...this.adjust, step: 'review', kind: data.kind as AdjustState['kind'] };
+      if (data.kind === 'late') next.lateMin = Number(data.min) || 30;
+      if (data.kind === 'skip') next.skipId = data.item;
+      if (data.kind === 'short') {
+        const v = (this.root.querySelector('#adjust-until-time') as HTMLInputElement | null)?.value ?? '';
+        const m = /^(\d{1,2}):(\d{2})$/.exec(v);
+        if (!m) return;
+        next.untilMin = Number(m[1]) * 60 + Number(m[2]);
+      }
+      this.adjust = next;
+      await this.render();
+      return;
+    }
+    if (action === 'adjust-apply' && this.adjust) {
+      const st = this.adjust;
+      const sit = this.adjustSituation(st);
+      const trip = await this.repo.getTrip(st.tripId);
+      const days = await this.repo.listDays(st.tripId);
+      const day = days.find((d) => d.id === st.dayId);
+      if (!sit || !trip || !day) return;
+      const items = await this.repo.listItems(day.id);
+      const branches = await this.repo.listBranches(day.id);
+      const selections = new Map(branches.map((b) => [b.id, b.selectedOptionId] as const));
+      const zone = dayZoneFor(day, items, trip.destinations);
+      const local = zone ? utcToLocalInZone(zone, new Date()) : null;
+      const nowMin = local ? local.minutes : nowMinutes();
+      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections });
+      const orig = new Map(items.map((i) => [i.id, i] as const));
+      for (const r of proposal.items) {
+        const o = orig.get(r.id);
+        if (o && (o.startMin !== r.startMin || o.endMin !== r.endMin || o.status !== r.status)) await this.repo.saveItem(r);
+      }
+      for (const ev of proposal.events) await this.repo.logEvent(st.tripId, ev.itemId, ev.type, ev.detail);
+      let historyId: string | null = null;
+      if (proposal.undo.entries.length > 0) {
+        const rec = await this.repo.undoHistory().record(
+          unifiedEntryForReflowUndo(st.tripId, 'reflow', 'Adjust my day', proposal.undo),
+        );
+        historyId = rec.id;
+      }
+      this.adjustApplied = { tripId: st.tripId, dayId: st.dayId, headline: proposal.headline, historyId, undo: proposal.undo };
+      this.adjust = null;
+      await this.render();
+      return;
+    }
+    if (action === 'adjust-undo' && this.adjustApplied) {
+      const done = this.adjustApplied;
+      const current = await this.repo.listItems(done.dayId);
+      const { items: restored, events } = undoReflow(current, done.undo);
+      const cur = new Map(current.map((i) => [i.id, i] as const));
+      for (const r of restored) {
+        const c = cur.get(r.id);
+        if (c && (c.startMin !== r.startMin || c.endMin !== r.endMin || c.status !== r.status)) await this.repo.saveItem(r);
+      }
+      for (const ev of events) await this.repo.logEvent(done.tripId, ev.itemId, ev.type, ev.detail);
+      if (done.historyId) await this.repo.undoHistory().removeEntry(done.historyId);
+      this.adjustApplied = null;
+      await this.render();
+      return;
+    }
     void el;
+  }
+
+  // "How it counts": how fixed the item's time is and how much it matters.
+  // Adjust my day reads these to decide what slides, what stays and what is
+  // skipped first. Two small segmented groups in the opened stop.
+  private howItCountsHtml(item: Item, date: string): string {
+    const group = (action: string, title: string, help: string, cur: string, opts: [string, string][]): string =>
+      '<span class="counts-group" role="group" aria-label="' + esc(title) + '">' +
+      '<span class="counts-group__label" role="button" tabindex="0" data-tip="' + esc(help) + '">' + esc(title) + '</span>' +
+      opts
+        .map(
+          ([val, label]) =>
+            '<button type="button" class="counts-opt" data-action="' + action + '" data-item="' + esc(item.id) + '" data-val="' + val + '" aria-pressed="' + (val === cur ? 'true' : 'false') + '">' + esc(label) + '</button>',
+        )
+        .join('') +
+      '</span>';
+    return (
+      '<span class="plan-row__counts">' +
+      group(
+        'item-flex',
+        'Time',
+        'How fixed the time is. Set time never moves. Can slide moves later when the day runs behind. Anytime fits wherever there is room.',
+        timeFlexOf(item),
+        [['fixed', TIME_FLEX_LABEL.fixed], ['movable', TIME_FLEX_LABEL.movable], ['loose', TIME_FLEX_LABEL.loose]],
+      ) +
+      group(
+        'item-importance',
+        'Matters',
+        'How much it matters. Must do is never skipped for you. If there is time is skipped first when the day is short.',
+        importanceOf(item, date),
+        [['must', IMPORTANCE_LABEL.must], ['want', IMPORTANCE_LABEL.want], ['nice', IMPORTANCE_LABEL.nice]],
+      ) +
+      '</span>'
+    );
+  }
+
+  private adjustSituation(st: AdjustState): Situation | null {
+    if (st.kind === 'late' && st.lateMin) return { type: 'late', minutes: st.lateMin };
+    if (st.kind === 'short' && st.untilMin !== undefined) return { type: 'short', untilMin: st.untilMin };
+    if (st.kind === 'skip' && st.skipId) return { type: 'skip', itemId: st.skipId };
+    return null;
   }
 
   private async findBranch(branchId: string): Promise<Branch | null> {
