@@ -17750,3 +17750,48 @@ section.day--simple::after {
 .day--simple .day-list__row--branch .day-list__row-sub {
   display: none;
 }
+
+/* --- Pencil: rename a title in place --- */
+.title-edit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.title-edit__text {
+  min-width: 0;
+}
+.pencil-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+}
+.pencil-btn:hover,
+.pencil-btn:focus-visible {
+  color: var(--ink);
+  background: var(--hairline);
+}
+.title-edit__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+.title-edit__input {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}

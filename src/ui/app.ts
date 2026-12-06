@@ -1336,7 +1336,12 @@ export class App {
     this.mounts = [];
     const parts = this.route();
     if (parts[0] === 'trip' && parts[1]) this.mounts.push(mountTripTint(this.root, parts[1]));
-    if (!(parts[0] === 'trip' && parts[2] === 'today')) this.dayPreview = null;
+    if (!(parts[0] === 'trip' && parts[2] === 'today')) {
+      this.dayPreview = null;
+      // A look at the day view outside the trip lasts only while you are
+      // on Today: leaving it and coming back shows the overview again.
+      this.todayPreviewTripId = null;
+    }
     paintFirstSkeleton(this.root, parts);
     if (parts[0] === 'welcome') {
       this.renderOnboarding();
@@ -3873,9 +3878,13 @@ export class App {
       })
       .join('');
     this.root.innerHTML =
-      '<header><a class="back-link" href="#/">‹ All trips</a><h1>' +
+      '<header><a class="back-link" href="#/">‹ All trips</a><h1 class="title-edit"><span class="title-edit__text">' +
       esc(trip.title) +
-      '</h1>' +
+      '</span><button type="button" class="pencil-btn" data-action="edit-title" data-kind="trip" data-trip="' +
+      esc(trip.id) +
+      '" aria-label="Rename this trip">' +
+      icon('pencil', { size: 18 }) +
+      '</button></h1>' +
       (trip.destinations.length > 0
         ? '<p class="trip-meta">' +
           esc(trip.destinations.join(' · ')) +
@@ -5293,10 +5302,16 @@ export class App {
       day.id +
       '">' +
       heroHtml +
-      '<h2>' +
+      '<h2 class="title-edit"><span class="title-edit__text">' +
       dateLabel(day.date) +
       (day.title ? ' · ' + esc(day.title) : '') +
-      ' <span id="forecast-' +
+      '</span><button type="button" class="pencil-btn" data-action="edit-title" data-kind="day" data-day="' +
+      esc(day.id) +
+      '" data-trip="' +
+      esc(trip.id) +
+      '" aria-label="Rename this day">' +
+      icon('pencil', { size: 16 }) +
+      '</button> <span id="forecast-' +
       day.id +
       '"></span> <span class="holiday-line" id="holiday-' +
       day.id +
@@ -5959,6 +5974,11 @@ export class App {
         : '') +
       '</nav><main>' +
       this.previewBanner(trip.id, day, previewDate !== null) +
+      (stage !== 'during' && this.todayPreviewTripId === tripId
+        ? '<section class="card peek-banner" role="status"><p><b>You are previewing a day.</b> Today normally shows ' +
+          (stage === 'before' ? 'your countdown and what to do before the trip' : 'your trip summary') +
+          '.</p><p><button type="button" class="btn-primary" data-action="today-preview-end">Back to the overview</button></p></section>'
+        : '') +
       // The Today header (iteration 11, leg B): one compact block
       // at the very top of the day view stating Now, Leave by, and
       // Next (ui/today-header.ts), shared by the Journey and List
@@ -11195,6 +11215,44 @@ export class App {
       if (btn) btn.textContent = openAll ? 'Collapse all' : 'Expand all';
       return;
     }
+    if (action === 'edit-title') {
+      // The pencil: the title turns into a box in place. Enter or Save
+      // keeps it, Escape or Cancel leaves it as it was.
+      const host = el.closest('.title-edit') as HTMLElement | null;
+      if (!host || host.querySelector('form')) return;
+      const isDay = data.kind === 'day';
+      const trip = data.trip ? await this.repo.getTrip(data.trip) : null;
+      const days = isDay && data.trip ? await this.repo.listDays(data.trip) : [];
+      const day = isDay ? days.find((d) => d.id === data.day) : undefined;
+      const current = isDay ? (day?.title ?? '') : (trip?.title ?? '');
+      if (isDay ? !day : !trip) return;
+      host.innerHTML =
+        '<form class="title-edit__form"><input class="title-edit__input" type="text" maxlength="120" aria-label="' +
+        (isDay ? 'Day name' : 'Trip name') +
+        '" value="' + esc(current) + '" /><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-title-cancel>Cancel</button></form>';
+      const form = host.querySelector('form') as HTMLFormElement;
+      const input = form.querySelector('input') as HTMLInputElement;
+      input.focus();
+      input.select();
+      const cancel = (): void => void this.render();
+      form.querySelector('[data-title-cancel]')?.addEventListener('click', cancel);
+      input.addEventListener('keydown', (ev) => {
+        if ((ev as KeyboardEvent).key === 'Escape') cancel();
+      });
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const next = input.value.trim();
+        void (async () => {
+          if (isDay && day) {
+            if (next !== day.title) await this.repo.saveDayUndoable({ ...day, title: next }, 'Day renamed');
+          } else if (trip && next !== '' && next !== trip.title) {
+            await this.repo.saveTripUndoable({ ...trip, title: next }, 'Trip renamed');
+          }
+          await this.render();
+        })();
+      });
+      return;
+    }
     if (action === 'plan-search') {
       const box = this.root.querySelector<HTMLElement>('#trip-search');
       if (box) box.dataset.open = '1';
@@ -11754,6 +11812,12 @@ export class App {
       this.dayPreview = null;
       this.scrollToDay = data.day ?? null;
       location.hash = '#/trip/' + data.trip;
+      return;
+    }
+    if (action === 'today-preview-end') {
+      this.todayPreviewTripId = null;
+      this.dayPreview = null;
+      await this.render();
       return;
     }
     if (action === 'today-preview' && data.trip) {
