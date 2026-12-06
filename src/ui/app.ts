@@ -387,6 +387,8 @@ import {
   placeQueryFor,
 } from '../core/leaveby';
 import { readPacing, setPacing } from './pacing-settings';
+import { clearWeather, setWeather } from './weather-ambience';
+import { weatherMood } from '../core/weather-mood';
 import { clearHabits, readHabits, writeHabits } from './skip-habits-store';
 import { habitsSummary, recordKept, recordSkips } from '../core/skip-habits';
 import { applyTheme, isThemeChoice, readTheme, setTheme, themePickerHtml } from './theme-settings';
@@ -1370,6 +1372,8 @@ export class App {
       this.adjust = null;
       this.adjustApplied = null;
     }
+    // The weather backdrop belongs to Today and the Itinerary only.
+    if (!(parts[0] === 'trip' && (!parts[2] || parts[2] === 'today'))) clearWeather();
     paintFirstSkeleton(this.root, parts);
     if (parts[0] === 'welcome') {
       this.renderOnboarding();
@@ -4129,7 +4133,15 @@ export class App {
         }),
       );
     }
-    // One forecast chip per day header, for that day's place.
+    // One forecast chip per day header, for that day's place. The weather
+    // backdrop follows the day in the middle of the screen.
+    const dayForecasts = new Map<string, ReturnType<typeof weatherMood>>();
+    let activeDayId: string | null = days[0]?.id ?? null;
+    const showActiveWeather = (): void => {
+      if (this.route()[0] !== 'trip' || (this.route()[2] && this.route()[2] !== 'today')) return;
+      const m = activeDayId ? dayForecasts.get(activeDayId) : null;
+      if (m) setWeather(m);
+    };
     for (const day of days) {
       const forecastEl = this.root.querySelector('#forecast-' + day.id);
       if (forecastEl) {
@@ -4138,9 +4150,35 @@ export class App {
             provider: this.forecast,
             place: cityForDay(day, allItems)?.city ?? null,
             dateISO: day.date,
+            onForecast: (f) => {
+              dayForecasts.set(day.id, weatherMood(f));
+              if (day.id === activeDayId) showActiveWeather();
+            },
           }),
         );
       }
+    }
+    if (typeof IntersectionObserver !== 'undefined' && days.length > 1) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            const id = (e.target as HTMLElement).id.replace(/^day-/, '');
+            if (id && id !== activeDayId) {
+              activeDayId = id;
+              // A day with no forecast keeps the last weather out: show none.
+              if (dayForecasts.get(id)) showActiveWeather();
+              else clearWeather();
+            }
+          }
+        },
+        { rootMargin: '-45% 0px -50% 0px' },
+      );
+      for (const day of days) {
+        const sec = this.root.querySelector('#day-' + day.id);
+        if (sec) io.observe(sec);
+      }
+      this.mounts.push({ destroy: () => io.disconnect() });
     }
     // Holiday context per day header, filled in the background: one
     // fetch per country and year (the provider caches), the line
@@ -6165,6 +6203,10 @@ export class App {
           provider: this.forecast,
           place: cityForDay(day, items)?.city ?? null,
           dateISO: day.date,
+          // The day's weather as a quiet backdrop and on the traveler.
+          onForecast: (f) => {
+            if (seq === this.renderSeq) setWeather(weatherMood(f));
+          },
         }),
       );
     }

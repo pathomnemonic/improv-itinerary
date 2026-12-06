@@ -205,6 +205,37 @@ function limb(d: string, stroke: string, width: string, cls?: string): SVGElemen
   return el;
 }
 
+/** Weather gear, always drawn and shown by the stylesheet from the root's
+ *  data-wx-gear, so no surface has to pass the weather in. Positions follow
+ *  the pose: the seated figure sits further right. */
+function weatherGear(pose: MascotPose): SVGElement[] {
+  const x = pose === 'finished' ? 24.5 : 20.5;
+  const g = (cls: string, ...kids: SVGElement[]): SVGElement => {
+    const el = document.createElementNS(SVG_NS, 'g') as unknown as SVGElement;
+    el.setAttribute('class', 'wx-gear wx-gear--' + cls);
+    el.append(...kids);
+    return el;
+  };
+  return [
+    g(
+      'jacket',
+      limb('M' + x + ' 15 L' + x + ' 27', '#c4543c', '7.6'),
+      limb('M' + (x - 0.4) + ' 15.4 L' + (x - 0.4) + ' 26.6', '#a9402b', '0.8'),
+      limb('M' + (x - 3.4) + ' 14.4 Q' + x + ' 16.8 ' + (x + 3.4) + ' 14.4', '#e8c87a', '2.4'),
+    ),
+    g(
+      'umbrella',
+      limb('M' + (x + 9) + ' 5 L' + (x + 9) + ' 21', INK, '0.9'),
+      svgEl('path', { d: 'M' + (x + 0.5) + ' 6 Q' + (x + 9) + ' -4.5 ' + (x + 17.5) + ' 6 Q' + (x + 13) + ' 4.4 ' + (x + 9) + ' 6 Q' + (x + 5) + ' 4.4 ' + (x + 0.5) + ' 6 Z', fill: '#2f7f86' }),
+    ),
+    g(
+      'sweat',
+      svgEl('path', { d: 'M' + (x + 5.4) + ' 4.6 q1.1 1.7 0 2.6 q-1.1 -0.9 0 -2.6 Z', fill: '#8fd3f0', class: 'wx-drop wx-drop--a' }),
+      svgEl('path', { d: 'M' + (x - 6.4) + ' 7.2 q1.1 1.7 0 2.6 q-1.1 -0.9 0 -2.6 Z', fill: '#8fd3f0', class: 'wx-drop wx-drop--b' }),
+    ),
+  ];
+}
+
 /** The traveler's inline SVG for one pose. Decorative by
  *  contract: aria-hidden, with the state always printed in words
  *  by the surface that places him. */
@@ -231,6 +262,7 @@ export function mascotGlyph(pose: MascotPose, look?: AvatarLook): SVGSVGElement 
       limb('M24.8 27 L31 31.8 L23.8 35.8', TROUSERS, '4.2'),
       limb('M24.2 17.5 L29.8 24.8', SHIRT, '3.8'),
       ...headParts(pose, 1.5),
+      ...weatherGear(pose),
     );
     return svg;
   }
@@ -289,6 +321,7 @@ export function mascotGlyph(pose: MascotPose, look?: AvatarLook): SVGSVGElement 
       ...headParts(pose),
     );
   }
+  bob.append(...weatherGear(pose));
   svg.appendChild(bob);
   return svg;
 }
