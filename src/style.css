@@ -17489,3 +17489,19 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
 
 .profile__field{display:flex;flex-direction:column;gap:var(--space-1);margin-top:var(--space-3);font-size:var(--type-label);color:var(--muted);}
 .profile__field input{min-height:var(--tap-min);padding:0 var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font-size:var(--type-field);}
+
+/* Wide screens: the journey sits inside a panel that clips, so the free time
+   pill starts at the rail instead of centring on it past the panel edge. */
+@media (min-width: 900px) {
+  .today-shell .day-view [class~="journey__gap-line"] {
+    margin-left: 0;
+    transform: none;
+  }
+}
+
+/* With the side rail the map runs underneath it: keep the locate button clear. */
+@media (min-width: 768px) {
+  .day-map__locate {
+    left: calc(var(--rail-w) + var(--space-3));
+  }
+}

@@ -201,3 +201,6 @@ Fixed and pushed:
 Open, for Orion:
 - ECB exchange rates (`src/services/ecb-rates.ts`): the ECB XML feeds send no CORS headers, so the web build can never fetch live rates (the console shows a CORS block; Money falls back to cached or entered rates and says so). The native build is not affected if the fetch goes through the native HTTP plugin. A small edge function proxy would fix the web build.
 - Real device checks: location permission prompt and haptics.
+
+## Dec 6, wide screens
+Locate button no longer hides under the side rail; the free-time pill starts at the rail on wide Today. Itinerary at 1440 uses a three-column day-card grid (judged fine; a true two-pane is optional polish). Profile (name, passport, home currency) lives in Settings, device only.
