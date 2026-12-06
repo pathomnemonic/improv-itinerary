@@ -18366,7 +18366,7 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .arrival-card__actions { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .arrival-card__actions a { text-decoration: none; display: inline-flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--space-4); }
 .arrival-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); }
-.arrival-nav__dots { display: flex; gap: 6px; }
+.arrival-nav__dots { display: flex; gap: var(--space-2); }
 .arrival-nav__dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--hairline-strong, var(--hairline)); }
 .arrival-nav__dots i.is-on { background: var(--amber); }
 @media (min-width: 900px) {
