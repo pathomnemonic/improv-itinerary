@@ -19,6 +19,10 @@ import {
 } from '../src/services/offline-packs';
 import { MemoryStore } from '../src/services/store';
 import type { Day, Item, Trip } from '../src/core/types';
+import { bulkAllowed, offlineTileSource, NO_BULK_NOTE } from '../src/core/tile-policy';
+import { setOfflineTilesFromPack, offlineTileUrl, usingOfflineTiles } from '../src/ui/offline-tiles';
+
+const tileSource = offlineTileSource('https://tiles.example.org/{z}/{x}/{y}.png', 'Map data © Example Maps');
 
 const trip: Trip = {
   id: 'trip_nyc',
@@ -84,6 +88,7 @@ describe('offline pack core', () => {
       documents,
       chosenDocumentIds: ['doc_1', 'doc_missing'],
       builtAtISO: '2026-12-02T00:00:00Z',
+      tileSource,
     });
     expect(pack.places.length).toBeGreaterThan(0);
     expect(pack.places[0].city).toBe('New York City');
@@ -93,7 +98,9 @@ describe('offline pack core', () => {
     expect(pack.tileZooms).toEqual([12, 13, 14]);
     expect(pack.snapshotBytes).toBeGreaterThan(0);
     expect(pack.estimatedBytes).toBeGreaterThan(pack.snapshotBytes);
-    expect(pack.attribution).toContain('OpenStreetMap');
+    expect(pack.attribution).toBe('Map data © Example Maps');
+    expect(pack.tileHost).toBe('tiles.example.org');
+    expect(pack.tiles.every((t) => t.url.startsWith('https://tiles.example.org/'))).toBe(true);
   });
 
   it('a trip with no resolvable place gets no tiles, never a guessed area', () => {
@@ -139,6 +146,7 @@ describe('offline pack service', () => {
       documents,
       chosenDocumentIds: ['doc_1', 'doc_2'],
       builtAtISO: '2026-12-02T00:00:00Z',
+      tileSource,
     });
     expect(stored.tilesStored).toBe(stored.tiles.length);
     expect(stored.tilesStored).toBeGreaterThan(0);
@@ -176,8 +184,63 @@ describe('offline pack service', () => {
       documents: [],
       chosenDocumentIds: [],
       builtAtISO: '2026-12-02T00:00:00Z',
+      tileSource,
     });
     expect(stored.tiles.length).toBeGreaterThan(0);
     expect(stored.tilesStored).toBe(0);
+  });
+});
+
+describe('no bulk variant and no mixing', () => {
+  it('refuses hosts that forbid downloading ahead of time', () => {
+    for (const t of [
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
+      'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      'http://tiles.example.org/{z}/{x}/{y}.png',
+      'https://tiles.example.org/tiles.png',
+    ]) {
+      expect(bulkAllowed(t), t).toBe(false);
+      expect(offlineTileSource(t, 'credit'), t).toBeNull();
+    }
+    expect(bulkAllowed('https://tiles.example.org/{z}/{x}/{y}.png')).toBe(true);
+    expect(offlineTileSource('https://tiles.example.org/{z}/{x}/{y}.png', '')).toBeNull();
+    expect(offlineTileSource(undefined, undefined)).toBeNull();
+  });
+
+  it('with no allowed source the pack has no tiles, says why, and fetches nothing', async () => {
+    const store = new MemoryStore();
+    await store.init();
+    let fetched = 0;
+    const service = new OfflinePackService(offlinePackKvFromStore(store), async () => {
+      fetched++;
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(4) };
+    });
+    const stored = await service.buildAndStore({
+      trip,
+      days: [day],
+      items: [item('item_1', 'Metropolitan Museum of Art')],
+      documents: [],
+      chosenDocumentIds: [],
+      builtAtISO: '2026-12-02T00:00:00Z',
+      tileSource: null,
+    });
+    expect(fetched).toBe(0);
+    expect(stored.tiles).toEqual([]);
+    expect(stored.tileHost).toBeNull();
+    expect(stored.tilesNote).toBe(NO_BULK_NOTE);
+    expect(stored.places.length).toBeGreaterThan(0);
+  });
+
+  it('pack tiles are used only offline, never blended with live ones', () => {
+    setOfflineTilesFromPack({ storedTiles: [{ z: 1, x: 0, y: 0, dataBase64: 'AAAA' }], attribution: 'credit' });
+    expect(usingOfflineTiles(true)).toBe(false);
+    expect(usingOfflineTiles(false)).toBe(true);
+    Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+    expect(offlineTileUrl(1, 0, 0)).toBeNull();
+    Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+    expect(offlineTileUrl(1, 0, 0)).toContain('data:image/png');
+    setOfflineTilesFromPack(null);
+    expect(usingOfflineTiles(false)).toBe(false);
   });
 });

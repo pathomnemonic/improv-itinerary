@@ -12,6 +12,7 @@
 // its tiles actually landed, so a partial pack never claims full
 // coverage.
 
+import { offlineTileSource, type TileSource } from '../core/tile-policy';
 import {
   buildOfflinePack,
   type OfflinePack,
@@ -94,8 +95,9 @@ export class OfflinePackService {
     documents: readonly OfflinePackDocument[];
     chosenDocumentIds: readonly string[];
     builtAtISO: string;
+    tileSource?: TileSource | null;
   }): Promise<StoredOfflinePack> {
-    const pack = buildOfflinePack(input);
+    const pack = buildOfflinePack({ ...input, tileSource: input.tileSource === undefined ? offlineTileSource(import.meta.env?.VITE_OFFLINE_TILE_URL as string | undefined, import.meta.env?.VITE_OFFLINE_TILE_ATTRIBUTION as string | undefined) : input.tileSource });
     const storedTiles: StoredTile[] = [];
     let tileBytes = 0;
     for (const tile of pack.tiles) {

@@ -7,17 +7,19 @@
 // network work (fetching tiles, storing the pack) lives in
 // services/offline-packs.ts; everything here is pure and testable.
 //
-// Tile discipline (OpenStreetMap tile usage policy): tiles come from
-// tile.openstreetmap.org, which forbids bulk downloading. A pack
-// therefore covers only the trip's own area, at moderate zooms, with
-// a hard cap on the tile count; when the area is too large for the
-// cap at every zoom, the highest zooms are dropped first and the
-// pack says so. Attribution to OpenStreetMap contributors is part of
-// the pack and shown wherever the tiles are used.
+// Tile discipline: a pack downloads tiles only from the dedicated offline
+// source (core/tile-policy.ts), a server whose terms allow it, never from
+// the online map source and never from a host that forbids bulk download
+// (the OpenStreetMap servers). With no such source the pack is the no bulk
+// variant: no tiles, and it says so. When tiles are allowed, a pack covers
+// only the trip's own area at moderate zooms under a hard cap, dropping the
+// highest zooms first and saying so. The source's attribution travels with
+// the pack and is shown wherever its tiles are used.
 
 import { coordinatesForPlace } from './forecast';
 import { catalogPlaceForItem } from './location-line';
 import type { Day, Item, Trip } from './types';
+import { NO_BULK_NOTE, tileUrlFor, type TileSource } from './tile-policy';
 
 export interface OfflinePackPlace {
   candidateId: string;
@@ -66,10 +68,11 @@ export interface OfflinePack {
   /** The snapshot's own byte size (JSON), measured, not estimated. */
   snapshotBytes: number;
   attribution: string;
+  /** Host the tiles came from; null for the no bulk variant. Online tiles are never mixed with these. */
+  tileHost: string | null;
+  /** Plain sentence saying why the pack has no tiles, or null. */
+  tilesNote: string | null;
 }
-
-export const OFFLINE_PACK_ATTRIBUTION =
-  'Map data © OpenStreetMap contributors (ODbL). Tiles © OpenStreetMap contributors.';
 
 /** The zooms a pack asks for: street level context, never a bulk scrape. */
 export const OFFLINE_PACK_ZOOMS: readonly number[] = [12, 13, 14];
@@ -98,10 +101,6 @@ export function tileForLatLng(
   };
 }
 
-export function tileUrl(z: number, x: number, y: number): string {
-  return 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png';
-}
-
 interface Bounds {
   minLat: number;
   maxLat: number;
@@ -109,13 +108,13 @@ interface Bounds {
   maxLng: number;
 }
 
-function tilesForBounds(bounds: Bounds, z: number): OfflinePackTile[] {
+function tilesForBounds(bounds: Bounds, z: number, template: string): OfflinePackTile[] {
   const nw = tileForLatLng(bounds.maxLat, bounds.minLng, z);
   const se = tileForLatLng(bounds.minLat, bounds.maxLng, z);
   const tiles: OfflinePackTile[] = [];
   for (let x = nw.x; x <= se.x; x++) {
     for (let y = nw.y; y <= se.y; y++) {
-      tiles.push({ z, x, y, url: tileUrl(z, x, y) });
+      tiles.push({ z, x, y, url: tileUrlFor(template, z, x, y) });
     }
   }
   return tiles;
@@ -139,6 +138,8 @@ export function buildOfflinePack(input: {
   builtAtISO: string;
   zooms?: readonly number[];
   maxTiles?: number;
+  /** The offline tile source; absent or null builds the no bulk variant. */
+  tileSource?: TileSource | null;
 }): OfflinePack {
   const { trip } = input;
   const days = [...input.days]
@@ -184,7 +185,8 @@ export function buildOfflinePack(input: {
   let tiles: OfflinePackTile[] = [];
   let tileZooms: number[] = [];
   let tilesCapped = false;
-  if (points.length > 0) {
+  const source = input.tileSource ?? null;
+  if (points.length > 0 && source) {
     const pad = 0.05;
     const bounds: Bounds = {
       minLat: Math.min(...points.map((p) => p.lat)) - pad,
@@ -194,7 +196,7 @@ export function buildOfflinePack(input: {
     };
     const maxTiles = input.maxTiles ?? OFFLINE_PACK_MAX_TILES;
     const zooms = [...(input.zooms ?? OFFLINE_PACK_ZOOMS)].sort((a, b) => a - b);
-    const perZoom = zooms.map((z) => ({ z, tiles: tilesForBounds(bounds, z) }));
+    const perZoom = zooms.map((z) => ({ z, tiles: tilesForBounds(bounds, z, source.template) }));
     let total = perZoom.reduce((sum, p) => sum + p.tiles.length, 0);
     // Drop the highest zooms first until the cap holds.
     while (total > maxTiles && perZoom.length > 1) {
@@ -247,7 +249,9 @@ export function buildOfflinePack(input: {
     tilesCapped,
     estimatedBytes,
     snapshotBytes,
-    attribution: OFFLINE_PACK_ATTRIBUTION,
+    attribution: source?.attribution ?? '',
+    tileHost: source && tiles.length > 0 ? source.host : null,
+    tilesNote: source ? null : NO_BULK_NOTE,
   };
 }
 

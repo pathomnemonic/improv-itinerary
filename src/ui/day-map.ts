@@ -20,7 +20,7 @@
 // routed numbers.
 
 import { legStates, splitRouteAtStops, stopProgress, type DayRelation, type LegState, type StopState } from '../core/live-position';
-import { offlineTileUrl } from './offline-tiles';
+import { offlineTileCredit, offlineTileUrl, usingOfflineTiles } from './offline-tiles';
 import { durationWords } from '../core/time';
 import type { Item } from '../core/types';
 import type { CorridorCandidate, DayStop, LatLng } from '../core/day-map';
@@ -178,6 +178,8 @@ const OSM_DEFAULT_ATTRIBUTION =
 export const OSM_TILE_URL: string = (import.meta.env?.VITE_TILE_URL as string | undefined)?.trim() || OSM_DEFAULT_URL;
 export const OSM_ATTRIBUTION: string =
   (import.meta.env?.VITE_TILE_ATTRIBUTION as string | undefined)?.trim() || OSM_DEFAULT_ATTRIBUTION;
+/** A blank tile, so a tile missing from the pack never falls through to the live source. */
+const TRANSPARENT_TILE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 export const ROUTE_LINE_COLOR = '#a34d28';
 
 /** Escape a string for interpolation into a Leaflet divIcon html
@@ -228,10 +230,34 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
     // Tiles from the trip's offline pack come first, the network after.
     const PackTileLayer = L.TileLayer.extend({
       getTileUrl(this: import('leaflet').TileLayer, coords: { x: number; y: number; z: number }): string {
-        return offlineTileUrl(coords.z, coords.x, coords.y) ?? L.TileLayer.prototype.getTileUrl.call(this, coords as unknown as import('leaflet').Coords);
+        // Offline: only the pack's tiles (a missing one stays blank). Online:
+        // only the live source. The two are never mixed on one map.
+        if (usingOfflineTiles()) return offlineTileUrl(coords.z, coords.x, coords.y) ?? TRANSPARENT_TILE;
+        return L.TileLayer.prototype.getTileUrl.call(this, coords as unknown as import('leaflet').Coords);
       },
     });
-    new (PackTileLayer as unknown as new (url: string, o: object) => import('leaflet').TileLayer)(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
+    const tileLayer = new (PackTileLayer as unknown as new (url: string, o: object) => import('leaflet').TileLayer)(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
+    // Switch the whole layer, and its credit, when the connection changes.
+    const switchSource = (): void => {
+      const credit = offlineTileCredit();
+      if (credit) {
+        if (usingOfflineTiles()) {
+          map.attributionControl.removeAttribution(OSM_ATTRIBUTION);
+          map.attributionControl.addAttribution(credit);
+        } else {
+          map.attributionControl.removeAttribution(credit);
+          map.attributionControl.addAttribution(OSM_ATTRIBUTION);
+        }
+      }
+      tileLayer.redraw();
+    };
+    window.addEventListener('online', switchSource);
+    window.addEventListener('offline', switchSource);
+    map.on('unload', () => {
+      window.removeEventListener('online', switchSource);
+      window.removeEventListener('offline', switchSource);
+    });
+    if (usingOfflineTiles()) switchSource();
     let layer: import('leaflet').LayerGroup | null = null;
     let bottomInset = 230;
     let lastPoints: LatLng[] = [];

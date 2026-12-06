@@ -3860,13 +3860,13 @@ export class App {
       (existingPack
         ? '<p class="muted">Downloaded ' +
           esc(dateLabel(existingPack.builtAtISO.slice(0, 10))) +
-          ': the trip, its place details, ' +
-          existingPack.tilesStored +
-          ' of ' +
-          existingPack.tiles.length +
-          ' map tiles, about ' +
+          (existingPack.tiles.length > 0
+            ? ': the trip, its place details, ' + existingPack.tilesStored + ' of ' + existingPack.tiles.length + ' map tiles, about '
+            : ': the trip and its place details, about ') +
           esc(packSizeLabel(existingPack.storedBytes)) +
-          '.</p><p><button class="btn-secondary" data-action="offline-pack-download" data-trip="' +
+          '.</p>' +
+          (existingPack.tilesNote ? '<p class="muted">' + esc(existingPack.tilesNote) + '</p>' : '') +
+          '<p><button class="btn-secondary" data-action="offline-pack-download" data-trip="' +
           trip.id +
           '">Download again</button> <button class="btn-tertiary" data-action="offline-pack-remove" data-trip="' +
           trip.id +
