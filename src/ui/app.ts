@@ -42,6 +42,7 @@ import { navDirection } from './nav-direction';
 import { attachReorder } from './reorder-drag';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
+import { locationCardHtml, locationEnabled, setLocationEnabled } from './location-settings';
 import { buildStatusMessage } from '../core/status-share';
 import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
 import { askTrip } from '../core/ask';
@@ -403,7 +404,8 @@ import { transitLegBetween } from '../core/gtfs';
 import { gtfsFeedForCity } from '../data/gtfs-registry';
 import { GtfsFeedService } from '../services/gtfs-feed';
 import { promoteHighlight } from '../core/highlights';
-import { scheduleIdea } from '../core/idea-suggest';
+import { distanceFrom, planPosition, scheduleIdea } from '../core/idea-suggest';
+import { itemCoords } from '../core/item-coords';
 import { buildPackingItem } from '../core/packing';
 import { buildEmergencyContact, formatEmergencyContacts } from '../core/emergency-contacts';
 import { formatLocalWallClockISO, openPhoto } from '../services/photos';
@@ -2106,6 +2108,19 @@ export class App {
   // methods (email and password, email magic link, Google, Apple), and
   // sign out. With the toggle off the app is local only and makes no
   // network calls: the sign in forms are not even shown.
+  // The traveler's position, or null. `auto` reads happen only when they have
+  // turned location on in Settings; an explicit tap (auto false) may ask.
+  private async measuredPosition(auto: boolean): Promise<{ lat: number; lng: number; accuracyM?: number } | null> {
+    if (auto && !locationEnabled()) return null;
+    const positionFn = (this.locate as { currentPosition?: unknown }).currentPosition;
+    if (typeof positionFn !== 'function') return null;
+    try {
+      return await (positionFn as () => Promise<{ lat: number; lng: number; accuracyM?: number } | null>).call(this.locate);
+    } catch {
+      return null;
+    }
+  }
+
   private async renderSettings(): Promise<void> {
     const account = this.account;
     let body: string;
@@ -2205,6 +2220,7 @@ export class App {
       '<div class="calm-options" role="radiogroup" aria-label="Which hand">' +
       handPickerHtml(readHand()) +
       '</div></section>' +
+      locationCardHtml(locationEnabled()) +
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
@@ -2246,6 +2262,26 @@ export class App {
         if (isThemeChoice(value)) {
           setTheme(value);
           applyTheme(value);
+        }
+      });
+    });
+    const locBox = this.root.querySelector<HTMLInputElement>('#location-share');
+    locBox?.addEventListener('change', () => {
+      const status = this.root.querySelector('#location-status');
+      if (!locBox.checked) {
+        setLocationEnabled(false);
+        if (status) status.textContent = 'Location is off.';
+        return;
+      }
+      if (status) status.textContent = 'Asking your phone for permission…';
+      void this.measuredPosition(false).then((fix) => {
+        if (fix) {
+          setLocationEnabled(true);
+          if (status) status.textContent = 'On. Your position is used on this device only.';
+        } else {
+          locBox.checked = false;
+          setLocationEnabled(false);
+          if (status) status.textContent = 'No location was shared. You can allow it in your phone settings and try again.';
         }
       });
     });
@@ -5978,20 +6014,9 @@ export class App {
       lat: number;
       lng: number;
     }
-    let todayPosition: MeasuredPosition | null = null;
-    const positionFn = (
-      this.locate as { currentPosition?: unknown }
-    ).currentPosition;
-    if (typeof positionFn === 'function') {
-      try {
-        todayPosition = await (
-          positionFn as () => Promise<MeasuredPosition | null>
-        ).call(this.locate);
-      } catch {
-        todayPosition = null;
-      }
-      if (seq !== this.renderSeq) return;
-    }
+    let todayPosition: (MeasuredPosition & { accuracyM?: number }) | null = null;
+    todayPosition = await this.measuredPosition(true);
+    if (seq !== this.renderSeq) return;
     const positionQuery = todayPosition
       ? todayPosition.lat + ',' + todayPosition.lng
       : null;
@@ -7294,6 +7319,24 @@ export class App {
             // The map is always the top of Today when the day has places;
             // the sheet's drag is how a traveler gives it more or less room.
             initialMapOn: true,
+            live: {
+              relation: day.date < todayIso() ? 'past' : day.date > todayIso() ? 'future' : 'today',
+              nowMin: new Date().getHours() * 60 + new Date().getMinutes(),
+              ...(todayPosition
+                ? { you: { lat: todayPosition.lat, lng: todayPosition.lng, accuracyM: todayPosition.accuracyM ?? 100 } }
+                : {}),
+            },
+            ...(locationEnabled()
+              ? {}
+              : {
+                  onLocate: () => {
+                    void this.measuredPosition(false).then((fix) => {
+                      if (!fix) return;
+                      setLocationEnabled(true);
+                      void this.render();
+                    });
+                  },
+                }),
             resolveCoords: (item: Item) =>
               catalogCoordsForItem(item, cityForDay(day, items)?.city ?? null),
             corridorPlaces: candidatesForCity(cityForDay(day, items)?.city ?? ''),
@@ -8368,6 +8411,12 @@ export class App {
     const items = await this.repo.listTripItems(tripId);
     const today = todayIso();
     const currentDay = days.find((d) => d.date === today) ?? null;
+    const fix = await this.measuredPosition(true);
+    const nowD = new Date();
+    const coordsOf = (it: Item) => itemCoords(it) ?? catalogCoordsForItem(it, null);
+    const origin =
+      (fix ? { lat: fix.lat, lng: fix.lng } : null) ??
+      planPosition(days, items, today, nowD.getHours() * 60 + nowD.getMinutes(), coordsOf);
     this.root.innerHTML =
       '<header><a href="#/trip/' +
       esc(trip.id) +
@@ -8387,6 +8436,14 @@ export class App {
           days,
           items,
           currentDayId: currentDay?.id ?? null,
+          ...(origin ? { distanceM: (it: Item) => distanceFrom(origin, it, coordsOf) } : {}),
+          onAskLocation: () => {
+            void this.measuredPosition(false).then((got) => {
+              if (!got) return;
+              setLocationEnabled(true);
+              void this.render();
+            });
+          },
           onSchedule: (itemId: string, dayId: string, startMin: number | null) => {
             void (async () => {
               const freshDays = await this.repo.listDays(tripId);

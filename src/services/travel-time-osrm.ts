@@ -25,6 +25,7 @@
 // is held only for a short cooldown (see OsrmTravelTimeOptions) so an
 // outage does not turn repeated asks into repeated requests.
 
+import { itemCoords } from '../core/item-coords';
 import type { Item } from '../core/types';
 import {
   PLACE_CANDIDATES,
@@ -229,7 +230,7 @@ export function catalogCoordsForTitle(
  *  addresses and airport codes are not catalog places, so items that
  *  only name those resolve to null and stay unknown. */
 export function catalogCoordsForItem(item: Item, city?: string | null): Coords | null {
-  return catalogCoordsForTitle(item.title, city);
+  return itemCoords(item) ?? catalogCoordsForTitle(item.title, city);
 }
 
 // ---------------------------------------------------------------------------

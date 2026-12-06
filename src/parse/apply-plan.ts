@@ -85,6 +85,7 @@ function itemFrom(
           })),
         }
       : {}),
+    ...(plan.coords ? { coords: plan.coords } : {}),
     leaveByBufferMin: null,
     conditions: benchConditions,
     booking,

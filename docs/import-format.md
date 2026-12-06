@@ -21,6 +21,7 @@ Beyond converting the traveler's plan, the prompt makes the AI do the discovery 
 |---|---|---|
 | 5 to 8 bench ideas per destination, varied (rain, low effort, free, evening), each with duration, cost, place, a "Why:" reason | `idea` items, `idea.weather`, `idea.energy`, `idea.bestOn` | The bench; `bestOn` shows as "best on" and is stored in the item's conditions |
 | Ranked per day: `suggest` on each idea, `[{day, rank, time?}]`, rank 1 is the best fit for that day; an idea may be suggested for several days | `idea.suggest` (`Item.suggest`) | The idea lives on its first suggested day (never defaulted to day one) and groups under its own city; Ideas can sort by most recommended or best fit for today; a late day gives up the worst rank first (replaces the old Skip first list); scheduling an idea removes its other suggestions |
+| `lat` and `lng` on every item whose place the AI is sure of (never guessed, never the city centre) | `Item.coords` (`core/item-coords.ts`; a position in an item's notes, a map link with `@lat,lng` or `query=lat,lng`, or `Coords: lat, lng`, also reads) | The map draws every placed stop (the catalog alone covered only a few places), Closest to me, travel time |
 | Rain alternatives for weather dependent plans, dropped options | `idea` with `weather: rain`; `status: dropped` | Bench; Backup plans |
 | Open decisions with trade offs | `choice` entries | Decision branches |
 | Readiness checklist with deadlines from the trip dates | `checks` | Checks |
@@ -60,3 +61,7 @@ The app never reads the traveler's own material. For a trip planned somewhere el
 - `leftovers`: anything the AI could not place, as `{about, text}`. Nothing the traveler gave is dropped; leftovers become Guide notes marked as the traveler's own words.
 
 - Notes are brief: a few short `- ` bullet lines, never a paragraph (prompt rule USE NOTES).
+
+## Location (optional, Dec 6)
+
+Settings > Use my location is off until the traveler turns it on (`src/ui/location-settings.ts`). The app never reads the device position before that, except on an explicit tap. With it on, Today's map shows a pulsing "you are here" dot, stops are coloured done, here (green) or ahead, the path to the next stop glows and later legs are teal (`src/core/live-position.ts`). Ideas can sort by Closest to me, from the device position when shared, else from where the plan puts the traveler now. The position is read when needed and never stored or shared.

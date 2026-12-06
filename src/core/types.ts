@@ -233,6 +233,11 @@ export interface Item {
   // change, Dec 6 2026; see core/idea-suggest.ts). Written by the AI's
   // import or by the traveler; never a fabricated clock time.
   suggest?: IdeaSuggestion[];
+  // Where the place is, when a source stated it (the AI's import writes it
+  // for every place it is sure of, or the traveler pins it). Drives the map,
+  // closest to me and travel time; never guessed from the title. A
+  // deliberate model change, Dec 6 2026 (core/item-coords.ts).
+  coords?: { lat: number; lng: number };
   // Minutes before startMin the traveler should leave. Null uses the app
   // default in the today view.
   leaveByBufferMin: number | null;

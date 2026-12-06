@@ -77,7 +77,7 @@ import {
 } from './journey';
 import { fixedBadgeElement } from './fixed-badge';
 import { registerDayHead } from './day-head';
-import { buildDayMapModel, mountDayMap, type DayMapHandle } from './day-map';
+import { buildDayMapModel, mountDayMap, type DayMapHandle, type DayMapLive } from './day-map';
 import { renderChangeReview } from './change-review';
 import { emptyArt } from './states';
 
@@ -1132,6 +1132,10 @@ export interface DayViewMapOptions {
     review: ChangeReview;
     apply: () => Promise<void>;
   } | null>;
+  /** Where the day stands and, when shared, where the traveler is. */
+  live?: DayMapLive;
+  /** Present when location is off: the map offers "Show where I am". */
+  onLocate?: () => void;
   /** Overrides the stored map choice for this mount (tests). */
   initialMapOn?: boolean;
 }
@@ -1240,6 +1244,8 @@ export function mountDayView(
       corridor: corridorForState(stops, route),
       selectedItemId,
       onSelect: (item: Item) => select(item),
+      ...(state.map?.live ? { live: state.map.live } : {}),
+      ...(state.map?.onLocate ? { onLocate: state.map.onLocate } : {}),
       ...(state.map?.buildOptimizeProposal
         ? { onOptimize: () => void runOptimize() }
         : {}),

@@ -19,6 +19,7 @@
 // are stated anywhere. Straight lines are never dressed up as
 // routed numbers.
 
+import { legStates, splitRouteAtStops, stopProgress, type DayRelation, type LegState, type StopState } from '../core/live-position';
 import { offlineTileUrl } from './offline-tiles';
 import { durationWords } from '../core/time';
 import type { Item } from '../core/types';
@@ -60,6 +61,8 @@ export interface DayMapPin {
   coords: LatLng;
   fixed: boolean;
   selected: boolean;
+  /** Done, current (here or next) or upcoming; absent without live progress. */
+  state?: StopState;
 }
 
 export interface DayMapLeg {
@@ -80,14 +83,28 @@ export interface DayMapModel {
   degraded: boolean;
   /** The summary line over the map: totals, or the degraded note. */
   summary: string;
+  /** The route cut into legs with their progress state, when known: done
+   *  legs fade, the leg the traveler is on glows, the rest read as ahead. */
+  segments?: { points: LatLng[]; state: LegState }[];
+  /** The traveler's position, when they have chosen to share it. */
+  you?: { lat: number; lng: number; accuracyM: number } | null;
+}
+
+export interface DayMapLive {
+  relation: DayRelation;
+  nowMin: number | null;
+  you?: { lat: number; lng: number; accuracyM: number } | null;
 }
 
 export function buildDayMapModel(
   stops: readonly DayStop[],
   route: DayRoute | null,
   selectedItemId: string | null,
+  live?: DayMapLive,
 ): DayMapModel {
-  const pins: DayMapPin[] = stops.map((stop) => ({
+  const progress = live ? stopProgress(stops, live.relation, live.nowMin) : null;
+  const pins: DayMapPin[] = stops.map((stop, i) => ({
+    ...(progress ? { state: progress.states[i] === 'upcoming' && progress.currentIndex === i ? ('current' as const) : progress.states[i] } : {}),
     itemId: stop.item.id,
     number: stop.number,
     title: stop.item.title,
@@ -120,7 +137,15 @@ export function buildDayMapModel(
           ' \u00B7 ' +
           formatDurationSec(route.totalDurationSec)
         : S.degradedNote;
-  return { pins, linePoints, legs, degraded, summary };
+  const segments =
+    progress && stops.length > 1
+      ? (() => {
+          const cut = splitRouteAtStops(linePoints, stops);
+          const st = legStates(progress, cut.length);
+          return cut.map((points, i) => ({ points, state: st[i] }));
+        })()
+      : undefined;
+  return { pins, linePoints, legs, degraded, summary, ...(segments ? { segments } : {}), ...(live?.you ? { you: live.you } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -182,6 +207,7 @@ export function pinIconHtml(pin: DayMapPin): string {
     '<span class="day-map-pin' +
     (pin.fixed ? ' day-map-pin--fixed' : '') +
     (pin.selected ? ' day-map-pin--selected' : '') +
+    (pin.state ? ' day-map-pin--' + pin.state : '') +
     '">' +
     escapeIconHtmlText(String(pin.number)) +
     '</span>'
@@ -223,7 +249,19 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
         layer = null;
       }
       layer = L.layerGroup();
-      if (m.linePoints.length > 1) {
+      if (m.segments && m.segments.length > 0) {
+        for (const seg of m.segments) {
+          const pts = seg.points.map((p) => [p.lat, p.lng] as [number, number]);
+          L.polyline(pts, { className: 'day-map-route-casing day-map-route-casing--' + seg.state, weight: 9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(layer);
+          L.polyline(pts, {
+            className: 'day-map-route day-map-route--' + seg.state + (m.degraded ? ' day-map-route--straight' : ''),
+            weight: seg.state === 'now' ? 6 : 4.5,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false,
+          }).addTo(layer);
+        }
+      } else if (m.linePoints.length > 1) {
         const pts = m.linePoints.map((p) => [p.lat, p.lng] as [number, number]);
         // A casing under the line keeps it readable on any tile
         // colour; the colours live in the stylesheet (route tokens).
@@ -259,8 +297,23 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
         marker.on('click', () => callbacks.onPinClick(pin.itemId));
         marker.addTo(layer);
       }
+      if (m.you) {
+        // The accuracy halo and the radar dot; both are plain divs styled in
+        // the stylesheet so the pulse follows the palette and reduced motion.
+        L.circle([m.you.lat, m.you.lng], { radius: Math.min(m.you.accuracyM, 400), className: 'day-map-you-halo', interactive: false, weight: 1 }).addTo(layer);
+        L.marker([m.you.lat, m.you.lng], {
+          interactive: false,
+          zIndexOffset: 1000,
+          icon: L.divIcon({
+            className: 'day-map-you-wrap',
+            html: '<span class="day-map-you" role="img" aria-label="You are here"><span class="day-map-you__ping"></span><span class="day-map-you__dot"></span></span>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12],
+          }),
+        }).addTo(layer);
+      }
       layer.addTo(map);
-      lastPoints = m.linePoints;
+      lastPoints = m.linePoints; // never zoom out to a traveler who is far from the route
       fit();
     };
     render(model);
@@ -296,6 +349,11 @@ export interface DayMapOptions {
    *  renders the optimize action. The proposal itself (a change
    *  review) is the host's surface; this button only asks. */
   onOptimize?: () => void;
+  /** Where the day stands (done, here, ahead) and, if shared, where the
+   *  traveler is. Absent means the plain route. */
+  live?: DayMapLive;
+  /** Present when location is off: shows the "Show where I am" button. */
+  onLocate?: () => void;
 }
 
 export interface DayMapHandle {
@@ -333,9 +391,14 @@ export function mountDayMap(
   optimizeBtn.className = 'btn-secondary day-map__optimize';
   optimizeBtn.textContent = S.optimizeLabel;
   optimizeBtn.addEventListener('click', () => state.onOptimize?.());
+  const locateBtn = document.createElement('button');
+  locateBtn.type = 'button';
+  locateBtn.className = 'day-map__locate';
+  locateBtn.textContent = 'Show where I am';
+  locateBtn.addEventListener('click', () => state.onLocate?.());
   const corridorWrap = document.createElement('div');
   corridorWrap.className = 'day-map__corridor';
-  root.append(canvas, fallbackEl, summary, legsList, optimizeBtn, corridorWrap);
+  root.append(canvas, locateBtn, fallbackEl, summary, legsList, optimizeBtn, corridorWrap);
 
   const itemById = (): Map<string, Item> =>
     new Map(state.stops.map((s) => [s.item.id, s.item]));
@@ -363,7 +426,7 @@ export function mountDayMap(
   }
 
   function render(): void {
-    const model = buildDayMapModel(state.stops, state.route, state.selectedItemId);
+    const model = buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live);
     root.className = 'day-map' + (adapterFailed ? ' day-map--fallback' : '');
     summary.textContent = model.summary;
     legsList.replaceChildren();
@@ -376,6 +439,7 @@ export function mountDayMap(
     }
     const movable = state.stops.filter((s) => !s.fixed).length;
     optimizeBtn.hidden = !(state.onOptimize && movable >= 2);
+    locateBtn.hidden = !state.onLocate;
     corridorWrap.replaceChildren();
     if (state.corridor.length > 0) {
       const heading = document.createElement('h3');
@@ -401,7 +465,7 @@ export function mountDayMap(
   }
 
   render();
-  void adapterFactory(canvas, buildDayMapModel(state.stops, state.route, state.selectedItemId), {
+  void adapterFactory(canvas, buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live), {
     onPinClick: (itemId) => {
       const item = itemById().get(itemId);
       if (item) state.onSelect?.(item);
@@ -415,7 +479,7 @@ export function mountDayMap(
       adapter = handle;
       adapter.setBottomInset?.(inset);
       fallbackEl.replaceChildren();
-      adapter.update(buildDayMapModel(state.stops, state.route, state.selectedItemId));
+      adapter.update(buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live));
     } else {
       adapterFailed = true;
       render();

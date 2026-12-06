@@ -43,7 +43,7 @@ export function suggestedDates(item: Item): string[] {
   return (item.suggest ?? []).map((s) => s.date).sort();
 }
 
-export type IdeaSort = 'recommended' | 'today';
+export type IdeaSort = 'recommended' | 'today' | 'near';
 
 /** A sort key for an idea. "recommended" is the best rank on any day;
  *  "today" prefers the rank for the given date, then any other rank. */
@@ -82,4 +82,43 @@ export function scheduleIdea(
     conditions: null,
     status: 'planned',
   };
+}
+
+import type { Day } from './types';
+import { haversineM, type LatLng } from './day-map';
+
+/**
+ * Where the plan says the traveler is: the placed stop that is under way, else
+ * the next one today, else the last one done today. Null when nothing placed
+ * today has a known position. Used when no device location is shared.
+ */
+export function planPosition(
+  days: readonly Day[],
+  items: readonly Item[],
+  todayDate: string,
+  nowMin: number,
+  coordsOf: (item: Item) => LatLng | null,
+): LatLng | null {
+  const day = days.find((d) => d.date === todayDate);
+  if (!day) return null;
+  const stops = items
+    .filter((i) => i.dayId === day.id && i.kind !== 'bench' && i.status !== 'dropped' && i.startMin !== null)
+    .sort((a, b) => (a.startMin as number) - (b.startMin as number));
+  const end = (i: Item): number => i.endMin ?? (i.startMin as number) + (i.durationMin ?? 60);
+  const pick =
+    stops.find((i) => (i.startMin as number) <= nowMin && nowMin < end(i)) ??
+    stops.find((i) => (i.startMin as number) > nowMin) ??
+    [...stops].reverse().find((i) => end(i) <= nowMin);
+  const candidates = pick ? [pick, ...stops.filter((i) => i !== pick)] : stops;
+  for (const c of candidates) {
+    const p = coordsOf(c);
+    if (p) return p;
+  }
+  return null;
+}
+
+/** Metres from an origin to an idea, or null when the idea has no known position. */
+export function distanceFrom(origin: LatLng, item: Item, coordsOf: (item: Item) => LatLng | null): number | null {
+  const p = coordsOf(item);
+  return p ? haversineM(origin, p) : null;
 }

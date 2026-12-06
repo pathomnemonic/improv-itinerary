@@ -64,6 +64,8 @@ export interface PlanItem {
   // Ideas only: the days the AI recommends it for, with a rank among
   // that day's ideas (1 is best) and an optional suggested start.
   suggest: { date: string; rank: number; startMin: number | null }[];
+  // Where the place is, when the AI is sure of it (decimal degrees).
+  coords: { lat: number; lng: number } | null;
 }
 
 export interface PlanChoice {
@@ -413,8 +415,19 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
     weather: type === 'idea' ? oneOf(idea.weather, ['rain', 'dry', 'any'] as const) : null,
     energy: type === 'idea' ? oneOf(idea.energy, ['low', 'high', 'any'] as const) : null,
     bestOn: type === 'idea' ? str(pick(idea, 'bestOn', 'openDays', 'dayOfWeek')) : '',
+    coords: readCoords(raw),
     suggest: type === 'idea' ? readSuggest(raw.suggest ?? raw.suggestions ?? idea.suggest) : [],
   };
+}
+
+function readCoords(raw: Record<string, unknown>): { lat: number; lng: number } | null {
+  const c = isObj(raw.coords) ? raw.coords : raw;
+  const lat = Number(pick(c, 'lat', 'latitude'));
+  const lng = Number(pick(c, 'lng', 'lon', 'longitude'));
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  if (lat === 0 && lng === 0) return null;
+  return { lat, lng };
 }
 
 function readSuggest(raw: unknown): PlanItem['suggest'] {
@@ -668,6 +681,7 @@ export const ITINERARY_JSON_EXAMPLE = `{
           "title": "Check in at Sample Guesthouse",
           "start": "15:00",
           "place": "Rua de Exemplo 12, Alfama",
+          "lat": 38.7139, "lng": -9.1294,
           "cost": { "amount": 340, "currency": "EUR" },
           "booking": { "kind": "hotel", "provider": "Sample Guesthouse", "reference": "", "cutoffs": [{ "label": "Free cancellation ends", "at": "2027-05-07" }] }
         },
@@ -693,6 +707,7 @@ export const ITINERARY_JSON_EXAMPLE = `{
           "idea": { "weather": "dry", "energy": "low" },
           "suggest": [{ "day": "2027-05-14", "rank": 1, "time": "18:30" }],
           "place": "Miradouro da Senhora do Monte, Graca",
+          "lat": 38.7192, "lng": -9.1329,
           "notes": "Skip if it rains. Free. Why: the best free view, 10 minutes from the guesthouse."
         },
         {
@@ -756,6 +771,7 @@ const RULES = [
   'BACKUP PLANS. For each outdoor plan that depends on weather, add a matching idea that suits rain, placed nearby. An item the traveler or you considered and dropped keeps its place with "status": "dropped" (it goes to the backup plans list); never delete anything.',
   'DECISIONS. Where a slot is genuinely open (a dinner, a half day, a day trip versus a rest day), add a "choice" with 2 or 3 options and the trade off of each in its notes (cost, time, effort, what you give up). Do not pick for the traveler. At most one or two choices a day. Never turn something already booked into a choice.',
   'PRICES AND BOOKINGS. Never invent booking references, confirmation numbers or prices; use "" for a reference you do not have. A price you are estimating from general knowledge must say "Estimate:" in the notes. "cost": {"amount": 8, "max": 12, "currency": "EUR"} when the price is a range (amount is the low end). A booking may carry "ticketNumber" and "paidWith" (a label like "Amex ending 1234", never a full card number) and "cutoffs": deadlines the booking has, as [{"label": "Online check in closes", "at": "2027-05-14T06:40"}] (a date or a date and time): check in or bag drop closing, free cancellation ending, a pickup window, a ticket that must be collected. Only include cutoffs that were stated or that are standard for that kind of booking, and say which.',
+  'COORDINATES. For every item with a place you are sure of, add "lat" and "lng" in decimal degrees (for example "lat": 38.7139, "lng": -9.1294), so the app can draw the day on a map, show what is closest and work out travel time. Use the real location of that exact place, to four decimals or more. If you are not sure of a place\'s position, leave both out: never guess and never use the city centre for a specific place.',
   'LINKS. Make the plan tappable. Put full https links, written out in full, inside the "notes" of the item or guide note they belong to (the app turns any https address in a note into a tap target): the official website or ticket page for every attraction, tour, restaurant, hotel and transport service; the booking or check in page for each booking; official sources for visas, entry rules, health advice and emergency numbers; and for every place with an address a map link of the form https://www.google.com/maps/search/?api=1&query=PLACE+NAME+CITY (these always work, so use them freely). If you can browse the web, open each link and keep only the ones that load and are the official page. If you cannot browse, give only addresses you are certain of, never guess a path, and prefer a site\'s home page over a deep link you are unsure of. Never invent a link and never use a link shortener. Write one link per line in the notes, with a few words saying what it is ("Tickets: https://..."), and do not repeat the same link twice in a day.',
   'CHECKS (the readiness list). "checks" are tasks with a deadline, worked out from the trip dates: passport valid long enough, visa or entry authorisation, vaccines that need weeks of lead time, travel insurance, online check ins (they open a day or two before), free cancellation ending, timed entry tickets and restaurants that sell out, telling the bank, downloading offline maps, printing documents, arranging a SIM. Each has a "deadline" (YYYY-MM-DD) and, for a task that belongs to one day, a "day", and the how-to goes in "notes" (what to weigh, which site, what to keep). Anything the traveler has to DO rather than go to (packing, buying, filing a form, downloading, setting up an eSIM, a documents sweep) is a check, never an entry in a day: day entries are only things that happen at a time or a place. Put the earliest deadlines first. Do not add checks for things that do not apply to this trip.',
   '"packing" is a list of short strings, tailored to the weather in those places on those dates, the activities planned and any luggage limit the traveler mentioned. "contacts" are emergency contacts with a phone number.',

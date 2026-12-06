@@ -38,6 +38,8 @@ export const HIGHLIGHTS_STRINGS = {
   promoteRestoreToday: 'Put back in today',
   sortRecommended: 'Most recommended',
   sortToday: 'Best fit for today',
+  sortNear: 'Closest to me',
+  away: (m: number) => (m < 1000 ? Math.round(m / 10) * 10 + ' m away' : (m / 1000).toFixed(1) + ' km away'),
   rankChip: (rank: number, dayLabel: string) => '#' + rank + ' for ' + dayLabel,
   suggestedAt: (startMin: number) => 'Suggested ' + minutesToLabel(startMin),
   schedule: 'Add to my plan',
@@ -65,6 +67,13 @@ export interface HighlightsOptions {
   currentDayId: string | null;
   onPromote?: (itemId: string, targetDayId: string) => void;
   /** Put an idea in the plan on a chosen day, at a chosen time or loosely. */
+  /** Metres from where the traveler is (device location when shared, else
+   *  where the plan puts them) to an idea, or null when unknown. Absent when
+   *  there is no origin yet: the Closest button then asks for location. */
+  distanceM?: (item: Item) => number | null;
+  /** Called when "Closest to me" is chosen with no origin; the host asks for
+   *  location permission and re-renders. */
+  onAskLocation?: () => void;
   onSchedule?: (itemId: string, dayId: string, startMin: number | null) => void;
 }
 
@@ -73,10 +82,13 @@ export interface HighlightsHandle {
   destroy: () => void;
 }
 
+// Remembered across re-renders (granting location re-renders the screen).
+let lastSort: IdeaSort = 'recommended';
+
 export function mount(container: HTMLElement, options: HighlightsOptions): HighlightsHandle {
   let state = options;
   let destroyed = false;
-  let sort: IdeaSort = 'recommended';
+  let sort: IdeaSort = lastSort;
 
   const root = document.createElement('section');
   root.className = 'highlights';
@@ -117,6 +129,13 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
       li.appendChild(notes);
     }
 
+    const away = sort === 'near' && state.distanceM ? state.distanceM(entry.item) : null;
+    if (away !== null) {
+      const d = document.createElement('span');
+      d.className = 'highlights__away';
+      d.textContent = S.away(away);
+      li.appendChild(d);
+    }
     const suggestions = entry.item.suggest ?? [];
     if (entry.source === 'bench' && suggestions.length > 0) {
       const chips = document.createElement('span');
@@ -221,6 +240,7 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
     const options: [IdeaSort, string][] = [
       ['recommended', S.sortRecommended],
       ['today', S.sortToday],
+      ['near', S.sortNear],
     ];
     for (const [value, label] of options) {
       const b = document.createElement('button');
@@ -229,6 +249,11 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
       b.textContent = label;
       b.setAttribute('aria-pressed', sort === value ? 'true' : 'false');
       b.addEventListener('click', () => {
+        lastSort = value;
+        if (value === 'near' && !state.distanceM) {
+          state.onAskLocation?.();
+          return;
+        }
         sort = value;
         render();
       });
@@ -271,10 +296,16 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
     root.appendChild(sortBar());
     const todayDate = state.days.find((d) => d.id === state.currentDayId)?.date ?? null;
     for (const group of groups) {
-      group.entries.sort(
-        (a, b) =>
-          sortRank(a.item, sort, todayDate) - sortRank(b.item, sort, todayDate),
-      );
+      const dist = state.distanceM;
+      if (sort === 'near' && dist) {
+        group.entries.sort(
+          (a, b) => (dist(a.item) ?? Infinity) - (dist(b.item) ?? Infinity),
+        );
+      } else {
+        group.entries.sort(
+          (a, b) => sortRank(a.item, sort, todayDate) - sortRank(b.item, sort, todayDate),
+        );
+      }
       const section = document.createElement('div');
       section.className = 'highlights__group';
       section.dataset.place = group.place ?? '';
