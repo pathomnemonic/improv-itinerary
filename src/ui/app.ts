@@ -4300,6 +4300,7 @@ export class App {
       s.wallet +
       '</h1><p class="tab-sub muted">Tickets, documents, essentials and money.</p></header><main>' +
       this.safeStatus() +
+      '<div id="kit-wallet"></div>' +
       section(
         '#/trip/' + trip.id + '/vault',
         s.documents,
@@ -4324,6 +4325,23 @@ export class App {
       '</main>' +
       this.tabBar(trip.id, 'wallet');
     this.bindCommon();
+    // The soonest tickets, right here: a wallet shows its passes first. The
+    // stack appears only when the trip has tickets to show.
+    const seq = this.renderSeq;
+    const kitEl = this.root.querySelector('#kit-wallet') as HTMLElement | null;
+    if (kitEl) {
+      try {
+        const [items, days] = await Promise.all([this.repo.listTripItems(trip.id), this.repo.listDays(trip.id)]);
+        const ids = await walletItemIdsFor(this.vault, trip.id, items, days);
+        if (ids.size > 0 && seq === this.renderSeq) {
+          const handle = await mountWallet(kitEl, { tripId: trip.id, vault: this.vault, items, days, onUnlocked: () => void this.render() });
+          if (seq !== this.renderSeq) handle.destroy();
+          else this.mounts.push(handle);
+        }
+      } catch {
+        // The tiles below still work without the stack.
+      }
+    }
   }
 
   // ---------- Trip tab ----------
