@@ -17795,3 +17795,39 @@ section.day--simple::after {
   color: var(--ink);
   font: inherit;
 }
+
+/* --- Trip tab: every button on one screen --- */
+.hub-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-3);
+}
+.hub-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 76px;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.hub-tile:hover,
+.hub-tile:focus-visible,
+.hub-tile[aria-expanded='true'] {
+  border-color: var(--amber);
+}
+@media (min-width: 768px) {
+  .hub-tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.hub-sec[hidden] {
+  display: none;
+}

@@ -3340,6 +3340,32 @@ export class App {
   }
 
   // The Trip tab's list pages: Checklist and Packing.
+  // The Trip tab: every button on one screen. Links go straight there; the
+  // rest open their section under the grid.
+  private tripTiles(tripId: string): string {
+    const id = esc(tripId);
+    const link = (href: string, label: string): string =>
+      '<a class="hub-tile" href="' + href + '">' + label + '</a>';
+    const open = (sec: string, label: string): string =>
+      '<button type="button" class="hub-tile" data-hub-open="' + sec + '" aria-expanded="false">' + label + '</button>';
+    return (
+      '<nav class="hub-tiles" aria-label="Trip">' +
+      link('#/trip/' + id + '/checks', 'To do') +
+      '<button type="button" class="hub-tile" data-action="capture-open" data-trip="' + id + '">Add or ask</button>' +
+      link('#/trip/' + id + '/import', 'Add to trip') +
+      link('#/trip/' + id + '/wrapped', 'Trip story') +
+      open('photos', 'Photos') +
+      open('people', 'People') +
+      open('safety', 'Safety') +
+      open('calendar', 'Calendar') +
+      open('share', 'Share') +
+      open('memories', 'Memories') +
+      open('manage', 'Manage') +
+      link('#/settings', 'Settings') +
+      '</nav>'
+    );
+  }
+
   private tripStrip(tripId: string, active: 'tasks' | 'packing'): string {
     return this.strip(s.tripTab, active, [
       ['tasks', '#/trip/' + tripId + '/checks', s.checklist],
@@ -4425,22 +4451,12 @@ export class App {
       esc(trip.title) +
       ': people, lists, memories and settings.</p></header><main class="trip-hub">' +
       this.safeStatus() +
-      '<section class="card hub-card hub-card--lists"><h2><a href="#/trip/' +
-      esc(trip.id) +
-      '/checks">To do</a></h2></section>' +
-      '<section class="card hub-card"><h2>Add or ask</h2><p class="muted">Paste a booking, or type a question or a place.' +
-      (hasFinePointer() ? ' Press n on a keyboard.' : '') +
-      '</p><p><button type="button" class="btn-secondary" data-action="capture-open" data-trip="' + esc(trip.id) + '">Add or ask</button></p></section>' +
-      '<section class="card hub-card"><h2>Add more to this trip</h2><p class="muted">Paste in another plan or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
-      '<section class="card hub-card hub-card--recap"><h2>Your trip story</h2><p class="muted">A swipeable recap that builds itself as you travel: the plan you kept, the days, the dishes, the longest day.</p><p class="hub-card__action"><a class="button" href="#/trip/' + esc(trip.id) + '/wrapped">Open your recap</a></p></section>' +
-      photosCardHtml +
-      galleryCardHtml +
-      companionsHtml +
-      votesHtml +
-      safetyHtml +
-      '<div id="hub-collab"></div>' +
-      '<section class="card hub-card hub-card--calendar"><h2>Put it on your calendar</h2><p class="muted">Download your plan as a calendar file (.ics). Open it on your phone or computer to add every booking and plan to Apple Calendar, Google Calendar or Outlook. Open it again after changes and events update instead of doubling.</p><p><button class="btn-primary" data-action="export-calendar" data-trip="' + trip.id + '">Download calendar file</button></p><p class="muted">It is a copy of the plan today. It does not update by itself.</p></section>' +
-      '<section class="card share-card"><h2>' +
+      this.tripTiles(trip.id) +
+      '<div class="hub-sec" data-sec="photos" hidden>' + photosCardHtml + galleryCardHtml + '</div>' +
+      '<div class="hub-sec" data-sec="people" hidden>' + companionsHtml + votesHtml + '<div id="hub-collab"></div></div>' +
+      '<div class="hub-sec" data-sec="safety" hidden>' + safetyHtml + '</div>' +
+      '<div class="hub-sec" data-sec="calendar" hidden><section class="card hub-card hub-card--calendar"><h2>Put it on your calendar</h2><p class="muted">Download your plan as a calendar file (.ics). Open it on your phone or computer to add every booking and plan to Apple Calendar, Google Calendar or Outlook. Open it again after changes and events update instead of doubling.</p><p><button class="btn-primary" data-action="export-calendar" data-trip="' + trip.id + '">Download calendar file</button></p><p class="muted">It is a copy of the plan today. It does not update by itself.</p></section></div>' +
+      '<div class="hub-sec" data-sec="share" hidden><section class="card share-card"><h2>' +
       s.share +
       '</h2><p class="muted family-card__lead">The easiest way for family: a link that opens with no account. You choose what is in it, down to single plans and words to leave out.</p><p><a class="btn-primary" href="#/trip/' + esc(trip.id) + '/family">Make a link for family</a></p><p class="muted">' +
       s.shareNote +
@@ -4455,27 +4471,37 @@ export class App {
       '">Share trip summary card</button></p>' +
       '<p><a class="button" href="#/trip/' +
       trip.id +
-      '/exports">Share my itinerary and exports</a></p></section>' +
-      '<section class="card hub-card hub-card--memories"><h2>' +
+      '/exports">Share my itinerary and exports</a></p></section></div>' +
+      '<div class="hub-sec" data-sec="memories" hidden><section class="card hub-card hub-card--memories"><h2>' +
       s.memories +
       '</h2><ul class="plain hub-links">' +
       memoryLink('#/trip/' + trip.id + '/album', s.album) +
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
-      '</ul></section>' +
-      '<section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p class="hub-card__action"><a class="button" href="#/">All trips</a></p><div class="trip-delete" data-trip-delete="' +
+      '</ul></section></div>' +
+      '<div class="hub-sec" data-sec="manage" hidden><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p class="hub-card__action"><a class="button" href="#/">All trips</a></p><div class="trip-delete" data-trip-delete="' +
       esc(trip.id) +
       '"><button type="button" class="btn-tertiary btn-danger" data-action="trip-delete-ask" data-trip="' +
       esc(trip.id) +
-      '" data-then="home">Delete this trip</button></div></section>' +
-      '<section class="card hub-card hub-card--settings"><h2>' +
-      s.settings +
-      '</h2><p class="hub-card__action"><a class="button" href="#/settings">Open ' +
-      s.settings +
-      '</a></p></section>' +
+      '" data-then="home">Delete this trip</button></div></section></div>' +
       '</main>' +
       this.tabBar(trip.id, 'trip');
     this.bindCommon();
+    this.root.querySelectorAll<HTMLElement>('[data-hub-open]').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        const want = tile.dataset.hubOpen ?? '';
+        const already = this.root.querySelector<HTMLElement>('.hub-sec[data-sec="' + want + '"]:not([hidden])') !== null;
+        this.root.querySelectorAll<HTMLElement>('.hub-sec').forEach((sec) => {
+          sec.hidden = already || sec.dataset.sec !== want;
+        });
+        this.root.querySelectorAll<HTMLElement>('[data-hub-open]').forEach((t) =>
+          t.setAttribute('aria-expanded', !already && t === tile ? 'true' : 'false'),
+        );
+        if (!already) {
+          this.root.querySelector<HTMLElement>('.hub-sec[data-sec="' + want + '"]')?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
+        }
+      });
+    });
     const galleryHost = this.root.querySelector<HTMLElement>('#gallery-import');
     if (galleryHost) {
       const galleryDays = await this.repo.listDays(trip.id);
