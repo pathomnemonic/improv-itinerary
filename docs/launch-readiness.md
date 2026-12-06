@@ -190,3 +190,14 @@ Needs Orion:
 - Flight status endpoint behind `VITE_FLIGHT_STATUS_URL`.
 - Native share extension for files and images (the web share target covers text and links only).
 - Privacy page: mention Openverse, flight status and the media library scan.
+
+## Found in the Dec 6 sweep (Claude)
+
+Fixed and pushed:
+- Travel route page was blank for every real trip. Two causes: it read only items marked shared (every item is private by default and nothing in the UI marks one shared), and the vertical route line used a bounding box gradient, which draws nothing on a zero width path. The page is now the owner's on device view built from the cities bookings name, and the gradient is in user space (page and downloaded SVG).
+- Share links opened in another browser or on another phone say "not active" because, with sync off, the link record lives only on the device that made it. The wording now says so and points to Download the text and Print or save as PDF. Real cross device links need leg 2 sync (Orion).
+- Wide Today (1440): the journey list was squeezed to half a panel. Fixed.
+
+Open, for Orion:
+- ECB exchange rates (`src/services/ecb-rates.ts`): the ECB XML feeds send no CORS headers, so the web build can never fetch live rates (the console shows a CORS block; Money falls back to cached or entered rates and says so). The native build is not affected if the fetch goes through the native HTTP plugin. A small edge function proxy would fix the web build.
+- Real device checks: location permission prompt and haptics.
