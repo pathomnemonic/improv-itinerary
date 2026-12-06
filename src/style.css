@@ -18372,3 +18372,27 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 @media (min-width: 900px) {
   .arrival-stack { max-width: 640px; margin-inline: auto; }
 }
+
+/* ---------- PIN pad ---------- */
+.pinpad { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: var(--space-4); }
+.pinpad__backdrop { position: absolute; inset: 0; background: rgba(8, 20, 24, 0.7); }
+.pinpad__panel {
+  position: relative; width: min(100%, 340px); padding: var(--space-4); border-radius: var(--radius-card);
+  background: var(--surface); color: var(--ink); display: grid; gap: var(--space-3); text-align: center;
+}
+.pinpad__panel h2, .pinpad__panel p { margin: 0; }
+.pinpad__dots { display: flex; justify-content: center; gap: var(--space-2); min-height: 16px; }
+.pinpad__dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--hairline-strong, var(--hairline)); }
+.pinpad__dots i.is-on { background: var(--amber); border-color: var(--amber); }
+.pinpad__status { min-height: 1.4em; color: var(--btn-danger-ink, #d4543f); font-weight: 700; font-size: var(--type-button); }
+.pinpad__keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.pinpad__key {
+  min-height: 56px; border-radius: var(--radius-control); border: 1px solid var(--hairline);
+  background: var(--surface); color: var(--ink); font-size: var(--type-callout); font-weight: 700; cursor: pointer;
+}
+.pinpad__key:hover { border-color: var(--amber); }
+.pinpad__key:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.pinpad__key--quiet { font-size: var(--type-caption); }
+.pinpad__key--go { background: var(--amber); border-color: var(--amber); color: #1b1405; font-size: var(--type-button); }
+.pinpad__key--go:disabled { opacity: 0.45; cursor: default; }
+.pinpad__actions { display: flex; justify-content: space-between; gap: var(--space-2); }
