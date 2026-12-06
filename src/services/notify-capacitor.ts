@@ -24,6 +24,13 @@ export class CapacitorNotifyService implements NotifyService {
     this.fallback = fallback;
     this.isNative = isNative;
     this.idCounter = Date.now() % MAX_ID;
+    // A tapped notification opens the screen it names.
+    if (isNative()) {
+      void LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
+        const route = (e.notification.extra as { route?: unknown } | undefined)?.route;
+        if (typeof route === 'string' && route.startsWith('#/')) location.hash = route;
+      }).catch(() => undefined);
+    }
   }
 
   async notify(message: NotifyMessage): Promise<void> {
@@ -40,6 +47,7 @@ export class CapacitorNotifyService implements NotifyService {
           id: this.nextId(),
           title: message.title,
           body: message.body,
+          ...(message.route ? { extra: { route: message.route } } : {}),
           ...(at ? { schedule: { at } } : {}),
         },
       ],
