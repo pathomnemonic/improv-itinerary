@@ -4856,6 +4856,102 @@ input[type="radio"]:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* The bottom line: total spend in the traveler's home currency, the
+   headline the per currency panels sit under. The hero's violet
+   family with a light ring, so it reads as the summary of the
+   panels below it, not one more of them. */
+.money__bottomline {
+  background: linear-gradient(130deg, #4c2fa0, #6c4fd8 60%, #8a5cff);
+  color: var(--ink-shell);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 12px 26px rgba(108, 79, 216, 0.35);
+}
+
+.money__bottomline-currency {
+  display: block;
+  font-size: var(--type-label);
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.money__bottomline-amount {
+  display: block;
+  font-size: var(--type-display);
+  font-weight: 850;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+
+.money__bottomline-status {
+  display: block;
+  font-size: var(--type-label);
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  opacity: 0.9;
+  margin-top: 4px;
+}
+
+.money__bottomline-note {
+  display: block;
+  font-size: var(--type-caption);
+  font-weight: 500;
+  opacity: 0.85;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The openable breakdown inside a hero total: the items the total
+   is made of, bookings and other items in their own groups, so the
+   Other lump is never just a figure. */
+.money__breakdown {
+  margin-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+  padding-top: 12px;
+}
+
+.money__breakdown summary {
+  cursor: pointer;
+  font-size: var(--type-caption);
+  font-weight: 700;
+}
+
+.money__breakdown-group {
+  font-size: var(--type-label);
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  opacity: 0.85;
+  margin: 12px 0 4px;
+}
+
+.money__breakdown-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 4px 0;
+}
+
+.money__breakdown-title {
+  font-weight: 650;
+  flex: 1 1 55%;
+}
+
+.money__breakdown-meta {
+  font-size: var(--type-caption);
+  opacity: 0.92;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Still due: money that leaves the traveler's pocket later gets the
    amber warning family, set apart from money already counted. */
 .money__due {
@@ -7262,24 +7358,105 @@ section.today-shell > h3 {
 }
 
 @media print {
+  /* Print is the paper backup: the itinerary itself, black on white,
+     with none of the app's chrome. Everything interactive stays on
+     screen: the tab bar and its spacer, the floating capture button,
+     search, the Plan toolbox, sheets and the undo bar. */
   .tab-bar,
   .tab-bar-spacer,
-  .section-strip {
-    display: none;
+  .section-strip,
+  .capture-fab,
+  .capture-sheet,
+  .plan-controls,
+  .plan-tools,
+  .search,
+  .sheet,
+  .today-quickbar,
+  .undo-bar,
+  .back-link,
+  .day-share {
+    display: none !important;
   }
 
+  /* The exports page carries one card that exists for paper (Print
+     essentials, below). Printing there prints that card alone, never
+     the share cards, live link buttons and download offers around it. */
+  #app:has(.export-card--print) > header,
+  #app:has(.export-card--print) .exports-summary,
+  #app:has(.export-card--print) .export-card:not(.export-card--print) {
+    display: none !important;
+  }
+
+  .export-card--print button {
+    display: none !important;
+  }
+
+  @page {
+    margin: 12mm;
+  }
+
+  /* White page, black text, whatever theme or palette is live: the
+     dark shells' cream ink would otherwise sit on the paper ground
+     as near white, and tinted card grounds would eat toner without
+     adding information. */
+  html,
   body {
-    background: var(--paper);
-  }
-
-  #app:has(.today-shell) {
-    background: var(--paper);
+    background: #fff !important;
   }
 
   #app {
     box-shadow: none;
     max-width: none;
-    background: var(--paper);
+    background: #fff !important;
+  }
+
+  #app:has(.today-shell) {
+    background: #fff !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  /* Nothing is clipped to a screen height or squeezed into screen
+     columns: containers give their full height, and the Plan days
+     run in a single column, one day to a page. */
+  #app,
+  main,
+  .plan-days,
+  .card,
+  .day {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  .plan-days {
+    display: block !important;
+  }
+
+  .plan-days > .day {
+    break-before: page;
+  }
+
+  .plan-days > .day:first-child {
+    break-before: auto;
+  }
+
+  .card:not(.day) {
+    break-inside: avoid;
+  }
+
+  img {
+    max-width: 100%;
   }
 }
 
@@ -11295,6 +11472,7 @@ a.where-am-i__action {
   font-size: var(--type-title);
 }
 .money__total,
+.money__bottomline,
 .money__due-line,
 .money__stay,
 .money__day,
@@ -11307,11 +11485,13 @@ a.where-am-i__action {
   font-variant-numeric: tabular-nums;
 }
 .money__total,
+.money__bottomline,
 .album__page {
   animation: ui3-settle var(--spring-dur) var(--spring) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .money__total,
+  .money__bottomline,
   .album__page {
     animation: none;
   }
@@ -11353,6 +11533,36 @@ a.where-am-i__action {
 .money__total-converted,
 .money__due-converted {
   font-size: var(--type-caption);
+}
+.money__bottomline {
+  background: linear-gradient(130deg, var(--role-booking-strong), var(--role-booking) 60%, #8a5cff);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+}
+.money__bottomline-currency {
+  font-size: var(--type-label);
+  letter-spacing: 0.14em;
+}
+.money__bottomline-amount {
+  font-size: var(--type-display);
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.money__bottomline-status {
+  font-size: var(--type-label);
+  letter-spacing: 0.14em;
+}
+.money__bottomline-note,
+.money__breakdown summary,
+.money__breakdown-meta {
+  font-size: var(--type-caption);
+}
+.money__breakdown-group {
+  font-size: var(--type-label);
+  letter-spacing: 0.12em;
+}
+.money__breakdown-title {
+  font-size: var(--type-body);
 }
 .money__summary-line {
   font-size: var(--type-body);
@@ -13729,13 +13939,13 @@ h2 {
 :root[data-theme="midnight"] {
   --teal-top: #000;
   --teal-glass-rgb: 0 0 0;
-  --teal-panel-rgb: 7 9 15;
+  --teal-panel-rgb: 0 0 0;
   --teal-deep: #000;
-  --teal-panel: #07090f;
-  --teal-card: #0f1420;
-  --paper: #07090f;
+  --teal-panel: #000;
+  --teal-card: #000;
+  --paper: #000;
   --paper-deep: #000;
-  --surface: #0f1420;
+  --surface: #000;
   --ink: #e8ecf5;
   --ink-shell: #e8ecf5;
   --ink-shell-rgb: 232 236 245;
@@ -14714,7 +14924,7 @@ main:has(> .hub-card--tasks) {
   --map-pin-fixed-ink: #fff8ef;
   --map-pin-ring: #fff8ef;
 }
-:root[data-theme="midnight"] { --map-ground: #050608; --map-tile-filter: invert(1) grayscale(1) brightness(0.58) contrast(0.62) sepia(1) hue-rotate(185deg) saturate(0.35); --map-route-casing: rgb(0 0 0 / 0.85); --map-pin-ring: #000; --map-pin-ink: #000; --map-pin-fixed-ink: #000; }
+:root[data-theme="midnight"] { --map-ground: #000; --map-tile-filter: invert(1) grayscale(1) brightness(0.58) contrast(0.62) sepia(1) hue-rotate(185deg) saturate(0.35); --map-route-casing: rgb(0 0 0 / 0.85); --map-pin-ring: #000; --map-pin-ink: #000; --map-pin-fixed-ink: #000; }
 :root[data-theme="forest"] { --map-tile-filter: invert(1) grayscale(1) brightness(0.68) contrast(0.62) sepia(1) hue-rotate(75deg) saturate(0.8); --map-ground: #0e2a20; --map-pin-ring: #0e2a20; --map-pin-ink: #0e2a20; --map-pin-fixed-ink: #0e2a20; --map-route-casing: rgb(8 30 22 / 0.85); }
 :root[data-theme="dusk"] { --map-tile-filter: invert(1) grayscale(1) brightness(0.68) contrast(0.62) sepia(1) hue-rotate(235deg) saturate(0.7); --map-ground: #1b1633; --map-pin-ring: #1b1633; --map-pin-ink: #1b1633; --map-pin-fixed-ink: #1b1633; --map-route-casing: rgb(22 16 48 / 0.85); }
 

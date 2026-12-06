@@ -204,7 +204,7 @@ import {
   safetyBuddyEditionGoogleDoc,
   type GoogleDocFile,
 } from '../core/google-doc';
-import { phrasesForPlace } from '../data/phrases';
+import { countryKey, phrasesForPlace } from '../data/phrases';
 import { mount as mountEveningRecap } from './evening-recap';
 import { mount as mountWrapped } from './wrapped';
 import { mount as mountTomorrowPack } from './tomorrow-pack';
@@ -274,6 +274,7 @@ import {
   convertedLine,
   convertedTotals,
   currenciesInMoneyView,
+  homeBottomLine,
   makeFxRate,
   normalizeCurrencyCode,
   rateFor,
@@ -510,6 +511,18 @@ export function preferredScrollBehavior(): ScrollBehavior {
     typeof w.matchMedia === 'function' &&
     w.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return reduced ? 'auto' : 'smooth';
+}
+
+/**
+ * Whether a keyboard is plausible on this device, read the same
+ * matchMedia way as preferredScrollBehavior above: a fine pointer
+ * (mouse, trackpad, a tablet with a keyboard case) is the signal.
+ * Keyboard hint text renders only where this holds; on a touch only
+ * phone the hint names a key the traveler cannot press.
+ */
+export function hasFinePointer(): boolean {
+  const w = globalThis as { matchMedia?: (q: string) => { matches: boolean } };
+  return typeof w.matchMedia === 'function' && w.matchMedia('(pointer: fine)').matches;
 }
 
 const AUTHOR = 'local';
@@ -812,6 +825,11 @@ export class App {
   private dayPreview: { tripId: string; date: string } | null = null;
   // The Itinerary day to scroll to once it renders.
   private scrollToDay: string | null = null;
+  // The country whose Essentials block to scroll to once it renders,
+  // named by the country pin's deep link (the essentials route's
+  // country segment). Consumed at the end of the same render, after
+  // the scroll to top reset, exactly like the day scroll above.
+  private scrollToCountry: string | null = null;
   private shareIdea: SharedPlaceIdea | null = null;
   // The trip whose day view the traveler asked to see before it starts or
   // after it ends (Preview day one, Look back at the last day).
@@ -1308,7 +1326,7 @@ export class App {
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wrapped') {
       await this.renderWrapped(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'essentials') {
-      await this.renderEssentials(parts[1]);
+      await this.renderEssentials(parts[1], parts[3] ?? null);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'exports') {
       await this.renderExports(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'money') {
@@ -1348,6 +1366,22 @@ export class App {
       const id = this.scrollToDay;
       this.scrollToDay = null;
       document.getElementById('day-' + id)?.scrollIntoView({ behavior: preferredScrollBehavior() });
+    }
+    if (this.scrollToCountry) {
+      const wanted = countryKey(this.scrollToCountry);
+      this.scrollToCountry = null;
+      if (wanted) {
+        // The named country's own block on the Essentials page: its
+        // safety section when it has one, else its entry card (both
+        // carry the country as a data attribute, and the safety
+        // section stands first in the page). The fold is the
+        // countryKey one, so a pin's spelling and the content's
+        // spelling meet ('Turkey' the pin, 'Türkiye' the content).
+        const target = Array.from(this.root.querySelectorAll('[data-country]')).find(
+          (el) => countryKey((el as HTMLElement).dataset.country ?? '') === wanted,
+        );
+        target?.scrollIntoView({ behavior: preferredScrollBehavior() });
+      }
     }
   }
 
@@ -3305,23 +3339,35 @@ export class App {
     // City safety note pins: the first day in each city carries that
     // city's Essentials safety notes at the top of its day card.
     const cityPins = cityNotePins(days, allItems);
+    // Simple view (the shared low power mode, toggled by the plan
+    // controls button below): while it is on, each day renders as
+    // the plain day list instead of its rich card, the same list
+    // Today shows in this mode. The mounts land after the HTML,
+    // below. Without this branch the button changed nothing on
+    // this view: the flag was set and the same cards came back.
+    const simpleView = isLowPowerEnabled();
     const cards: string[] = [];
     for (const day of days) {
       const pin = pins.get(day.id);
       if (pin) cards.push(this.countryPin(trip, pin.event, pin.ready, pin.total));
       cards.push(
-        await this.dayCard(
-          trip,
-          day,
-          stayPresenceForDay(day, days, allItems),
-          cityPins.get(day.id) ?? null,
-        ),
+        simpleView
+          ? this.simpleDaySection(day)
+          : await this.dayCard(
+              trip,
+              day,
+              stayPresenceForDay(day, days, allItems),
+              cityPins.get(day.id) ?? null,
+            ),
       );
     }
     // To-dos that landed in the days (an import, or typed in): offer to
     // move them to the Checklist, where they belong, in one tap.
     const chores = choresIn(allItems);
-    const choresNotice = chores.length
+    const choresDismissed = chores.length
+      ? await this.repo.isChoresNoticeDismissed(trip.id)
+      : false;
+    const choresNotice = chores.length && !choresDismissed
       ? '<section class="card chores-notice import-notice"><p><b>' +
         chores.length +
         (chores.length === 1 ? ' to-do is' : ' to-dos are') +
@@ -3329,7 +3375,9 @@ export class App {
         chores.slice(0, 4).map((c) => '<li>' + esc(c.title) + '</li>').join('') +
         '</ul><p><button class="btn-primary" data-action="chores-move" data-trip="' +
         esc(trip.id) +
-        '">Move to Checklist</button></p></section>'
+        '">Move to Checklist</button> <button class="btn-tertiary" data-action="chores-dismiss" data-trip="' +
+        esc(trip.id) +
+        '">Dismiss</button></p></section>'
       : '';
     // The builder's bench overflow notice, when this trip was just
     // built with overflow: one plain line at the top, dismissible.
@@ -3689,7 +3737,7 @@ export class App {
       '</header><main>' +
       '<p class="plan-controls"><button class="btn-tertiary" data-action="low-power">' +
       icon('eye', { size: 18 }) +
-      'Simple view' +
+      (simpleView ? 'Full view' : 'Simple view') +
       '</button></p>' +
       '<div id="trip-search"></div>' +
       choresNotice +
@@ -3759,6 +3807,34 @@ export class App {
       '</main>' +
       this.tabBar(trip.id, 'plan');
     this.bindCommon();
+    // Simple view: mount the plain day list into each day's host,
+    // the same list Today mounts in this mode. Picking a stop
+    // leaves the mode and re renders the full itinerary, the same
+    // exit Today's list offers.
+    if (simpleView) {
+      for (const day of days) {
+        const simpleEl = this.root.querySelector('#simple-day-' + day.id);
+        if (!simpleEl) continue;
+        const dayItems = allItems.filter((i) => i.dayId === day.id);
+        const branches = await this.repo.listBranches(day.id);
+        const selections = new Map(branches.map((b) => [b.id, b.selectedOptionId] as const));
+        this.mounts.push(
+          mountDayList(simpleEl as HTMLElement, {
+            day,
+            items: visibleUnderBranch(dayItems, selections),
+            branches,
+            destinations: trip.destinations,
+            nowMin: nowMinutes(),
+            isToday: day.date === todayIso(),
+            stayPresence: stayPresenceForDay(day, days, allItems),
+            onSelect: () => {
+              setLowPowerEnabled(false);
+              void this.render();
+            },
+          }),
+        );
+      }
+    }
     // Mount the pending changed confirmation replan review, if any.
     const changedReplanEl = this.root.querySelector('#changed-replan');
     if (changedReplanEl && this.changedReplan && this.changedReplan.tripId === trip.id) {
@@ -4123,7 +4199,10 @@ export class App {
             ? '<p class="muted">Last check in: ' + esc(safetyState.lastCheckInISO) + '</p>'
             : '') +
           (this.safetyMessage ? '<p class="warn">' + esc(this.safetyMessage) + '</p>' : '')
-        : '<p class="muted">Safety check in alerts need an account and a synced trip, so your buddy can be reached. The safety buddy edition on the exports page works without either.</p>') +
+        : '<p class="muted">Safety check in alerts need an account and a synced trip, so your buddy can be reached. The safety buddy edition on the exports page works without either.</p>' +
+          '<p class="hub-card__action"><a class="button" href="#/trip/' +
+          trip.id +
+          '/exports">Open the safety buddy edition</a></p>') +
       '</section>';
     // Active share links for this trip, each with its revoke button.
     // Revoked links stay in the record (findShareLink excludes them)
@@ -4158,10 +4237,12 @@ export class App {
       esc(trip.title) +
       ': people, lists, memories and settings.</p></header><main class="trip-hub">' +
       this.safeStatus() +
-      '<section class="card hub-card hub-card--lists"><h2>To do</h2><ul class="plain hub-links">' +
-      memoryLink('#/trip/' + trip.id + '/checks', 'Checklist and packing') +
-      '</ul></section>' +
-      '<section class="card hub-card"><h2>Add or ask</h2><p class="muted">Paste a booking, or type a question or a place. Press n on a keyboard.</p><p><button type="button" class="btn-secondary" data-action="capture-open" data-trip="' + esc(trip.id) + '">Add or ask</button></p></section>' +
+      '<section class="card hub-card hub-card--lists"><h2><a href="#/trip/' +
+      esc(trip.id) +
+      '/checks">To do</a></h2></section>' +
+      '<section class="card hub-card"><h2>Add or ask</h2><p class="muted">Paste a booking, or type a question or a place.' +
+      (hasFinePointer() ? ' Press n on a keyboard.' : '') +
+      '</p><p><button type="button" class="btn-secondary" data-action="capture-open" data-trip="' + esc(trip.id) + '">Add or ask</button></p></section>' +
       '<section class="card hub-card"><h2>Add more to this trip</h2><p class="muted">Paste in another plan or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
       photosCardHtml +
       galleryCardHtml +
@@ -4505,6 +4586,23 @@ export class App {
           item.id +
           '">No set time</button>') +
       '</div>'
+    );
+  }
+
+  // The Simple view form of a day on the Itinerary view: the day's
+  // heading over a host the plain day list mounts into (see the
+  // mounts in renderTrip), keeping the day anchor the search and
+  // scroll paths use.
+  private simpleDaySection(day: Day): string {
+    return (
+      '<section class="card day day--simple" id="day-' +
+      day.id +
+      '"><h2>' +
+      dateLabel(day.date) +
+      (day.title ? ' · ' + esc(day.title) : '') +
+      '</h2><div id="simple-day-' +
+      day.id +
+      '"></div></section>'
     );
   }
 
@@ -5175,13 +5273,18 @@ export class App {
   }
 
   // The pinned country review card above the first day in a new country
-  // on the Plan view. Tapping it opens that country's readiness review
-  // in Essentials.
+  // on the Plan view. Tapping it opens that country's own content in
+  // Essentials: the route names the country, and the shell scrolls
+  // its block (safety section, or entry card where the country has
+  // no safety section) into view instead of leaving the traveler at
+  // the top of the whole page.
   private countryPin(trip: Trip, event: EntryEvent, ready: number, total: number): string {
     return (
       '<a class="card country-card" href="#/trip/' +
       trip.id +
-      '/essentials"><strong>Review ' +
+      '/essentials/' +
+      encodeURIComponent(event.country) +
+      '"><strong>Review ' +
       esc(event.country) +
       ' info</strong>' +
       (total > 0
@@ -8566,7 +8669,20 @@ export class App {
 
   // ---------- Essentials view ----------
 
-  private async renderEssentials(tripId: string): Promise<void> {
+  private async renderEssentials(tripId: string, focusCountrySegment?: string | null): Promise<void> {
+    // The country pin's deep link names its country as the route's
+    // last segment: remember it for the end of render, which scrolls
+    // that country's block into view once the page stands. A plain
+    // Essentials visit names nothing and opens at the top as before.
+    if (focusCountrySegment) {
+      let focus = focusCountrySegment;
+      try {
+        focus = decodeURIComponent(focusCountrySegment);
+      } catch {
+        // An unencoded name stands as it arrived.
+      }
+      this.scrollToCountry = focus;
+    }
     const trip = await this.repo.getTrip(tripId);
     if (!trip) {
       this.root.innerHTML = notFoundHtml('trip');
@@ -9342,7 +9458,10 @@ export class App {
   // per currency, a still due band when properties are owed, the
   // stays with their balances, spend day by day, and the honest
   // disclosures as quiet notes at the foot. All figures come from
-  // buildMoneyView; money is never summed across currencies.
+  // buildMoneyView; money is never summed across currencies, except
+  // the one bottom line headline: total spend converted into the
+  // traveler's home currency at their own set rates, labelled as a
+  // conversion, with any total that has no rate named as left out.
   private moneyOverviewHtml(
     view: ReturnType<typeof buildMoneyView>,
     fx: FxSettings = EMPTY_FX_SETTINGS,
@@ -9365,6 +9484,50 @@ export class App {
     const convertedDue = new Map(
       convertedTotals(view.stillDueByCurrency, fx).map((c) => [c.currency, c] as const),
     );
+    // The bottom line (core/fx.ts homeBottomLine): total spend as one
+    // figure in the traveler's home currency, at their own rates,
+    // shown as the headline above the per currency totals. It only
+    // exists when foreign spend exists to bring home: when every
+    // total is already in the home currency, the hero total below
+    // already is the bottom line. Totals with no rate set stay out
+    // of the figure and are named on it, never estimated.
+    const bottomLine = homeBottomLine(view, fx);
+    const showBottomLine =
+      bottomLine !== null &&
+      bottomLine.totalCents > 0 &&
+      view.spendByCurrency.some((sp) => sp.currency !== bottomLine.homeCurrency);
+    // The items inside each currency total, for the openable
+    // breakdown under each hero total.
+    const spendItems = new Map(
+      view.spendItemsByCurrency.map((entry) => [entry.currency, entry.items] as const),
+    );
+    const breakdownHtml = (currency: string): string => {
+      const items = spendItems.get(currency) ?? [];
+      if (items.length === 0) return '';
+      const row = (item: (typeof items)[number]): string =>
+        '<li class="money__breakdown-item"><span class="money__breakdown-title">' +
+        esc(item.title) +
+        '</span><span class="money__breakdown-meta">' +
+        (item.date ? dateLabel(item.date) + ' · ' : '') +
+        fmt(item.amount) +
+        ' ' +
+        esc(currency) +
+        '</span></li>';
+      const group = (label: string, groupItems: typeof items): string =>
+        groupItems.length === 0
+          ? ''
+          : '<p class="money__breakdown-group">' +
+            esc(label) +
+            '</p><ul class="plain money__breakdown-list">' +
+            groupItems.map(row).join('') +
+            '</ul>';
+      return (
+        '<details class="money__breakdown"><summary>What this was spent on</summary>' +
+        group('Bookings', items.filter((i) => i.booking)) +
+        group('Other', items.filter((i) => !i.booking)) +
+        '</details>'
+      );
+    };
     if (view.spendByCurrency.length === 0 && view.balancesDue.length === 0) {
       return (
         '<section class="card money__empty"><h2>No costs recorded yet</h2>' +
@@ -9386,6 +9549,21 @@ export class App {
     if (view.spendByCurrency.length > 0) {
       out +=
         '<section class="money__hero">' +
+        (showBottomLine && bottomLine
+          ? '<div class="money__bottomline"><span class="money__bottomline-currency">' +
+            esc(bottomLine.homeCurrency) +
+            '</span><span class="money__bottomline-amount">' +
+            formatCents(bottomLine.totalCents) +
+            '</span><span class="money__bottomline-status">Total spend in your home currency</span>' +
+            '<span class="money__bottomline-note">' +
+            [
+              ...(bottomLine.convertedCurrencies.length > 0 ? ['Converted at your rates'] : []),
+              ...bottomLine.unconverted.map(
+                (u) => fmt(u.amount) + ' ' + esc(u.currency) + ' has no rate set and is not included',
+              ),
+            ].join(' · ') +
+            '</span></div>'
+          : '') +
         view.spendByCurrency
           .map(
             (spend) =>
@@ -9408,6 +9586,7 @@ export class App {
                   esc(convertedLine(convertedSpend.get(spend.currency)!)) +
                   '</span>'
                 : '') +
+              breakdownHtml(spend.currency) +
               '</div>',
           )
           .join('') +
@@ -10715,11 +10894,17 @@ export class App {
       return;
     }
     if (action === 'low-power') {
-      // One tap into Keep it simple: the persisted device local flag
+      // The Simple view toggle: the persisted device local flag
       // makes the Today route render the Now screen plus the plain
-      // day list. (The action name predates the mode's rename and is
-      // kept so existing markup keeps working.)
-      setLowPowerEnabled(true);
+      // day list, and the Itinerary route render each day as that
+      // same plain list. It toggles: on the Itinerary view the
+      // button is the traveler's way back to the full view, and on
+      // Today the button only shows while the mode is off (the Now
+      // screen carries its own switch), so toggling here can only
+      // turn Today on, exactly as before. (The action name predates
+      // the mode's rename and is kept so existing markup keeps
+      // working.)
+      setLowPowerEnabled(!isLowPowerEnabled());
       await this.render();
       return;
     }
@@ -11039,6 +11224,11 @@ export class App {
       };
       this.expenseError = null;
       await this.repo.saveExpense(expense);
+      await this.render();
+      return;
+    }
+    if (action === 'chores-dismiss' && data.trip) {
+      await this.repo.dismissChoresNotice(data.trip);
       await this.render();
       return;
     }

@@ -63,6 +63,34 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
   root.className = 'discover';
   container.appendChild(root);
 
+  /** The catalog city a name resolves to, or null when the catalog
+   *  does not cover it. A day's derived city is often not a catalog
+   *  city at all: cityForDay falls back to the day's own title when
+   *  no booking on the day yields a place. */
+  function catalogCity(name: string | null | undefined): string | null {
+    if (!name) return null;
+    const found = discoverCitiesForTrip([name]);
+    return found.length > 0 ? found[0] : null;
+  }
+
+  /** The place a day belongs to on this screen: the day's own
+   *  derived catalog city, else the nearest earlier day in the trip
+   *  whose derivation yields one (a boat day between two Bangkok
+   *  days is still a Bangkok day), else the trip's first catalog
+   *  city. The day picker, the catalog on show, the picked set, and
+   *  the recommendations gate all read the day through this, so
+   *  changing the day always changes the screen. */
+  function resolvedCityForDay(day: Day, cities: readonly string[]): string | null {
+    const own = catalogCity(cityForDay(day, state.items)?.city);
+    if (own) return own;
+    const index = state.days.findIndex((d) => d.id === day.id);
+    for (let i = index - 1; i >= 0; i--) {
+      const prior = catalogCity(cityForDay(state.days[i], state.items)?.city);
+      if (prior) return prior;
+    }
+    return cities[0] ?? null;
+  }
+
   function dayLabel(day: Day): string {
     const index = state.days.findIndex((d) => d.id === day.id);
     const derived = cityForDay(day, state.items);
@@ -156,9 +184,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     }
     if (city === null || !cities.includes(city)) city = cities[0];
     if (dayId === null || !state.days.some((d) => d.id === dayId)) {
-      const inCity = state.days.find(
-        (d) => cityForDay(d, state.items)?.city === city,
-      );
+      const inCity = state.days.find((d) => resolvedCityForDay(d, cities) === city);
       dayId = (inCity ?? state.days[0])?.id ?? null;
     }
 
@@ -196,11 +222,9 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     }
     select.addEventListener('change', () => {
       dayId = select.value;
-      const derived = state.days.find((d) => d.id === dayId);
-      const derivedCity = derived ? cityForDay(derived, state.items)?.city : null;
-      if (derivedCity && discoverCitiesForTrip([derivedCity]).length > 0) {
-        city = derivedCity;
-      }
+      const chosen = state.days.find((d) => d.id === dayId);
+      const resolved = chosen ? resolvedCityForDay(chosen, cities) : null;
+      if (resolved) city = resolved;
       render();
     });
     picker.appendChild(select);
@@ -233,9 +257,11 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     const picked = new Set(pickedCandidatesInTrip(state.items, city).map((c) => c.id));
     const targetDay = state.days.find((d) => d.id === dayId) ?? null;
 
-    // Recommendations for the target day, when the day belongs to
-    // the city on show. Every card carries its reason line.
-    if (targetDay && cityForDay(targetDay, state.items)?.city === city && kind === null) {
+    // Recommendations for the target day, when the day resolves to
+    // the city on show. The strip stays above the groups under a
+    // kind filter too, so the chosen day drives the screen either
+    // way. Every card carries its reason line.
+    if (targetDay && resolvedCityForDay(targetDay, cities) === city) {
       const recommendations = recommendForDay({
         day: targetDay,
         dayItems: state.items.filter((i) => i.dayId === targetDay.id),
@@ -276,7 +302,13 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
         card.append(name, why, near);
         section.appendChild(card);
       }
-      for (const candidate of group.places) {
+      // A place already on the itinerary is not a suggestion any
+      // more, so it leaves the group. The one exception: when every
+      // place in the group is already picked, they stay with their
+      // Added treatment rather than the group vanishing.
+      const fresh = group.places.filter((c) => !picked.has(c.id));
+      const shown = fresh.length > 0 ? fresh : group.places;
+      for (const candidate of shown) {
         section.appendChild(placeCard(candidate, picked));
       }
       root.appendChild(section);

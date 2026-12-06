@@ -170,6 +170,18 @@ describe('trip hub share card: tokenized roles', () => {
     expect(root.innerHTML).toContain('class="plain share-links"');
     expect(root.innerHTML).toContain('id="share-out" class="share-out"');
   });
+
+  // Without an account the Safety check ins card cannot offer the
+  // alert form; it must still give a working way to the safety buddy
+  // edition instead of naming the exports page in plain text only.
+  it('the safety card links to the safety buddy edition when alerts need an account', async () => {
+    const { root, views } = await setup();
+    await views.renderTripHub(TRIP.id);
+    expect(root.innerHTML).toContain('<h2>Safety check ins</h2>');
+    expect(root.innerHTML).toContain(
+      '<a class="button" href="#/trip/' + TRIP.id + '/exports">Open the safety buddy edition</a>',
+    );
+  });
 });
 
 describe('share receive pages: governed day cards and the inactive card', () => {

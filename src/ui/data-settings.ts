@@ -24,7 +24,7 @@ export const DATA_STRINGS = {
     'This erases every trip, document, setting and saved file on this device. It cannot be undone. If sync is on, your account copy is not touched.',
   eraseServer: 'Delete my synced data',
   eraseServerWarn:
-    'This deletes the data this app keeps in your account. A trip you own that has companions passes to one of them instead of being deleted for them; a trip with no one else on it is deleted. You are removed from trips shared with you. Your sign in itself stays; the privacy page says how to have the account removed too. It cannot be undone.',
+    'This deletes the trips and data this app keeps in your account, and removes you from trips shared with you. A trip you own with companions on it passes to one of them instead of being deleted; a trip with no one else on it is deleted. Your sign in itself stays, and the privacy page explains how to remove it. It cannot be undone.',
   confirm: 'Yes, delete',
   cancel: 'Keep my data',
   done: 'Done. Everything on this device is erased.',

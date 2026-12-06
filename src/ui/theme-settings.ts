@@ -34,7 +34,7 @@ export const THEME_BLURBS: Record<ThemeChoice, string> = {
 export const THEME_SWATCHES: Record<ResolvedTheme, [string, string, string]> = {
   lagoon: ['#0e323d', '#123a46', '#ffb84d'],
   sand: ['#f6ecd8', '#fbf4e6', '#b73a28'],
-  midnight: ['#07090f', '#0f1420', '#ffb84d'],
+  midnight: ['#000000', '#000000', '#ffb84d'],
   forest: ['#12261c', '#183326', '#ffb84d'],
   dusk: ['#1f1a33', '#271f42', '#ffb84d'],
 };

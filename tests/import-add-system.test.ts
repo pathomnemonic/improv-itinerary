@@ -27,6 +27,7 @@ describe('copy audit vocabulary', () => {
   it('search speaks of tasks, not checks', () => {
     expect(SEARCH_STRINGS.placeholder).toContain('tasks');
     expect(SEARCH_STRINGS.placeholder).not.toContain('checks');
+    expect(SEARCH_STRINGS.placeholder).toBe('Search plans and tasks');
   });
 
   it('the builder overflow line waits in Ideas, not on the bench', () => {

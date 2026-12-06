@@ -370,6 +370,24 @@ export class Repo {
     });
   }
 
+  // The chores notice dismissal, per trip, in the jit-dismissed style
+  // above: a traveler who keeps to-dos in their days dismisses the
+  // move-to-Checklist offer once and it stays dismissed for that trip.
+  async isChoresNoticeDismissed(tripId: string): Promise<boolean> {
+    const record = await this.store.get<{ id: string }>(
+      'settings',
+      'chores-notice-dismissed:' + tripId,
+    );
+    return record !== null && record !== undefined;
+  }
+
+  async dismissChoresNotice(tripId: string): Promise<void> {
+    await this.store.put('settings', {
+      id: 'chores-notice-dismissed:' + tripId,
+      tripId,
+    });
+  }
+
   // Alert dedupeKeys already sent, per trip. Mirrors the jit-dismissed
   // record above exactly: a sent alert's dedupeKey is stored once and
   // never sent again (see core/alerts.ts, services/alert-dispatch.ts).

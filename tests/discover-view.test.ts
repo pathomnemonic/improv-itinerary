@@ -19,6 +19,19 @@ function click(el: FakeElement): void {
   for (const fn of listeners.get('click') ?? []) fn({});
 }
 
+function chooseDay(container: FakeElement, dayId: string): void {
+  const select = findAll(container, 'select').find((s) => s.className === 'discover__day-select');
+  expect(select).toBeDefined();
+  (select as FakeElement).value = dayId;
+  (select as FakeElement).dispatch('change', {});
+}
+
+function cardsNamed(container: FakeElement, name: string): FakeElement[] {
+  return findAll(container, 'article')
+    .filter((a) => a.className === 'discover__card')
+    .filter((a) => findAll(a, 'h3')[0]?.textContent === name);
+}
+
 const trip: Trip = {
   id: 'trip-1',
   title: 'Lisbon long weekend',
@@ -167,6 +180,182 @@ describe('discover view', () => {
         findAll(card, 'button').filter((b) => b.className.includes('discover__add')),
       ).toHaveLength(0);
     }
+    handle.destroy();
+  });
+
+  it('moves the catalog to the resolved place when a title fallback day is chosen', () => {
+    installDom();
+    const container = new FakeElement('div');
+    const twoCityTrip: Trip = {
+      ...trip,
+      id: 'trip-2',
+      title: 'Bangkok then Lisbon',
+      destinations: ['Bangkok', 'Lisbon'],
+    };
+    const twoCityDays: Day[] = [
+      { id: 'day-bkk', tripId: 'trip-2', date: '2027-01-07', title: '', note: '' },
+      { id: 'day-boat', tripId: 'trip-2', date: '2027-01-08', title: 'Speedboat down the river', note: '' },
+      { id: 'day-lis', tripId: 'trip-2', date: '2027-01-09', title: '', note: '' },
+    ];
+    const flightBkk = item({
+      tripId: 'trip-2',
+      dayId: 'day-bkk',
+      kind: 'booking',
+      title: 'Flight to Bangkok',
+      booking: {
+        subtype: 'flight',
+        provider: 'Example Air',
+        reference: 'EX456',
+        address: '',
+        cutoffs: [],
+        toCity: 'Bangkok',
+      },
+    });
+    const flightLis = item({
+      tripId: 'trip-2',
+      dayId: 'day-lis',
+      kind: 'booking',
+      title: 'Flight to Lisbon',
+      booking: {
+        subtype: 'flight',
+        provider: 'Example Air',
+        reference: 'EX789',
+        address: '',
+        cutoffs: [],
+        toCity: 'Lisbon',
+      },
+    });
+    const handle = mount(container as unknown as HTMLElement, {
+      trip: twoCityTrip,
+      days: twoCityDays,
+      items: [flightBkk, flightLis],
+      onAddToDay: vi.fn(),
+      onAddToBench: vi.fn(),
+    });
+    // The screen opens on the first catalog city.
+    expect(container.textContent).toContain('Grand Palace');
+    expect(container.textContent).not.toContain('Belém Tower');
+    chooseDay(container, 'day-lis');
+    expect(container.textContent).toContain('Belém Tower');
+    expect(container.textContent).not.toContain('Grand Palace');
+    // The boat day derives no city of its own (cityForDay falls back
+    // to its title), so it belongs to the nearest earlier catalog
+    // day: Bangkok. Choosing it must move the screen back.
+    chooseDay(container, 'day-boat');
+    expect(container.textContent).toContain('Grand Palace');
+    expect(container.textContent).not.toContain('Belém Tower');
+    const headings = findAll(container, 'h2').map((h) => h.textContent);
+    expect(headings).toContain('Recommended for day 2');
+    handle.destroy();
+  });
+
+  it('keeps the day recommendations above the groups under a kind filter', () => {
+    installDom();
+    const container = new FakeElement('div');
+    const handle = mount(container as unknown as HTMLElement, {
+      trip,
+      days,
+      items: [flight, jeronimos],
+      onAddToDay: vi.fn(),
+      onAddToBench: vi.fn(),
+    });
+    const eatChip = findAll(container, 'button').find(
+      (b) => b.className.includes('discover__chip') && b.textContent === 'Eat',
+    );
+    expect(eatChip).toBeDefined();
+    click(eatChip as FakeElement);
+    const headings = findAll(container, 'h2').map((h) => h.textContent);
+    expect(headings).toContain('Recommended for day 1');
+    expect(headings).toContain('Eat');
+    expect(headings).not.toContain('See');
+    handle.destroy();
+  });
+
+  it('does not offer a place already on the itinerary as an addable suggestion', () => {
+    installDom();
+    const container = new FakeElement('div');
+    // The planned title carries the catalog name inside a longer
+    // sentence; the needle rules still resolve it to the tower, so
+    // the tower is a pick, not a suggestion.
+    const planned = item({ title: 'Morning at Belém Tower', dayId: 'day-2' });
+    const handle = mount(container as unknown as HTMLElement, {
+      trip,
+      days,
+      items: [flight, jeronimos, planned],
+      onAddToDay: vi.fn(),
+      onAddToBench: vi.fn(),
+    });
+    expect(cardsNamed(container, 'Belém Tower')).toHaveLength(0);
+    // The rest of the group is still on offer.
+    expect(cardsNamed(container, 'São Jorge Castle').length).toBeGreaterThan(0);
+    handle.destroy();
+  });
+
+  it('keeps a picked place with its Added treatment when it is all its group has', () => {
+    installDom();
+    const container = new FakeElement('div');
+    const parisTrip: Trip = { ...trip, id: 'trip-3', title: 'Paris week', destinations: ['Paris'] };
+    const parisDays: Day[] = [
+      { id: 'day-p1', tripId: 'trip-3', date: '2027-06-01', title: '', note: '' },
+      { id: 'day-p2', tripId: 'trip-3', date: '2027-06-02', title: '', note: '' },
+    ];
+    const flightParis = item({
+      tripId: 'trip-3',
+      dayId: 'day-p1',
+      kind: 'booking',
+      title: 'Flight to Paris',
+      booking: {
+        subtype: 'flight',
+        provider: 'Example Air',
+        reference: 'EX111',
+        address: '',
+        cutoffs: [],
+        toCity: 'Paris',
+      },
+    });
+    // Paris has exactly one Eat candidate; picking it must not make
+    // the Eat group vanish.
+    const pickedMarais = item({ tripId: 'trip-3', dayId: 'day-p2', title: 'Le Marais food walk' });
+    const handle = mount(container as unknown as HTMLElement, {
+      trip: parisTrip,
+      days: parisDays,
+      items: [flightParis, pickedMarais],
+      onAddToDay: vi.fn(),
+      onAddToBench: vi.fn(),
+    });
+    const eatChip = findAll(container, 'button').find(
+      (b) => b.className.includes('discover__chip') && b.textContent === 'Eat',
+    );
+    click(eatChip as FakeElement);
+    const marais = cardsNamed(container, 'Le Marais food walk');
+    expect(marais).toHaveLength(1);
+    expect(marais[0].textContent).toContain('Added');
+    expect(
+      findAll(marais[0], 'button').filter((b) => b.className.includes('discover__add')),
+    ).toHaveLength(0);
+    handle.destroy();
+  });
+
+  it('still offers a place when the planned title is only a fragment of its name', () => {
+    installDom();
+    const container = new FakeElement('div');
+    // The matching limit, pinned: a title that is merely a fragment
+    // of a catalog name resolves to nothing (there is deliberately
+    // no reverse matching), so the tower stays an ordinary addable
+    // suggestion. Only a title carrying a full needle proves a pick.
+    const fragment = item({ title: 'Belém', dayId: 'day-2' });
+    const handle = mount(container as unknown as HTMLElement, {
+      trip,
+      days,
+      items: [flight, jeronimos, fragment],
+      onAddToDay: vi.fn(),
+      onAddToBench: vi.fn(),
+    });
+    const belem = cardsNamed(container, 'Belém Tower');
+    expect(belem.length).toBeGreaterThan(0);
+    expect(
+      findAll(belem[0], 'button').some((b) => b.className.includes('discover__add-day')),
+    ).toBe(true);
     handle.destroy();
   });
 
