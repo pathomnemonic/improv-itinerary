@@ -319,7 +319,7 @@ describe('trails view', () => {
     const container = new FakeElement('div');
     const handle = mountTrails(container as unknown as HTMLElement, { trail, poster });
 
-    expect(container.textContent).toContain('Shared travel routes');
+    expect(container.textContent).toContain('Your route');
     expect(container.textContent).toContain('Your travel route');
 
     const stops = findAll(container, 'LI');

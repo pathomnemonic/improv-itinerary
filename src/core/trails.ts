@@ -115,11 +115,13 @@ function cityFromAddress(address: string): string | null {
   return tail;
 }
 
-function isTrailItem(item: Item, tripId: string): boolean {
+function isTrailItem(item: Item, tripId: string, includePrivate: boolean): boolean {
   return (
     item.tripId === tripId &&
-    // Private items never leave the device, whatever their content.
-    item.visibility === 'shared' &&
+    // Private items never leave the device, whatever their content. The
+    // owner's own on device view may include them: items are private by
+    // default and nothing marks one shared, so shared only was always blank.
+    (includePrivate || item.visibility === 'shared') &&
     // Dropped items did not happen.
     (item.status === 'planned' || item.status === 'done') &&
     // Branch items belong to an undecided or alternative plan.
@@ -190,11 +192,16 @@ function findingsFor(text: string): ShareFinding[] {
   }));
 }
 
-export function buildGhostTrail(trip: Trip, days: Day[], items: Item[]): GhostTrail {
+export interface TrailOptions {
+  /** The traveler's own device view: use every live booking's city, private or not. */
+  includePrivate?: boolean;
+}
+
+export function buildGhostTrail(trip: Trip, days: Day[], items: Item[], options: TrailOptions = {}): GhostTrail {
   const tripDays = days
     .filter((d) => d.tripId === trip.id && isRealIsoDate(d.date))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  const tripItems = items.filter((i) => isTrailItem(i, trip.id));
+  const tripItems = items.filter((i) => isTrailItem(i, trip.id, options.includePrivate === true));
 
   const stops: { city: string; firstDay: number; lastDay: number }[] = [];
   let dayCount = 0;

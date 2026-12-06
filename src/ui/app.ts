@@ -8434,8 +8434,10 @@ export class App {
     }
     const days = await this.repo.listDays(tripId);
     const items = await this.repo.listTripItems(tripId);
-    const trail = buildGhostTrail(trip, days, items);
-    const poster = buildLinePoster(trip, days, items);
+    // The traveler's own screen, built on this device from the cities their
+    // bookings name: private items count here (nothing is shared by this view).
+    const trail = buildGhostTrail(trip, days, items, { includePrivate: true });
+    const poster = buildLinePoster(trip, days, items, { includePrivate: true });
     this.root.innerHTML =
       '<header><a href="#/trip/' +
       esc(trip.id) +

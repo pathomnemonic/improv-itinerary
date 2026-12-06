@@ -152,7 +152,7 @@ function renderSvg(
     '<rect x="8" y="8" width="' + (POSTER_WIDTH_MM - 16) + '" height="' + (POSTER_HEIGHT_MM - 16) + '" fill="none" stroke="' + C.frame + '" stroke-width="0.6"/>',
   );
   parts.push(
-    '<defs><linearGradient id="line" x1="0" y1="0" x2="0" y2="1">' +
+    '<defs><linearGradient id="line" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="' + POSTER_HEIGHT_MM + '">' +
       '<stop offset="0" stop-color="' + C.coralFrom + '"/>' +
       '<stop offset="1" stop-color="' + C.coralTo + '"/>' +
       '</linearGradient></defs>',
@@ -189,11 +189,11 @@ function renderSvg(
   return parts.join('\n');
 }
 
-export function buildLinePoster(trip: Trip, days: Day[], items: Item[]): LinePoster {
+export function buildLinePoster(trip: Trip, days: Day[], items: Item[], options: { includePrivate?: boolean } = {}): LinePoster {
   // The trail is the single source of the place order, already scrubbed
   // to city level and scanned; its ShareSafetyError propagates, so a
   // poster with an unpublishable place name fails closed too.
-  const trail = buildGhostTrail(trip, days, items);
+  const trail = buildGhostTrail(trip, days, items, options);
   const places: string[] = [];
   const seen = new Set<string>();
   for (const stop of trail.stops) {

@@ -10,10 +10,10 @@ import type { GhostTrail } from '../core/trails';
 import { POSTER_COLORS, type LinePoster } from '../core/line-poster';
 
 export const TRAILS_STRINGS = {
-  heading: 'Shared travel routes',
+  heading: 'Your route',
   // The asynchronous design, stated on the surface: a trail is a route
   // that was walked, never a live position.
-  asyncNote: 'A trail is a route that was walked, shared after the fact. It never shows where anyone is now.',
+  asyncNote: 'Built on this device from the cities your bookings name. It is a route, never a live position.',
   posterHeading: 'Your travel route',
   downloadPoster: 'Download your travel route (SVG)',
   downloadName: 'line-you-walked.svg',
@@ -80,7 +80,7 @@ function posterSvg(poster: LinePoster, gradientId: string): SVGElement {
     }),
   );
   const defs = svgEl('defs', {});
-  const gradient = svgEl('linearGradient', { id: gradientId, x1: '0', y1: '0', x2: '0', y2: '1' });
+  const gradient = svgEl('linearGradient', { id: gradientId, gradientUnits: 'userSpaceOnUse', x1: '0', y1: '0', x2: '0', y2: String(poster.heightMm) });
   gradient.appendChild(svgEl('stop', { offset: '0', 'stop-color': C.coralFrom }));
   gradient.appendChild(svgEl('stop', { offset: '1', 'stop-color': C.coralTo }));
   defs.appendChild(gradient);
