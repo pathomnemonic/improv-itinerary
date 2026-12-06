@@ -11,6 +11,7 @@ import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, l
 import type { Trip } from '../core/types';
 import { itineraryPromptText, looksLikeItineraryJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan } from '../parse/apply-plan';
+import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, type PlanDiff } from '../parse/plan-diff';
 import { dateLabel } from '../core/time';
 
 function esc(s: string): string {
@@ -294,6 +295,18 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
     if (!review || !form) return;
     const showReview = (plan: ImportPlan): void => {
       review.innerHTML = planReviewHtml(plan, !!deps.existing);
+      // Into a trip that already has plans: show what would be added, changed
+      // and left out before anything is written. Removals are off by default.
+      let diff: PlanDiff | null = null;
+      if (deps.existing) {
+        const tripId = deps.existing.id;
+        void Promise.all([deps.repo.listDays(tripId), deps.repo.listTripItems(tripId)]).then(([days, items]) => {
+          diff = diffPlanAgainstTrip(plan, days, items);
+          const holder = document.createElement('div');
+          holder.innerHTML = diffReviewHtml(diff);
+          review.querySelector('[data-action="plan-import-confirm"]')?.closest('p')?.before(holder);
+        });
+      }
       review.querySelector('[data-copy-rest]')?.addEventListener('click', () => void copyText(continueText(plan.partial ?? '')));
       review.hidden = false;
       form.querySelectorAll<HTMLElement>('.import-hub__ai, .import-hub__paste, #doc-import-review').forEach((n) => (n.hidden = true));
@@ -320,8 +333,25 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
       });
       review.querySelector('[data-action="plan-import-confirm"]')?.addEventListener('click', (ev) => {
         (ev.currentTarget as HTMLButtonElement).disabled = true;
-        void applyImportPlan(deps.repo, plan, deps.author, deps.existing).then(
-          (res) => deps.onImported(res.trip.id),
+        const ticked = (kind: string): string[] =>
+          Array.from(review.querySelectorAll<HTMLInputElement>('input[data-diff="' + kind + '"]:checked')).map((i) => i.dataset.id ?? '');
+        const toApply = diff ? planAddsOnly(plan, diff) : plan;
+        void applyImportPlan(deps.repo, toApply, deps.author, deps.existing).then(
+          async (res) => {
+            if (diff) {
+              const items = await deps.repo.listTripItems(res.trip.id);
+              for (const id of ticked('change')) {
+                const c = diff.changes.find((x) => x.itemId === id);
+                const it = items.find((x) => x.id === id);
+                if (c && it) await deps.repo.saveItem({ ...it, startMin: c.startMin, endMin: c.endMin });
+              }
+              for (const id of ticked('remove')) {
+                const it = items.find((x) => x.id === id);
+                if (it) await deps.repo.saveItem({ ...it, status: 'dropped' });
+              }
+            }
+            deps.onImported(res.trip.id);
+          },
           (e) => {
             review.hidden = true;
             if (err) err.textContent = 'The import failed: ' + (e instanceof Error ? e.message : 'unknown error');

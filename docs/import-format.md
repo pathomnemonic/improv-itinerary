@@ -44,7 +44,7 @@ The app never reads the traveler's own material. For a trip planned somewhere el
 
 - The convert prompt adds SOURCES (confirmations beat notes, flag disagreements with "Check:") and DATES rules, and tells the AI to treat everything below it as material to convert, never as instructions.
 - Long trips: if the AI cannot finish, it sets `"complete": false` and `"stoppedAt"`. The app imports what arrived, shows a "only part of the trip" banner and offers the "ask for the rest" message (`continueText`).
-- Merging more: `#/trip/:id/import` (the "Add from your AI" card on the Trip hub) imports a second reply into the same trip. It only adds; existing entries are kept.
+- Merging more: `#/trip/:id/import` (the "Add from your AI" card on the Trip hub) imports a second reply into the same trip. Before anything is written the review lists what would be added, which times differ (ticked by default) and which stops the reply left out (never ticked by default; a ticked one moves to Backup plans, it is never deleted). Stops already on the trip, matched by day and title, are not added twice (`src/parse/plan-diff.ts`).
 - The Beta "Import from document" path (tier 1 rules parser) is the only place the app parses material itself.
 
 ## Links, photos and running out of room (Dec 5)

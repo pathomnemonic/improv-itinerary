@@ -17315,3 +17315,5 @@ a.info-tile:hover { border-color: var(--leaf-strong); }
 .plan-day-rail__day--today { background: var(--pill-bg); color: var(--pill-ink); border-color: var(--pill-bg); }
 @media (prefers-reduced-motion: reduce) { .plan-bar { transition: none; } }
 .plan-hint button{white-space:nowrap}
+.plan-diff__row{display:flex;gap:var(--space-3);align-items:flex-start;min-height:var(--tap-min);padding:var(--space-2) 0}
+.plan-diff__row small{display:block;color:var(--muted);font-size:var(--type-small)}
