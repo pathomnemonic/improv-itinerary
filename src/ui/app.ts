@@ -12847,7 +12847,11 @@ export class App {
     if (action === 'companion-add' && data.trip) {
       const input = this.root.querySelector('#companion-name') as HTMLInputElement | null;
       const name = input?.value.trim() ?? '';
-      if (!name) return;
+      if (!name) {
+        flashNotice('Type a name first.');
+        input?.focus();
+        return;
+      }
       await this.repo.saveCompanion({
         id: newId('companion'),
         tripId: data.trip,
@@ -13015,7 +13019,11 @@ export class App {
     if (action === 'bench-it' && data.day) {
       const input = this.root.querySelector('#add-title-' + data.day) as HTMLInputElement | null;
       const title = input?.value.trim() ?? '';
-      if (!title) return;
+      if (!title) {
+        flashNotice('Type a name for the idea first.');
+        input?.focus();
+        return;
+      }
       this.addTitleDrafts.delete(data.day);
       await this.addItem(data.day, 'bench', title, null, null);
       await this.render();
@@ -13037,11 +13045,16 @@ export class App {
       const title = input?.value.trim() ?? '';
       const startMin = startEl?.value ? labelToMinutes(startEl.value) : null;
       const endMin = endEl?.value ? labelToMinutes(endEl.value) : null;
-      if (!title || startMin === null) return;
+      if (!title) {
+        flashNotice('Type a name for the stop first.');
+        input?.focus();
+        return;
+      }
       this.anchorFormDay = null;
       this.addTitleDrafts.delete(data.day);
       await this.addItem(data.day, 'anchor', title, startMin, endMin);
       await this.render();
+      flashNotice('Added "' + title + '"' + (startMin === null ? ' with no time yet.' : '.'));
       return;
     }
     if (action === 'item-done' && data.item) {
@@ -13263,7 +13276,10 @@ export class App {
         const title = (this.root.querySelector('#adjust-add-title') as HTMLInputElement | null)?.value.trim() ?? '';
         const v = (this.root.querySelector('#adjust-add-time') as HTMLInputElement | null)?.value ?? '';
         const m = /^(\d{1,2}):(\d{2})$/.exec(v);
-        if (!title || !m) return;
+        if (!title || !m) {
+          flashNotice(!title ? 'Type a name for the stop first.' : 'Pick a start time first.');
+          return;
+        }
         next.addTitle = title;
         next.addStartMin = Number(m[1]) * 60 + Number(m[2]);
         next.addDurationMin = Number((this.root.querySelector('#adjust-add-dur') as HTMLSelectElement | null)?.value) || 60;
