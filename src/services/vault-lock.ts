@@ -52,7 +52,7 @@ export function isVaultLockedError(err: unknown): boolean {
   return err instanceof VaultLockedError;
 }
 
-export type UnlockMethod = 'biometric' | 'none';
+export type UnlockMethod = 'biometric' | 'pin' | 'none';
 
 export interface UnlockResult {
   method: UnlockMethod;
