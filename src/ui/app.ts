@@ -207,7 +207,7 @@ import {
   safetyBuddyEditionGoogleDoc,
   type GoogleDocFile,
 } from '../core/google-doc';
-import { countryKey, phrasesForPlace } from '../data/phrases';
+import { COUNTRY_PHRASES, countryKey, phrasesForPlace } from '../data/phrases';
 import { mount as mountEveningRecap } from './evening-recap';
 import { mount as mountWrapped } from './wrapped';
 import { mount as mountTomorrowPack } from './tomorrow-pack';
@@ -220,7 +220,7 @@ import { buildNowView } from '../core/now-mode';
 import { needsCheckForItem, needsCheckForParsedBooking } from '../core/needs-check';
 import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
-import { contentForPlace, essentialsForTrip } from '../data/essentials-content';
+import { ESSENTIALS_CONTENT, contentForPlace, essentialsForCountry, essentialsForTrip } from '../data/essentials-content';
 import { buildOfflineContract } from '../core/offline-contract';
 import { benchRankingGap, DEFAULT_BENCH_DURATION_MIN, rankBench, stayForDay, type BenchContext } from '../core/bench';
 import { placeHoursLabel } from '../core/place-hours';
@@ -845,6 +845,8 @@ export class App {
   // country segment). Consumed at the end of the same render, after
   // the scroll to top reset, exactly like the day scroll above.
   private scrollToCountry: string | null = null;
+  /** Essentials country picker: '' means this trip's countries. */
+  private essentialsPick = '';
   private shareIdea: SharedPlaceIdea | null = null;
   // The trip whose day view the traveler asked to see before it starts or
   // after it ends (Preview day one, Look back at the last day).
@@ -8791,7 +8793,52 @@ export class App {
     const matched = trip.destinations
       .map((d) => phrasesForPlace(d))
       .find((p) => p !== null);
-    const country = matched ? matched.country : (trip.destinations[0] ?? '');
+    const tripCountry = matched ? matched.country : (trip.destinations[0] ?? '');
+    const tripSections = essentialsForTrip(trip);
+    const pick = this.essentialsPick;
+    const pickedContent = pick ? essentialsForCountry(pick) : null;
+    const picked = pickedContent !== null;
+    const country = picked ? pickedContent.country : tripCountry;
+    const onTrip = new Set(tripSections.map((x) => x.content.country));
+    const others = Array.from(
+      new Set([
+        ...Object.values(ESSENTIALS_CONTENT).map((c) => c.country),
+        ...COUNTRY_PHRASES.map((c) => c.country),
+      ]),
+    )
+      .filter((c) => !onTrip.has(c))
+      .sort((a, b) => a.localeCompare(b));
+    const opt = (c: string): string =>
+      '<option value="' + esc(c) + '"' + (picked && c === country ? ' selected' : '') + '>' + esc(c) + '</option>';
+    const pickerHtml =
+      '<p class="essentials-picker"><label class="essentials-picker__label" for="essentials-country">Country</label>' +
+      '<select id="essentials-country" class="essentials-picker__select">' +
+      '<option value=""' + (picked ? '' : ' selected') + '>This trip' +
+      (tripSections.length ? ' (' + tripSections.map((x) => esc(x.content.country)).join(', ') + ')' : '') +
+      '</option>' +
+      (tripSections.length > 1
+        ? '<optgroup label="On this trip">' + tripSections.map((x) => opt(x.content.country)).join('') + '</optgroup>'
+        : '') +
+      '<optgroup label="Other countries">' + others.map(opt).join('') + '</optgroup>' +
+      '</select></p>';
+    const pickedRules = picked ? ENTRY_RULES.filter((r) => countryKey(r.country) === countryKey(country)) : [];
+    const beforeGoHtml = picked
+      ? '<section class="essentials-before"><h2>Before you go: ' + esc(country) + '</h2>' +
+        (pickedRules.length
+          ? '<ul class="essentials-before__list">' +
+            pickedRules
+              .map(
+                (r) =>
+                  '<li><strong>' + esc(r.formName) + '</strong> ' + esc(r.notes) +
+                  ' <a href="' + esc(r.sourceUrl) + '" rel="noopener noreferrer" target="_blank">Official source</a>' +
+                  ' <span class="muted">Checked ' + esc(r.verifiedAt) + '. Confirm before you travel.</span></li>',
+              )
+              .join('') +
+            '</ul>'
+          : '<p class="muted">No entry form is on file for ' + esc(country) +
+            '. Check the official government page for visa and entry rules before you book.</p>') +
+        '</section>'
+      : '';
     this.root.innerHTML =
       '<header><a href="#/trip/' +
       esc(trip.id) +
@@ -8801,12 +8848,19 @@ export class App {
       s.essentials +
       '</h1></header><main>' +
       this.kitStrip(trip.id, 'essentials') +
+      pickerHtml +
       '<p class="essentials-pack"><a class="essentials-pack__link" href="#/trip/' +
       esc(trip.id) +
       '/packing">' +
       s.packing +
-      '<span class="essentials-pack__arrow" aria-hidden="true">›</span></a></p><div id="essentials-safety-mount"></div><div id="where-am-i-mount"></div><div id="entry-cards-mount"></div><div id="survival-mount"></div></main>' +
+      '<span class="essentials-pack__arrow" aria-hidden="true">›</span></a></p><div id="essentials-safety-mount"></div><div id="where-am-i-mount"></div>' +
+      beforeGoHtml +
+      '<div id="entry-cards-mount"></div><div id="survival-mount"></div></main>' +
       this.tabBar(trip.id, 'wallet');
+    this.root.querySelector('#essentials-country')?.addEventListener('change', (ev) => {
+      this.essentialsPick = (ev.target as HTMLSelectElement).value;
+      void this.renderEssentials(tripId);
+    });
     // Emergency and safety sections for every country this trip
     // visits, in first visit order, from the bundled content: fully
     // offline, numbers are tap to call links.
@@ -8814,7 +8868,7 @@ export class App {
     if (safetyEl) {
       this.mounts.push(
         mountEssentialsSafety(safetyEl as HTMLElement, {
-          sections: essentialsForTrip(trip),
+          sections: picked ? [{ content: pickedContent, cities: [] }] : tripSections,
         }),
       );
     }
@@ -8865,7 +8919,7 @@ export class App {
     // with the window state for the actual arrival date and the state of
     // the check the readiness generator spawned for it.
     const entryEl = this.root.querySelector('#entry-cards-mount');
-    if (entryEl) {
+    if (entryEl && !picked) {
       const seq = this.renderSeq;
       const days = await this.repo.listDays(tripId);
       const items = await this.repo.listTripItems(tripId);
