@@ -214,6 +214,8 @@ import { mount as mountTomorrowPack } from './tomorrow-pack';
 import { prepareTomorrowBundle } from '../services/tomorrow-bundle';
 import { mount as mountTonightCard } from './tonight-card';
 import { mount as mountSurvival } from './survival';
+import { printPickerHtml, printSheetHtml, sectionsForEdition, type PrintEditionId, type PrintSectionId } from './print-editions';
+import { embassiesForCountry } from '../data/embassies';
 import { mount as mountEssentialsSafety } from './essentials-safety';
 import { mount as mountWhereAmI } from './where-am-i';
 import { buildNowView } from '../core/now-mode';
@@ -847,6 +849,9 @@ export class App {
   private scrollToCountry: string | null = null;
   /** Essentials country picker: '' means this trip's countries. */
   private essentialsPick = '';
+  /** Print and save: the chosen edition and, for Pick, the ticked sections. */
+  private printEdition: PrintEditionId = 'essentials';
+  private printCustom: Partial<Record<PrintSectionId, boolean>> = { lost: true, bookings: true };
   private shareIdea: SharedPlaceIdea | null = null;
   // The trip whose day view the traveler asked to see before it starts or
   // after it ends (Preview day one, Look back at the last day).
@@ -9103,8 +9108,7 @@ export class App {
           '</pre>' +
           '<p><a class="button share-download" href="' +
           esc(shareHref) +
-          '" download="share-itinerary.txt">Download the text</a> ' +
-          '<button id="share-copy" class="share-copy-button btn-secondary" type="button">Copy the text</button></p>');
+          '" download="share-itinerary.txt">Download the text</a> ' + '</p>');
 
     const snapshotHtml = (
       label: { readonly lines: readonly string[] } | null | undefined,
@@ -9279,6 +9283,33 @@ export class App {
         noticeHtml
       );
     };
+    const vaultNames = (await Promise.resolve().then(() => this.vault.list({ tripId: trip.id })).catch(() => [])).map((d) => d.name);
+    const printCountries = essentialsForTrip(trip).map((x) => ({
+      country: x.content.country,
+      emergency: x.content.emergency,
+      safetyNotes: x.content.safetyNotes,
+      healthNotes: x.content.healthNotes,
+      embassies: embassiesForCountry(x.content.country),
+    }));
+    const printBookings = items
+      .filter((it) => it.booking)
+      .map((it) => ({
+        title: it.title,
+        when: days.find((d) => d.id === it.dayId)?.date ?? '',
+        provider: it.booking?.provider ?? '',
+        reference: it.booking?.reference ?? '',
+        ticketNumber: it.booking?.ticketNumber ?? '',
+      }));
+    const printSheet = printSheetHtml({
+      tripTitle: trip.title,
+      dates: trip.startDate + ' to ' + trip.endDate,
+      sections: sectionsForEdition(this.printEdition, this.printCustom),
+      documents: vaultNames,
+      contacts: contactLines,
+      countries: printCountries,
+      bookings: printBookings,
+      itineraryHtml: printHtml,
+    });
     // Google Docs files: no Google account is connected, so the offer
     // is a file to open in Docs, never a Drive save. Built from the
     // already built editions above, so their exclusions carry over.
@@ -9360,20 +9391,29 @@ export class App {
       '<p class="export-card__audience">The whole trip on one page, for the family chat or the fridge.</p></div>' +
       infographicHtml +
       '</section>' +
-      '<section class="card export-card export-card--print"><div class="export-card__head"><h2>' +
-      s.printEssentials +
-      '</h2><p class="export-card__audience">Your complete paper backup, costs included. Generated on demand, never shared by link.</p></div>' +
-      '<p><button id="print-essentials" class="export-print-button btn-secondary" type="button">' +
-      s.printEssentials +
-      '</button></p>' +
-      snapshotHtml(print?.snapshot) +
-      printContactsHtml +
-      (printHtml || '<p class="muted">No bookings or open tasks yet.</p>') +
+      '<section class="card export-card export-card--print"><div class="export-card__head"><h2>Print or save as PDF</h2>' +
+      '<p class="export-card__audience">A paper backup with the app\u2019s name on it. Made on demand on this device, never shared by link.</p></div>' +
+      printPickerHtml(this.printEdition, this.printCustom) +
+      '<p><button id="print-essentials" class="export-print-button btn-primary" type="button">Print or save as PDF</button></p>' +
+      printSheet +
       '</section></main>' +
       this.tabBar(trip.id, 'trip');
     this.bindCommon();
     const printButton = this.root.querySelector('#print-essentials');
     printButton?.addEventListener('click', () => window.print());
+    this.root.querySelectorAll('input[name="print-edition"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        this.printEdition = (r as HTMLInputElement).value as PrintEditionId;
+        void this.render();
+      });
+    });
+    this.root.querySelectorAll('[data-print-section]').forEach((box) => {
+      box.addEventListener('change', () => {
+        const el = box as HTMLInputElement;
+        this.printCustom = { ...this.printCustom, [el.getAttribute('data-print-section') as PrintSectionId]: el.checked };
+        void this.render();
+      });
+    });
     const presetEl = this.root.querySelector('#share-preset') as HTMLSelectElement | null;
     presetEl?.addEventListener('change', () => {
       const value = presetEl.value as SharePresetId;
@@ -9398,14 +9438,6 @@ export class App {
     buddyStripEl?.addEventListener('change', () => {
       this.buddyStripSelections.set(tripId, buddyStripEl.checked);
       void this.render();
-    });
-    const copyButton = this.root.querySelector('#share-copy');
-    copyButton?.addEventListener('click', () => {
-      if (shareText === null) return;
-      const nav = navigator as Navigator & {
-        clipboard?: { writeText(t: string): Promise<void> };
-      };
-      if (nav.clipboard) void nav.clipboard.writeText(shareText).catch(() => undefined);
     });
     if (shareUrl !== null) {
       const url = shareUrl;

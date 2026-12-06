@@ -137,11 +137,10 @@ function fullShareLink(): ShareLink {
 }
 
 describe('exports view: tokenized roles on the share surfaces', () => {
-  it('edition create buttons are secondary, the copy button is secondary, and the summary and snapshot carry their classes', async () => {
+  it('edition create buttons are secondary, and the summary and snapshot carry their classes', async () => {
     const { root, views } = await setup();
     await views.renderExports(TRIP.id);
     expect(root.innerHTML).toContain('class="btn-secondary" data-action="edition-share-create"');
-    expect(root.innerHTML).toContain('class="share-copy-button btn-secondary"');
     expect(root.innerHTML).toContain('exports-summary__line');
     expect(root.innerHTML).toContain('export-snapshot__line');
     expect(root.innerHTML).toContain('share-preview');
