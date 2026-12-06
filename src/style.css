@@ -17387,3 +17387,20 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
 .photos-card__steps{margin:0 0 var(--space-2);padding-left:var(--space-5)}
 .photos-card__ai{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--hairline)}
 .photos-card__ai h3{margin:0 0 var(--space-1);font-size:var(--type-title)}
+/* Money: where the money goes */
+.money-chart__bars{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
+.money-chart__row>summary{display:grid;grid-template-columns:1fr auto;gap:var(--space-1) var(--space-3);min-height:var(--tap-min);align-items:center;cursor:pointer;list-style:none}
+.money-chart__row>summary::-webkit-details-marker{display:none}
+.money-chart__label{font-weight:700}
+.money-chart__amt{font-variant-numeric:tabular-nums;font-weight:800}
+.money-chart__amt small{color:var(--muted);font-weight:600}
+.money-chart__bar{grid-column:1 / -1;height:10px;border-radius:var(--radius-pill);background:var(--hairline);overflow:hidden;}
+.money-chart__fill{display:block;height:100%;border-radius:var(--radius-pill);background:var(--amber);}
+.money-chart__fill--1{background:#1f9d8a}
+.money-chart__fill--2{background:#c4543c}
+.money-chart__fill--3{background:#7a5fd0}
+.money-chart__fill--4{background:#3f86d1}
+.money-chart__lines{margin:var(--space-2) 0 var(--space-2);display:grid;gap:var(--space-1)}
+.money-chart__lines li{display:flex;justify-content:space-between;gap:var(--space-3)}
+.money-chart__lines small{color:var(--muted)}
+.money-chart__row>summary:focus-visible{outline:2px solid var(--amber);outline-offset:2px}

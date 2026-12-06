@@ -214,6 +214,7 @@ import { mount as mountTomorrowPack } from './tomorrow-pack';
 import { prepareTomorrowBundle } from '../services/tomorrow-bundle';
 import { mount as mountTonightCard } from './tonight-card';
 import { mount as mountSurvival } from './survival';
+import { moneyChartHtml } from './money-chart';
 import { printPickerHtml, printSheetHtml, sectionsForEdition, type PrintEditionId, type PrintSectionId } from './print-editions';
 import { embassiesForCountry } from '../data/embassies';
 import { mount as mountEssentialsSafety } from './essentials-safety';
@@ -9515,6 +9516,7 @@ export class App {
       this.kitStrip(trip.id, 'money') +
       this.moneyOverviewHtml(view, fx, trip.id) +
       this.moneyFxSectionHtml(view, fx) +
+      moneyChartHtml(view.spendItemsByCurrency, items) +
       splitHtml +
       expensesHtml +
       budgetHtml +
