@@ -183,7 +183,7 @@ function headParts(pose: MascotPose, dx = -2.5): SVGElement[] {
   }
   const hatG = document.createElementNS(SVG_NS, 'g');
   // Lifted so the brim clears the eyes.
-  hatG.setAttribute('transform', 'translate(0 -1.6)');
+  hatG.setAttribute('transform', 'translate(0 ' + (HAT_STYLE === 'sun' ? -2.6 : HAT_STYLE === 'bucket' ? -2.1 : -1.6) + ')');
   hatG.append(...hatParts);
   parts.push(hatG as unknown as SVGElement);
   const g = document.createElementNS(SVG_NS, 'g');
