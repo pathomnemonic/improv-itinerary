@@ -250,6 +250,30 @@ export const PLACE_PHOTO_LEDGER: PlacePhotoEntry[] = [
     place: 'Belém tram',
     match: ['belém tram', 'belem tram'],
   },
+  {
+    imageRef: 'https://upload.wikimedia.org/wikipedia/commons/8/8a/20181110_Fushimi_Inari_Torii_12.jpg',
+    license: 'CC0',
+    credit: 'Balon Greyjoy',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:20181110_Fushimi_Inari_Torii_12.jpg',
+    place: 'Fushimi Inari',
+    match: ['fushimi inari'],
+  },
+  {
+    imageRef: 'https://upload.wikimedia.org/wikipedia/commons/8/83/Kiyomizu-dera%2C_Kyoto%2C_November_2016_-01.jpg',
+    license: 'CC BY-SA 4.0',
+    credit: 'Martin Falbisoner',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Kiyomizu-dera,_Kyoto,_November_2016_-01.jpg',
+    place: 'Kiyomizu-dera',
+    match: ['kiyomizu'],
+  },
+  {
+    imageRef: 'https://upload.wikimedia.org/wikipedia/commons/e/ef/Arashiyama_Bamboo_Grove_%28Unsplash%29.jpg',
+    license: 'CC0',
+    credit: 'Erol Ahmed erol',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Arashiyama_Bamboo_Grove_(Unsplash).jpg',
+    place: 'Arashiyama bamboo grove',
+    match: ['arashiyama'],
+  },
 ];
 
 /**
