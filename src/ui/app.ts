@@ -67,7 +67,7 @@ import { afterHtml, prepHtml } from './today-stage';
 import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
 import { aiPromptText } from '../parse/ai-prompt';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
-import { importHubHtml, wireImportHub } from './import-hub';
+import { copyText, importHubHtml, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
 import { timeOfDayBand } from './today-tint';
@@ -448,6 +448,7 @@ import { NagerHolidayProvider } from '../services/holidays';
 import { transitLegBetween } from '../core/gtfs';
 import { gtfsFeedForCity } from '../data/gtfs-registry';
 import { GtfsFeedService } from '../services/gtfs-feed';
+import { adjustDayHandoff, tripCheckHandoff } from '../parse/ai-handoff';
 import { LiveTransitService, liveLegLine, replanDelayMin } from '../services/transit-live';
 import { promoteHighlight } from '../core/highlights';
 import { distanceFrom, ideasForDay, planPosition, scheduleIdea } from '../core/idea-suggest';
@@ -9072,6 +9073,8 @@ export class App {
       '<header><a href="#/trip/' + esc(trip.id) + '/trip">Back to Trip</a><h1>Add to this trip</h1></header>' +
       '<main><p class="muted">Bring in more of the trip from your AI: a second source, a missing part, or a booking you made later. Everything already on this trip is kept; the import only adds.</p>' +
       importHubHtml({ addToTrip: true }) +
+      '<section class="card"><h2>Have your AI check this trip</h2><p class="muted">Copies your plan as plain text, without booking numbers or prices, for your own AI to review: overlaps, closed days, heavy days, deadlines. It only advises; you change things yourself.</p>' +
+      '<button type="button" class="btn-secondary" data-action="trip-check-ai" data-trip="' + esc(trip.id) + '">Copy: check my plan</button></section>' +
       '</main>';
     wireImportHub(this.root, {
       repo: this.repo,
@@ -13275,6 +13278,25 @@ export class App {
       this.adjust = { tripId: data.trip, dayId: data.day, step: 'review', kind: 'ease', easeReason: 'heavy' };
       this.adjustApplied = null;
       await this.render();
+      return;
+    }
+    if (action === 'adjust-ask-ai' && data.day) {
+      const tripId = this.route()[1];
+      const trip = tripId ? await this.repo.getTrip(tripId) : null;
+      const day = (tripId ? await this.repo.listDays(tripId) : []).find((d) => d.id === data.day);
+      if (!trip || !day) return;
+      const text = adjustDayHandoff(trip, day, await this.repo.listItems(day.id), nowMinutes());
+      const ok = await copyText(text);
+      flashNotice(ok ? 'Copied. Paste it into your AI chat. Nothing changes in the app.' : 'Could not copy. Select the text and copy it yourself.');
+      return;
+    }
+    if (action === 'trip-check-ai' && data.trip) {
+      const trip = await this.repo.getTrip(data.trip);
+      if (!trip) return;
+      const days = await this.repo.listDays(trip.id);
+      const items = (await Promise.all(days.map((d) => this.repo.listItems(d.id)))).flat();
+      const ok = await copyText(tripCheckHandoff(trip, days, items));
+      flashNotice(ok ? 'Copied. Paste it into your AI chat to have the plan checked.' : 'Could not copy. Select the text and copy it yourself.');
       return;
     }
     if (action === 'adjust-close') {
