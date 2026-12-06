@@ -18305,3 +18305,17 @@ small { font-size: var(--type-caption); }
    never sit on Save. */
 body:has(.stop-edit) .capture-fab,
 body:has(.title-edit__form) .capture-fab { display: none; }
+
+/* ---------- Energy budget ---------- */
+.energy { margin: var(--space-2) 0 var(--space-3); display: grid; gap: var(--space-1); }
+.energy__line { margin: 0; display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--type-button); }
+.energy__label { font-weight: 700; color: var(--muted); }
+.energy__num { font-variant-numeric: tabular-nums; }
+.energy__level { font-weight: 700; }
+.energy__bar { height: 6px; border-radius: var(--radius-pill); background: var(--hairline); overflow: hidden; }
+.energy__bar span { display: block; height: 100%; border-radius: inherit; background: var(--success, #3fa56b); transition: width var(--motion-base, 240ms) ease; }
+.energy--full .energy__bar span { background: var(--amber); }
+.energy--over .energy__bar span { background: var(--btn-danger-ink, #d4543f); }
+.energy--over .energy__level { color: var(--btn-danger-ink, #d4543f); }
+.energy__why, .energy__act { margin: 0; }
+.adjust-energy { margin: 0; }

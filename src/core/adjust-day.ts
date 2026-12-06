@@ -28,6 +28,7 @@
 //
 // Purity: inputs are never mutated.
 
+import { dayLoad, LEVEL_LABEL, type DayLoad } from './energy';
 import type { Day, Importance, Item, ItemEvent, TimeFlex } from './types';
 import { newId } from './types';
 import { isTimed, visibleUnderBranch } from './derive';
@@ -155,7 +156,8 @@ export type Situation =
   /** The traveler found something to do: fit it in at this time. */
   | { type: 'add'; title: string; startMin: number; durationMin: number };
 
-export type EaseReason = 'rain' | 'tired';
+/** heavy: the day's energy load is over budget, so lighten it. */
+export type EaseReason = 'rain' | 'tired' | 'heavy';
 
 export interface AdjustMove {
   itemId: string;
@@ -192,6 +194,8 @@ export interface AdjustProposal {
   changed: boolean;
   /** True when at least one travel allowance came from real routing. */
   routed: boolean;
+  /** The day's energy load before and after this change. */
+  load: { before: DayLoad; after: DayLoad };
 }
 
 export interface AdjustInput {
@@ -386,6 +390,30 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
       }
     }
     for (const id of skips.keys()) dropItem(id);
+  } else if (situation.type === 'ease' && situation.reason === 'heavy') {
+    // Lighten a day that is over its energy budget: let the least important
+    // stops go, one at a time, until the day is comfortably inside it.
+    const remaining = live.filter((i) => i.kind !== 'booking' && isSkippable(i) && (!isTimed(i) || endOf(i) > nowMin));
+    let current = live;
+    let load = dayLoad(current, { pacing: input.pacing });
+    const startScore = load.score;
+    for (const i of skipOrder(day, remaining, input.habits)) {
+      if (load.ratio <= 0.9) break;
+      const next = current.filter((x) => x.id !== i.id);
+      const nl = dayLoad(next, { pacing: input.pacing });
+      if (nl.score >= load.score) continue;
+      skips.set(i.id, 'Takes about ' + (load.score - nl.score) + ' points of energy off the day.');
+      current = next;
+      load = nl;
+    }
+    if (skips.size === 0) {
+      notes.push(startScore === 0 ? 'Nothing here asks much of you.' : 'Everything left holds (bookings, fixed times, must dos). The plan stays as it is.');
+    } else if (load.ratio > 0.9) {
+      notes.push('Still ' + LEVEL_LABEL[load.level].toLowerCase() + ' after this. What is left is booked or marked must do.');
+    }
+    const fitLow = all.filter((i) => i.kind === 'bench' && i.status === 'planned' && !i.branchId && !skips.has(i.id) && i.conditions?.energy === 'low');
+    if (fitLow.length && skips.size > 0) notes.push('Easy ideas to swap in: ' + fitLow.slice(0, 3).map((i) => i.title).join(', ') + '.');
+    for (const id of skips.keys()) dropItem(id);
   } else if (situation.type === 'ease') {
     const rain = situation.reason === 'rain';
     const remaining = live.filter((i) => i.kind !== 'booking' && isSkippable(i) && (!isTimed(i) || endOf(i) > nowMin));
@@ -514,11 +542,21 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
         : situation.type === 'add'
           ? 'Adding ' + (all[all.length - 1].title) + ' at ' + minutesToLabel(situation.startMin)
         : situation.type === 'ease'
-          ? situation.reason === 'rain' ? 'Wet weather' : 'Taking it easy'
+          ? situation.reason === 'rain' ? 'Wet weather' : situation.reason === 'heavy' ? 'A lighter day' : 'Taking it easy'
           : 'Skip one thing';
   const headline = parts.length
     ? label + ': ' + parts.join(' and ') + '. Bookings and fixed times stay.'
     : label + ': nothing needs to change.';
+
+  const liveIds = new Set(live.map((i) => i.id));
+  const loadBefore = dayLoad(live, { pacing: input.pacing });
+  const loadAfter = dayLoad(
+    working.filter((i) => i.dayId === day.id && (liveIds.has(i.id) || (situation.type === 'add' && i.createdBy === 'adjust-my-day')) && i.status === 'planned'),
+    { pacing: input.pacing },
+  );
+  if (situation.type !== 'ease' && loadAfter.level === 'over') {
+    notes.push('The day comes to ' + loadAfter.score + ' of ' + loadAfter.budget + ' on energy, which is heavy. "Make this day lighter" can ease it.');
+  }
 
   return {
     dayId: day.id,
@@ -533,5 +571,6 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
     events,
     changed: entries.length > 0,
     routed,
+    load: { before: loadBefore, after: loadAfter },
   };
 }
