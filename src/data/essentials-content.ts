@@ -110,7 +110,7 @@ export const ESSENTIALS_CONTENT: Record<string, CountryEssentials> = {
       'In Gion and other old districts, lanes marked as private are closed to visitors and photography there is banned. Respect the signs.',
     ],
     healthNotes: [
-      'Pharmacies cannot sell many medicines that are over the counter elsewhere, and some common foreign medicines are restricted. Carry your prescriptions in their original packaging.',
+      'Some medicines that are common elsewhere are restricted or banned in Japan. Check the rules for yours with the Japanese health ministry before you travel, and carry prescriptions in their original packaging.',
       'Summer heat and humidity cause real heatstroke. Carry water and use the shade; convenience stores are everywhere.',
       'In an earthquake, follow the building staff guidance and do not use lifts. Hotels brief the procedure at check in.',
     ],
@@ -653,7 +653,7 @@ export const ESSENTIALS_CONTENT: Record<string, CountryEssentials> = {
       {
         label: 'Tourist police (Rio de Janeiro)',
         number: '+552123322924',
-        note: 'The DEATUR tourist police station line in Rio.',
+        note: 'The DEAT tourist police station line in Rio.',
       },
     ],
     safetyNotes: [

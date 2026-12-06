@@ -362,3 +362,40 @@ export function familyNow(p: FamilyPayload, nowMs: number): FamilyNow | null {
   if (next) return { ...base, state: 'between', next };
   return { ...base, state: 'after', current: null };
 }
+
+// ---------- generic fragments (shared by other no-backend links) ----------
+
+/** The fragment text for any JSON value: "z." compressed, or "p." plain. */
+export async function encodeJsonFragment(value: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  if (typeof CompressionStream !== 'undefined') {
+    try {
+      return 'z.' + toB64Url(await pipe(bytes, new CompressionStream('deflate-raw')));
+    } catch {
+      // Fall through to the plain form.
+    }
+  }
+  return 'p.' + toB64Url(bytes);
+}
+
+/** The JSON inside a fragment, or throws FamilyLinkError. Callers validate it. */
+export async function decodeJsonFragment(fragment: string, maxChars = 20_000): Promise<unknown> {
+  if (fragment.length > maxChars) throw new FamilyLinkError('too long');
+  const kind = fragment.slice(0, 2);
+  const body = fragment.slice(2);
+  try {
+    let text: string;
+    if (kind === 'z.') {
+      if (typeof DecompressionStream === 'undefined') throw new FamilyLinkError('unsupported browser');
+      const out = await pipe(fromB64Url(body), new DecompressionStream('deflate-raw'));
+      if (out.length > 100_000) throw new FamilyLinkError('too long');
+      text = new TextDecoder().decode(out);
+    } else if (kind === 'p.') {
+      text = new TextDecoder().decode(fromB64Url(body));
+    } else throw new FamilyLinkError('not a link');
+    return JSON.parse(text);
+  } catch (e) {
+    if (e instanceof FamilyLinkError) throw e;
+    throw new FamilyLinkError('unreadable');
+  }
+}
