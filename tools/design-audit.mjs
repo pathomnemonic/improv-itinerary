@@ -178,7 +178,12 @@ function measure(scale) {
     if (el.matches(interactive)) {
       const own = el.getBoundingClientRect();
       const hit = (el.closest('label') || el).getBoundingClientRect();
-      if ((own.width < 43.5 || own.height < 43.5) && (hit.width < 43.5 || hit.height < 43.5)) {
+      // An invisible ::after that stretches the hit area (the lock marker's
+      // popup target) counts toward the target size.
+      const after = getComputedStyle(el, '::after');
+      const padW = after.content !== 'none' && after.position === 'absolute' ? parseFloat(after.width) || 0 : 0;
+      const padH = after.content !== 'none' && after.position === 'absolute' ? parseFloat(after.height) || 0 : 0;
+      if ((own.width < 43.5 || own.height < 43.5) && (hit.width < 43.5 || hit.height < 43.5) && (padW < 43.5 || padH < 43.5)) {
         tapTargets.push({ el: name(el), w: Math.round(own.width), h: Math.round(own.height), text: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24) });
       }
     }

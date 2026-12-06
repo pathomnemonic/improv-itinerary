@@ -17590,7 +17590,7 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
 [class~="fixed-badge"]::after {
   content: '';
   position: absolute;
-  inset: -12px -10px;
+  inset: -16px -15px;
 }
 .fixed-badge__lock {
   width: 14px;
@@ -17830,4 +17830,10 @@ section.day--simple::after {
 }
 .hub-sec[hidden] {
   display: none;
+}
+/* The To do word is a link: a full thumb target without taller layout. */
+.today-checks h2 > a[href] {
+  display: inline-block;
+  padding-block: 9px;
+  margin-block: -9px;
 }
