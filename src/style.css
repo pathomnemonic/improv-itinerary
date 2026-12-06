@@ -18396,3 +18396,34 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .pinpad__key--go { background: var(--amber); border-color: var(--amber); color: #1b1405; font-size: var(--type-button); }
 .pinpad__key--go:disabled { opacity: 0.45; cursor: default; }
 .pinpad__actions { display: flex; justify-content: space-between; gap: var(--space-2); }
+
+/* Desktop planner: the day list beside a sticky map of the day being read. */
+.plan-map-pane { display: none; }
+@media (min-width: 1100px) {
+  .plan-split {
+    display: grid;
+    grid-template-columns: minmax(28rem, 34rem) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+  .plan-split > .plan-days { grid-template-columns: 1fr; }
+  .plan-map-pane:not([hidden]) {
+    display: block;
+    position: sticky;
+    top: var(--space-4);
+    height: calc(100vh - 2 * var(--space-6));
+    min-height: 20rem;
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+  }
+  .plan-map-pane__title {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--type-title);
+  }
+  #plan-map-host { height: calc(100% - 3.5rem); }
+  #plan-map-host .day-map { height: 100%; }
+  #plan-map-host .day-map__canvas { height: 100%; min-height: 16rem; }
+}
