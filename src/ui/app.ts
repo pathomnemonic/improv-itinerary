@@ -448,6 +448,7 @@ import { NagerHolidayProvider } from '../services/holidays';
 import { transitLegBetween } from '../core/gtfs';
 import { gtfsFeedForCity } from '../data/gtfs-registry';
 import { GtfsFeedService } from '../services/gtfs-feed';
+import { leafletAdapterFactory, mountDayMap, type DayMapHandle } from './day-map';
 import { adjustDayHandoff, tripCheckHandoff } from '../parse/ai-handoff';
 import { LiveTransitService, liveLegLine, replanDelayMin } from '../services/transit-live';
 import { promoteHighlight } from '../core/highlights';
@@ -4142,7 +4143,8 @@ export class App {
       benchNotice +
       changedNotice +
       changedReplanHtml +
-      '<div class="plan-days">' + cards.join('') + '</div>' +
+      '<div class="plan-split"><div class="plan-days">' + cards.join('') + '</div>' +
+      '<aside class="plan-map-pane" id="plan-map-pane" aria-label="Map of the day" hidden><h2 class="plan-map-pane__title" id="plan-map-title"></h2><div id="plan-map-host"></div></aside></div>' +
       '<div class="plan-after">' +
       readinessHtml +
       calSyncHtml +
@@ -4369,6 +4371,7 @@ export class App {
         }
       }
     })();
+    this.mountPlanMap(days, allItems);
     // Transit legs per day, filled in the background: only for a
     // registry city with an openly published GTFS feed. Consecutive
     // timed stops on the day that both resolve to catalog places get
@@ -13600,6 +13603,81 @@ export class App {
     item.status = status;
     await this.repo.saveItemUndoable(item, status === 'done' ? 'Item done' : 'Item dropped');
     await this.repo.logEvent(item.tripId, item.id, status, 'From the day card');
+  }
+
+  // Desktop planner: on a wide screen the Itinerary is a list of days with a
+  // sticky map of the day being read beside it. The map follows the day in
+  // view (or the day picked in the rail); a pin opens its stop in the list.
+  private mountPlanMap(days: Day[], allItems: Item[]): void {
+    const pane = this.root.querySelector<HTMLElement>('#plan-map-pane');
+    const host = this.root.querySelector<HTMLElement>('#plan-map-host');
+    const title = this.root.querySelector<HTMLElement>('#plan-map-title');
+    if (!pane || !host || !title || days.length === 0) return;
+    if (typeof window === 'undefined' || !window.matchMedia || !window.matchMedia('(min-width: 1100px)').matches) return;
+    pane.hidden = false;
+    let handle: DayMapHandle | null = null;
+    let current = '';
+    let selected: string | null = null;
+    let seq = 0;
+    const show = (dayId: string): void => {
+      const day = days.find((d) => d.id === dayId);
+      if (!day) return;
+      current = dayId;
+      title.textContent = dateLabel(day.date) + (day.title ? ' \u00b7 ' + day.title : '');
+      const city = cityForDay(day, allItems)?.city ?? null;
+      const stops = buildDayStops(
+        allItems.filter((i) => i.dayId === dayId),
+        (item) => catalogCoordsForItem(item, city),
+      );
+      const options = (route: Awaited<ReturnType<DayRouteService['routeForStops']>> | null) => ({
+        stops,
+        route,
+        corridor: [],
+        selectedItemId: selected,
+        onSelect: (item: Item) => {
+          selected = item.id;
+          const row = this.root.querySelector<HTMLElement>('[data-item="' + item.id + '"]');
+          if (row instanceof HTMLDetailsElement) row.open = true;
+          row?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
+          handle?.setSelected(item.id);
+        },
+      });
+      if (!handle) handle = mountDayMap(host, options(null), leafletAdapterFactory);
+      else handle.update(options(null));
+      const mine = ++seq;
+      void this.dayRoute.routeForStops(stops).then((route) => {
+        if (mine === seq && route && handle) handle.update(options(route));
+      });
+    };
+    this.mounts.push({
+      destroy: () => {
+        seq++;
+        handle?.destroy();
+        handle = null;
+        observer?.disconnect();
+      },
+    });
+    // The day in view: the card with the most of itself on screen.
+    const visible = new Map<string, number>();
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) visible.set((e.target as HTMLElement).id.replace(/^day-/, ''), e.isIntersecting ? e.intersectionRatio : 0);
+          let best = current;
+          let bestRatio = 0;
+          for (const [id, ratio] of visible) if (ratio > bestRatio) { best = id; bestRatio = ratio; }
+          if (best && best !== current && bestRatio > 0) show(best);
+        },
+        { threshold: [0, 0.25, 0.5, 0.75, 1] },
+      );
+      for (const d of days) {
+        const el = this.root.querySelector('#day-' + d.id);
+        if (el) observer.observe(el);
+      }
+    }
+    const today = days.find((d) => d.date === todayIso());
+    show((today ?? days[0]).id);
   }
 
   private async addItem(
