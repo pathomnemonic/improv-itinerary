@@ -69,11 +69,11 @@ describe('provenance: embassy phones', () => {
 });
 
 describe('provenance: essentials content', () => {
-  it('every entry names the content atlas as its source, never as a verification', () => {
+  it('every entry states its provenance in plain words, never as a verification', () => {
     for (const content of Object.values(ESSENTIALS_CONTENT)) {
       expect(content.sourceNote, content.country).toBe(ESSENTIALS_CONTENT_SOURCE_NOTE);
-      expect(content.sourceNote, content.country).toContain('content atlas');
-      expect(content.sourceNote, content.country).toContain('Nov 28, 2026');
+      expect(content.sourceNote, content.country).toContain('general travel guidance');
+      expect(content.sourceNote, content.country).not.toContain('docs/');
       expect(content.sourceNote, content.country).toContain('not as a verification');
     }
   });
@@ -121,7 +121,7 @@ describe('essentials safety view: provenance and the standing line', () => {
     const handle = mountEssentialsSafety(container as unknown as HTMLElement, {
       sections: essentialsForTrip(trip),
     });
-    expect(container.textContent).toContain('Southeast Asia handbook content atlas');
+    expect(container.textContent).toContain('general travel guidance');
     expect(container.textContent).toContain('not as a verification');
     handle.destroy();
   });
