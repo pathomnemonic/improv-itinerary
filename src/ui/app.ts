@@ -4359,6 +4359,7 @@ export class App {
       (hasFinePointer() ? ' Press n on a keyboard.' : '') +
       '</p><p><button type="button" class="btn-secondary" data-action="capture-open" data-trip="' + esc(trip.id) + '">Add or ask</button></p></section>' +
       '<section class="card hub-card"><h2>Add more to this trip</h2><p class="muted">Paste in another plan or a later booking. Everything already here is kept.</p><p><a class="btn-secondary" href="#/trip/' + esc(trip.id) + '/import">Add to this trip</a></p></section>' +
+      '<section class="card hub-card hub-card--recap"><h2>Your trip story</h2><p class="muted">A swipeable recap that builds itself as you travel: the plan you kept, the days, the dishes, the longest day.</p><p class="hub-card__action"><a class="button" href="#/trip/' + esc(trip.id) + '/wrapped">Open your recap</a></p></section>' +
       photosCardHtml +
       galleryCardHtml +
       companionsHtml +

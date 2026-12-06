@@ -16,6 +16,10 @@ import type { BookingSubtype } from '../core/types';
 
 export const WRAPPED_STRINGS = {
   heading: 'Trip recap',
+  storyLabel: 'Your trip story',
+  storyPrev: 'Previous card',
+  storyNext: 'Next card',
+  storyCard: (n: number, total: number) => 'Card ' + n + ' of ' + total,
   kicker: 'Trip recap',
   summaryHeading: 'At a glance',
   empty: 'No recap lines yet.',
@@ -63,6 +67,44 @@ export const WRAPPED_STRINGS = {
 };
 
 const S = WRAPPED_STRINGS;
+
+export interface StoryCard {
+  kicker: string;
+  big: string;
+  line: string;
+}
+
+/** The story deck, card by card, from the stats alone. Cards with nothing to say are left out. */
+export function storyCards(stats: WrappedStats, tripTitle: string | null, span: string | null): StoryCard[] {
+  const cards: StoryCard[] = [];
+  cards.push({ kicker: S.kicker, big: tripTitle ?? S.heading, line: S.subtitle(stats.totalDays, stats.countriesCount, span) });
+  if (stats.completionRatio !== null) {
+    cards.push({ kicker: 'The plan', big: S.percent(stats.completionRatio), line: S.heroOfPlan(stats.itemsDone, stats.itemsPlanned) });
+  } else if (stats.itemsDone > 0) {
+    cards.push({ kicker: 'You did', big: String(stats.itemsDone), line: 'things, with no plan to hold you to' });
+  }
+  if (stats.totalDays > 0) {
+    cards.push({
+      kicker: 'Far from home',
+      big: String(stats.totalDays),
+      line: (stats.totalDays === 1 ? 'day' : 'days') + (stats.countriesCount > 0 ? ' across ' + (stats.countriesCount === 1 ? '1 country' : stats.countriesCount + ' countries') : ''),
+    });
+  }
+  if (stats.dishesPicked > 0) {
+    cards.push({ kicker: 'Appetite', big: S.dishesValue(stats.dishesTried, stats.dishesPicked), line: 'dishes tried, of the ones you picked' });
+  }
+  if (stats.photosTaken > 0) {
+    cards.push({ kicker: 'Memories', big: String(stats.photosTaken), line: stats.photosTaken === 1 ? 'photo taken' : 'photos taken' });
+  }
+  if (stats.longestDayMinutes > 0) {
+    cards.push({ kicker: 'Longest day', big: S.duration(stats.longestDayMinutes), line: 'on the go, your biggest day' });
+  }
+  const booked = BOOKING_SUBTYPES.reduce((n, t) => n + stats.bookingsBySubtype[t], 0);
+  if (booked > 0) {
+    cards.push({ kicker: 'Booked', big: String(booked), line: booked === 1 ? 'booking kept the trip together' : 'bookings kept the trip together' });
+  }
+  return cards;
+}
 
 export interface WrappedOptions {
   stats: WrappedStats;
@@ -115,6 +157,53 @@ export function mount(container: HTMLElement, options: WrappedOptions): WrappedH
     return li;
   }
 
+  // The story: big cards you swipe, tap through, or arrow through.
+  function storyDeck(cards: StoryCard[]): HTMLElement {
+    const wrap = el('div', 'wrapped__story');
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', S.storyLabel);
+    const track = el('ul', 'wrapped__story-track');
+    track.tabIndex = 0;
+    cards.forEach((c, i) => {
+      const li = el('li', 'wrapped__story-card wrapped__story-card--' + (i % 5));
+      li.setAttribute('aria-label', S.storyCard(i + 1, cards.length));
+      li.append(el('span', 'wrapped__story-kicker', c.kicker), el('span', 'wrapped__story-big', c.big), el('span', 'wrapped__story-line', c.line));
+      track.appendChild(li);
+    });
+    wrap.appendChild(track);
+    if (cards.length < 2) return wrap;
+    const nav = el('div', 'wrapped__story-nav');
+    const prev = el('button', 'btn-tertiary', '\u2039');
+    prev.type = 'button';
+    prev.setAttribute('aria-label', S.storyPrev);
+    const next = el('button', 'btn-tertiary', '\u203A');
+    next.type = 'button';
+    next.setAttribute('aria-label', S.storyNext);
+    const dots = el('span', 'wrapped__story-dots');
+    dots.setAttribute('aria-hidden', 'true');
+    const dotEls = cards.map(() => el('i', 'wrapped__story-dot'));
+    dotEls.forEach((d) => dots.appendChild(d));
+    nav.append(prev, dots, next);
+    wrap.appendChild(nav);
+    const width = (): number => track.clientWidth || 1;
+    const index = (): number => Math.max(0, Math.min(cards.length - 1, Math.round(track.scrollLeft / width())));
+    const paint = (): void => dotEls.forEach((d, i) => { d.className = 'wrapped__story-dot' + (i === index() ? ' is-on' : ''); });
+    const go = (i: number): void => {
+      const n = Math.max(0, Math.min(cards.length - 1, i));
+      if (typeof track.scrollTo === 'function') track.scrollTo({ left: n * width(), behavior: 'smooth' });
+      else track.scrollLeft = n * width();
+    };
+    prev.addEventListener('click', () => go(index() - 1));
+    next.addEventListener('click', () => go(index() + 1));
+    track.addEventListener('scroll', paint);
+    track.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowRight') { ev.preventDefault(); go(index() + 1); }
+      if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(index() - 1); }
+    });
+    paint();
+    return wrap;
+  }
+
   function render(): void {
     if (destroyed) return;
     body.replaceChildren();
@@ -137,6 +226,7 @@ export function mount(container: HTMLElement, options: WrappedOptions): WrappedH
       ),
     );
     body.appendChild(masthead);
+    body.appendChild(storyDeck(storyCards(stats, state.tripTitle ?? null, state.dateSpan ?? null)));
 
     // Summary card: the headline counts first, before the full poster
     // document below. A zero day trip's card is the empty line alone,

@@ -35,7 +35,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     route: '/trip',
     title: 'Trip',
-    body: 'Companions, checklists, memories and settings. When you are ready, bring in your own trip from your AI.',
+    body: 'Companions, checklists, your trip recap (swipe through the story of the trip), photos and settings. When you are ready, bring in your own trip from your AI.',
   },
 ];
 
