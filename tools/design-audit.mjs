@@ -25,6 +25,9 @@
    Confirm a finding with a screenshot and the computed colors before
    changing a color. Tap targets and overflow are exact.
 
+   Set WIDTH and HEIGHT (for example WIDTH=820 HEIGHT=1180, or WIDTH=1440 HEIGHT=900)
+   to audit tablet and desktop layouts.
+
    Usage (build first, as .github/workflows/ui-iteration.yml does):
      npm run build
      npx vite build -c tools/seed/vite.seed.config.ts
@@ -91,9 +94,13 @@ const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 const ctx = await browser.newContext({
-  viewport: { width: 440, height: 956 },
-  isMobile: true,
-  hasTouch: true,
+  // WIDTH and HEIGHT audit tablet (about 820 x 1180) and desktop (1440 x 900)
+  // layouts. Phone size is the default; above 600 wide the context is not a
+  // touch phone, so hover and the wide layouts apply as they would for a
+  // person with a mouse.
+  viewport: { width: Number(process.env.WIDTH) || 440, height: Number(process.env.HEIGHT) || 956 },
+  isMobile: !(Number(process.env.WIDTH) > 600),
+  hasTouch: !(Number(process.env.WIDTH) > 1000),
   colorScheme: 'dark',  // the 'auto' palette follows the phone; audit the dark default unless THEME says otherwise
   timezoneId: 'Europe/Lisbon',
 });
