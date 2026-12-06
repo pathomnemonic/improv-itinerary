@@ -18,3 +18,4 @@ this list. Say in the commit which surfaces were touched or why none needed it.
 | Share links | `SHARE_INACTIVE_NOTE`, `SHARE_LOCAL_ONLY_LINE` in `src/ui/app.ts` | Online sharing is switched on: the local only wording must go. |
 | Your profile (Settings) | `src/ui/profile.ts`, Settings card, import brief passport pre-fill | `tests/profile.test.ts` |
 | Traveler avatar | `src/ui/avatar.ts`, `avatar-picker.ts`, `mascotGlyph(pose, look)`, `#/traveler` first-run screen, Settings card | `tests/avatar.test.ts`. A new pose or hat must draw for every look. |
+| Family link | `src/core/family-link.ts`, `src/ui/family-builder.ts`, `family-view.ts`, routes `#/f/<payload>` and `#/trip/:id/family` | `tests/family-link.test.ts`. Any new Item field shown to family needs the share allowlist, the scan, and the viewer validator updated together. |

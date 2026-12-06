@@ -204,3 +204,6 @@ Open, for Orion:
 
 ## Dec 6, wide screens
 Locate button no longer hides under the side rail; the free-time pill starts at the rail on wide Today. Itinerary at 1440 uses a three-column day-card grid (judged fine; a true two-pane is optional polish). Profile (name, passport, home currency) lives in Settings, device only.
+
+## Family link (Dec 6)
+`#/trip/:id/family` builds a link family open with no account: `<app url>#/f/<payload>`. The payload (allowlisted fields only, titles scanned for prices, references, phones, addresses) lives in the URL fragment, so there is no backend and nothing is uploaded. The traveler picks days, kinds, detail level, words to leave out (hide or show "A private plan") and single plans. "Right now" is computed from the plan and the trip city's time zone: planned, not GPS. For Orion: (1) real live location for family needs a backend (leg 2 sync plus a viewer token); the link format has room for a `v:2` that fetches it. (2) A link cannot be revoked; the Trip tab says so. (3) The web build must be hosted at a stable URL, and the Capacitor app should use that URL, not `capacitor://`, as the base for these links (`baseUrl` in the route). (4) Link viewing needs `DecompressionStream` (all current browsers); older ones show the "cannot be opened" page.

@@ -125,6 +125,9 @@ import {
 } from '../core/time';
 import type { Branch, Check, Companion, Day, EmergencyContact, GuideNote, Item, ShareLink, Trip, VoteChoice } from '../core/types';
 import { newId } from '../core/types';
+import { familyViewHtml, familyErrorHtml } from './family-view';
+import { mountFamilyBuilder } from './family-builder';
+import { decodeFamilyPayload } from '../core/family-link';
 import { avatarChosen, readLook, saveLook } from './avatar';
 import { avatarPickerHtml, wireAvatarPicker } from './avatar-picker';
 import { loadProfile, saveProfile, profileCardHtml, profileStore } from './profile';
@@ -1351,6 +1354,32 @@ export class App {
         this.renderOnboarding();
       } else {
         await this.renderHome();
+      }
+    } else if (parts[0] === 'f' && parts[1]) {
+      // A family link: no account, no stored data; the link carries everything.
+      try {
+        const payload = await decodeFamilyPayload(decodeURIComponent(parts.slice(1).join('/')));
+        if (renderSeqAtEntry !== this.renderSeq) return;
+        this.root.innerHTML = familyViewHtml(payload, Date.now());
+      } catch {
+        this.root.innerHTML = familyErrorHtml();
+      }
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'family') {
+      const trip = await this.repo.getTrip(parts[1]);
+      if (!trip) {
+        this.root.innerHTML = notFoundHtml('trip');
+      } else {
+        mountFamilyBuilder(this.root, {
+          trip,
+          days: await this.repo.listDays(trip.id),
+          items: await this.repo.listTripItems(trip.id),
+          storage: profileStore(),
+          // A native wrapper's own address (capacitor://) means nothing to family:
+          // use the hosted web build's address when one is configured.
+          baseUrl: /^https?:$/.test(location.protocol)
+            ? location.origin + location.pathname
+            : String((import.meta as { env?: Record<string, string> }).env?.VITE_PUBLIC_APP_URL ?? location.origin + location.pathname),
+        });
       }
     } else if (parts[0] === 'traveler') {
       this.renderTravelerSetup();
@@ -4401,7 +4430,7 @@ export class App {
       '<div id="hub-collab"></div>' +
       '<section class="card share-card"><h2>' +
       s.share +
-      '</h2><p class="muted">' +
+      '</h2><p class="muted family-card__lead">The easiest way for family: a link that opens with no account. You choose what is in it, down to single plans and words to leave out.</p><p><a class="btn-primary" href="#/trip/' + esc(trip.id) + '/family">Make a link for family</a></p><p class="muted">' +
       s.shareNote +
       '</p><p class="muted share-honesty">A copy you download or send cannot be revoked. Only the link can.</p><p><button class="btn-primary" data-action="share-create" data-trip="' +
       trip.id +

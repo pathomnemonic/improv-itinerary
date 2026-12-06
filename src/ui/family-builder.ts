@@ -1,0 +1,216 @@
+// The traveler's side of the family link: choose what goes in, see exactly
+// what family will see, then copy the link. State is remembered per trip on
+// this device only.
+import {
+  DEFAULT_FAMILY_OPTIONS,
+  encodeFamilyPayload,
+  familyZoneFor,
+  parseBlockWords,
+  planFamilyShare,
+  type FamilyOptions,
+  type FamilyPlan,
+  type RowStatus,
+} from '../core/family-link';
+import { dateLabel, minutesToLabel } from '../core/time';
+import type { Day, Item, Trip } from '../core/types';
+
+function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+const KEY = (tripId: string): string => 'improv-itinerary.family.' + tripId;
+
+export function loadFamilyOptions(tripId: string, s: Pick<Storage, 'getItem'> | null): FamilyOptions {
+  try {
+    const raw = s?.getItem(KEY(tripId));
+    if (!raw) return structuredClone(DEFAULT_FAMILY_OPTIONS);
+    const p = JSON.parse(raw) as Partial<FamilyOptions>;
+    const d = DEFAULT_FAMILY_OPTIONS;
+    return {
+      title: typeof p.title === 'string' ? p.title.slice(0, 80) : d.title,
+      days: Array.isArray(p.days) ? p.days.filter((x): x is string => typeof x === 'string') : null,
+      kinds: { booking: p.kinds?.booking !== false, anchor: p.kinds?.anchor !== false, bench: p.kinds?.bench === true },
+      detail: p.detail === 'titles' || p.detail === 'outline' ? p.detail : 'full',
+      hiddenItemIds: Array.isArray(p.hiddenItemIds) ? p.hiddenItemIds.filter((x): x is string => typeof x === 'string') : [],
+      blockWords: Array.isArray(p.blockWords) ? p.blockWords.filter((x): x is string => typeof x === 'string').slice(0, 40) : [],
+      blockMode: p.blockMode === 'blur' ? 'blur' : 'hide',
+      follow: p.follow !== false,
+    };
+  } catch {
+    return structuredClone(DEFAULT_FAMILY_OPTIONS);
+  }
+}
+
+export function saveFamilyOptions(tripId: string, o: FamilyOptions, s: Pick<Storage, 'setItem'> | null): void {
+  try {
+    s?.setItem(KEY(tripId), JSON.stringify(o));
+  } catch {
+    // Not remembered on a device that refuses storage.
+  }
+}
+
+const STATUS_NOTE: Record<RowStatus, string> = {
+  shown: '',
+  'hidden-by-you': 'left out by you',
+  'hidden-by-word': 'left out: matches a word you listed',
+  blurred: 'shown as "A private plan"',
+  'held-back': 'held back',
+  'kind-off': 'not in the kinds you picked',
+};
+
+export function familyBuilderHtml(trip: Trip, plan: FamilyPlan, o: FamilyOptions): string {
+  const radio = (name: string, value: string, checked: boolean, label: string, hint: string): string =>
+    '<label class="family-opt"><input type="radio" name="' + name + '" value="' + value + '"' + (checked ? ' checked' : '') + ' /><span><b>' + label + '</b><small>' + hint + '</small></span></label>';
+  const check = (id: string, checked: boolean, label: string, hint = ''): string =>
+    '<label class="family-opt"><input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + ' /><span><b>' + label + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</span></label>';
+  const canFollow = familyZoneFor(trip) !== null;
+  const daysHtml = plan.preview
+    .map((d) => {
+      const rows = d.rows
+        .map((r) => {
+          const off = r.status === 'held-back' || r.status === 'kind-off';
+          const shown = r.status === 'shown' || r.status === 'blurred';
+          return (
+            '<li class="family-row family-row--' + r.status + '"><label><input type="checkbox" data-fam-item="' + esc(r.itemId) + '"' + (shown ? ' checked' : '') + (off || r.status === 'hidden-by-word' ? ' disabled' : '') + ' />' +
+            '<span class="family-row__t">' + esc(r.title) + (r.startMin !== null ? ' <small>' + esc(minutesToLabel(r.startMin)) + '</small>' : '') +
+            (STATUS_NOTE[r.status] ? '<small class="family-row__why">' + STATUS_NOTE[r.status] + (r.reason ? ': ' + esc(r.reason) : '') + '</small>' : '') +
+            '</span></label></li>'
+          );
+        })
+        .join('');
+      return (
+        '<details class="family-day"' + (d.included ? '' : ' data-off="1"') + '><summary><label class="family-day__pick"><input type="checkbox" data-fam-day="' + d.date + '"' + (d.included ? ' checked' : '') + ' /> ' +
+        esc(dateLabel(d.date)) + '</label></summary><ul class="plain">' + (rows || '<li class="muted">Nothing planned.</li>') + '</ul></details>'
+      );
+    })
+    .join('');
+  return (
+    '<header class="family-head"><a href="#/trip/' + esc(trip.id) + '/trip">Back</a><h1>Link for family</h1></header>' +
+    '<main class="family-builder">' +
+    '<section class="card"><p>Anyone you send this to can open it with no account. It holds only what you choose here, inside the link itself. Nothing is uploaded.</p></section>' +
+    '<section class="card"><h2>Name on the page</h2><label class="profile__field">What family sees at the top<input id="fam-title" type="text" maxlength="80" value="' + esc(o.title) + '" /></label>' +
+    '<p class="muted">Not your trip name unless you type it.</p></section>' +
+    '<section class="card"><h2>What to include</h2>' +
+    check('fam-k-booking', o.kinds.booking, 'Flights, stays and other bookings', 'Shown as the plan only: no references, prices or confirmation details.') +
+    check('fam-k-anchor', o.kinds.anchor, 'Planned stops') +
+    check('fam-k-bench', o.kinds.bench, 'Optional ideas', 'Marked "optional".') +
+    '<p class="muted family-detail__label" id="fam-detail-label">How much detail</p><div class="family-detail" role="radiogroup" aria-labelledby="fam-detail-label">' +
+    radio('fam-detail', 'full', o.detail === 'full', 'Full', 'Times and titles') +
+    radio('fam-detail', 'titles', o.detail === 'titles', 'Titles only', 'No times') +
+    radio('fam-detail', 'outline', o.detail === 'outline', 'Outline', 'Days and travel only, no titles') +
+    '</div></section>' +
+    '<section class="card"><h2>Leave out anything touchy</h2>' +
+    '<label class="profile__field">Words to leave out, separated by commas<input id="fam-words" type="text" placeholder="e.g. dentist, surprise, Dr Lee" value="' + esc(o.blockWords.join(', ')) + '" /></label>' +
+    '<p class="muted">Any plan whose title mentions one is handled the way you pick below.</p>' +
+    radio('fam-mode', 'hide', o.blockMode === 'hide', 'Leave it out entirely', '') +
+    radio('fam-mode', 'blur', o.blockMode === 'blur', 'Show "A private plan"', 'Family can see something is on, not what.') +
+    '</section>' +
+    '<section class="card"><h2>Follow along</h2>' +
+    (canFollow
+      ? check('fam-follow', o.follow && o.detail === 'full', 'Show "Right now" on the page', 'Worked out from your plan and the clock where you are going. It is not your GPS position.')
+      : '<p class="muted">Right now is unavailable: this trip\'s cities are not in the app\'s time zone list.</p>') +
+    '<p class="muted">Live location needs an online service and is not part of this link.</p></section>' +
+    '<section class="card"><h2>Plan by plan</h2><p class="muted">Tap a day to open its plans, and untick anything to keep it off the link. ' + (plan.heldBack > 0 ? plan.heldBack + ' held back automatically because ' + (plan.heldBack === 1 ? 'its title looks' : 'their titles look') + ' like a price, reference, phone number or address.' : '') + '</p>' + daysHtml + '</section>' +
+    '<section class="card"><h2>Your link</h2><p><button type="button" class="btn-primary" id="fam-make">Make the link</button></p><div id="fam-out"></div>' +
+    '<p class="muted">A link cannot be taken back once it is sent. To change what is shown, make a new one.</p></section>' +
+    '</main>'
+  );
+}
+
+export interface FamilyBuilderDeps {
+  trip: Trip;
+  days: Day[];
+  items: Item[];
+  storage: Storage | null;
+  /** The page's own address, up to but not including the fragment. */
+  baseUrl: string;
+}
+
+/** Render, and re render on every change. */
+export function mountFamilyBuilder(root: HTMLElement, deps: FamilyBuilderDeps): void {
+  const o = loadFamilyOptions(deps.trip.id, deps.storage);
+  const draw = (): void => {
+    const plan = planFamilyShare(deps.trip, deps.days, deps.items, o);
+    root.innerHTML = familyBuilderHtml(deps.trip, plan, o);
+    saveFamilyOptions(deps.trip.id, o, deps.storage);
+    bind(plan);
+  };
+  const bind = (plan: FamilyPlan): void => {
+    const q = <T extends HTMLElement>(s: string): T | null => root.querySelector<T>(s);
+    q<HTMLInputElement>('#fam-title')?.addEventListener('change', (e) => {
+      o.title = (e.target as HTMLInputElement).value;
+      draw();
+    });
+    q<HTMLInputElement>('#fam-words')?.addEventListener('change', (e) => {
+      o.blockWords = parseBlockWords((e.target as HTMLInputElement).value);
+      draw();
+    });
+    for (const k of ['booking', 'anchor', 'bench'] as const) {
+      q<HTMLInputElement>('#fam-k-' + k)?.addEventListener('change', (e) => {
+        o.kinds[k] = (e.target as HTMLInputElement).checked;
+        draw();
+      });
+    }
+    q<HTMLInputElement>('#fam-follow')?.addEventListener('change', (e) => {
+      o.follow = (e.target as HTMLInputElement).checked;
+      draw();
+    });
+    root.querySelectorAll<HTMLInputElement>('input[name="fam-detail"]').forEach((i) =>
+      i.addEventListener('change', () => {
+        o.detail = i.value as FamilyOptions['detail'];
+        draw();
+      }),
+    );
+    root.querySelectorAll<HTMLInputElement>('input[name="fam-mode"]').forEach((i) =>
+      i.addEventListener('change', () => {
+        o.blockMode = i.value as FamilyOptions['blockMode'];
+        draw();
+      }),
+    );
+    root.querySelectorAll<HTMLInputElement>('[data-fam-day]').forEach((i) =>
+      i.addEventListener('change', () => {
+        const all = plan.preview.map((d) => d.date);
+        const cur = new Set(o.days ?? all);
+        if (i.checked) cur.add(i.dataset.famDay as string);
+        else cur.delete(i.dataset.famDay as string);
+        o.days = cur.size === all.length ? null : [...cur];
+        draw();
+      }),
+    );
+    root.querySelectorAll<HTMLInputElement>('[data-fam-item]').forEach((i) =>
+      i.addEventListener('change', () => {
+        const id = i.dataset.famItem as string;
+        const s = new Set(o.hiddenItemIds);
+        if (i.checked) s.delete(id);
+        else s.add(id);
+        o.hiddenItemIds = [...s];
+        draw();
+      }),
+    );
+    q<HTMLButtonElement>('#fam-make')?.addEventListener('click', () => {
+      void (async () => {
+        const out = q<HTMLElement>('#fam-out');
+        if (!out) return;
+        const fresh = planFamilyShare(deps.trip, deps.days, deps.items, o);
+        const url = deps.baseUrl + '#/f/' + (await encodeFamilyPayload(fresh.payload));
+        const count = fresh.payload.days.reduce((n, d) => n + d.items.length, 0);
+        out.innerHTML =
+          '<p class="muted">' + count + ' plans across ' + fresh.payload.days.length + ' days. ' + Math.ceil(url.length / 1000) + ' KB link.</p>' +
+          '<textarea class="family-url" readonly rows="4" aria-label="Family link">' + esc(url) + '</textarea>' +
+          '<p class="family-actions"><button type="button" class="btn-primary" id="fam-copy">Copy link</button> ' +
+          (typeof navigator !== 'undefined' && 'share' in navigator ? '<button type="button" class="btn-secondary" id="fam-share">Send…</button> ' : '') +
+          '<a class="btn-secondary" id="fam-preview" href="' + esc(url.slice(url.indexOf('#'))) + '" target="_blank" rel="noopener">Preview</a></p>';
+        q<HTMLButtonElement>('#fam-copy')?.addEventListener('click', () => {
+          void navigator.clipboard?.writeText(url).then(() => {
+            const b = q<HTMLButtonElement>('#fam-copy');
+            if (b) b.textContent = 'Copied';
+          });
+        });
+        q<HTMLButtonElement>('#fam-share')?.addEventListener('click', () => {
+          void navigator.share?.({ title: fresh.payload.title, url }).catch(() => undefined);
+        });
+      })();
+    });
+  };
+  draw();
+}

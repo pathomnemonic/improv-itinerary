@@ -17520,3 +17520,24 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
 .skin-opt__dot{display:block;width:100%;height:100%;border-radius:var(--radius-pill);border:1px solid var(--hairline);}
 .skin-opt input:checked + .skin-opt__dot{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--amber);}
 .avatar-picker__tone-label{margin-top:var(--space-4);}
+
+/* Family link */
+.family-head{padding:var(--space-4) var(--space-4) 0;}
+.family-builder,.family-view{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);max-width:640px;margin:0 auto;}
+.family-opt{display:flex;gap:var(--space-3);align-items:flex-start;min-height:var(--tap-min);padding:var(--space-2) 0;cursor:pointer;}
+.family-opt input{margin-top:var(--space-1);width:20px;height:20px;flex:none;}
+.family-opt small,.family-row__why{display:block;color:var(--muted);font-size:var(--type-caption);}
+.family-detail{margin-top:var(--space-3);}
+.family-day{border-top:1px solid var(--hairline);padding:var(--space-2) 0;}
+.family-day[data-off] summary{opacity:0.55;}
+.family-day summary{min-height:var(--tap-min);display:flex;align-items:center;cursor:pointer;}
+.family-day__pick{display:flex;gap:var(--space-2);align-items:center;}
+.family-row label{display:flex;gap:var(--space-3);align-items:flex-start;min-height:var(--tap-min);padding:var(--space-1) 0;}
+.family-row--held-back .family-row__t,.family-row--hidden-by-word .family-row__t,.family-row--hidden-by-you .family-row__t,.family-row--kind-off .family-row__t{color:var(--muted);}
+.family-url{width:100%;font-size:var(--type-caption);word-break:break-all;border:1px solid var(--hairline);border-radius:var(--radius-control);padding:var(--space-2);background:var(--surface);color:var(--ink);}
+.family-actions{display:flex;gap:var(--space-2);flex-wrap:wrap;}
+.family-now{border-left:4px solid var(--amber);}
+.family-now__head{font-size:var(--type-label);color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin:0;}
+.family-now__what{font-size:var(--type-title);}
+.family-now__note,.family-foot{font-size:var(--type-caption);}
+.share-day--today{border-color:var(--amber);}
