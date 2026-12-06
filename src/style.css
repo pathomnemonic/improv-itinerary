@@ -18150,3 +18150,150 @@ section[class~="export-card"] > [class~="export-card__head"] {
 :root[data-wx-gear~='sweat'] .wx-gear--sweat { display: inline; }
 .wx-drop--a { animation: wx-drip 1.9s ease-in infinite; }
 .wx-drop--b { animation: wx-drip 1.9s ease-in 0.9s infinite; }
+
+/* ---------- Location sharing: the sheet, the notice, the recipient page ---------- */
+.locsheet {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.locsheet__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 20, 24, 0.55);
+}
+.locsheet__panel {
+  position: relative;
+  width: min(100%, 520px);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.35);
+  display: grid;
+  gap: var(--space-3);
+}
+@media (min-width: 700px) {
+  .locsheet { align-items: center; }
+  .locsheet__panel { border-radius: var(--radius-card); }
+}
+.locsheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.locsheet__head h2 { margin: 0; }
+.locsheet__lead,
+.locsheet__note,
+.locsheet__active { margin: 0; }
+.locsheet__active { font-weight: 700; }
+.locsheet__row { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.locsheet__group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.locsheet__group legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--type-label);
+  font-weight: 700;
+  color: var(--muted);
+}
+.locsheet__chip input { position: absolute; opacity: 0; pointer-events: none; }
+.locsheet__chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--type-button);
+  font-weight: 700;
+  cursor: pointer;
+}
+.locsheet__chip input:checked + span { background: var(--amber); border-color: var(--amber); color: #1b1405; }
+.locsheet__chip input:focus-visible + span { outline: 3px solid var(--focus, var(--amber)); outline-offset: 2px; }
+.locsheet__who { display: grid; gap: var(--space-2); }
+.locsheet__who label { display: grid; gap: var(--space-1); font-size: var(--type-label); color: var(--muted); font-weight: 700; }
+.locsheet__who input,
+.locsheet__who select {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--type-body);
+}
+.today-quickbar__btn--live { border-color: var(--amber); }
+.today-quickbar__btn--live::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+  animation: wx-breathe 2.4s ease-in-out infinite;
+}
+.locnotice {
+  position: fixed;
+  left: 50%;
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 80;
+  max-width: min(92vw, 420px);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 700;
+}
+.locview {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+.locview__card {
+  width: min(100%, 480px);
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  display: grid;
+  gap: var(--space-3);
+  border: 1px solid var(--hairline);
+}
+.locview--stale .locview__card { border-color: var(--amber); }
+.locview--expired .locview__card,
+.locview--ended .locview__card { opacity: 0.85; }
+.locview__kicker { margin: 0; font-size: var(--type-label); font-weight: 700; color: var(--muted); }
+.locview__headline { margin: 0; font-size: var(--type-title, var(--type-body)); line-height: 1.2; }
+.locview__detail,
+.locview__fine { margin: 0; }
+.locview__fine { font-size: var(--type-caption); color: var(--muted); }
+.locview__actions { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.locview__actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  text-decoration: none;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-quickbar__btn--live::before { animation: none; }
+}

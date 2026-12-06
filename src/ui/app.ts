@@ -45,6 +45,11 @@ import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { locationCardHtml, locationEnabled, setLocationEnabled } from './location-settings';
 import { buildStatusMessage } from '../core/status-share';
+import { decodeJsonFragment } from '../core/family-link';
+import { smsUrl, validateLocationPayload } from '../core/location-share';
+import { LinkRelay, LocationShareService } from '../services/location-share';
+import { flashNotice, locationErrorHtml, locationViewHtml, openShareSheet, readShareRecipient } from './location-share';
+import { buildShareContext, momentFor, walkEtaMin } from './location-share-context';
 import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
 import { askTrip } from '../core/ask';
 import { choresIn } from '../core/chores';
@@ -131,6 +136,7 @@ import { decodeFamilyPayload } from '../core/family-link';
 import { avatarChosen, readLook, saveLook } from './avatar';
 import { avatarPickerHtml, wireAvatarPicker } from './avatar-picker';
 import { loadProfile, saveProfile, profileCardHtml, profileStore } from './profile';
+const shareFromName = (): string | null => loadProfile(profileStore()).name.trim().split(/\s+/)[0] || null;
 import {
   OWNER_COMPANION_ID,
   branchOptionSubjectId,
@@ -744,6 +750,43 @@ export class App {
   private repo: Repo;
   private parser: ParseService;
   private locate: LocateService;
+  private locShare: LocationShareService | null = null;
+  private shareWatch: ReturnType<typeof setInterval> | null = null;
+
+  /** The one location sharing service: a session lives on this device only. */
+  private locationShare(): LocationShareService {
+    if (!this.locShare) {
+      const base = /^https?:$/.test(location.protocol)
+        ? location.origin + location.pathname
+        : String((import.meta as { env?: Record<string, string> }).env?.VITE_PUBLIC_APP_URL ?? location.origin + location.pathname);
+      // A device with no storage keeps nothing: sharing still works, it just is not remembered.
+      const none = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
+      const kv = typeof localStorage === 'undefined' ? none : localStorage;
+      this.locShare = new LocationShareService(kv, new LinkRelay(base));
+    }
+    return this.locShare;
+  }
+
+  /** While a share is on and the app is open: stop it on time or on arrival. */
+  private startShareWatch(): void {
+    if (this.shareWatch !== null) return;
+    this.shareWatch = setInterval(() => {
+      void (async () => {
+        const svc = this.locationShare();
+        if (!svc.current()) {
+          if (this.shareWatch !== null) clearInterval(this.shareWatch);
+          this.shareWatch = null;
+          return;
+        }
+        const p = await this.measuredPosition(false);
+        const why = svc.check(p ? { lat: p.lat, lng: p.lng, accuracyM: p.accuracyM, atISO: new Date().toISOString() } : null);
+        if (why) {
+          flashNotice(why === 'arrived' ? 'You have arrived. Location sharing has stopped.' : 'Location sharing has ended.');
+          await this.render();
+        }
+      })();
+    }, 60_000);
+  }
   private notifyService: NotifyService;
   private vault: VaultService;
   private account: AccountSyncController | null;
@@ -1400,6 +1443,15 @@ export class App {
         this.root.innerHTML = familyViewHtml(payload, Date.now());
       } catch {
         this.root.innerHTML = familyErrorHtml();
+      }
+    } else if (parts[0] === 'l' && parts[1]) {
+      // A location link: no account, nothing stored; the snapshot rides in the link.
+      try {
+        const payload = validateLocationPayload(await decodeJsonFragment(decodeURIComponent(parts.slice(1).join('/'))));
+        if (renderSeqAtEntry !== this.renderSeq) return;
+        this.root.innerHTML = locationViewHtml(payload, Date.now());
+      } catch {
+        this.root.innerHTML = locationErrorHtml();
       }
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'family') {
       const trip = await this.repo.getTrip(parts[1]);
@@ -6108,12 +6160,17 @@ export class App {
       'Simple view' +
       '</button>' +
       this.peekButton(days, day.date, previewDate !== null) +
-      (next
-        ? '<button class="today-quickbar__btn" data-action="share-status" data-title="' +
-          esc(next.title) +
-          '" data-start="' +
-          (next.startMin === null ? '' : String(next.startMin)) +
-          '">Share status</button>'
+      (next || this.locationShare().current()
+        ? (() => {
+            const live = this.locationShare().current();
+            const moment = live ? null : momentFor(visible, now, readShareRecipient());
+            return (
+              '<button class="today-quickbar__btn' + (live ? ' today-quickbar__btn--live' : '') +
+              '" data-action="share-status" data-trip="' + esc(trip.id) + '" data-day="' + esc(day.id) + '">' +
+              (live ? 'Sharing location' : moment ? esc(moment.label) : 'Share status') +
+              '</button>'
+            );
+          })()
         : '') +
       '</nav><main>' +
       this.previewBanner(trip.id, day, previewDate !== null) +
@@ -11332,21 +11389,53 @@ export class App {
       this.openCapture(data.trip, el);
       return;
     }
-    if (action === 'share-status') {
-      const startMin = data.start ? Number(data.start) : null;
-      const message = buildStatusMessage({
-        title: data.title ?? '',
-        startMin: startMin !== null && Number.isFinite(startMin) ? startMin : null,
-        started: startMin !== null && Number.isFinite(startMin) && startMin <= nowMinutes(),
+    if (action === 'share-status' && data.trip && data.day) {
+      const trip = await this.repo.getTrip(data.trip);
+      const day = trip ? (await this.repo.listDays(trip.id)).find((d) => d.id === data.day) : undefined;
+      if (!trip || !day) return;
+      const dayItems = await this.repo.listItems(day.id);
+      const branches = await this.repo.listBranches(day.id);
+      const visible = visibleUnderBranch(dayItems, new Map(branches.map((b) => [b.id, b.selectedOptionId] as const)));
+      const zone = dayZoneFor(day, dayItems, trip.destinations);
+      const local = zone ? utcToLocalInZone(zone, new Date()) : null;
+      const contacts = (await this.repo.listEmergencyContacts(trip.id)).map((c) => ({ name: c.name, phone: c.phone }));
+      const service = this.locationShare();
+      const context = (): ReturnType<typeof buildShareContext> =>
+        buildShareContext({
+          tripId: trip.id,
+          items: visible,
+          nowMin: local ? local.minutes : nowMinutes(),
+          dayEndMs: null,
+          tzOffsetMin: local ? local.offsetMin : null,
+          from: shareFromName(),
+          contacts,
+          recipient: service.current()?.recipientName ?? readShareRecipient(),
+        });
+      openShareSheet({
+        service,
+        context,
+        getFix: async () => {
+          const p = await this.measuredPosition(false);
+          return p ? { lat: p.lat, lng: p.lng, accuracyM: p.accuracyM, atISO: new Date().toISOString() } : null;
+        },
+        etaFrom: (fix) => {
+          const c = context();
+          return c.destination ? walkEtaMin(fix, c.destination) : null;
+        },
+        newId: () => newId('share'),
+        onClose: () => void this.render(),
+        deliver: async (text, phone) => {
+          const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
+          try {
+            if (typeof nav.share === 'function') await nav.share({ text });
+            else if (phone) location.href = smsUrl(phone, text);
+            else await navigator.clipboard.writeText(text);
+          } catch {
+            // The person closed the share sheet: nothing to do.
+          }
+        },
       });
-      if (!message) return;
-      const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
-      try {
-        if (typeof nav.share === 'function') await nav.share({ text: message });
-        else await navigator.clipboard.writeText(message);
-      } catch {
-        // The person closed the share sheet: nothing to do.
-      }
+      this.startShareWatch();
       return;
     }
     if (action === 'plan-expand-all') {
