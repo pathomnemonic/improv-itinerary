@@ -37,6 +37,7 @@ import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
+import { attachScrollBar } from './scroll-bar';
 import { tickHaptic } from '../services/haptics-capacitor';
 import { navDirection } from './nav-direction';
 import { attachReorder } from './reorder-drag';
@@ -142,6 +143,7 @@ import { planAlerts } from '../core/alerts';
 import { dispatchAlerts } from '../services/alert-dispatch';
 import { mount as mountVault } from './vault';
 import { mountWallet, walletItemIdsFor } from './wallet-deck';
+import { isWalletDocument } from '../core/wallet';
 import { wireBundledModelSettings } from './bundled-model-settings';
 import { cloudParseSectionHtml } from './pro-settings';
 import {
@@ -241,6 +243,8 @@ import { setOfflineTilesFromPack } from './offline-tiles';
 import { checkFlights, configuredFlightStatusProvider } from '../services/flight-status';
 import { isTextLikeShareFile, takeNativeShares } from '../services/share-inbox';
 import { fixedBadgeHtml } from './fixed-badge';
+import { infoTiles, noteBullets, notesHtml, tilesHtml, whereLine } from './info-tiles';
+import { blockHeightPx, cueForGap, gapHtml, gapsBetween } from './plan-timeline';
 import { resolveVariant } from './variants';
 import {
   branchAfterPlacement,
@@ -404,7 +408,7 @@ import { transitLegBetween } from '../core/gtfs';
 import { gtfsFeedForCity } from '../data/gtfs-registry';
 import { GtfsFeedService } from '../services/gtfs-feed';
 import { promoteHighlight } from '../core/highlights';
-import { distanceFrom, planPosition, scheduleIdea } from '../core/idea-suggest';
+import { distanceFrom, ideasForDay, planPosition, scheduleIdea } from '../core/idea-suggest';
 import { itemCoords } from '../core/item-coords';
 import { buildPackingItem } from '../core/packing';
 import { buildEmergencyContact, formatEmergencyContacts } from '../core/emergency-contacts';
@@ -557,6 +561,14 @@ function esc(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function planHintSeen(): boolean {
+  try {
+    return localStorage.getItem('improv-itinerary.plan-hint') === 'seen';
+  } catch {
+    return true;
+  }
 }
 
 function timeRange(item: Item): string {
@@ -858,6 +870,12 @@ export class App {
   // behind its More control, closed by default; this id is the one
   // row showing them. Session only, like the drop arm above.
   private planOverflowId: string | null = null;
+  // Itinerary stops the traveler has opened (collapsed is the default).
+  private planOpen = new Set<string>();
+  // Items with a ticket document in the wallet (their ticket tile reads done).
+  private walletItemIds = new Set<string>();
+  // Every item of the trip being rendered: ideas suggested for a day can live on another.
+  private planAllItems: Item[] = [];
   // Bench picks whose daypart prompt the traveler answered "Not sure
   // yet": the prompt collapses to a quiet "Add a time of day" on
   // their card for this session. Session only, like the promote and
@@ -1099,6 +1117,7 @@ export class App {
       });
     }
     if (typeof root.addEventListener === 'function') attachDaySwipe(root);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') attachScrollBar(window, root, '.plan-bar');
     if (typeof root.addEventListener === 'function') {
       attachReorder(root, '.cut-order > li', '.cut-order__handle', {
         onMove: (row, steps) => {
@@ -1109,6 +1128,20 @@ export class App {
       });
     }
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      // Remember which itinerary stops are open across re-renders. The toggle
+      // event does not bubble, so listen in the capture phase.
+      document.addEventListener(
+        'toggle',
+        (e) => {
+          const el = e.target as HTMLElement | null;
+          if (!el || !el.classList?.contains('plan-row__details')) return;
+          const id = el.dataset.item;
+          if (!id) return;
+          if ((el as HTMLDetailsElement).open) this.planOpen.add(id);
+          else this.planOpen.delete(id);
+        },
+        true,
+      );
       attachShortcuts(document, root, () => {
         const tripId = /^#\/trip\/([^/]+)/.exec(location.hash)?.[1];
         if (tripId) this.openCapture(tripId, document.activeElement as HTMLElement);
@@ -3365,6 +3398,16 @@ export class App {
     }
     const days = await this.repo.listDays(tripId);
     const allItems = await this.repo.listTripItems(tripId);
+    this.planAllItems = allItems;
+    const walletDocs = await Promise.resolve()
+      .then(() => this.vault.list({ tripId: trip.id }))
+      .catch(() => []);
+    this.walletItemIds = new Set(
+      walletDocs
+        .filter((d) => isWalletDocument(d))
+        .flatMap((d) => [d.itemId, d.linkedItemId ?? null])
+        .filter((x): x is string => typeof x === 'string'),
+    );
     // Opening a trip runs the readiness generator: entry checks are
     // created from the itinerary itself and stale ones retired.
     const checks = await this.ensureReadiness(trip, days, allItems);
@@ -3772,10 +3815,34 @@ export class App {
           '</p>'
         : '') +
       '</header><main>' +
-      '<p class="plan-controls"><button class="btn-tertiary" data-action="low-power">' +
+      '<div class="plan-bar"><p class="plan-controls"><button class="btn-tertiary" data-action="plan-search">Search</button> <button class="btn-tertiary" data-action="low-power">' +
       icon('eye', { size: 18 }) +
       (simpleView ? 'Full view' : 'Simple view') +
-      '</button></p>' +
+      '</button>' +
+      (simpleView
+        ? ''
+        : ' <button class="btn-tertiary" data-action="plan-expand-all">' +
+          (this.planOpen.size > 0 ? 'Collapse all' : 'Expand all') +
+          '</button>') +
+      '</p>' +
+      (simpleView
+        ? ''
+        : '<nav class="plan-day-rail" aria-label="Jump to a day">' +
+          days
+            .map(
+              (d) =>
+                '<button type="button" class="plan-day-rail__day' +
+                (d.date === todayIso() ? ' plan-day-rail__day--today' : '') +
+                '" data-action="plan-jump" data-day="' +
+                esc(d.id) +
+                '">' +
+                esc(dateLabel(d.date)) +
+                '</button>',
+            )
+            .join('') +
+          '</nav>') +
+      '</div>' +
+      (simpleView || planHintSeen() ? '' : '<p class="plan-hint"><span>Tap any stop to open it. Everything about it is inside.</span> <button class="btn-tertiary" data-action="plan-hint-dismiss">Got it</button></p>') +
       '<div id="trip-search"></div>' +
       choresNotice +
       benchNotice +
@@ -4998,41 +5065,24 @@ export class App {
             '">' +
             s.drop +
             '</button>';
-      const overflowButtons =
-        (canDemote(item)
-          ? '<button class="btn-secondary" data-action="item-demote" data-item="' + item.id + '">' + s.demote + '</button>'
-          : '') +
-        dropButton;
-      const overflowOpen = this.planOverflowId === item.id || this.dropArmId === item.id;
+      // The itinerary is for reading and planning; finishing things is a Today
+      // act, so no Done button lives here. Everything a stop can do is in
+      // its opened body, in plain view: no overflow menu to hunt through.
       const actions =
         item.status === 'planned'
-          ? '<span class="actions">' +
+          ? '<span class="actions plan-row__actions">' +
             (item.kind === 'bench'
               ? '<button class="bench-place" data-action="item-promote" data-item="' +
                 item.id +
                 '">' +
                 s.promote +
                 '</button>'
-              : '<button class="btn-secondary" data-action="item-done" data-item="' +
-                item.id +
-                '">' +
-                s.markDone +
-                '</button>') +
-            '<button class="btn-secondary" data-action="item-more" data-item="' +
-            item.id +
-            '" aria-expanded="' +
-            (overflowOpen ? 'true' : 'false') +
-            '">' +
-            s.more +
-            '</button>' +
-            (overflowOpen
-              ? '<span class="plan-row__overflow">' +
-                overflowButtons +
-                (item.kind === 'booking'
-                  ? '<span class="plan-row__remove-note">' + s.removeBookingNote + '</span>'
-                  : '') +
-                '</span>'
               : '') +
+            (canDemote(item)
+              ? '<button class="btn-secondary" data-action="item-demote" data-item="' + item.id + '">' + s.demote + '</button>'
+              : '') +
+            dropButton +
+            (item.kind === 'booking' ? '<span class="plan-row__remove-note">' + s.removeBookingNote + '</span>' : '') +
             promoteForm +
             '</span>'
           : '';
@@ -5048,32 +5098,44 @@ export class App {
         item.branchId !== pivotView.branch.id &&
         item.startMin !== null &&
         item.startMin >= pivotView.window.startMin;
+      const tileSet = infoTiles(item, {
+        directionsUrl: (q: string) => this.locate.directionsUrl(q),
+        inWallet: this.walletItemIds.has(item.id),
+      });
+      const preview = noteBullets(tileSet.rest)[0] ?? (whereLine(item.notes) || '');
+      const blockPx = blockHeightPx(item);
+      const isOpen = this.planOpen.has(item.id) || this.dropArmId === item.id || this.promoteItemId === item.id;
       return (
         '<li class="plan-row plan-row--' +
         item.kind +
         (mayShift ? ' plan-row--may-shift' : '') +
         (item.status === 'done' ? ' done' : item.status === 'dropped' ? ' dropped' : '') +
-        '"><span class="time">' +
+        '" id="item-' +
+        item.id +
+        '"><details class="plan-row__details" data-item="' +
+        item.id +
+        '"' +
+        (isOpen ? ' open' : '') +
+        '><summary class="plan-row__summary" style="--block-min:' +
+        blockPx +
+        'px"><span class="plan-row__head"><span class="time">' +
         timeRange(item) +
         '</span> <span class="title">' +
         esc(item.title) +
         '</span>' +
         branchTag +
-        // The one Fixed treatment (iteration 9): a scheduled item
-        // wears the shared badge beside its title; its notes, with
-        // any qualifier they lead with, follow below as plain text,
-        // as they always have. Bench rows carry no badge: they are
-        // Ideas, and their own section says so.
-        (item.kind !== 'bench' ? ' ' + fixedBadgeHtml() : '') +
+        (item.kind !== 'bench' ? ' ' + fixedBadgeHtml() : ' <span class="idea-badge">Idea</span>') +
+        (item.status === 'done' ? ' <span class="plan-row__done">Done</span>' : '') +
+        '</span>' +
+        (preview ? '<span class="plan-row__preview muted">' + esc(preview) + '</span>' : '') +
+        '<span class="plan-row__chev" aria-hidden="true"></span></summary><div class="plan-row__body">' +
         detail +
         benchMeta +
         daypartHtml +
-        (item.notes ? '<div class="muted">' + esc(item.notes) + '</div>' : '') +
-        (item.costAmount !== null
-          ? '<div class="muted">' + item.costAmount + ' ' + esc(item.costCurrency ?? '') + '</div>'
-          : '') +
+        tilesHtml(tileSet.tiles) +
+        notesHtml(tileSet.rest) +
         actions +
-        '</li>'
+        '</div></details></li>'
       );
     };
 
@@ -5221,7 +5283,19 @@ export class App {
       '<h3>' +
       s.anchors +
       '</h3><ul class="plain">' +
-      timed.map(rowFor).join('') +
+      (() => {
+        const gaps = gapsBetween(timed);
+        const ideas = ideasForDay(this.planAllItems, day.id, day.date);
+        const used = new Set<string>();
+        return timed
+          .map((it) => {
+            const g = gaps.get(it.id);
+            let cue = g ? cueForGap(g, ideas.filter((d) => !used.has(d.item.id))) : null;
+            if (cue) used.add(cue.item.id);
+            return (g ? gapHtml(g, cue, day.id) : '') + rowFor(it);
+          })
+          .join('');
+      })() +
       '</ul>' +
       '<h3>' +
       s.bench +
@@ -10916,6 +10990,39 @@ export class App {
         else await navigator.clipboard.writeText(message);
       } catch {
         // The person closed the share sheet: nothing to do.
+      }
+      return;
+    }
+    if (action === 'plan-expand-all') {
+      const rows = Array.from(this.root.querySelectorAll<HTMLDetailsElement>('.plan-row__details'));
+      const openAll = rows.some((r) => !r.open);
+      for (const r of rows) r.open = openAll;
+      const btn = this.root.querySelector('[data-action="plan-expand-all"]');
+      if (btn) btn.textContent = openAll ? 'Collapse all' : 'Expand all';
+      return;
+    }
+    if (action === 'plan-search') {
+      const input = this.root.querySelector<HTMLInputElement>('.search__input');
+      input?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
+      input?.focus();
+      return;
+    }
+    if (action === 'plan-jump' && data.day) {
+      document.getElementById('day-' + data.day)?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
+      return;
+    }
+    if (action === 'plan-hint-dismiss') {
+      try { localStorage.setItem('improv-itinerary.plan-hint', 'seen'); } catch { /* shown again next time */ }
+      this.root.querySelector('.plan-hint')?.remove();
+      return;
+    }
+    if (action === 'gap-add' && data.item && data.day && data.trip) {
+      const day = (await this.repo.listDays(data.trip ?? '')).find((d) => d.id === data.day);
+      const idea = (await this.repo.listTripItems(data.trip ?? '')).find((i) => i.id === data.item);
+      if (day && idea) {
+        await this.repo.saveItem(scheduleIdea(idea, day, Number(data.start)));
+        await this.repo.logEvent(idea.tripId, idea.id, 'promoted', 'Added to a free stretch of the day');
+        await this.render();
       }
       return;
     }

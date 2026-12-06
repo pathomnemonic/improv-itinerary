@@ -13,6 +13,7 @@ import { buildPackingItemsFromLabels } from '../core/packing';
 import { newId } from '../core/types';
 import { addDays, daysBetween } from '../core/time';
 import { dayForDate } from './apply';
+import { ticketUrlIn } from '../core/ticket-link';
 import type { ImportPlan, PlanItem } from './itinerary-json';
 
 export interface PlanImportResult {
@@ -207,6 +208,34 @@ export async function applyImportPlan(
       await repo.saveItem(item);
       await repo.logEvent(trip.id, item.id, 'created', 'Imported from an itinerary');
       result.ideas += 1;
+    }
+  }
+
+  // A fixed plan that comes with a ticket link but no booking needs its ticket
+  // bought: give it a to-do on its day, linked to the stop. The itinerary's
+  // ticket tile crosses off once the ticket is in the wallet.
+  {
+    const days = await repo.listDays(trip.id);
+    const existingChecks = await repo.listChecks(trip.id);
+    for (const d of days) {
+      for (const it of await repo.listItems(d.id)) {
+        if (it.kind !== 'anchor' || it.status !== 'planned' || it.booking || it.createdAtISO !== now) continue;
+        const url = ticketUrlIn(it.notes);
+        if (!url || existingChecks.some((c) => c.itemId === it.id)) continue;
+        await repo.saveCheck({
+          id: newId('check'),
+          tripId: trip.id,
+          dayId: d.id,
+          itemId: it.id,
+          title: 'Buy tickets: ' + it.title,
+          notes: url,
+          deadline: d.date,
+          done: false,
+          createdBy,
+          createdAtISO: now,
+        });
+        result.checks += 1;
+      }
     }
   }
 

@@ -20,7 +20,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     route: '',
     title: 'Itinerary',
-    body: 'Every day of the trip in one scroll. Tap a day to see its stops.',
+    body: 'Every day of the trip, with the free time shown between stops. Tap a stop to open it: its address, tickets and price are right inside. The row of dates jumps between days.',
   },
   {
     route: '/kit',
@@ -30,7 +30,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     route: '/highlights',
     title: 'Explore',
-    body: 'Ideas you might do. When a gap opens in a day, pick one from here.',
+    body: 'Ideas ranked for each day. Sort by most recommended, best fit for today or closest to you, then add one to your plan with a day and time.',
   },
   {
     route: '/trip',

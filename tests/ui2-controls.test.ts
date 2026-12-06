@@ -297,20 +297,19 @@ describe('bench (reserve) items on the Plan card', () => {
     const benchRow = html.slice(html.indexOf('Aquarium visit'), html.indexOf('</li>', html.indexOf('Aquarium visit')));
     expect(benchRow).not.toContain('item-done');
     expect(benchRow).toContain('Add to the plan');
-    // Its one secondary action (Remove) lives behind the row's More
-    // overflow, closed by default (iteration 9): the closed row
-    // carries the More control and no Drop button at all.
-    expect(benchRow).toContain('data-action="item-more"');
-    expect(benchRow).toContain('aria-expanded="false"');
-    expect(benchRow).not.toContain('item-drop');
-    expect(benchRow).not.toContain('plan-row__overflow');
+    // The itinerary offers no Done and no More menu: Remove is in plain view
+    // inside the opened row (Done is a Today act).
+    expect(benchRow).not.toContain('data-action="item-more"');
+    expect(benchRow).toContain('data-action="item-drop"');
   });
 
-  it('a scheduled anchor keeps Done as its first action', async () => {
+  it('a scheduled anchor has no Done on the itinerary and its row is collapsed', async () => {
     await repo.saveItem(makeItem({ id: 'anchor_1', title: 'Old Town Museum' }));
     const html = await makeRenderers().dayCard(trip, day);
-    const row = html.slice(html.indexOf('Old Town Museum'), html.indexOf('</li>', html.indexOf('Old Town Museum')));
-    expect(row).toContain('data-action="item-done"');
+    const row = html.slice(html.lastIndexOf('<li', html.indexOf('Old Town Museum')), html.indexOf('</li>', html.indexOf('Old Town Museum')));
+    expect(row).not.toContain('data-action="item-done"');
+    expect(row).toContain('<details class="plan-row__details"');
+    expect(row).not.toContain(' open');
     expect(row).not.toContain('Not scheduled yet.');
   });
 });
@@ -328,6 +327,7 @@ describe('Plan card overflow and the Fixed badge (iteration 9)', () => {
     dayCard(trip: Trip, day: Day): Promise<string>;
     planOverflowId: string | null;
     dropArmId: string | null;
+    planOpen: Set<string>;
   };
   function makeInternals(): Internals {
     return new App(
@@ -357,49 +357,39 @@ describe('Plan card overflow and the Fixed badge (iteration 9)', () => {
     note: '',
   };
   const rowOf = (html: string, title: string): string =>
-    html.slice(html.indexOf(title), html.indexOf('</li>', html.indexOf(title)));
+    html.slice(html.lastIndexOf('<li', html.indexOf(title)), html.indexOf('</li>', html.indexOf(title)));
 
-  it('a Fixed row wears the badge and keeps its secondary actions behind More, closed by default', async () => {
+  it('a Fixed row wears the badge and shows Move to Ideas and Remove in its body, collapsed by default', async () => {
     await repo.saveItem(makeItem({ id: 'anchor_1', title: 'Old Town Museum' }));
     const html = await makeInternals().dayCard(trip, day);
     const row = rowOf(html, 'Old Town Museum');
-    // The one Fixed treatment: the shared badge beside the title.
     expect(row).toContain('class="fixed-badge"');
     expect(row).toContain('Fixed');
-    // Done stays visible; Move to Ideas and Remove sit behind the
-    // overflow, which a closed row does not render at all.
-    expect(row).toContain('data-action="item-done"');
-    expect(row).toContain('data-action="item-more"');
-    expect(row).toContain('aria-expanded="false"');
-    expect(row).not.toContain('data-action="item-demote"');
-    expect(row).not.toContain('data-action="item-drop"');
-    expect(row).not.toContain('plan-row__overflow');
+    expect(row).not.toContain('data-action="item-done"');
+    expect(row).not.toContain('data-action="item-more"');
+    expect(row).toContain('<details class="plan-row__details"');
+    // Move to Ideas, then Remove, in that order, with no menu to open.
+    expect(row.indexOf('data-action="item-demote"')).toBeGreaterThan(-1);
+    expect(row.indexOf('data-action="item-demote"')).toBeLessThan(row.indexOf('data-action="item-drop"'));
+    expect(row).toContain('Move to Ideas');
+    expect(row).toContain('Remove from itinerary');
   });
 
-  it('an open overflow holds Move to Ideas and Remove, in that order', async () => {
+  it('an opened stop stays open across a re-render', async () => {
     await repo.saveItem(makeItem({ id: 'anchor_1', title: 'Old Town Museum' }));
-    const app = makeInternals();
-    app.planOverflowId = 'anchor_1';
-    const html = await app.dayCard(trip, day);
-    const row = rowOf(html, 'Old Town Museum');
-    expect(row).toContain('aria-expanded="true"');
-    const overflow = row.slice(row.indexOf('plan-row__overflow'));
-    expect(overflow).toContain('data-action="item-demote"');
-    expect(overflow).toContain('data-action="item-drop"');
-    expect(overflow.indexOf('data-action="item-demote"')).toBeLessThan(
-      overflow.indexOf('data-action="item-drop"'),
-    );
-    expect(overflow).toContain('Move to Ideas');
-    expect(overflow).toContain('Remove from itinerary');
+    const app = makeInternals() as unknown as Internals & { planOpen: Set<string> };
+    app.planOpen.add('anchor_1');
+    const row = rowOf(await app.dayCard(trip, day), 'Old Town Museum');
+    expect(row).toMatch(/<details class="plan-row__details" data-item="anchor_1" open/);
   });
 
-  it('an armed Drop holds its overflow open with the Confirm removal button', async () => {
+  it('an armed Drop holds its row open with the Confirm removal button', async () => {
     await repo.saveItem(makeItem({ id: 'anchor_1', title: 'Old Town Museum' }));
     const app = makeInternals();
     app.dropArmId = 'anchor_1';
     const html = await app.dayCard(trip, day);
     const row = rowOf(html, 'Old Town Museum');
-    expect(row).toContain('plan-row__overflow');
+    expect(row).toMatch(/data-item="anchor_1" open/);
     expect(row).toContain('data-action="item-drop-confirm"');
     expect(row).toContain('Confirm removal');
     expect(row).toContain('btn-drop--armed');
@@ -415,7 +405,6 @@ describe('Plan card overflow and the Fixed badge (iteration 9)', () => {
       }),
     );
     const app = makeInternals();
-    app.planOverflowId = 'flight_1';
     const html = await app.dayCard(trip, day);
     const row = rowOf(html, 'ZZ214 to Lisbon');
     expect(row).toContain('class="fixed-badge"');
