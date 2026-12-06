@@ -4595,8 +4595,9 @@ export class App {
         )
         .join('');
     return (
-      '<section class="card hub-card companions-card" id="companions-card"><h2>Companions</h2>' +
-      '<p class="muted">Companions are kept on this device for now: add the people travelling with you so their votes count on the choices in the plan, and costs can be split in Money. Share links stay view only, so voting and splitting happen here, not through the link. No invites are sent.</p>' +
+      '<section class="card hub-card companions-card" id="companions-card"><h2>Who is travelling</h2>' +
+      '<p class="muted">Add the people on this trip by name so their votes count on the choices in the plan and costs can be split in Money.</p>' +
+      '<p class="muted companions-card__privacy">These are names only, kept on this device. Nobody is invited, looked up or searchable, and nothing is sent. When accounts arrive, joining will be by a private link you send, never by searching for people.</p>' +
       (rows ? '<ul class="plain companions-list">' + rows + '</ul>' : '<p class="muted companions-card__empty">No companions yet.</p>') +
       '<p class="companions-card__acting"><label class="vote-as">Voting and splitting as <select id="vote-as">' +
       options +
@@ -11000,7 +11001,22 @@ export class App {
 
   // ---------- Actions ----------
 
+  /** Settings one tap away on every trip screen: a gear on the first header. */
+  private addSettingsGear(): void {
+    if (!this.root.querySelector('.tab-bar')) return;
+    const head = this.root.querySelector('header');
+    if (!head || head.querySelector('.icon-btn')) return;
+    const a = document.createElement('a');
+    a.className = 'icon-btn header-settings';
+    a.href = '#/settings';
+    a.setAttribute('aria-label', 'Settings');
+    a.title = 'Settings';
+    a.innerHTML = icon('settings');
+    head.appendChild(a);
+  }
+
   private bindCommon(): void {
+    this.addSettingsGear();
     const pkInput = this.root.querySelector<HTMLInputElement>('#pkpass-input');
     pkInput?.addEventListener('change', () => {
       const file = pkInput.files?.[0];

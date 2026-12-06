@@ -68,8 +68,8 @@ describe('Trip hub: Companions card (leg E)', () => {
   it('keeps the empty state and the view only note', () => {
     const html = makeHub().companionsCard(trip, []);
     expect(html).toContain('companions-card__empty">No companions yet.</p>');
-    expect(html).toContain('Share links stay view only');
-    expect(html).toContain('No invites are sent.');
+    expect(html).toContain('Nobody is invited, looked up or searchable');
+    expect(html).toContain('nothing is sent');
   });
 
   it('uses the canonical choice words, never swap decks or branch choices', () => {

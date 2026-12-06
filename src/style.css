@@ -17358,3 +17358,6 @@ a.info-tile:hover { border-color: var(--leaf-strong); }
 }
 .trails__none{margin-top:var(--space-4);padding:var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-control)}
 .trails__none-title{margin:0 0 var(--space-1);font-weight:700}
+header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-min) + var(--space-3))}
+.header-settings{position:absolute;top:var(--space-3);right:0}
+@media print{.header-settings{display:none !important}}
