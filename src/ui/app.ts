@@ -1100,6 +1100,8 @@ export class App {
   private planOverflowId: string | null = null;
   // Itinerary stops the traveler has opened (collapsed is the default).
   private planOpen = new Set<string>();
+  // The stop the desktop detail pane is reading; survives a re-render so an armed drop or a promote form stays in view.
+  private planDetailSel: string | null = null;
   // Items with a ticket document in the wallet (their ticket tile reads done).
   private walletItemIds = new Set<string>();
   // Every item of the trip being rendered: ideas suggested for a day can live on another.
@@ -14666,6 +14668,24 @@ export class App {
       this.root.querySelectorAll<HTMLElement>('[data-plan-selected]').forEach((el) => el.removeAttribute('data-plan-selected'));
       if (itemId) this.root.querySelector<HTMLElement>('details[data-item="' + itemId + '"]')?.setAttribute('data-plan-selected', 'true');
     };
+    // The pane takes the stop's own body, so the details never open twice: the row stays a summary.
+    let held: { body: HTMLElement; home: HTMLElement } | null = null;
+    const select = (item: Item): void => {
+      const home = this.root.querySelector<HTMLElement>('details[data-item="' + item.id + '"]');
+      // Already reading this stop: its body is in the pane, nothing to move.
+      if (held && home && held.home === home) {
+        markSelected(item.id);
+        return;
+      }
+      if (held) held.home.appendChild(held.body);
+      held = null;
+      const body = home?.querySelector<HTMLElement>(':scope > .plan-row__body') ?? null;
+      if (home && body) held = { body, home };
+      detail?.show(item, body);
+      markSelected(item.id);
+      this.planDetailSel = item.id;
+    };
+    this.root.querySelector<HTMLElement>('[data-action="plan-expand-all"]')?.setAttribute('hidden', '');
     this.root.addEventListener(
       'toggle',
       (ev) => {
@@ -14673,8 +14693,9 @@ export class App {
         if (!(t instanceof HTMLDetailsElement) || !t.open || !t.dataset.item) return;
         const item = allItems.find((i) => i.id === t.dataset.item);
         if (item) {
-          detail?.show(item);
-          markSelected(item.id);
+          select(item);
+          // Opening a row selects it; the row itself stays shut because its body now lives in the pane.
+          t.open = false;
         }
       },
       true,
@@ -14700,10 +14721,8 @@ export class App {
         selectedItemId: selected,
         onSelect: (item: Item) => {
           selected = item.id;
-          detail?.show(item);
-          markSelected(item.id);
+          select(item);
           const row = this.root.querySelector<HTMLElement>('[data-item="' + item.id + '"]');
-          if (row instanceof HTMLDetailsElement) row.open = true;
           row?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
           handle?.setSelected(item.id);
         },
@@ -14744,6 +14763,12 @@ export class App {
     }
     const today = days.find((d) => d.date === todayIso());
     show((today ?? days[0]).id);
+    // After a re-render (an armed drop, a promote form, a saved edit) the pane returns to the stop it was reading.
+    const again = this.planDetailSel ? allItems.find((i) => i.id === this.planDetailSel) : undefined;
+    if (again && this.root.querySelector('details[data-item="' + again.id + '"]')) {
+      selected = again.id;
+      select(again);
+    }
   }
 
   private async addItem(

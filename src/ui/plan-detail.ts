@@ -4,7 +4,8 @@ import { planDetailFor } from '../core/plan-detail';
 import type { Item } from '../core/types';
 
 export interface PlanDetailPane {
-  show(item: Item | null): void;
+  /** Read a stop in the pane. `body` is the stop's own opened body (actions, tiles, notes): it is shown in place of a copy, so every action stays reachable and ids stay unique. */
+  show(item: Item | null, body?: HTMLElement | null): void;
 }
 
 export function mountPlanDetail(host: HTMLElement, onEdit: (itemId: string) => void): PlanDetailPane {
@@ -12,7 +13,7 @@ export function mountPlanDetail(host: HTMLElement, onEdit: (itemId: string) => v
   section.className = 'plan-detail';
   section.setAttribute('aria-live', 'polite');
   host.appendChild(section);
-  const show = (item: Item | null): void => {
+  const show = (item: Item | null, body: HTMLElement | null = null): void => {
     section.replaceChildren();
     if (!item) {
       const p = document.createElement('p');
@@ -28,7 +29,11 @@ export function mountPlanDetail(host: HTMLElement, onEdit: (itemId: string) => v
     meta.className = 'muted';
     meta.textContent = d.kindLabel + ' · ' + d.when;
     section.append(h, meta);
-    if (d.notes) {
+    if (body) {
+      section.appendChild(body);
+      // The body carries Edit for a planned stop; a done or bench stop has none, so the pane keeps its own.
+      if (body.querySelector('[data-action="item-edit"]')) return;
+    } else if (d.notes) {
       const n = document.createElement('p');
       n.textContent = d.notes;
       section.appendChild(n);
