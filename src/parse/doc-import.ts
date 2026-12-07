@@ -21,6 +21,7 @@
 
 import {
   addDays,
+  daysBetween,
   isoDate,
   labelToMinutes,
   monthNumber,
@@ -93,6 +94,10 @@ export function documentToText(raw: string): string {
     const code = parseInt(n, 10);
     return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : '';
   });
+  text = text.replace(/&#x([0-9a-f]+);/gi, (_m, n: string) => {
+    const code = parseInt(n, 16);
+    return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : '';
+  });
   return text;
 }
 
@@ -149,7 +154,11 @@ function findDateTokens(text: string): DateToken[] {
 }
 
 function tokenIso(token: DateToken, year: number): string {
-  return isoDate(year, token.month, token.day);
+  // A yearless Feb 29 was accepted against a leap year; in a common year it
+  // moves to the next leap year rather than becoming an invalid date.
+  let y = year;
+  for (let i = 0; i < 8 && !validCalendarDate(y, token.month, token.day); i++) y += 1;
+  return isoDate(y, token.month, token.day);
 }
 
 // Resolve a yearless token against a known range: the reading that
@@ -161,10 +170,20 @@ function resolveAgainstRange(
 ): string {
   if (token.year !== null) return tokenIso(token, token.year);
   const startYear = parseInt(range.start.slice(0, 4), 10);
-  let candidate = tokenIso(token, startYear);
-  if (candidate < addDays(range.start, -31)) candidate = tokenIso(token, startYear + 1);
-  else if (candidate > addDays(range.end, 31)) candidate = tokenIso(token, startYear - 1);
-  return candidate;
+  const endYear = parseInt(range.end.slice(0, 4), 10);
+  // The nearest reading wins: zero away when inside the range, else the
+  // fewest days to the range's edge.
+  let best = tokenIso(token, startYear);
+  let bestGap = Infinity;
+  for (let y = startYear - 1; y <= endYear + 1; y++) {
+    const c = tokenIso(token, y);
+    const gap = c < range.start ? daysBetween(c, range.start) : c > range.end ? daysBetween(range.end, c) : 0;
+    if (gap < bestGap) {
+      bestGap = gap;
+      best = c;
+    }
+  }
+  return best;
 }
 
 const WEEKDAY_PATTERN =
@@ -299,15 +318,15 @@ function bookingMarkers(bookings: readonly ParsedBooking[]): string[] {
 function bookingKey(b: ParsedBooking): string {
   switch (b.kind) {
     case 'flight':
-      return 'flight|' + b.dateIso + '|' + b.flightNumber;
+      return 'flight|' + b.dateIso + '|' + b.flightNumber + '|' + b.fromCode + '|' + b.toCode;
     case 'hotel':
-      return 'hotel|' + b.checkInDate + '|' + b.propertyName.toLowerCase();
+      return 'hotel|' + b.checkInDate + '|' + b.propertyName.toLowerCase() + '|' + (b.roomType ?? '').toLowerCase();
     case 'train':
-      return 'train|' + b.dateIso + '|' + (b.trainNumber ?? '') + '|' + b.fromStation.toLowerCase();
+      return 'train|' + b.dateIso + '|' + (b.trainNumber ?? '') + '|' + b.fromStation.toLowerCase() + '|' + b.toStation.toLowerCase() + '|' + b.departMin;
     case 'transport':
-      return 'transport|' + b.dateIso + '|' + b.departMin + '|' + b.fromName.toLowerCase();
+      return 'transport|' + b.dateIso + '|' + b.departMin + '|' + b.fromName.toLowerCase() + '|' + b.toName.toLowerCase();
     case 'event':
-      return 'event|' + b.dateIso + '|' + b.title.toLowerCase();
+      return 'event|' + b.dateIso + '|' + b.startMin + '|' + b.title.toLowerCase();
   }
 }
 
@@ -315,7 +334,12 @@ const BOOKING_LABEL_RE =
   /^(booking reference|booking number|confirmation( code| number)?|reference|passenger|check[- ]?in|check[- ]?out|total paid|free cancellation)\b/i;
 
 const TIMED_LINE_RE =
-  /^(\d{1,2}:\d{2}\s*(?:AM|PM)?|\d{1,2}\s*(?:AM|PM))\s*(?:[-–—]\s*(\d{1,2}:\d{2}\s*(?:AM|PM)?))?\s*[·:.)-]?\s*(.+)$/i;
+  /^(\d{1,2}:\d{2}\s*(?:AM|PM)?|\d{1,2}\s*(?:AM|PM))\s*(?:[-–—]\s*(\d{1,2}:\d{2}\s*(?:AM|PM)?|\d{1,2}\s*(?:AM|PM)))?\s*[·:.)-]?\s*(.+)$/i;
+
+// "7 PM" reads as "7:00 PM"; the shared clock reader wants minutes.
+function hourOnly(label: string): string {
+  return label.replace(/^\s*(\d{1,2})\s*(AM|PM)\s*$/i, '$1:00 $2');
+}
 
 interface Section {
   date: string;
@@ -333,7 +357,7 @@ function readSection(section: Section): { day: DocImportDay; bookings: ParsedBoo
   const seenItems = new Set<string>();
 
   const addItem = (title: string, startMin: number | null, endMin: number | null): void => {
-    const key = title.toLowerCase() + '|' + String(startMin);
+    const key = title.toLowerCase() + '|' + String(startMin) + '|' + String(endMin);
     if (seenItems.has(key)) return;
     seenItems.add(key);
     items.push({ title, startMin, endMin });
@@ -356,10 +380,10 @@ function readSection(section: Section): { day: DocImportDay; bookings: ParsedBoo
     const bullet = line.replace(/^[-*•·]\s+/, '').replace(/^\d+[.)]\s+/, '');
     const timed = bullet.match(TIMED_LINE_RE);
     if (timed) {
-      const startMin = labelToMinutes(timed[1]);
+      const startMin = labelToMinutes(hourOnly(timed[1]));
       const title = timed[3].trim();
       if (startMin !== null && title) {
-        addItem(title, startMin, timed[2] ? labelToMinutes(timed[2]) : null);
+        addItem(title, startMin, timed[2] ? labelToMinutes(hourOnly(timed[2])) : null);
         continue;
       }
     }
