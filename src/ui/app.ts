@@ -251,6 +251,7 @@ import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
 import { getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
+import { conflictsFor } from '../core/group-conflicts';
 import { lintDay } from '../core/plan-lint';
 import { dateGuard } from '../core/date-guard';
 import { jetLagFor } from '../core/jet-lag';
@@ -4951,6 +4952,8 @@ export class App {
   private async groupVotesHtml(trip: Trip): Promise<string> {
     const days = await this.repo.listDays(trip.id);
     const votes = effectiveVotes(await this.repo.listVotes(trip.id));
+    const nameById = new Map((await this.repo.listCompanions(trip.id)).map((c) => [c.id, c.name]));
+    const nameOf = (id: string): string => (id === OWNER_COMPANION_ID ? 'You' : nameById.get(id) ?? 'Someone');
     if (votes.length === 0) {
       return (
         '<section class="card hub-card group-votes"><h2>Group votes</h2>' +
@@ -4978,6 +4981,10 @@ export class App {
             return '<li class="group-votes__option">' + esc(o.label) + ' <span class="muted group-votes__tally">' + tallyText + '</span>' + pickTag + '</li>';
           })
           .join('');
+        const conflicts = conflictsFor(votes, b.options.map((o) => ({ subjectId: branchOptionSubjectId(b.id, o.id), label: o.label })), nameOf);
+        const conflictHtml = conflicts.length
+          ? '<ul class="plain group-votes__conflicts">' + conflicts.map((c) => '<li>' + esc(c.text) + '</li>').join('') + '</ul>'
+          : '';
         rows.push(
           '<li class="group-votes__row"><span class="group-votes__branch"><span class="muted">' +
             dateLabel(day.date) +
@@ -4987,7 +4994,9 @@ export class App {
             esc(b.label) +
             '</span><ul class="plain group-votes__options">' +
             options +
-            '</ul></li>',
+            '</ul>' +
+            conflictHtml +
+            '</li>',
         );
       }
     }
