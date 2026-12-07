@@ -51,6 +51,7 @@ import { gestureHelpHtml, showHintOnce, wireGestureHelp } from './gesture-help';
 import { tripPhase } from '../core/trip-phase';
 import { consequenceOf } from '../core/consequence';
 import { inboxLine, openDecisions } from '../core/decision-inbox';
+import { phraseLine, phraseOfDay } from '../core/phrase-of-day';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -6688,7 +6689,7 @@ export class App {
       ': ' +
       dateLabel(day.date) +
       ' <span id="today-forecast"></span></h1>' +
-      (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() : '') +
+      (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() + ((): string => { const ph = phraseOfDay(cityForDay(day, items)?.city ?? null, day.date); return ph ? '<p class="today-season today-phrase">' + esc(phraseLine(ph)) + '</p>' : ''; })() : '') +
       '<div id="today-moment"></div></header>' +
       // Documents and Essentials are a permanent pinned bar on
       // Today, not words in the scrolling header (owner addition,
