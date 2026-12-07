@@ -18857,3 +18857,17 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .what-if__chip:hover{background:var(--accent-soft,var(--paper-deep))}
 .what-if__chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .what-if__answer{margin:var(--space-3) 0 0;font-size:var(--type-body);line-height:1.4}
+
+/* Spending budget forecast on the Money view. */
+.budget-forecast__lines{display:grid;gap:var(--space-2);margin-block-end:var(--space-3)}
+.budget-forecast__lead{margin:0;font-size:var(--type-body);font-weight:700}
+.budget-forecast__lead--tight{color:hsl(30 80% 30%)}
+.budget-forecast__lead--over{color:hsl(5 70% 38%)}
+.budget-forecast__field{display:grid;gap:var(--space-2);font-weight:600;font-size:var(--type-small)}
+.budget-forecast__field input{padding:var(--space-3);border-radius:var(--radius-control);border:0;background:var(--paper-deep);color:var(--ink);font-size:var(--type-body)}
+
+/* Cash, cards and tips on the Money view. */
+.money-customs__country{margin-block-end:var(--space-3)}
+.money-customs__country h3{margin:0 0 var(--space-1);font-size:var(--type-body)}
+.money-customs__country p{margin:0 0 var(--space-2);font-size:var(--type-body);line-height:1.4}
+.money-customs__note{margin:0;font-size:var(--type-small)}
