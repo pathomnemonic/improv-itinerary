@@ -19030,3 +19030,12 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   padding: var(--space-2) 0;
   border: 0;
 }
+.tune__interests {
+  border: 0;
+  margin: var(--space-3) 0;
+  padding: 0;
+}
+.tune__interests legend {
+  padding: 0;
+  font-weight: 700;
+}

@@ -18,6 +18,8 @@
 // should apply.
 
 import { closedOnDate } from './closed-days';
+import { interestBoost } from './interests';
+import { getPrefs } from './prefs';
 import { benchFitsGap, freeSubSpans, type Gap, type ProtectedSpan } from './derive';
 import { addDays } from './time';
 import type { Day, Item, ItemEvent } from './types';
@@ -511,6 +513,11 @@ export function rankBench(
       return VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict];
     }
     if (a.score !== b.score) return b.score - a.score;
+    // The traveler's own interests break a tie before travel does; all weights at 1 change nothing.
+    const iw = getPrefs().interestWeights;
+    const ia = interestBoost(a.item, iw);
+    const ib = interestBoost(b.item, iw);
+    if (ia !== ib) return ib - ia;
     // Location aware ranking: when travel is known for both, the
     // candidate that costs less travel there and back ranks first.
     if (

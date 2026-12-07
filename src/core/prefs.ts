@@ -10,6 +10,9 @@ export type WalkPace = 'slow' | 'average' | 'fast';
 /** full: confetti and the backpacker. quiet: the cards, no confetti. off: none of it. */
 export type Celebrations = 'full' | 'quiet' | 'off';
 
+export type InterestKey = 'food' | 'culture' | 'outdoors' | 'nightlife' | 'shopping' | 'quiet';
+export const INTEREST_KEYS: readonly InterestKey[] = ['food', 'culture', 'outdoors', 'nightlife', 'shopping', 'quiet'];
+
 export type EnergyFactorKey = 'walking' | 'early' | 'backToBack' | 'long' | 'highEnergy' | 'many';
 
 export interface Prefs {
@@ -27,6 +30,8 @@ export interface Prefs {
   dinnerMin: number;
   /** Per factor multiplier on energy points, 0 (ignore it) to 3 (it hits me hard). 1 is the estimate. */
   energyWeights: Record<EnergyFactorKey, number>;
+  /** How much each kind of idea appeals, 0 (not for me) to 2 (more of this). 1 leaves the ranking alone. */
+  interestWeights: Record<InterestKey, number>;
   showEnergy: boolean;
   showGreeting: boolean;
 }
@@ -42,6 +47,7 @@ export const DEFAULT_PREFS: Prefs = {
   lunchMin: 12 * 60 + 30,
   dinnerMin: 19 * 60,
   energyWeights: { walking: 1, early: 1, backToBack: 1, long: 1, highEnergy: 1, many: 1 },
+  interestWeights: { food: 1, culture: 1, outdoors: 1, nightlife: 1, shopping: 1, quiet: 1 },
   showEnergy: true,
   showGreeting: true,
 };
@@ -50,7 +56,7 @@ const KEY = 'improv-itinerary.prefs';
 let current: Prefs = clonePrefs(DEFAULT_PREFS);
 
 function clonePrefs(p: Prefs): Prefs {
-  return { ...p, energyWeights: { ...p.energyWeights } };
+  return { ...p, energyWeights: { ...p.energyWeights }, interestWeights: { ...p.interestWeights } };
 }
 
 export function getPrefs(): Readonly<Prefs> {
@@ -66,6 +72,7 @@ const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T 
 export function normalizePrefs(raw: unknown): Prefs {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const w = (typeof r.energyWeights === 'object' && r.energyWeights !== null ? r.energyWeights : {}) as Record<string, unknown>;
+  const iw = (typeof r.interestWeights === 'object' && r.interestWeights !== null ? r.interestWeights : {}) as Record<string, unknown>;
   const d = DEFAULT_PREFS;
   return {
     timeFormat: oneOf(r.timeFormat, ['12', '24'], d.timeFormat),
@@ -84,6 +91,14 @@ export function normalizePrefs(raw: unknown): Prefs {
       long: clamp(w.long, 0, 3, 1),
       highEnergy: clamp(w.highEnergy, 0, 3, 1),
       many: clamp(w.many, 0, 3, 1),
+    },
+    interestWeights: {
+      food: clamp(iw.food, 0, 2, 1),
+      culture: clamp(iw.culture, 0, 2, 1),
+      outdoors: clamp(iw.outdoors, 0, 2, 1),
+      nightlife: clamp(iw.nightlife, 0, 2, 1),
+      shopping: clamp(iw.shopping, 0, 2, 1),
+      quiet: clamp(iw.quiet, 0, 2, 1),
     },
     showEnergy: typeof r.showEnergy === 'boolean' ? r.showEnergy : d.showEnergy,
     showGreeting: typeof r.showGreeting === 'boolean' ? r.showGreeting : d.showGreeting,
@@ -108,7 +123,7 @@ export function loadPrefs(): void {
 }
 
 export function setPrefs(patch: Partial<Prefs>): void {
-  current = normalizePrefs({ ...current, ...patch, energyWeights: { ...current.energyWeights, ...(patch.energyWeights ?? {}) } });
+  current = normalizePrefs({ ...current, ...patch, energyWeights: { ...current.energyWeights, ...(patch.energyWeights ?? {}) }, interestWeights: { ...current.interestWeights, ...(patch.interestWeights ?? {}) } });
   persist();
 }
 
