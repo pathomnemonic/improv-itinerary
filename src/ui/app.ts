@@ -247,6 +247,7 @@ import { buildNowView } from '../core/now-mode';
 import { needsCheckForItem, needsCheckForParsedBooking } from '../core/needs-check';
 import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
+import { greetingFor } from '../core/greeting';
 import { ESSENTIALS_CONTENT, contentForPlace, essentialsForCountry, essentialsForTrip, uncoveredForTrip } from '../data/essentials-content';
 import { buildOfflineContract } from '../core/offline-contract';
 import { benchRankingGap, DEFAULT_BENCH_DURATION_MIN, rankBench, stayForDay, type BenchContext } from '../core/bench';
@@ -6425,7 +6426,10 @@ export class App {
       s.today +
       ': ' +
       dateLabel(day.date) +
-      ' <span id="today-forecast"></span></h1></header>' +
+      ' <span id="today-forecast"></span></h1>' +
+      '<p class="today-greeting">' +
+      esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) +
+      '</p></header>' +
       // Documents and Essentials are a permanent pinned bar on
       // Today, not words in the scrolling header (owner addition,
       // Nov 29, 2026): the ticket vault is the thing a traveler
