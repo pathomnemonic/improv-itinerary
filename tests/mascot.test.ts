@@ -199,3 +199,36 @@ describe('the Journey time marker wears the pose', () => {
     expect(after.textContent).toContain('No more scheduled plans today');
   });
 });
+
+describe('every look keeps every pose and its actions', () => {
+  it('draws all seven poses for every look, with the hat and the pack in each', async () => {
+    const { AVATARS } = await import('../src/ui/avatar');
+    installFakeDocument();
+    for (const a of AVATARS) {
+      for (const pose of MASCOT_POSES) {
+        const glyph = mascotGlyph(pose, { avatar: a.id, skin: 'warm' }) as unknown as FakeElement;
+        const fills = fillsOf(glyph);
+        expect(fills, a.id + ' ' + pose).toContain(a.pack);
+        expect(fills, a.id + ' ' + pose).toContain(a.hatColor);
+        expect(glyph.dataset.pose).toBe(pose);
+        expect(glyph.getAttribute('aria-hidden')).toBe('true');
+      }
+    }
+  });
+
+  it('keeps the walking swing classes on every look', async () => {
+    const { AVATARS } = await import('../src/ui/avatar');
+    installFakeDocument();
+    for (const a of AVATARS) {
+      const classes = classesOf(mascotGlyph('walking', { avatar: a.id, skin: 'warm' }) as unknown as FakeElement);
+      for (const cls of ['wbob', 'legF', 'legB', 'armF', 'armB']) expect(classes, a.id + ' ' + cls).toContain(cls);
+    }
+  });
+
+  it('gives a critter its own fur instead of the chosen skin tone', async () => {
+    installFakeDocument();
+    const fox = fillsOf(mascotGlyph('ready', { avatar: 'fox', skin: 'deep' }) as unknown as FakeElement);
+    expect(fox).toContain('#e07b39');
+    expect(fox).not.toContain('#6f4630');
+  });
+});

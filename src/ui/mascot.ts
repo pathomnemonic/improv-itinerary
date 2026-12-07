@@ -29,7 +29,7 @@
 // The canvas matches the Journey walker's (40 by 44), so the
 // glyph drops into the existing time marker disc unchanged.
 
-import { avatarDef, readLook, skinColor, type AvatarLook } from './avatar';
+import { avatarDef, readLook, skinColor, type AvatarLook, type HairStyle, type Species } from './avatar';
 
 export type MascotPose = 'ready' | 'walking' | 'waiting' | 'pivot' | 'finished' | 'cheer' | 'tired';
 
@@ -93,11 +93,20 @@ let SHIRT = '#0f5e63';
 let SHIRT_DARK = '#0b4a4e';
 let TROUSERS = '#37424a';
 let HAT_STYLE: string = 'soft';
+let SPECIES: Species = 'person';
+let HAIR: HairStyle = 'none';
+let HAIR_COLOR = '#4a3a2a';
+let FUR_LIGHT = '#ffffff';
 
 /** Load the traveler's chosen look into the drawing colours. */
 function applyLook(look: AvatarLook): void {
   const d = avatarDef(look.avatar);
-  SKIN = skinColor(look.skin);
+  SPECIES = d.species;
+  HAIR = d.hair;
+  HAIR_COLOR = d.hairColor;
+  FUR_LIGHT = d.furLight;
+  // Critters wear their own fur; people wear the chosen skin tone.
+  SKIN = d.species === 'person' ? skinColor(look.skin) : d.fur;
   PACK = d.pack;
   PACK_DEEP = d.packDeep;
   ROLL = d.roll;
@@ -119,13 +128,114 @@ function packParts(): SVGElement[] {
   ];
 }
 
+/** Hair behind the head. Reads as a hairstyle, never as a gender: every
+ *  style sits under the same hat anchor. */
+function hairBack(): SVGElement[] {
+  if (SPECIES !== 'person') return [];
+  switch (HAIR) {
+    // Side curtains only, never under the chin, so it reads as hair and not a beard.
+    case 'long':
+      return [
+        svgEl('path', { d: 'M18.2 8.4 Q16.8 14 17.6 19.6 L19.8 19.4 Q19.4 14 19.6 9 Z', fill: HAIR_COLOR }),
+        svgEl('path', { d: 'M27.8 8.4 Q29.2 14 28.4 19.6 L26.2 19.4 Q26.6 14 26.4 9 Z', fill: HAIR_COLOR }),
+      ];
+    case 'bob':
+      return [
+        svgEl('path', { d: 'M18.2 8.4 Q17 11.8 18 13.8 L19.9 13.4 Q19.4 11.6 19.6 9 Z', fill: HAIR_COLOR }),
+        svgEl('path', { d: 'M27.8 8.4 Q29 11.8 28 13.8 L26.1 13.4 Q26.6 11.6 26.4 9 Z', fill: HAIR_COLOR }),
+      ];
+    case 'ponytail':
+      return [svgEl('path', { d: 'M18.8 8.6 Q13.6 9.4 14.8 16.4', stroke: HAIR_COLOR, 'stroke-width': '2.6', 'stroke-linecap': 'round', fill: 'none' })];
+    case 'curly':
+      return [
+        svgEl('circle', { cx: '18.3', cy: '10.4', r: '2.1', fill: HAIR_COLOR }),
+        svgEl('circle', { cx: '27.7', cy: '10.4', r: '2.1', fill: HAIR_COLOR }),
+        svgEl('circle', { cx: '19.2', cy: '13', r: '1.7', fill: HAIR_COLOR }),
+        svgEl('circle', { cx: '26.8', cy: '13', r: '1.7', fill: HAIR_COLOR }),
+      ];
+    default:
+      return [];
+  }
+}
+
+/** Hair in front: a fringe under the hat brim and short tufts at the sides. */
+function hairFront(): SVGElement[] {
+  if (SPECIES !== 'person') return [];
+  switch (HAIR) {
+    case 'short':
+      return [
+        svgEl('path', { d: 'M18.5 9.2 Q18.4 6.8 20.2 6.6 Q19.4 8.4 20.2 9.6 Z', fill: HAIR_COLOR }),
+        svgEl('path', { d: 'M27.5 9.2 Q27.6 6.8 25.8 6.6 Q26.6 8.4 25.8 9.6 Z', fill: HAIR_COLOR }),
+      ];
+    case 'bob':
+    case 'long':
+      return [svgEl('path', { d: 'M18.5 9.6 Q18.6 6.6 21 6.5 Q19.6 8.4 20 10.4 Z M27.5 9.6 Q27.4 6.6 25 6.5 Q26.4 8.4 26 10.4 Z', fill: HAIR_COLOR })];
+    case 'ponytail':
+      return [svgEl('path', { d: 'M18.6 9.2 Q18.6 6.8 20.6 6.6 Q19.6 8.4 20.2 9.8 Z', fill: HAIR_COLOR })];
+    default:
+      return [];
+  }
+}
+
+/** Critter ears, drawn before the hat so the crown overlaps their bases. */
+function earParts(): SVGElement[] {
+  const inner = FUR_LIGHT;
+  switch (SPECIES) {
+    case 'fox':
+    case 'cat':
+      return [
+        svgEl('path', { d: 'M17.8 8 L18 1.6 L22 5.2 Z', fill: SKIN }),
+        svgEl('path', { d: 'M18.6 6.6 L18.8 3.6 L20.6 5.4 Z', fill: inner }),
+        svgEl('path', { d: 'M28.2 8 L28 1.6 L24 5.2 Z', fill: SKIN }),
+        svgEl('path', { d: 'M27.4 6.6 L27.2 3.6 L25.4 5.4 Z', fill: inner }),
+      ];
+    case 'bear':
+      return [
+        svgEl('circle', { cx: '18.4', cy: '4.4', r: '2.3', fill: SKIN }),
+        svgEl('circle', { cx: '18.4', cy: '4.4', r: '1.1', fill: inner }),
+        svgEl('circle', { cx: '27.6', cy: '4.4', r: '2.3', fill: SKIN }),
+        svgEl('circle', { cx: '27.6', cy: '4.4', r: '1.1', fill: inner }),
+      ];
+    case 'bunny':
+      return [
+        svgEl('ellipse', { cx: '18', cy: '4.6', rx: '1.5', ry: '3.8', fill: SKIN, transform: 'rotate(-24 18 4.6)' }),
+        svgEl('ellipse', { cx: '18', cy: '4.8', rx: '0.7', ry: '2.6', fill: inner, transform: 'rotate(-24 18 4.8)' }),
+        svgEl('ellipse', { cx: '28', cy: '4.6', rx: '1.5', ry: '3.8', fill: SKIN, transform: 'rotate(24 28 4.6)' }),
+        svgEl('ellipse', { cx: '28', cy: '4.8', rx: '0.7', ry: '2.6', fill: inner, transform: 'rotate(24 28 4.8)' }),
+      ];
+    default:
+      return [];
+  }
+}
+
+/** A tail beside the pack for the upright poses; people have none. */
+function tailParts(): SVGElement[] {
+  switch (SPECIES) {
+    case 'fox':
+      return [limb('M12 28 Q6 29 6.4 22', SKIN, '3.6'), svgEl('circle', { cx: '6.4', cy: '21.4', r: '1.9', fill: FUR_LIGHT })];
+    case 'cat':
+      return [limb('M12 28 Q6.4 28.6 7.4 21.6', SKIN, '2.4')];
+    case 'bear':
+      return [svgEl('circle', { cx: '10.4', cy: '27', r: '2.1', fill: SKIN })];
+    case 'bunny':
+      return [svgEl('circle', { cx: '10.4', cy: '27', r: '2.3', fill: FUR_LIGHT })];
+    default:
+      return [];
+  }
+}
+
 /** Head with the hat anchor: a wide soft brim and a low crown in
  *  warm sand with a rust band, over two dot eyes and the pose's
  *  mouth. The finished pose closes the eyes in contentment. */
 function headParts(pose: MascotPose, dx = -2.5): SVGElement[] {
-  const parts: SVGElement[] = [
-    svgEl('circle', { cx: '23', cy: '9.2', r: '4.7', fill: SKIN }),
-  ];
+  const parts: SVGElement[] = [...hairBack(), svgEl('circle', { cx: '23', cy: '9.2', r: '4.7', fill: SKIN })];
+  if (SPECIES !== 'person') {
+    // Muzzle and nose; the pose's mouth is drawn over it below.
+    parts.push(
+      svgEl('ellipse', { cx: '23.3', cy: '11.9', rx: '2.9', ry: '2.1', fill: FUR_LIGHT }),
+      svgEl('ellipse', { cx: '23.3', cy: '10.6', rx: '0.9', ry: '0.65', fill: INK }),
+    );
+  }
   if (pose === 'finished' || pose === 'tired') {
     parts.push(
       svgEl('path', { d: 'M19.6 9.6 Q20.9 8.6 22.2 9.6', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
@@ -187,11 +297,14 @@ function headParts(pose: MascotPose, dx = -2.5): SVGElement[] {
       svgEl('ellipse', { cx: '23', cy: '8.2', rx: '8.6', ry: '1.9', fill: HAT }),
     );
   }
+  // Ears peek out beside the hat; hair that frames the face sits under its brim.
+  parts.push(...earParts());
   const hatG = document.createElementNS(SVG_NS, 'g');
   // Lifted so the brim clears the eyes.
   hatG.setAttribute('transform', 'translate(0 ' + (HAT_STYLE === 'sun' ? -2.6 : HAT_STYLE === 'bucket' ? -2.1 : -1.6) + ')');
   hatG.append(...hatParts);
   parts.push(hatG as unknown as SVGElement);
+  parts.push(...hairFront());
   const g = document.createElementNS(SVG_NS, 'g');
   g.setAttribute('transform', 'translate(' + dx + ' -0.8)');
   g.append(...parts);
@@ -294,6 +407,7 @@ export function mascotGlyph(pose: MascotPose, look?: AvatarLook): SVGSVGElement 
 
   const bob = document.createElementNS(SVG_NS, 'g');
   bob.setAttribute('class', 'wbob');
+  bob.append(...tailParts());
 
   if (pose === 'walking') {
     // Mid stride: the limbs carry the walker's swing classes, so
