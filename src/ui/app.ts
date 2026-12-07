@@ -5268,7 +5268,11 @@ export class App {
       '<p class="companion-add"><input id="companion-name" placeholder="Companion name" /> ' +
       '<button class="btn-primary" data-action="companion-add" data-trip="' +
       trip.id +
-      '">Add companion</button></p></section>'
+      '">Add companion</button>' +
+      ((navigator as unknown as { contacts?: { select?: unknown } }).contacts?.select
+        ? ' <button type="button" class="btn-secondary" data-action="companion-pick" data-trip="' + trip.id + '">Pick from contacts</button>'
+        : '') +
+      '</p></section>'
     );
   }
 
@@ -13542,6 +13546,23 @@ export class App {
         }
         await this.repo.removeBranch(branch.id);
         await this.render();
+      }
+      return;
+    }
+    if (action === 'companion-pick' && data.trip) {
+      // Names only: the picker is asked for nothing else, and nothing else is kept.
+      try {
+        const picked: { name?: string[] }[] = await (navigator as unknown as { contacts: { select(p: string[], o: { multiple: boolean }): Promise<{ name?: string[] }[]> } }).contacts.select(['name'], { multiple: true });
+        const have = new Set((await this.repo.listCompanions(data.trip)).map((c) => c.name.toLowerCase()));
+        for (const c of picked) {
+          const name = (c.name?.[0] ?? '').trim();
+          if (!name || have.has(name.toLowerCase())) continue;
+          have.add(name.toLowerCase());
+          await this.repo.saveCompanion({ id: newId('companion'), tripId: data.trip, name, createdBy: AUTHOR });
+        }
+        await this.render();
+      } catch {
+        // Cancelled or refused: nothing changes.
       }
       return;
     }
