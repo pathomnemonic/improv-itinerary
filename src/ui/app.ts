@@ -50,6 +50,7 @@ import { attachShakeUndo } from './shake-undo';
 import { gestureHelpHtml, showHintOnce, wireGestureHelp } from './gesture-help';
 import { tripPhase } from '../core/trip-phase';
 import { consequenceOf } from '../core/consequence';
+import { inboxLine, openDecisions } from '../core/decision-inbox';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -5027,9 +5028,18 @@ export class App {
     const votes = effectiveVotes(await this.repo.listVotes(trip.id));
     const nameById = new Map((await this.repo.listCompanions(trip.id)).map((c) => [c.id, c.name]));
     const nameOf = (id: string): string => (id === OWNER_COMPANION_ID ? 'You' : nameById.get(id) ?? 'Someone');
+    const allBranches: Branch[] = [];
+    for (const d of days) allBranches.push(...(await this.repo.listBranches(d.id)));
+    const open = openDecisions(allBranches, votes, nameOf);
+    const inboxHtml =
+      open.length > 0
+        ? '<div class="group-votes__inbox"><p><strong>' + esc(inboxLine(open)) + '</strong></p><ul class="plain">' +
+          open.map((d) => '<li>' + esc(d.title) + ' <span class="muted">' + (d.state === 'waiting' ? 'waiting for votes' : d.state === 'tied' ? 'tied' : 'split') + '</span></li>').join('') +
+          '</ul></div>'
+        : '';
     if (votes.length === 0) {
       return (
-        '<section class="card hub-card group-votes"><h2>Group votes</h2>' +
+        '<section class="card hub-card group-votes"><h2>Group votes</h2>' + inboxHtml +
         '<p class="muted group-votes__empty">No votes yet. When companions weigh in on the choices in the plan, the tallies gather here.</p></section>'
       );
     }
@@ -5076,7 +5086,7 @@ export class App {
     const body = rows.length
       ? '<ul class="plain group-votes__rows">' + rows.join('') + '</ul>'
       : '<p class="muted">Votes so far are on Ideas for the day. Their tallies stay with those Ideas in Today and the Plan.</p>';
-    return '<section class="card hub-card group-votes"><h2>Group votes</h2>' + body + '</section>';
+    return '<section class="card hub-card group-votes"><h2>Group votes</h2>' + inboxHtml + body + '</section>';
   }
 
   // The calendar file half of the import review queue: a file picker
