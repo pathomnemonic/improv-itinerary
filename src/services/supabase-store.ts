@@ -1528,7 +1528,9 @@ export class SupabaseStore implements Store {
       // one bad record must not freeze both directions.
       failures += await this.pull(userId);
       if (!this.isRunCurrent(userId)) throw new SyncAbortedError();
-      failures += await this.syncRelational(userId);
+      // Undo entries and confirmations are a secondary channel: their failures are
+      // counted and shown (relationalFailureCount) but never mark the trip sync as failed.
+      this.relationalFailures = await this.syncRelational(userId);
     } catch (error) {
       if (error instanceof SyncAbortedError) {
         this.setStatus('idle');
@@ -1552,6 +1554,11 @@ export class SupabaseStore implements Store {
 
   /** True while the server's undo and confirmation tables lack the columns this client needs. */
   private relationalPending = false;
+  private relationalFailures = 0;
+  /** Trip and collection syncs of undo entries and confirmations that failed in the last run. */
+  relationalFailureCount(): number {
+    return this.relationalFailures;
+  }
   relationalSchemaPending(): boolean {
     return this.relationalPending;
   }
