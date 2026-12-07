@@ -54,6 +54,11 @@ export function formatDurationSec(sec: number): string {
   return durationWords(Math.max(1, Math.round(sec / 60)));
 }
 
+function joinParts(parts: string[]): string | null {
+  const kept = parts.filter((p) => p.length > 0);
+  return kept.length > 0 ? kept.join(' \u00B7 ') : null;
+}
+
 export interface DayMapPin {
   itemId: string;
   number: number;
@@ -122,9 +127,7 @@ export function buildDayMapModel(
     legs.push({
       fromNumber: a.number,
       toNumber: b.number,
-      label: leg
-        ? formatDistanceM(leg.distanceM) + ' \u00B7 ' + formatDurationSec(leg.durationSec)
-        : null,
+      label: leg ? joinParts([formatDistanceM(leg.distanceM), formatDurationSec(leg.durationSec)]) : null,
       mid: { lat: (a.coords.lat + b.coords.lat) / 2, lng: (a.coords.lng + b.coords.lng) / 2 },
     });
   }
@@ -132,10 +135,10 @@ export function buildDayMapModel(
     stops.length === 0
       ? S.noStops
       : route
-        ? S.totalPrefix +
-          formatDistanceM(route.totalDistanceM) +
-          ' \u00B7 ' +
-          formatDurationSec(route.totalDurationSec)
+        ? (() => {
+            const total = joinParts([formatDistanceM(route.totalDistanceM), formatDurationSec(route.totalDurationSec)]);
+            return total ? S.totalPrefix + total : S.degradedNote;
+          })()
         : S.degradedNote;
   const segments =
     progress && stops.length > 1
@@ -313,6 +316,8 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
       }
       for (const pin of m.pins) {
         const marker = L.marker([pin.coords.lat, pin.coords.lng], {
+          title: pin.number + '. ' + pin.title,
+          alt: 'Stop ' + pin.number + ': ' + pin.title,
           icon: L.divIcon({
             className: 'day-map-pin-wrap',
             html: pinIconHtml(pin),
@@ -484,7 +489,20 @@ export function mountDayMap(
       corridorWrap.appendChild(list);
     }
     if (adapter) {
-      adapter.update(model);
+      try {
+        adapter.update(model);
+      } catch {
+        // A map library that throws must not take the surface down:
+        // fall back to the numbered list.
+        try {
+          adapter.destroy();
+        } catch {
+          /* already gone */
+        }
+        adapter = null;
+        adapterFailed = true;
+        renderFallbackList(model);
+      }
     } else if (adapterFailed) {
       renderFallbackList(model);
     }
@@ -496,7 +514,9 @@ export function mountDayMap(
       const item = itemById().get(itemId);
       if (item) state.onSelect?.(item);
     },
-  }).then((handle) => {
+  }).then(onAdapter, () => onAdapter(null));
+
+  function onAdapter(handle: DayMapAdapterHandle | null): void {
     if (destroyed) {
       handle?.destroy();
       return;
@@ -510,7 +530,7 @@ export function mountDayMap(
       adapterFailed = true;
       render();
     }
-  });
+  }
 
   return {
     update(next) {

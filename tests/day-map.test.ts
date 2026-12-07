@@ -279,3 +279,39 @@ describe('buildRouteOptimizationChangeReview', () => {
     expect(review.beforeAfter).toBeUndefined();
   });
 });
+
+describe('day map hardening', () => {
+  it('never proposes a trade that runs a longer block over the next stop', () => {
+    // Tower and Ocean are movable; Ocean is a 3 hour block and the
+    // Tower slot only has 60 minutes before the Castle booking.
+    const tower = item({ title: 'Tower', startMin: 540, endMin: 600 });
+    const castle = item({ kind: 'booking', title: 'Castle', startMin: 600, endMin: 660 });
+    const market = item({ title: 'Market', startMin: 700, endMin: 760 });
+    const ocean = item({ title: 'Ocean', startMin: 800, endMin: 980 });
+    const coords = new Map([
+      [tower.id, D],
+      [castle.id, B],
+      [market.id, A],
+      [ocean.id, C],
+    ]);
+    const stops = buildDayStops([tower, castle, market, ocean], resolverFrom(coords));
+    const result = optimizeDayOrder(stops, haversineCostMatrix(stops), false);
+    for (const change of result?.changes ?? []) {
+      const slotIndex = stops.findIndex((s) => s.item.startMin === change.toStartMin);
+      const next = stops[slotIndex + 1];
+      if (next && change.toEndMin !== null) expect(change.toEndMin).toBeLessThanOrEqual(next.item.startMin as number);
+    }
+  });
+
+  it('skips blocks with off-globe or non-finite coordinates', () => {
+    const a = item({ title: 'A', startMin: 540 });
+    const b = item({ title: 'B', startMin: 600 });
+    const c = item({ title: 'C', startMin: 660 });
+    const coords = new Map<string, LatLng>([
+      [a.id, { lat: Number.NaN, lng: 1 }],
+      [b.id, { lat: 120, lng: 1 }],
+      [c.id, A],
+    ]);
+    expect(buildDayStops([a, b, c], resolverFrom(coords)).map((s) => s.item.id)).toEqual([c.id]);
+  });
+});
