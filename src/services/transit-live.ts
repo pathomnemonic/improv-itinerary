@@ -5,7 +5,7 @@
 // Never throws, never invents a time, and never caches a failure.
 
 import { alertsForRoute, decodeRtFeed, nextDepartures, type RtFeed } from '../core/gtfs-rt';
-import { liveFeedForCity, type LiveFeedSource } from '../data/transit-live-registry';
+import { liveFeedForCity, proxiedUrl, TRANSIT_PROXY_URL, type LiveFeedSource } from '../data/transit-live-registry';
 import type { TransitLeg } from '../core/gtfs';
 
 export type LiveFetch = (
@@ -40,13 +40,19 @@ export class LiveTransitService {
     /** True on a native build, which can read feeds a browser may not. */
     private readonly native: boolean,
     private readonly nowMs: () => number = () => Date.now(),
+    /** The proxy browsers read feeds through; null when there is none. */
+    private readonly proxy: string | null = TRANSIT_PROXY_URL,
   ) {}
 
   private async read(url: string, source: LiveFeedSource): Promise<RtFeed | null> {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), LIVE_FETCH_TIMEOUT_MS);
     try {
-      const res = await this.fetchBytes(url, { signal: ctl.signal, headers: source.headers });
+      // Native reads the agency directly. A browser goes through the proxy,
+      // which names the exact registry address and adds the client header itself.
+      const target = this.native ? url : proxiedUrl(url, this.proxy);
+      if (!target) return null;
+      const res = await this.fetchBytes(target, this.native ? { signal: ctl.signal, headers: source.headers } : { signal: ctl.signal });
       if (!res.ok) return null;
       return decodeRtFeed(new Uint8Array(await res.arrayBuffer()));
     } catch {
@@ -74,7 +80,7 @@ export class LiveTransitService {
     });
     const source = liveFeedForCity(city);
     if (!source) return scheduled('no-feed');
-    if (!source.web && !this.native) return scheduled('web-blocked', source.agency);
+    if (!this.native && !source.web && !this.proxy) return scheduled('web-blocked', source.agency);
     if (!leg.routeId || !leg.fromStopId) return scheduled('no-match', source.agency);
     const got = await this.feeds(city, source);
     if (!got) return scheduled('offline', source.agency);
