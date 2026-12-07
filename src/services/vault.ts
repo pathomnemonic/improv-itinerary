@@ -159,6 +159,45 @@ export function isScriptCapableType(mime: string): boolean {
 // Streaming writers zero the compressed size in the header and append
 // a data descriptor instead; for those, the walk resumes at the next
 // local header signature.
+/** A plausible local file header at i: signature, a sane version, flags with no
+ *  reserved bits, a non empty name that is printable and fits. Used to reject a
+ *  false PK signature that happens to sit inside compressed data. */
+function plausibleLocalHeader(bytes: Uint8Array, i: number): boolean {
+  if (i + 30 > bytes.length) return false;
+  if (bytes[i] !== 0x50 || bytes[i + 1] !== 0x4b || bytes[i + 2] !== 0x03 || bytes[i + 3] !== 0x04) return false;
+  const version = bytes[i + 4] | (bytes[i + 5] << 8);
+  if (version > 100) return false;
+  const method = bytes[i + 8] | (bytes[i + 9] << 8);
+  if (method !== 0 && method !== 8 && method !== 9 && method !== 12 && method !== 14 && method !== 93 && method !== 98) return false;
+  const nameLen = bytes[i + 26] | (bytes[i + 27] << 8);
+  if (nameLen === 0 || i + 30 + nameLen > bytes.length) return false;
+  for (let k = 0; k < nameLen; k++) {
+    const c = bytes[i + 30 + k];
+    if (c < 0x20 || c === 0x7f) return false;
+  }
+  return true;
+}
+
+/** The ZIP64 compressed size from an entry's extra field, when the 32 bit
+ *  field holds the 0xFFFFFFFF sentinel. Returns 0 when it cannot be read. */
+function zip64CompressedSize(bytes: Uint8Array, extraStart: number, extraLen: number, uncompressedIsSentinel: boolean): number {
+  let p = extraStart;
+  const end = Math.min(bytes.length, extraStart + extraLen);
+  while (p + 4 <= end) {
+    const id = bytes[p] | (bytes[p + 1] << 8);
+    const len = bytes[p + 2] | (bytes[p + 3] << 8);
+    if (id === 0x0001) {
+      let q = p + 4 + (uncompressedIsSentinel ? 8 : 0);
+      if (q + 8 > end) return 0;
+      let v = 0;
+      for (let k = 7; k >= 0; k--) v = v * 256 + bytes[q + k];
+      return Number.isSafeInteger(v) ? v : 0;
+    }
+    p += 4 + len;
+  }
+  return 0;
+}
+
 function zipEntryNames(bytes: Uint8Array): string[] | null {
   const names: string[] = [];
   let offset = 0;
@@ -185,12 +224,19 @@ function zipEntryNames(bytes: Uint8Array): string[] | null {
     for (let i = 0; i < nameLen; i++) name += String.fromCharCode(bytes[nameStart + i]);
     names.push(name);
     const dataStart = nameStart + nameLen + extraLen;
-    if (compSize > 0) {
-      offset = dataStart + compSize;
+    let size = compSize;
+    if (compSize === 0xffffffff) {
+      const uncomp =
+        ((bytes[offset + 22] | (bytes[offset + 23] << 8) | (bytes[offset + 24] << 16) | (bytes[offset + 25] << 24)) >>> 0);
+      size = zip64CompressedSize(bytes, nameStart + nameLen, extraLen, uncomp === 0xffffffff);
+      if (size === 0) break;
+    }
+    if (size > 0) {
+      offset = dataStart + size;
     } else {
       let next = -1;
       for (let i = dataStart; i + 4 <= bytes.length; i++) {
-        if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x03 && bytes[i + 3] === 0x04) {
+        if (plausibleLocalHeader(bytes, i)) {
           next = i;
           break;
         }
@@ -279,7 +325,7 @@ function utf16LooksLikeMarkup(bytes: Uint8Array, littleEndian: boolean): boolean
 // extension, an invisible suffix), so they are stripped, and the name
 // is capped at a displayable length.
 // eslint-disable-next-line no-control-regex
-const NAME_UNSAFE_CHARS = /[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+const NAME_UNSAFE_CHARS = /[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
 
 export function sanitizeDocumentName(raw: string): string {
   const cleaned = raw.replace(NAME_UNSAFE_CHARS, ' ').replace(/\s+/g, ' ').trim();
