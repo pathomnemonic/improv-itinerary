@@ -341,6 +341,7 @@ import {
 } from '../core/expenses';
 import { buildBudgetView, type BudgetBucket, type BudgetView } from '../core/budget';
 import { convertCentsEcb, type EcbRateTable } from '../core/ecb';
+import { resolveServerShare } from '../services/server-share';
 import { ensureEcbRates, fetchEcbText, type EcbFetcher, type EcbRatesResult } from '../services/ecb-rates';
 import { downloadExpensesCsv } from '../services/expense-export';
 import type { Expense, ExpenseCategory, ExpenseShareMode } from '../core/types';
@@ -11445,6 +11446,40 @@ export class App {
   private async renderShare(token: string): Promise<void> {
     const link = await this.repo.findShareLink(token);
     if (!link) {
+      // No local record: ask the server (the recipient's device, or sync off).
+      const remote = await resolveServerShare(token);
+      if (remote && remote.days.length > 0) {
+        const sections = remote.days
+          .slice()
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .map((day) => {
+            const rows = remote.items
+              .filter((i) => i.dayId === day.id)
+              .map((i) => {
+                const label =
+                  i.booking?.fromCity && i.booking?.toCity
+                    ? 'Flight ' + i.booking.fromCity + ' to ' + i.booking.toCity
+                    : i.title;
+                const when =
+                  i.startMin !== null
+                    ? minutesToLabel(i.startMin) +
+                      (i.endMin !== null && i.endMin !== i.startMin ? ' to ' + minutesToLabel(i.endMin) : '')
+                    : '';
+                return (
+                  '<li class="share-row"><span class="time">' + esc(when) + '</span> ' + esc(label) +
+                  (i.kind === 'bench' ? ' <span class="tag">optional</span>' : '') + '</li>'
+                );
+              })
+              .join('');
+            return (
+              '<section class="card share-day"><h2 class="share-day__head">' + dateLabel(day.date) +
+              '</h2><ul class="plain">' + rows + '</ul></section>'
+            );
+          });
+        this.root.innerHTML =
+          '<header><h1 class="share-receive__title">Shared itinerary</h1></header><main class="share-receive">' + sections.join('') + '</main>';
+        return;
+      }
       this.root.innerHTML = '<main><section class="card share-inactive"><h1 class="share-inactive__title">This share link is not active.</h1><p class="muted share-inactive__note">'+SHARE_INACTIVE_NOTE+'</p></section></main>';
       return;
     }
