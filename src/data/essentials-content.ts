@@ -879,6 +879,31 @@ export function essentialsForTrip(trip: Trip): EssentialsSection[] {
   return sections;
 }
 
+export interface UncoveredDestination {
+  destination: string;
+  /** The country the gazetteer resolves it to, or null when the place is not recognised at all. */
+  country: string | null;
+}
+
+/**
+ * Destinations of the trip that have no offline safety guide. The view says so out loud
+ * (with honest generic steps) instead of leaving the country out and letting a traveler
+ * assume it was checked.
+ */
+export function uncoveredForTrip(trip: Trip): UncoveredDestination[] {
+  const out: UncoveredDestination[] = [];
+  const seen = new Set<string>();
+  for (const destination of trip.destinations) {
+    if (contentKeyForPlace(destination)) continue;
+    const country = countryForPlaceShared(destination);
+    const key = (country ?? destination).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ destination, country });
+  }
+  return out;
+}
+
 /** City safety notes for one named city, or an empty list. */
 export function cityNotesFor(city: string): string[] {
   const content = contentForPlace(city);
