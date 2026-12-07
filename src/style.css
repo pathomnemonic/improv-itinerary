@@ -19165,3 +19165,8 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .point-home__arrow::before{content:'\2191';font-size:var(--type-screen);line-height:1;color:var(--ink)}
 .point-home__arrow[hidden]{display:none}
 .point-home__line{margin:0;flex:1 1 12rem;font-size:var(--type-body)}
+
+.hold-confirm{position:relative;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.hold-confirm::after{content:'';position:absolute;inset:0;background:color-mix(in srgb,var(--ink) 25%,transparent);transform:scaleX(0);transform-origin:left center;pointer-events:none}
+.hold-confirm--holding::after{transform:scaleX(1);transition:transform var(--hold-ms,900ms) linear}
+@media (prefers-reduced-motion:reduce){.hold-confirm--holding::after{transition:none;transform:scaleX(1)}}
