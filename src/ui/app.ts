@@ -1,3 +1,4 @@
+import { mountScrubber } from './scrubber';
 import type { Repo } from '../services/repo';
 import type { SqliteRecoveryInfo } from '../services/store';
 import type { ParseService, ParseOutcome } from '../services/parse';
@@ -6734,7 +6735,7 @@ export class App {
       '<div id="today-next-detail"></div>' +
       '<h3>' +
       s.journeyTitle +
-      '</h3><div id="today-journey"></div>' +
+      '</h3><div id="today-scrub"></div><div id="today-journey"></div>' +
       '<h3>' +
       s.decksTitle +
       '</h3><div id="today-decks"></div>' +
@@ -6771,6 +6772,10 @@ export class App {
       this.tabBar(trip.id, 'today');
     void this.mountTodayMoment(trip, day, items, now);
     void this.mountHeadsUp(trip, day, items, now);
+    {
+      const scrubHost = this.root.querySelector('#today-scrub') as HTMLElement | null;
+      if (scrubHost) mountScrubber(scrubHost, items.filter((i) => i.dayId === day.id), now);
+    }
     void this.prefetchDayLegs(day, items);
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays

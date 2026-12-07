@@ -19145,3 +19145,8 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   min-block-size: var(--tap-min, 2.75rem);
   cursor: pointer;
 }
+
+.scrub{margin:var(--space-2) 0 var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-card);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.scrub__input{inline-size:100%;min-block-size:44px;cursor:grab}
+.scrub__input:active{cursor:grabbing}
+.scrub__label{margin:0;font-size:var(--type-body);color:var(--ink)}
