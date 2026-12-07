@@ -5961,6 +5961,11 @@ export class App {
     if (!collab) return;
     const el = this.root.querySelector('#hub-collab');
     if (!el) return;
+    if (collab.pausedBySyncToggle) {
+      el.innerHTML =
+        '<p class="hint">Sharing with companions needs sync. Turn sync on in Settings to see members, invites and comments.</p>';
+      return;
+    }
     const role = await collab.myRole(trip.id);
     if (!el.isConnected) return;
     if (role === null) return;

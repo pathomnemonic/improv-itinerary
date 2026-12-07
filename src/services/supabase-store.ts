@@ -84,12 +84,9 @@ const TABLES: Record<CollectionName, string> = {
   // local by nature, so settings is likewise absent from SYNC_ORDER and
   // this mapping is never used by the sync loops.
   settings: 'settings',
-  // Group trip records are local only for now. Companions are the seam
-  // for the server trip_members table: when membership sync lands, local
-  // companions map onto trip_members rows rather than syncing as their
-  // own table. Votes and cost splits ride along with companions, so all
-  // three are absent from SYNC_ORDER and these mappings are never used
-  // by the sync loops.
+  // Companions, votes and cost splits sync with the trip (envelope tables from
+  // supabase/migrations/2026-12-07-sync-group-records.sql). The shared expense
+  // ledger stays local only for now.
   companions: 'companions',
   votes: 'votes',
   costSplits: 'cost_splits',
@@ -130,6 +127,9 @@ const SYNC_ORDER: CollectionName[] = [
   'branches',
   'items',
   'checks',
+  'companions',
+  'votes',
+  'costSplits',
   'events',
 ];
 
@@ -151,9 +151,6 @@ const COMMAND_ONLY: ReadonlySet<CollectionName> = new Set<CollectionName>(['shar
 export const LOCAL_ONLY: ReadonlySet<CollectionName> = new Set<CollectionName>([
   'photos',
   'settings',
-  'companions',
-  'votes',
-  'costSplits',
   'expenses',
   'emergencyContacts',
   'packingItems',

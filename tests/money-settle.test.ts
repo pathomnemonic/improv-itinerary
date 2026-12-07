@@ -176,14 +176,13 @@ describe('perPersonTotals settled versus outstanding', () => {
   });
 });
 
-describe('settled state stays local only', () => {
-  it('costSplits stays out of the sync order', () => {
+describe('settled state rides the envelope sync with its split', () => {
+  it('costSplits is in the sync order and not local only', () => {
     const source = readFileSync(new URL('../src/services/supabase-store.ts', import.meta.url), 'utf8');
     const syncOrder = source.slice(source.indexOf('const SYNC_ORDER'), source.indexOf('];', source.indexOf('const SYNC_ORDER')));
-    expect(syncOrder).not.toContain('costSplits');
-    expect(source).toContain("'costSplits'");
+    expect(syncOrder).toContain('costSplits');
     const localOnly = source.slice(source.indexOf('const LOCAL_ONLY'), source.indexOf(']);', source.indexOf('const LOCAL_ONLY')));
-    expect(localOnly).toContain('costSplits');
+    expect(localOnly).not.toContain('costSplits');
   });
 
   it('never enters share or edition payloads', () => {

@@ -116,7 +116,7 @@ async function boot(): Promise<void> {
   // comments, presence, and invite links over the same client and
   // auth as account sync. No client (Supabase not configured) means
   // no collaboration surfaces, exactly like sync itself.
-  const collab = client ? new CollaborationService({ client, auth }) : null;
+  const collab = client ? new CollaborationService({ client, auth, syncEnabled: () => gate.isEnabled() }) : null;
 
   const repo = new Repo(gate);
   // Push and share (foundation): with no Supabase client the service
