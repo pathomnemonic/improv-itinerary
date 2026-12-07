@@ -11,6 +11,7 @@ import { planReplanForChangedConfirmation } from '../services/apply-changed';
 import { reviewFlagsFor } from '../parse/review-flags';
 import { keptBackDiffs, reimportBookingLabel } from '../parse/reimport-diff';
 import type { ParsedBooking, ParsedTier1Booking } from '../parse/tier1';
+import { tier1BookingDate } from '../parse/tier1';
 import { parseIcs, type IcsEvent } from '../parse/ics';
 import { applyCalendarEvents } from '../parse/apply-ics';
 import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
@@ -2109,13 +2110,20 @@ export class App {
       onOtherText: (text) => {
         const parsed = parseItineraryDocument(text);
         if (!parsed.startDate || !parsed.endDate) {
-          // The dates are the document's to give: with none readable
-          // there is nothing to import, and the sheet says so plainly
-          // instead of asking the traveler to type them.
-          if (docError) {
-            docError.textContent =
-              'No trip dates were found in that text, so nothing was imported. It needs a date range or dated day headings. Tip: copy our prompt above into your AI and paste its answer here.';
-          }
+          // No trip dates, but a single booking confirmation (a saved .eml, a pasted
+          // email) states its own dates: read it with the tier 1 parser and open a
+          // trip around those dates with the draft waiting for review.
+          void this.tripFromBookingText(text).then((made) => {
+            if (made) {
+              closeDocSheet();
+              return;
+            }
+            // Nothing readable at all: say so plainly instead of asking for dates.
+            if (docError) {
+              docError.textContent =
+                'No trip dates or bookings were found in that text, so nothing was imported. It needs a date range, dated day headings, or a booking confirmation. Tip: copy our prompt above into your AI and paste its answer here.';
+            }
+          });
           return;
         }
         this.docImport = parsed;
@@ -2123,6 +2131,38 @@ export class App {
         void this.render();
       },
     });
+  }
+
+  /** A booking confirmation with no trip around it: tier 1 reads it, a trip is opened over its own
+   *  dates, and the draft waits on that trip's review card (nothing is added until Add is tapped). */
+  private async tripFromBookingText(text: string): Promise<boolean> {
+    const outcome = await this.parser.parse(text);
+    const found = [...outcome.bookings, ...outcome.extras];
+    if (found.length === 0) return false;
+    const dates: string[] = [];
+    for (const b of found) {
+      try {
+        dates.push(tier1BookingDate(b as Parameters<typeof tier1BookingDate>[0]));
+        const out = (b as { checkOutDate?: string }).checkOutDate;
+        if (out) dates.push(out);
+      } catch {
+        // a shape with no date contributes none
+      }
+    }
+    const valid = dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    if (valid.length === 0) return false;
+    this.parseOutcome = outcome;
+    this.parsed = outcome.bookings;
+    this.parsedExtras = outcome.extras;
+    this.parsedSourceText = text;
+    this.parseTripId = null;
+    const form = new FormData();
+    form.set('title', 'Trip from your booking');
+    form.set('start', valid[0]);
+    form.set('end', valid[valid.length - 1]);
+    form.set('destinations', '');
+    await this.createTrip(form);
+    return true;
   }
 
   private async createTrip(data: FormData, form?: HTMLFormElement): Promise<void> {
