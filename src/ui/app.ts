@@ -1,5 +1,6 @@
 import { mountScrubber } from './scrubber';
 import { wireInviteCodes } from './invite-qr';
+import { mountPlanDetail } from './plan-detail';
 import type { Repo } from '../services/repo';
 import type { SqliteRecoveryInfo } from '../services/store';
 import type { ParseService, ParseOutcome } from '../services/parse';
@@ -4395,7 +4396,7 @@ export class App {
       changedNotice +
       changedReplanHtml +
       '<div class="plan-split"><div class="plan-days">' + cards.join('') + '</div>' +
-      '<aside class="plan-map-pane" id="plan-map-pane" aria-label="Map of the day" hidden><h2 class="plan-map-pane__title" id="plan-map-title"></h2><div id="plan-map-host"></div></aside></div>' +
+      '<aside class="plan-map-pane" id="plan-map-pane" aria-label="Map of the day" hidden><h2 class="plan-map-pane__title" id="plan-map-title"></h2><div id="plan-map-host"></div><div id="plan-detail-host"></div></aside></div>' +
       '<div class="plan-after">' +
       readinessHtml +
       calSyncHtml +
@@ -14456,6 +14457,20 @@ export class App {
     if (!pane || !host || !title || days.length === 0) return;
     if (typeof window === 'undefined' || !window.matchMedia || !window.matchMedia('(min-width: 1100px)').matches) return;
     pane.hidden = false;
+    const detailHost = this.root.querySelector<HTMLElement>('#plan-detail-host');
+    const detail = detailHost
+      ? mountPlanDetail(detailHost, (id) => this.root.querySelector<HTMLElement>('[data-action="item-edit"][data-item="' + id + '"]')?.click())
+      : null;
+    this.root.addEventListener(
+      'toggle',
+      (ev) => {
+        const t = ev.target;
+        if (!(t instanceof HTMLDetailsElement) || !t.open || !t.dataset.item) return;
+        const item = allItems.find((i) => i.id === t.dataset.item);
+        if (item) detail?.show(item);
+      },
+      true,
+    );
     let handle: DayMapHandle | null = null;
     let current = '';
     let selected: string | null = null;
@@ -14477,6 +14492,7 @@ export class App {
         selectedItemId: selected,
         onSelect: (item: Item) => {
           selected = item.id;
+          detail?.show(item);
           const row = this.root.querySelector<HTMLElement>('[data-item="' + item.id + '"]');
           if (row instanceof HTMLDetailsElement) row.open = true;
           row?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
