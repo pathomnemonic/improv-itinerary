@@ -18811,3 +18811,20 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .energy-help__field{display:flex;flex-direction:column;gap:var(--space-1);font-weight:600}
 .energy-help__field input{min-block-size:2.75rem;padding:0 var(--space-3);font:inherit;border-radius:var(--radius-control)}
 .energy-help__actions{display:flex;flex-wrap:wrap;gap:var(--space-2);}
+
+.postcards{display:grid;gap:var(--space-5);grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));margin:var(--space-4) 0}
+.postcard{position:relative;display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-5) var(--space-4) var(--space-4);border-radius:var(--radius-card);transform:rotate(var(--tilt,0deg));color:hsl(var(--hue) 45% 16%);background:linear-gradient(135deg,hsl(var(--hue) 85% 90%),hsl(calc(var(--hue) + 30) 90% 84%));box-shadow:var(--shadow-lift,0 10px 26px rgb(0 0 0 / 0.18));overflow:hidden}
+.postcard::before{content:'';position:absolute;inset:0 0 auto 0;block-size:0.5rem;background:repeating-linear-gradient(135deg,#d8402d 0 0.75rem,#fffdf6 0.75rem 1.5rem,#2f6fb5 1.5rem 2.25rem,#fffdf6 2.25rem 3rem)}
+.postcard__greet{margin:0;font-size:var(--type-caption);letter-spacing:0.14em;text-transform:uppercase;font-weight:700}
+.postcard__city{margin:0;font-size:var(--type-screen);line-height:1.05;font-weight:900;letter-spacing:-0.01em}
+.postcard__where{margin:var(--space-1) 0 0;font-size:var(--type-small);font-weight:600}
+.postcard__stamp{position:absolute;inset-block-start:var(--space-4);inset-inline-end:var(--space-3);inline-size:4rem;block-size:4rem;display:grid;place-content:center;text-align:center;font-weight:900;font-size:var(--type-title);border-radius:50%;background:hsl(var(--hue) 60% 96% / 0.7);transform:rotate(10deg);color:hsl(var(--hue) 55% 28%);box-shadow:inset 0 0 0 0.25rem hsl(var(--hue) 55% 70% / 0.5)}
+.postcard__stamp small{font-size:var(--type-caption);font-weight:700}
+.postcard__line{margin:0;font-style:italic;font-size:var(--type-small)}
+.postcard__copy{align-self:flex-start}
+.awards h2{margin:var(--space-5) 0 var(--space-3)}
+.awards__list{display:flex;flex-wrap:wrap;gap:var(--space-3)}
+.award{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-3) var(--space-4);border-radius:var(--radius-card);background:var(--surface-sunken,var(--surface));max-inline-size:18rem}
+.award__title{font-size:var(--type-label)}
+.award__detail{font-size:var(--type-small);color:var(--ink-soft,var(--ink))}
+@media (prefers-reduced-motion:reduce){.postcard{transform:none}}
