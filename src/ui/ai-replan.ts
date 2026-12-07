@@ -65,7 +65,7 @@ export function aiReplanHtml(state: AiReplanState, items: readonly Item[]): stri
     .map((t) => '<button type="button" class="adjust-chip" data-action="ai-replan-tap" data-tap="' + t + '">' + esc(TAP_LABEL[t]) + '</button>')
     .join('');
   return (
-    '<section class="adjust ai-replan" aria-live="polite"><h2>Still working on it</h2>' +
+    '<section class="adjust ai-replan" aria-live="polite"><h2>' + (state.queueId === null && state.note ? 'The helper is out of reach' : 'Still working on it') + '</h2>' +
     '<p class="muted">' + esc(state.note ?? 'The helper is busy. Your request is saved and will be tried again. Meanwhile:') + '</p>' +
     '<div class="adjust-chips">' + taps + '</div>' +
     '<p class="adjust-ai"><button type="button" class="btn-tertiary" data-action="ai-replan-copy">Copy for my own AI</button> ' +
@@ -105,7 +105,14 @@ export class AiReplanController {
     this.state =
       res.kind === 'proposal'
         ? { phase: 'review', dayId: day.id, source: res.source, proposal: res.proposal }
-        : { phase: 'waiting', dayId: day.id, queueId: res.kind === 'waiting' ? res.queueId : null, quickTaps: res.quickTaps, handoff: res.handoff };
+        : {
+            phase: 'waiting',
+            dayId: day.id,
+            queueId: res.kind === 'waiting' ? res.queueId : null,
+            quickTaps: res.quickTaps,
+            handoff: res.handoff,
+            ...(res.kind === 'handoff' ? { note: 'The cloud helper is off or out of reach, so nothing is waiting. You can still fix the day yourself or ask your own AI:' } : {}),
+          };
     await this.host.rerender();
   }
 
