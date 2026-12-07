@@ -45,6 +45,7 @@ import { navDirection } from './nav-direction';
 import { attachReorder } from './reorder-drag';
 import { attachRetimeDrag } from './retime-drag';
 import { wireCaptureExtras } from './capture-extras';
+import { mountPointHome } from './point-home';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -6764,7 +6765,7 @@ export class App {
       '<div id="today-pack"></div>' +
       '<div id="today-tonight"></div>' +
       '</details>' +
-      '<div id="today-lifeline"></div>' +
+      '<div id="today-lifeline"></div><div id="today-compass"></div>' +
       '</section>' +
       (!this.locationShare().current()
         ? '<p class="today-quiet"><button type="button" class="today-quiet__link" data-action="share-status" data-trip="' +
@@ -8928,6 +8929,11 @@ export class App {
           day: lifelineDay,
         }),
       );
+    }
+    const compassEl = this.root.querySelector('#today-compass') as HTMLElement | null;
+    if (compassEl) {
+      const stayNow = stayPresenceForDay(day, days, tripItems)[0];
+      mountPointHome(compassEl, stayNow?.item.coords ? { name: stayNow.propertyName, coords: stayNow.item.coords } : null);
     }
     // Just in time cards, under the Next card: at most two, each naming
     // why it appeared, each dismissible for good.
