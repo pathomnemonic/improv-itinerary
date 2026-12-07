@@ -307,6 +307,12 @@ export interface Branch {
  */
 export type CheckStatus = 'open' | 'done' | 'skipped' | 'cancelled' | 'not-applicable';
 
+export interface CheckDeadlineAnchor {
+  to: 'trip-start' | 'trip-end';
+  /** Days from the anchor; negative is before it. */
+  offsetDays: number;
+}
+
 export interface Check {
   id: string;
   tripId: string;
@@ -316,6 +322,17 @@ export interface Check {
   // The how-to behind the title (what to weigh, which site, what to keep).
   notes?: string;
   deadline: string; // ISO date
+  // Optional anchor: the deadline is this many days from the trip's first or last day,
+  // so it moves when the trip's dates move. deadline stays the stored truth that every
+  // reader uses; core/checks.ts rebases it. Absent means a fixed date.
+  deadlineAnchor?: CheckDeadlineAnchor;
+  // Repeats: this check recurs every N days from its deadline until a date (the trip's
+  // last day when absent). Occurrences are real checks (recurrenceOf names this one), made by
+  // core/checks.ts recurrenceOccurrences, so each can be done or closed on its own.
+  recurrence?: { everyDays: number; until?: string };
+  recurrenceOf?: string;
+  // Optional time of day for the deadline, minutes after midnight in the trip's zone.
+  deadlineTimeMin?: number;
   done: boolean;
   // Closed without being done (skipped, cancelled, not applicable). Absent
   // reads as open when done is false, done when done is true.

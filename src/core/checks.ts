@@ -21,7 +21,7 @@
 // each selector's own documented choice (splitChecks names an explicit
 // group for it, readinessForDay reports it as missing information).
 
-import type { Check, Day, Item } from './types';
+import type { Check, CheckDeadlineAnchor, Day, Item, Trip } from './types';
 import { timedItems } from './derive';
 import { localToUtcInZone, utcToLocalInZone } from './tz';
 
@@ -810,4 +810,76 @@ export function readinessForDay(
       dayProblem === null && actionRequired.length === 0 && missingInfo.length === 0,
     zoneFallback: dayReading.zoneFallback,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Anchored deadlines (S-375): a check may say "7 days before the trip starts". The stored
+// deadline stays the one truth every reader uses; these helpers keep it in step with the trip.
+// ---------------------------------------------------------------------------
+
+function addIsoDays(iso: string, days: number): string {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function daysBetweenIso(from: string, to: string): number {
+  return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
+}
+
+/** The anchor a fixed deadline already implies against a trip: how far from its start or end. */
+export function anchorForDeadline(
+  deadline: string,
+  trip: Pick<Trip, 'startDate' | 'endDate'>,
+  to: CheckDeadlineAnchor['to'] = 'trip-start',
+): CheckDeadlineAnchor {
+  const base = to === 'trip-start' ? trip.startDate : trip.endDate;
+  return { to, offsetDays: daysBetweenIso(base, deadline) };
+}
+
+/** The date an anchored deadline falls on for this trip. */
+export function deadlineFromAnchor(anchor: CheckDeadlineAnchor, trip: Pick<Trip, 'startDate' | 'endDate'>): string {
+  return addIsoDays(anchor.to === 'trip-start' ? trip.startDate : trip.endDate, anchor.offsetDays);
+}
+
+/**
+ * The checks whose stored deadline no longer matches their anchor under this trip's dates,
+ * each with its deadline moved. Checks with no anchor, done or closed checks, and checks of
+ * another trip are never touched.
+ */
+export function rebaseAnchoredChecks(
+  checks: readonly Check[],
+  trip: Pick<Trip, 'id' | 'startDate' | 'endDate'>,
+): Check[] {
+  const moved: Check[] = [];
+  for (const check of checks) {
+    if (check.tripId !== trip.id || !check.deadlineAnchor || !checkIsOpen(check)) continue;
+    const next = deadlineFromAnchor(check.deadlineAnchor, trip);
+    if (next !== check.deadline) moved.push({ ...check, deadline: next });
+  }
+  return moved;
+}
+
+// ---------------------------------------------------------------------------
+// Recurrence (S-376): a repeating prep item ("take the tablet", "refill the water bottle")
+// appears on each of its dates. Occurrences are real checks with deterministic ids, so making
+// them again changes nothing and each one keeps its own done state.
+// ---------------------------------------------------------------------------
+
+export const MAX_OCCURRENCES = 60;
+
+export function recurrenceOccurrences(check: Check, trip: Pick<Trip, 'endDate'>): Check[] {
+  const rule = check.recurrence;
+  if (!rule || check.recurrenceOf || !Number.isInteger(rule.everyDays) || rule.everyDays < 1) return [];
+  const last = rule.until && rule.until < trip.endDate ? rule.until : trip.endDate;
+  const out: Check[] = [];
+  for (let n = 1; n <= MAX_OCCURRENCES; n++) {
+    const deadline = addIsoDays(check.deadline, n * rule.everyDays);
+    if (deadline > last) break;
+    const { recurrence: _drop, deadlineAnchor: _anchor, ...rest } = check;
+    void _drop;
+    void _anchor;
+    out.push({ ...rest, id: check.id + '~' + n, deadline, done: false, recurrenceOf: check.id });
+  }
+  return out;
 }

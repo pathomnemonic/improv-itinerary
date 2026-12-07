@@ -2,6 +2,7 @@
 // days, items, branches, checks, share links, and events go through here.
 
 import { getErrorLog } from './error-log';
+import { rebaseAnchoredChecks, recurrenceOccurrences } from '../core/checks';
 import { domesticPackingLabels, isDomesticTrip } from '../core/home';
 import { COLLECTIONS, type Store } from './store';
 import type { VaultService } from './vault';
@@ -270,7 +271,13 @@ export class Repo {
   }
 
   async saveTrip(trip: Trip): Promise<void> {
+    const before = await this.store.get<Trip>('trips', trip.id);
     await this.store.put('trips', trip);
+    // Moving the trip's dates moves every open check anchored to them (S-375).
+    if (before && (before.startDate !== trip.startDate || before.endDate !== trip.endDate)) {
+      const checks = await this.store.allByTrip<Check>('checks', trip.id);
+      for (const moved of rebaseAnchoredChecks(checks, trip)) await this.store.put('checks', moved);
+    }
   }
 
   /** Removes a trip and everything that belongs to it on this device: its
@@ -375,6 +382,15 @@ export class Repo {
 
   async saveCheck(check: Check): Promise<void> {
     await this.store.put('checks', check);
+    // A repeating check makes its other dates as real checks, once: an existing occurrence is kept as it is.
+    if (check.recurrence && !check.recurrenceOf) {
+      const trip = await this.store.get<Trip>('trips', check.tripId);
+      if (trip) {
+        for (const occurrence of recurrenceOccurrences(check, trip)) {
+          if (!(await this.store.get<Check>('checks', occurrence.id))) await this.store.put('checks', occurrence);
+        }
+      }
+    }
   }
 
   async removeCheck(id: string): Promise<void> {
