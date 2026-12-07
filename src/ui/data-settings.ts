@@ -63,6 +63,7 @@ export function dataSectionHtml(deps: Pick<DataSettingsDeps, 'canDeleteServerDat
     '<h2>' + B.heading + '</h2><p class="muted">' + B.intro + '</p>' +
     '<p class="backup-row"><button type="button" class="btn-secondary" data-backup="save">' + B.save + '</button> ' +
     '<button type="button" class="btn-secondary" data-backup="restore">' + B.restore + '</button>' +
+    '<button type="button" class="btn-secondary" data-backup="nearby" hidden>Send to a nearby device</button>' +
     '<input type="file" accept="application/json,.json" data-backup="file" hidden></p>' +
     '<p class="backup-status muted" role="status"></p>' +
     '<h2>' + S.heading + '</h2><p class="muted">' + S.intro + '</p>' +
@@ -83,6 +84,29 @@ export function wireDataSettings(root: ParentNode, deps: DataSettingsDeps): void
   const saveBtn = root.querySelector('[data-backup="save"]') as HTMLButtonElement | null;
   const restoreBtn = root.querySelector('[data-backup="restore"]') as HTMLButtonElement | null;
   const fileInput = root.querySelector('[data-backup="file"]') as HTMLInputElement | null;
+  const nearbyBtn = root.querySelector('[data-backup="nearby"]') as HTMLButtonElement | null;
+  const nav = (globalThis as { navigator?: Navigator }).navigator;
+  const canNearby = (): boolean => {
+    try {
+      return !!nav?.canShare?.({ files: [new File(['{}'], 'x.json', { type: 'application/json' })] });
+    } catch {
+      return false;
+    }
+  };
+  if (backup && nearbyBtn && canNearby()) {
+    nearbyBtn.hidden = false;
+    nearbyBtn.addEventListener('click', () => {
+      void (async () => {
+        try {
+          const made = await backup.create();
+          await nav!.share({ files: [new File([made.json], made.filename, { type: 'application/json' })], title: 'Trip backup' });
+          bsay('Sent. Your phone chose where it went; everything in the file is yours to share.');
+        } catch {
+          bsay('Nothing was sent.');
+        }
+      })();
+    });
+  }
   if (backup) {
     saveBtn?.addEventListener('click', () => {
       void (async () => {
