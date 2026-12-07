@@ -2,6 +2,7 @@ import { SqliteStore } from '../../src/services/store';
 import { Repo } from '../../src/services/repo';
 import { importFixture } from '../../src/data/import-fixture';
 import { buildSampleLisbonPorto, buildSampleKyotoOsaka } from '../../src/data/fixture-samples';
+import { buildSampleThreeWeeks } from '../../src/data/fixture-long-trip';
 import { createIndexedDbVault, EngineVaultService } from '../../src/services/vault';
 import { EncryptedVaultEngine, KeyVault } from '../../src/services/vault-crypto';
 import { createVaultEngine } from '../../src/services/vault-native';
@@ -20,6 +21,7 @@ async function seed(): Promise<void> {
   const repo = new Repo(store);
   await importFixture(repo, buildSampleLisbonPorto());
   await importFixture(repo, buildSampleKyotoOsaka());
+  await importFixture(repo, buildSampleThreeWeeks());
   // Two stops with positions on the Lisbon sample's first day, so the map and
   // the step by step guide have something to route between (fictional trip).
   for (const [id, lat, lng] of [

@@ -4550,6 +4550,15 @@ export class App {
         void this.render();
       });
     });
+    // A trip that is under way opens on today, not on day one, and the day chips scroll so
+    // today's chip is in view. Only on a fresh arrival: a deliberate jump keeps its own target.
+    {
+      const todayDay = days.find((d) => d.date === todayIso());
+      if (todayDay && !this.scrollToDay && location.hash !== this.lastHash) this.scrollToDay = todayDay.id;
+      const rail = this.root.querySelector<HTMLElement>('.plan-day-rail');
+      const chip = rail?.querySelector<HTMLElement>('.plan-day-rail__day--today');
+      if (rail && chip) rail.scrollLeft = Math.max(0, chip.offsetLeft - (rail.clientWidth - chip.offsetWidth) / 2);
+    }
     const searchEl = this.root.querySelector('#trip-search');
     if (searchEl) {
       const allChecks = await this.repo.listChecks(tripId);
@@ -6024,7 +6033,7 @@ export class App {
             (r) =>
               '<li class="city-ready__row"><span class="city-ready__city">' + esc(r.city) +
               '<span class="muted"> ' + esc(r.firstDate.slice(5)) + (r.lastDate !== r.firstDate ? ' to ' + esc(r.lastDate.slice(5)) : '') + '</span></span>' +
-              mark(r.essentials, 'Safety guide') + mark(r.phrases, 'Phrases') + mark(r.map, 'Map') + '</li>',
+              mark(r.essentials, 'Safety guide') + mark(r.phrases, 'Phrases') + mark(r.map, r.map ? 'Map saved' : 'Map not saved') + '</li>',
           )
           .join('') +
         '</ul></section>';

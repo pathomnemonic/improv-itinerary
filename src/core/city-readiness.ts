@@ -57,7 +57,8 @@ export function cityReadiness(
   });
 }
 
-/** The first stay after today that is not fully ready, or null. Drives the "before you move" prompt. */
+/** The next stay (after today, else the one under way) that is not fully ready, or null. Drives the "before you move" prompt. */
 export function nextCityToPrepare(rows: readonly CityReadiness[], todayISO: string): CityReadiness | null {
-  return rows.find((r) => r.lastDate >= todayISO && r.readyCount < 3) ?? null;
+  const upcoming = rows.find((r) => r.firstDate > todayISO && r.readyCount < 3);
+  return upcoming ?? rows.find((r) => r.firstDate <= todayISO && r.lastDate >= todayISO && r.readyCount < 3) ?? null;
 }
