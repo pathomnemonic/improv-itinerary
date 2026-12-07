@@ -3,6 +3,7 @@
 // build supports it) delete what this app keeps in the account. Neither
 // can be undone, so each asks once more in plain words before acting.
 
+import { attachHoldConfirm } from './hold-confirm';
 import { browserWipeEnv, wipeDevice, type WipeEnv } from '../services/wipe-device';
 
 export interface DataSettingsDeps {
@@ -134,13 +135,16 @@ export function wireDataSettings(root: ParentNode, deps: DataSettingsDeps): void
       no.type = 'button';
       no.className = 'btn-tertiary';
       no.textContent = S.cancel;
-      box.append(warn, yes, no);
+      const holdNote = document.createElement('p');
+      holdNote.className = 'muted';
+      holdNote.textContent = 'Press and hold the button to confirm. With a keyboard, press Enter.';
+      box.append(warn, holdNote, yes, no);
       no.addEventListener('click', () => {
         box.replaceChildren();
         if (start) box.appendChild(start);
         say('');
       });
-      yes.addEventListener('click', () => {
+      const confirmNow = (): void => {
         yes.disabled = true;
         void (async () => {
           try {
@@ -158,7 +162,8 @@ export function wireDataSettings(root: ParentNode, deps: DataSettingsDeps): void
             say(S.failed);
           }
         })();
-      });
+      };
+      attachHoldConfirm(yes, confirmNow);
     });
   });
 }

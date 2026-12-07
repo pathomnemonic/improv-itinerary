@@ -6,6 +6,8 @@
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 
+import { HAPTIC_LANGUAGE, vibratePattern, type HapticName } from '../core/haptic-language';
+
 export type ImpactFn = (style: ImpactStyle) => Promise<void>;
 
 const defaultImpact: ImpactFn = async (style) => {
@@ -56,4 +58,22 @@ export function tickHaptic(): Promise<void> {
 /** Fire the primary confirmation haptic (change review Apply). */
 export function primaryConfirmHaptic(): Promise<void> {
   return shared.confirm();
+}
+
+const STYLE = { light: ImpactStyle.Light, medium: ImpactStyle.Medium, heavy: ImpactStyle.Heavy } as const;
+
+/** Play one word of the haptic language: native impacts, or navigator.vibrate where a browser has it. */
+export async function playHaptic(name: HapticName): Promise<void> {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      for (const step of HAPTIC_LANGUAGE[name]) {
+        if (step.waitMs) await new Promise((r) => setTimeout(r, step.waitMs));
+        await Haptics.impact({ style: STYLE[step.strength] });
+      }
+    } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(vibratePattern(name));
+    }
+  } catch {
+    // Decoration only.
+  }
 }

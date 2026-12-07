@@ -40,12 +40,13 @@ import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
 import { attachScrollBar } from './scroll-bar';
-import { tickHaptic } from '../services/haptics-capacitor';
+import { playHaptic, tickHaptic } from '../services/haptics-capacitor';
 import { navDirection } from './nav-direction';
 import { attachReorder } from './reorder-drag';
 import { attachRetimeDrag } from './retime-drag';
 import { wireCaptureExtras } from './capture-extras';
 import { mountPointHome } from './point-home';
+import { attachShakeUndo } from './shake-undo';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -1343,6 +1344,7 @@ export class App {
     }
     if (typeof root.addEventListener === 'function') attachDaySwipe(root);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') attachScrollBar(window, root, '.plan-bar');
+    if (typeof root.addEventListener === 'function') attachShakeUndo(root);
     if (typeof root.addEventListener === 'function') attachStopPeek(root, (id) => this.planAllItems.find((i) => i.id === id));
     if (typeof root.addEventListener === 'function') {
       attachRetimeDrag(root, {
@@ -6710,7 +6712,7 @@ export class App {
       // forms below it. Mounted below, after the next stop and its
       // travel time are known.
       adjustSection +
-      (previewDate === null && this.arrivals().active(trip.id) ? arrivalBannerHtml(this.arrivals().active(trip.id) as Arrival) : '') +
+      (previewDate === null && this.arrivals().active(trip.id) ? (this.arrivalBuzz(trip.id), '') + arrivalBannerHtml(this.arrivals().active(trip.id) as Arrival) : '') +
       (previewDate === null && !this.adjust && getPrefs().showEnergy ? energyMeterHtml(dayLoad(visible, { pacing }), trip.id, day.id) : '') +
       '<div id="today-header"></div>' +
       // daySkin variant area: 'darkTeal' is the settled default and
@@ -12115,6 +12117,13 @@ export class App {
     });
   }
 
+  private buzzedArrivals = new Set<string>();
+  private arrivalBuzz(tripId: string): void {
+    if (this.buzzedArrivals.has(tripId)) return;
+    this.buzzedArrivals.add(tripId);
+    void playHaptic('arrival');
+  }
+
   private async handleAction(data: DOMStringMap, el: HTMLElement): Promise<void> {
     const action = data.action;
     // An armed Drop belongs to its moment: any action other than the
@@ -13741,6 +13750,7 @@ export class App {
       return;
     }
     if (action === 'item-drop' && data.item) {
+      void playHaptic('warning');
       // First tap only arms the button; nothing is written. The drop
       // itself happens on item-drop-confirm, through the same status
       // change and event log as before. Arming also holds the row's
