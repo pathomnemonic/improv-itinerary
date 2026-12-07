@@ -5713,7 +5713,7 @@ export class App {
         esc(item.title) +
         '</span>' +
         branchTag +
-        (item.kind !== 'bench' ? ' ' + fixedBadgeHtml() : ' <span class="idea-badge">Idea</span>') +
+        (item.kind !== 'bench' ? ' ' + fixedBadgeHtml({ inSummary: true }) : ' <span class="idea-badge">Idea</span>') +
         (item.status === 'done' ? ' <span class="plan-row__done">Done</span>' : '') +
         '</span>' +
         (preview ? '<span class="plan-row__preview muted">' + esc(preview) + '</span>' : '') +
