@@ -6306,7 +6306,12 @@ function normalizeStayLabels(text: string): string {
   return text
     .replace(/^([ \t]*)Anreise[ \t]*:/gim, '$1Check-in:')
     .replace(/^([ \t]*)Abreise[ \t]*:/gim, '$1Check-out:')
-    .replace(/\b(\d{1,2})[ \t]+N(?:ä|ae)chte?\b/gi, '$1 nights');
+    .replace(/\b(\d{1,2})[ \t]+N(?:ä|ae)chte?\b/gi, '$1 nights')
+    // "à 09h20" (French clock): only after a word that introduces a time, so a
+    // duration like "5h30" is never turned into a clock time.
+    .replace(/((?:^|[\s,])(?:à|a|um|dès|vers)[ \t]+)([01]?\d|2[0-3])h([0-5]\d)\b/gi, '$1$2:$3')
+    // "à 09:20, arrivée à 11:00" and "um 09:20, Ankunft um 11:00" read as a time range.
+    .replace(/(?:^|[\s,])(?:à|a|um)[ \t]+(\d{1,2}:\d{2})[ \t]*,?[ \t]*(?:arriv[ée]e|ankunft)[ \t]+(?:à|a|um)[ \t]+(\d{1,2}:\d{2})/gim, ' $1 - $2');
 }
 
 export function parseTier1(text: string, knownCities: readonly string[] = []): Tier1Result {
