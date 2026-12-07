@@ -8,6 +8,7 @@
 // check's deadline is drawn from. The generated check for a rule carries
 // the rule's id as its sourceRef.
 
+import { checkIsOpen } from '../core/checks';
 import type { Check, Item } from '../core/types';
 import type { EntryRule } from '../data/entry-rules';
 import { addDays, dateLabel } from '../core/time';
@@ -65,7 +66,7 @@ export function linkedCheckFor(
 ): Check | null {
   return (
     checks.find(
-      (c) => c.generated === true && c.sourceRef === rule.id && c.deadline === arrivalDate && !c.done,
+      (c) => c.generated === true && c.sourceRef === rule.id && c.deadline === arrivalDate && checkIsOpen(c),
     ) ??
     checks.find((c) => c.generated === true && c.sourceRef === rule.id && c.deadline === arrivalDate) ??
     null

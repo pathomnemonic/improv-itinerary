@@ -21,7 +21,7 @@
 //   turns the phrase entry on.
 
 import type { Branch, Check, Day, Item } from './types';
-import { checkTouchesDay } from './checks';
+import { checkIsOpen, checkTouchesDay } from './checks';
 import { unresolvedBranchDecisions, type BranchDecision } from './branch-decisions';
 
 export type PackEntryKind = 'item' | 'ticket' | 'check' | 'document' | 'phrase';
@@ -184,7 +184,7 @@ export function checkMatch(
   itemsById: ReadonlyMap<string, Item> = new Map(),
   timeZone?: string,
 ): CheckMatch | null {
-  if (check.done) return null;
+  if (!checkIsOpen(check)) return null;
   if (check.tripId !== day.tripId) return null;
   if (checkTouchesDay(check, day, itemsById)) return 'attached';
   const due = deadlineLocalDate(check, timeZone);

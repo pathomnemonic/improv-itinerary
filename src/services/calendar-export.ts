@@ -4,6 +4,7 @@
 // source instead, so this module stays usable with the local repo, a remote
 // repo, or a test double.
 
+import { checkIsOpen } from '../core/checks';
 import type { Branch, Check, Day, Item, Trip } from '../core/types';
 import { isTimed, leaveByMin, visibleUnderBranch } from '../core/derive';
 import { cityForDay } from '../core/jit';
@@ -360,7 +361,7 @@ export function buildTripCalendar(input: CalendarInput, options: CalendarOptions
   const stamp = formatUtc((options.now ?? new Date()).toISOString()) ?? '';
   const dayById = new Map(days.map((d) => [d.id, d]));
   const branchById = new Map(branches.map((b) => [b.id, b]));
-  const openChecks = checks.filter((c) => !c.done);
+  const openChecks = checks.filter((c) => checkIsOpen(c));
   const checksByItem = new Map<string, Check[]>();
   for (const check of openChecks) {
     if (!check.itemId) continue;
