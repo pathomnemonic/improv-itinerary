@@ -13,8 +13,8 @@ real gap is stated instead.
 |---|---|---|
 | Vault encryption | AES-GCM at rest, non extractable key, biometric session gate (`services/vault-crypto.ts`, `vault-lock.ts`) | Metadata (names, sizes) is plaintext by design; needs a real device pass |
 | Crash and error monitoring | On device error log, export, opt in attach to feedback (`services/error-log.ts`, `feedback.ts`) | Deliberately no remote crash reporting. Owner decision whether to add one (would need a privacy policy line) |
-| Onboarding | Three slide first run, replayable (`ui/onboarding.ts`) | None that blocks launch; first trip is created by import or builder, not by onboarding |
-| Thin destination content | Safety, emergency and health content for about 28 countries (`data/essentials-content.ts`), phrase packs for 4 | Content is authored, not verified (see its source note). Verify before launch |
+| Onboarding | Four slide first run, replayable (`ui/onboarding.ts`) | None that blocks launch; first trip is created by import or builder, not by onboarding |
+| Thin destination content | Safety, emergency and health content for 25 countries (`data/essentials-content.ts`), phrase packs for 4 | Content is authored, not verified (see its source note). Verify before launch |
 | Privacy policy | `public/privacy.html` existed | It was WRONG on two points (see below); fixed in this pass, needs owner review |
 
 Privacy policy errors found and fixed: it said the app makes no network
