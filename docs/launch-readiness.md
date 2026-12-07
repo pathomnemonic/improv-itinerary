@@ -222,3 +222,31 @@ Locate button no longer hides under the side rail; the free-time pill starts at 
 - Deliberate model change: optional `Item.timeFlex` (`fixed`, `movable`, `loose`) and `Item.importance` (`must`, `want`, `nice`). When absent they derive from the item kind. The skip order follows them. They are not in the share or export allowlists. The import JSON accepts `flex` and `matters`; the AI prompt and `docs/import-format.md` document them.
 - Choose-one alternatives were audited: picking an option demotes the others to the bench, a swap or undo restores them exactly, and dropped items stay in Backup plans. No change needed.
 - Verified in the browser at 390 (also 200% text), 820 and 1440: no horizontal overflow.
+
+## Final pass, Dec 7 (Claude): done, open, blocked
+
+The product is not final. Done means built, tested (5,757 tests, tsc strict clean) and, for UI, looked at in the rendered app. The five palette design audit ends with zero tap target, off scale and overflow leads at phone width; Today's one contrast lead (the transfer mode pill) is fixed.
+
+### Done
+- Orion's five calls: edit and add sync kinds, `trip_member_faces`, nullable home currency, ECB through the `ecb-rates` function, bench ranked by the real forecast and day load, Essentials listing says 25 countries.
+- Profile rewire, undo and confirmations sync (client side), biometric gate (written), audit fix lists 6, 7, 12, 13.
+- Journey time scaled sizing, map strip with card rail, branch fork on day surfaces, Ghost Trails exchange (share with per stop notes, load a friend's route as a display only overlay), Amsterdam and Oslo transit extracts, server share fallback.
+
+### Blocked on Orion (owner, exact action)
+| Item | Owner | Action |
+| --- | --- | --- |
+| Group record sync | Orion | Apply `supabase/migrations/2026-12-07-sync-edit-created-by.sql` and `2026-12-07-sync-group-records.sql` BEFORE landing this branch. Without them the companions, votes and cost splits envelopes error on sync. |
+| Exchange rates | Orion | Confirm the `ecb-rates` contract: the client calls it with `?feed=hist` or `?feed=daily` (assumed, not read from the deployed function). |
+| Share links | Orion | Confirm the `share` function contract, and decide the token shape: local tokens differ from the 64 hex server tokens. |
+| Scan job | Orion | Confirm the fictional email and reference shaped fixtures and allow list them so CI passes. |
+| Native paths | Orion | Biometric gate, Google and Apple sign in, watch app need a device build to verify. |
+
+### Open (not built)
+- Dragging a stop with live travel time (desktop planner).
+- Share page with live items (spec not available; the permission block stays).
+- Photographing a paper itinerary; per airport content cards; infographic edition; ticket wallet as a stack of passes; bank connection.
+- Expenses stay local only; the bench Ideas deck is still a swap deck on Today.
+- Import walkthrough and print edition leftovers.
+
+### Owner's calls
+Theme default, post trip phase as mode or linked trip, pricing and Pro boundaries, legal text.
