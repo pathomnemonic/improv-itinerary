@@ -38,6 +38,7 @@ import type { Branch, Day, Item } from './types';
 import { assessBehindSchedule } from './behind-schedule';
 import { leaveByMin, visibleUnderBranch } from './derive';
 import { CUTOFF_WINDOW_MIN } from './jit';
+import { cutoffOnDay } from './cutoff-time';
 import type { Pacing } from './leaveby';
 import { addDays, minutesToLabel, minutesToLabelRelative } from './time';
 import { localToUtcInZone, utcToLocalInZone } from './tz';
@@ -260,84 +261,14 @@ function leaveByCandidate(input: AlertInput): AlertCandidate | null {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Cutoffs. The three form contract behind-schedule.ts reads (its
-// cutoffMinuteOnDay, reimplemented small here as there): a date only
-// cutoff counts as the end of its day; a local datetime is wall time
-// on its printed date; an absolute instant (a Z or numeric offset
-// suffix) names a moment, not wall text, so it is converted into the
-// day's frame (the day's zone when the caller supplies one, the
-// device frame otherwise) and counts only when it lands on this day
-// there. Each form is matched whole: nothing may trail a complete
-// form. Clock and calendar ranges are validated: an impossible time
-// (25:99) is not a minute of any day.
-// ---------------------------------------------------------------------------
-const CUTOFF_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const CUTOFF_LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/;
-const CUTOFF_INSTANT_RE =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:?\d{2}|[+-]\d{2})$/;
-
-function validDateParts(year: number, month: number, day: number): boolean {
-  return month >= 1 && month <= 12 && day >= 1 && day <= 31 && year >= 1;
-}
-
-function validClockParts(hour: number, minute: number, second: number): boolean {
-  return hour <= 23 && minute <= 59 && second <= 59;
-}
-
-function localDateOf(d: Date, zone?: string | null): string {
-  if (zone) {
-    const local = utcToLocalInZone(zone, d);
-    if (local) return local.dateIso;
-  }
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return d.getFullYear() + '-' + mm + '-' + dd;
-}
-
-function cutoffMinuteOnDay(raw: string, dayDate: string, zone?: string | null): number | null {
-  const text = (raw ?? '').trim();
-  const dateOnly = CUTOFF_DATE_RE.exec(text);
-  if (dateOnly) {
-    if (!validDateParts(Number(dateOnly[1]), Number(dateOnly[2]), Number(dateOnly[3]))) return null;
-    return text === dayDate ? 1440 : null;
-  }
-  const instant = CUTOFF_INSTANT_RE.exec(text);
-  if (instant) {
-    if (
-      !validDateParts(Number(instant[1]), Number(instant[2]), Number(instant[3])) ||
-      !validClockParts(Number(instant[4]), Number(instant[5]), Number(instant[6] ?? 0))
-    ) {
-      return null;
-    }
-    const d = new Date(text.replace(' ', 'T'));
-    if (!Number.isFinite(d.getTime())) return null;
-    if (localDateOf(d, zone) !== dayDate) return null;
-    if (zone) {
-      const local = utcToLocalInZone(zone, d);
-      if (local) return local.minutes;
-    }
-    return d.getHours() * 60 + d.getMinutes();
-  }
-  const local = CUTOFF_LOCAL_RE.exec(text);
-  if (local) {
-    if (
-      !validDateParts(Number(local[1]), Number(local[2]), Number(local[3])) ||
-      !validClockParts(Number(local[4]), Number(local[5]), Number(local[6] ?? 0))
-    ) {
-      return null;
-    }
-    const printedDate = local[1] + '-' + local[2] + '-' + local[3];
-    return printedDate === dayDate ? Number(local[4]) * 60 + Number(local[5]) : null;
-  }
-  return null;
-}
+// Cutoffs are read by the shared reader in cutoff-time.ts.
 
 interface CutoffHit {
   item: Item;
   label: string;
   atISO: string;
   minute: number;
+  second: number;
   minutesUntil: number;
 }
 
@@ -352,16 +283,18 @@ function cutoffCandidates(input: AlertInput): AlertCandidate[] {
     .sort((a, b) => a.sortOrder - b.sortOrder);
   for (const item of bookings) {
     for (const cutoff of item.booking?.cutoffs ?? []) {
-      const minute = cutoffMinuteOnDay(cutoff.atISO, input.day.date, input.zone);
-      if (minute === null) continue;
+      const at = cutoffOnDay(cutoff.atISO, input.day.date, input.zone);
+      if (at === null) continue;
+      const minute = at.minuteOfDay;
       const minutesUntil = minute - input.nowMin;
       if (minutesUntil < 0 || minutesUntil > CUTOFF_WINDOW_MIN) continue;
-      hits.push({ item, label: cutoff.label, atISO: cutoff.atISO.trim(), minute, minutesUntil });
+      hits.push({ item, label: cutoff.label, atISO: cutoff.atISO.trim(), minute, second: at.secondOfDay, minutesUntil });
     }
   }
   hits.sort(
     (a, b) =>
       a.minutesUntil - b.minutesUntil ||
+      a.second - b.second ||
       a.item.sortOrder - b.item.sortOrder ||
       (a.label < b.label ? -1 : a.label > b.label ? 1 : 0),
   );

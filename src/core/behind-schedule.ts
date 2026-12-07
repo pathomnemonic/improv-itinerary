@@ -103,6 +103,7 @@ import {
 import { durationWords, minutesToLabel } from './time';
 import { isValidMinutes } from './leaveby';
 import { utcToLocalInZone } from './tz';
+import { cutoffOnDay } from './cutoff-time';
 
 export const DEFAULT_BEHIND_LEAVE_BUFFER_MIN = 30;
 
@@ -262,24 +263,6 @@ function resolveNowMin(input: BehindScheduleInput): number {
   return Number.NaN;
 }
 
-// The three cutoff forms, each matched whole: nothing may trail a
-// complete form, so a string that merely starts like a cutoff is
-// unreadable rather than read as its prefix. Clock and calendar
-// ranges are validated in cutoffMinuteOnDay: an impossible time
-// (25:99) is not a minute of any day.
-const CUTOFF_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const CUTOFF_LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/;
-const CUTOFF_INSTANT_RE =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:?\d{2}|[+-]\d{2})$/;
-
-function validDateParts(year: number, month: number, day: number): boolean {
-  return month >= 1 && month <= 12 && day >= 1 && day <= 31 && year >= 1;
-}
-
-function validClockParts(hour: number, minute: number, second: number): boolean {
-  return hour <= 23 && minute <= 59 && second <= 59;
-}
-
 /** The zone fallback diagnostic for an input, or null. Both readers
  *  (resolveNowMin, localDateOf) consult utcToLocalInZone for the
  *  supplied instant, and it returns null exactly when the zone
@@ -295,53 +278,6 @@ function zoneFallbackFor(input: BehindScheduleInput): ZoneFallbackDiagnostic | n
   return utcToLocalInZone(input.zone, d) === null
     ? { zone: input.zone, frame: 'device' }
     : null;
-}
-
-/** A booking cutoff as a minute of this day, or null when the cutoff
- *  is not readable as a time on the day's own date. Three explicit
- *  forms: a date only cutoff counts as the end of its day (the
- *  jit.ts rule); a local datetime is wall time on its printed date;
- *  an absolute instant (a Z or numeric offset suffix) names a moment,
- *  not wall text, so it is converted into the day's frame (the
- *  place zone when supplied, the device frame otherwise, the same
- *  frames localDateOf reads) and counts only when it lands on this
- *  day there. */
-function cutoffMinuteOnDay(raw: string, dayDate: string, zone?: string | null): number | null {
-  const text = (raw ?? '').trim();
-  const dateOnly = CUTOFF_DATE_RE.exec(text);
-  if (dateOnly) {
-    if (!validDateParts(Number(dateOnly[1]), Number(dateOnly[2]), Number(dateOnly[3]))) return null;
-    return text === dayDate ? 1440 : null;
-  }
-  const instant = CUTOFF_INSTANT_RE.exec(text);
-  if (instant) {
-    if (
-      !validDateParts(Number(instant[1]), Number(instant[2]), Number(instant[3])) ||
-      !validClockParts(Number(instant[4]), Number(instant[5]), Number(instant[6] ?? 0))
-    ) {
-      return null;
-    }
-    const d = new Date(text.replace(' ', 'T'));
-    if (!Number.isFinite(d.getTime())) return null;
-    if (localDateOf(d, zone) !== dayDate) return null;
-    if (zone) {
-      const local = utcToLocalInZone(zone, d);
-      if (local) return local.minutes;
-    }
-    return d.getHours() * 60 + d.getMinutes();
-  }
-  const local = CUTOFF_LOCAL_RE.exec(text);
-  if (local) {
-    if (
-      !validDateParts(Number(local[1]), Number(local[2]), Number(local[3])) ||
-      !validClockParts(Number(local[4]), Number(local[5]), Number(local[6] ?? 0))
-    ) {
-      return null;
-    }
-    const printedDate = local[1] + '-' + local[2] + '-' + local[3];
-    return printedDate === dayDate ? Number(local[4]) * 60 + Number(local[5]) : null;
-  }
-  return null;
 }
 
 function notBehind(
@@ -445,8 +381,11 @@ export function assessBehindSchedule(input: BehindScheduleInput): BehindSchedule
     // A later booking, judged where it stands: it never moves.
     let verdict: BookingBehindVerdict | null = null;
     for (const cutoff of item.booking?.cutoffs ?? []) {
-      const atMin = cutoffMinuteOnDay(cutoff.atISO, day.date, input.zone);
-      if (atMin === null || atMin > precedingEnd) continue;
+      const at = cutoffOnDay(cutoff.atISO, day.date, input.zone);
+      // Seconds count: a cutoff 30 seconds into a minute is after the
+      // minute the day is projected to run until.
+      if (at === null || at.secondOfDay > precedingEnd * 60) continue;
+      const atMin = at.minuteOfDay;
       verdict = {
         itemId: item.id,
         title: item.title,
