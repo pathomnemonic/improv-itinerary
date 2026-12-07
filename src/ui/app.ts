@@ -1,5 +1,5 @@
 import { mountScrubber } from './scrubber';
-import { checkIsOpen, checkWhoLine } from '../core/checks';
+import { anchorForDeadline, checkIsOpen, checkWhoLine } from '../core/checks';
 import { wireInviteCodes } from './invite-qr';
 import type { Repo } from '../services/repo';
 import type { SqliteRecoveryInfo } from '../services/store';
@@ -86,7 +86,7 @@ import { buildShareContext, momentFor, walkEtaMin } from './location-share-conte
 import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
 import { askTrip } from '../core/ask';
 import { checkFromChore, choresIn } from '../core/chores';
-import { checkToItem, itemCanBecomeCheck, itemToCheck } from '../core/transition-items';
+import { checkToItem, firstFreeSlot, itemCanBecomeCheck, itemToCheck, reserveTimeForCheck } from '../core/transition-items';
 import { dedupeChecks } from '../core/check-dedupe';
 import { linkifySegments } from './expansion';
 import { startTour, closeTour } from './sample-tour';
@@ -5829,6 +5829,7 @@ export class App {
             (canDemote(item)
               ? '<button class="btn-secondary" data-action="item-demote" data-item="' + item.id + '">' + s.demote + '</button>'
               : '') +
+            (item.forCheckId ? '<span class="muted plan-row__forcheck">Time for a to-do on your checklist</span>' : '') +
             (itemCanBecomeCheck(item)
               ? '<button class="btn-secondary" data-action="item-to-check" data-item="' + item.id + '">Move to checklist</button>'
               : '') +
@@ -11735,6 +11736,8 @@ export class App {
     const members = this.account && meId ? await this.account.listTripMembers(tripId).catch(() => []) : [];
     const whoFaces = meId && (members.length > 1 || checks.some((c) => c.assignee || c.completedBy)) ? await profileService().faces(toRemoteId(tripId)) : new Map();
     const whoLabel = (userId: string): string => memberLabel(whoFaces.get(userId), userId, meId);
+    const liveItemIds = new Set((await this.allTripItems(tripId)).map((i) => i.id));
+    const reservedLive = (c: Check): boolean => !!c.reservedItemId && liveItemIds.has(c.reservedItemId);
     const row = (c: Check): string =>
       '<li class="today-checks__item checks-row' +
       (!checkIsOpen(c) ? ' checks-row--done done' : '') +
@@ -11755,6 +11758,8 @@ export class App {
       '">' +
       (!checkIsOpen(c) ? 'Reopen' : 'Done') +
       '</button>' +
+      (checkIsOpen(c) && c.dayId && !reservedLive(c) ? '<button class="btn-tertiary checks-row__reserve" data-action="check-reserve" data-check="' + c.id + '">Reserve time</button>' : '') +
+      (reservedLive(c) ? '<span class="muted checks-row__reserved">Time reserved on the plan</span>' : '') +
       (checkIsOpen(c) && c.dayId ? '<button class="btn-tertiary checks-row__plan" data-action="check-to-plan" data-check="' + c.id + '">Put on the plan</button>' : '') +
       (checkIsOpen(c) ? '<button class="btn-tertiary checks-row__close" data-action="check-close" data-check="' + c.id + '">Does not apply</button>' : '') +
       (checkIsOpen(c) && members.length > 1
@@ -11798,6 +11803,12 @@ export class App {
           emptyStateHtml('no-tasks', { href: '#/trip/' + trip.id + '/packing' }) +
           '</li></ul>') +
       '</section>' +
+      '<section class="card checks-add"><h2>Add a to-do</h2>' +
+      '<label>What needs doing<input id="check-new-title" type="text" autocomplete="off" placeholder="Book the airport transfer"></label>' +
+      '<label>Due<input id="check-new-due" type="date" value="' + esc(trip.startDate) + '" min="' + esc(trip.startDate) + '" max="' + esc(trip.endDate) + '"></label>' +
+      '<label class="checks-add__anchor"><input id="check-new-anchor" type="checkbox"> Keep the same distance from the trip start if the dates move</label>' +
+      '<label>Repeat<select id="check-new-repeat"><option value="0">Does not repeat</option><option value="1">Every day</option><option value="2">Every 2 days</option><option value="7">Every week</option></select></label>' +
+      '<p><button class="btn-primary" data-action="check-create" data-trip="' + trip.id + '">Add to-do</button></p></section>' +
       '<section class="card checks-packing-card"><h2>' +
       s.packing +
       '</h2><p class="muted">The packing list lives with the tasks: packed once, checked off here.</p>' +
@@ -13979,6 +13990,54 @@ export class App {
           onUndo: async () => {
             await this.repo.saveItem(original);
             await this.repo.removeCheck(check.id);
+            await this.render();
+          },
+        });
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'check-create' && data.trip) {
+      const val = (id: string): string => (this.root.querySelector('#' + id) as HTMLInputElement | null)?.value ?? '';
+      const title = val('check-new-title').trim();
+      const due = val('check-new-due');
+      const trip = await this.repo.getTrip(data.trip);
+      if (!trip || !title || !due) {
+        showUndoBar({ message: !title ? 'Give the to-do a name first.' : 'Pick a due date first.', onUndo: async () => undefined });
+        return;
+      }
+      const everyDays = Number(val('check-new-repeat')) || 0;
+      const anchored = (this.root.querySelector('#check-new-anchor') as HTMLInputElement | null)?.checked === true;
+      const check: Check = {
+        id: newId('check'),
+        tripId: trip.id,
+        dayId: null,
+        itemId: null,
+        title,
+        deadline: due,
+        done: false,
+        createdBy: this.account?.currentUser()?.id ?? AUTHOR,
+        createdAtISO: new Date().toISOString(),
+        ...(anchored ? { deadlineAnchor: anchorForDeadline(due, trip) } : {}),
+        ...(everyDays > 0 ? { recurrence: { everyDays } } : {}),
+      };
+      await this.repo.saveCheck(check);
+      await this.render();
+      return;
+    }
+    if (action === 'check-reserve' && data.check) {
+      const check = (await this.repo.listChecks(this.route()[1] ?? '')).find((c) => c.id === data.check);
+      const day = check?.dayId ? (await this.repo.listDays(check.tripId)).find((d) => d.id === check.dayId) : undefined;
+      if (check && day) {
+        const slot = firstFreeSlot(await this.repo.listItems(day.id), 60);
+        const made = reserveTimeForCheck(check, day, slot, { id: newId('item'), createdBy: AUTHOR, atISO: new Date().toISOString() });
+        await this.repo.saveItem(made.item);
+        await this.repo.saveCheck(made.check);
+        showUndoBar({
+          message: 'Reserved an hour on the plan.',
+          onUndo: async () => {
+            await this.repo.removeItem(made.item.id);
+            await this.repo.saveCheck(check);
             await this.render();
           },
         });
