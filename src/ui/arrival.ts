@@ -13,6 +13,7 @@ export function arrivalBannerHtml(a: Arrival): string {
     '<a class="arrival-banner__open" href="#/trip/' + esc(a.tripId) + '/arrive"><span class="arrival-banner__kicker">You have arrived</span>' +
     '<span class="arrival-banner__title">Welcome to ' + esc(a.city) + '</span>' +
     '<span class="arrival-banner__sub">Pay, ride, data, a first meal, safety</span></a>' +
+    '<a class="arrival-banner__postcard" href="#/trip/' + esc(a.tripId) + '/postcards">A postcard from ' + esc(a.city) + ' is waiting</a>' +
     '<button type="button" class="btn-tertiary" data-action="arrival-dismiss" data-key="' + esc(a.key) + '" aria-label="Dismiss the arrival guide">Dismiss</button>' +
     '</section>'
   );
