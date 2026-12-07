@@ -2115,7 +2115,7 @@ export class App {
       '<section class="card"><h2>' +
       s.trips +
       '</h2>' +
-      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { showAction: false })) +
+      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { showAction: false }) + '<p><button type="button" class="btn-tertiary" data-action="load-fixture">Look around with a sample trip</button></p>') +
       // The two ways in differ, and the screen says how (iteration
       // 7, shell leg): New trip opens a short form and starts a
       // blank trip; the step by step path is the guided builder,
