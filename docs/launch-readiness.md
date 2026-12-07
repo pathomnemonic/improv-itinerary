@@ -279,5 +279,5 @@ Built and browser checked at phone width: time scrubber, long press peek (right 
 
 Notes for Orion (outside the repo):
 - Native halves of widgets, Live Activity, actionable notifications, watch taps and Siri or Assistant are in `docs/native/ecosystem-specs.md`.
-- Join in person by QR needs a QR drawing decision. A dependency install was refused in this session, so none was added. Either approve a small package or ask for an in repo encoder.
+- Join in person by QR is built with an in repo encoder (no dependency). Please scan one from a second phone.
 - iOS shake to undo needs a motion permission prompt; decide where it should appear.

@@ -1,4 +1,5 @@
 import { mountScrubber } from './scrubber';
+import { wireInviteCodes } from './invite-qr';
 import type { Repo } from '../services/repo';
 import type { SqliteRecoveryInfo } from '../services/store';
 import type { ParseService, ParseOutcome } from '../services/parse';
@@ -6366,6 +6367,7 @@ export class App {
           }
         })();
       });
+      wireInviteCodes(el, /^https?:$/.test(location.protocol) ? location.origin + location.pathname : String((import.meta as { env?: Record<string, string> }).env?.VITE_PUBLIC_APP_URL ?? location.origin + location.pathname));
       el.querySelectorAll('[data-collab-invite-revoke]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const id = (btn as HTMLElement).dataset.collabInviteRevoke;
