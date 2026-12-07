@@ -456,6 +456,20 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
     }
   }
 
+  // A stop that is likely shut on this weekday is flagged and skipped first,
+  // whatever the situation: there is no point walking there, and no drop has
+  // to be forced for it to go. Bookings and must dos are never touched here.
+  if (situation.type !== 'skip') {
+    for (const i of live) {
+      if (skips.has(i.id) || i.kind === 'booking' || !isSkippable(i)) continue;
+      if (isTimed(i) && endOf(i) <= nowMin) continue;
+      const closed = closedOnDate(i, day.date);
+      if (!closed?.closed) continue;
+      skips.set(i.id, 'Likely closed today (' + closed.label + '). Skipped first.');
+      dropItem(i.id);
+    }
+  }
+
   // What was left unchanged, and why it holds.
   const beforeById = new Map(all.map((i) => [i.id, i] as const));
   const moves: AdjustMove[] = [];

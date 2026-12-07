@@ -130,11 +130,13 @@
         });
       });
     
-      it('puts every priced item in a single bucket when the model has no category', () => {
+      it('groups priced items by the budget categories, and the groups add up to the trip total', () => {
         const split = costByCategory(items);
-        expect(split).toHaveLength(1);
-        expect(split[0].category).toBe(UNCATEGORIZED);
-        expect(split[0].totals).toEqual(costForTrip(items, TRIP_ID).totals);
+        expect(split.length).toBeGreaterThan(0);
+        expect(split.every((s) => s.category !== UNCATEGORIZED)).toBe(true);
+        const sum = new Map<string, number>();
+        for (const s of split) for (const t of s.totals) sum.set(t.currency, (sum.get(t.currency) ?? 0) + t.amount);
+        for (const t of costForTrip(items, TRIP_ID).totals) expect(sum.get(t.currency)).toBe(t.amount);
       });
     });
     

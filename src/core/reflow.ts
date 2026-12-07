@@ -22,7 +22,7 @@
 // in the result but not logged as ItemEvents.
 // Purity: inputs are never mutated. Pass options.atISO and options.makeId
 // for fully deterministic output (tests do this).
-import type { Day, Item, ItemEvent, ItemKind, ItemStatus } from './types';
+import type { BookingCutoff, Day, Item, ItemEvent, ItemKind, ItemStatus } from './types';
 import { newId } from './types';
 import { benchFitsGap, isTimed, normalizeProtectedSpans, visibleUnderBranch } from './derive';
 import { effectiveCutOrder } from './cut-order';
@@ -81,6 +81,17 @@ export interface ReflowCollision {
   endMin: number;
 }
 
+/** A booking the delay did not move (bookings never move), flagged with its own cutoffs so
+ *  the traveler sees what is still ahead and by when it must be met. */
+export interface ReflowFlaggedBooking {
+  itemId: string;
+  title: string;
+  startMin: number | null;
+  endMin: number | null;
+  /** The booking's own cutoffs, as recorded (check in, cancellation, ...). Empty when none. */
+  cutoffs: BookingCutoff[];
+}
+
 export interface ReflowSqueeze {
   itemId: string;
   title: string;
@@ -126,6 +137,8 @@ export interface ReflowResult {
   shifts: ReflowShift[];
   drops: ReflowDrop[];
   squeezes: ReflowSqueeze[];
+  /** Every booking still ahead on the day, unmoved, with its cutoffs. */
+  flaggedBookings: ReflowFlaggedBooking[];
   events: ItemEvent[];
   undo: ReflowUndo;
 }
@@ -174,6 +187,7 @@ export function reflowDay(
     shifts: [],
     drops: [],
     squeezes: [],
+    flaggedBookings: [],
     events: [],
     undo: { dayId: day.id, delayMinutes, entries: [], kind: 'delay' },
   };
@@ -475,6 +489,16 @@ export function reflowDay(
   result.shifts.sort((x, y) => x.fromStartMin - y.fromStartMin);
   result.squeezes.sort((x, y) => x.startMin - y.startMin);
   moveEvents.reverse(); // back to time order
+  result.flaggedBookings = dayItems
+    .filter((i) => i.kind === 'booking' && i.status !== 'dropped' && (i.startMin !== null || i.endMin !== null) && endOf(i) > nowMinutes)
+    .sort((a, b) => (a.startMin ?? 0) - (b.startMin ?? 0))
+    .map((i) => ({
+      itemId: i.id,
+      title: i.title,
+      startMin: i.startMin,
+      endMin: i.endMin,
+      cutoffs: (i.booking?.cutoffs ?? []).map((c) => ({ label: c.label, atISO: c.atISO })),
+    }));
   result.events = [...moveEvents, ...dropEvents];
   result.items = items.map((i) => {
     const u = updates.get(i.id);

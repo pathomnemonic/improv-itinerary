@@ -313,3 +313,19 @@ describe('panel 21 reflow guards', () => {
     expect(byId(undone.items, 'museum').startMin).toBe(540);
   });
 });
+
+describe('reflow flags bookings with their cutoffs', () => {
+  it('lists every upcoming booking unmoved, with its own cutoffs', () => {
+    const day = { id: 'd1', tripId: 't1' } as never;
+    const base = { dayId: 'd1', tripId: 't1', status: 'planned', sortOrder: 1, durationMin: null, endMin: null, booking: null } as const;
+    const items = [
+      { ...base, id: 'b1', kind: 'booking', title: 'Flight', startMin: 900, endMin: 990, sortOrder: 1, booking: { cutoffs: [{ label: 'Check in closes', atISO: '2027-05-14T13:00:00Z' }] } },
+      { ...base, id: 'b2', kind: 'booking', title: 'Old train', startMin: 300, endMin: 360, sortOrder: 2 },
+      { ...base, id: 'a1', kind: 'anchor', title: 'Lunch', startMin: 720, endMin: 780, sortOrder: 3 },
+    ] as never;
+    const r = reflowDay(day, items, 30, 600);
+    expect(r.flaggedBookings.map((b) => b.itemId)).toEqual(['b1']);
+    expect(r.flaggedBookings[0].cutoffs[0].label).toBe('Check in closes');
+    expect(r.items.find((i) => i.id === 'b1')?.startMin).toBe(900);
+  });
+});
