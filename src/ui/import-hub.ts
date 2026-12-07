@@ -269,6 +269,10 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
       else el.removeAttribute('aria-current');
     });
     if (backBtn) backBtn.hidden = current <= firstStep;
+    // Cards that belong beside the first step only (they would crowd the paste step).
+    root.querySelectorAll<HTMLElement>('[data-step1-only]').forEach((el) => {
+      el.hidden = current !== firstStep;
+    });
   };
   showStep(firstStep);
   root.querySelectorAll<HTMLElement>('[data-step-go]').forEach((btn) => {
