@@ -1,0 +1,57 @@
+// The gestures the app understands, each with its mouse and keyboard
+// equivalent, in plain words. One list feeds the Settings help card and the
+// show-once hints, so they cannot drift apart.
+export interface GestureInfo {
+  id: string;
+  where: string;
+  touch: string;
+  mouse: string;
+  keyboard: string;
+  hint: string;
+}
+
+export const GESTURES: readonly GestureInfo[] = [
+  { id: 'peek', where: 'A stop on the Itinerary', touch: 'Press and hold', mouse: 'Right-click', keyboard: 'Menu key, or Shift and F10', hint: 'Press and hold a stop for quick actions.' },
+  { id: 'scrub', where: 'The slider on Today', touch: 'Slide a finger', mouse: 'Drag the slider', keyboard: 'Arrow keys', hint: 'Slide to see where you will be at any time.' },
+  { id: 'swipe', where: 'A to-do or idea row', touch: 'Swipe right to finish, left to remove', mouse: 'Use the buttons on the row', keyboard: 'Tab to the row buttons', hint: 'Swipe a row to finish or remove it.' },
+  { id: 'day', where: 'A day', touch: 'Swipe sideways to change day', mouse: 'Day chips or Tomorrow', keyboard: 'Tab to the day chips', hint: 'Swipe sideways to change day.' },
+  { id: 'retime', where: 'A stop on a wide screen', touch: 'Edit the stop', mouse: 'Drag the grip on the stop', keyboard: 'Edit the stop', hint: 'Drag a stop to change its time.' },
+  { id: 'hold', where: 'Erasing everything', touch: 'Press and hold the button', mouse: 'Press and hold the button', keyboard: 'Enter', hint: 'Press and hold to confirm.' },
+  { id: 'shake', where: 'After a change', touch: 'Shake the phone to undo', mouse: 'Undo button', keyboard: 'Undo button', hint: 'Shake to undo the last change.' },
+];
+
+const KEY = 'improv-itinerary.hints-seen';
+
+function read(): string[] {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function hintSeen(id: string): boolean {
+  return read().includes(id);
+}
+
+export function markHintSeen(id: string): void {
+  try {
+    const seen = read();
+    if (!seen.includes(id)) globalThis.localStorage?.setItem(KEY, JSON.stringify([...seen, id]));
+  } catch {
+    // Storage may be blocked; the hint then simply shows again.
+  }
+}
+
+export function resetHints(): void {
+  try {
+    globalThis.localStorage?.removeItem(KEY);
+  } catch {
+    // Nothing to reset.
+  }
+}
+
+export function gestureHint(id: string): string | null {
+  return GESTURES.find((g) => g.id === id)?.hint ?? null;
+}
