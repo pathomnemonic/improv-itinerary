@@ -6038,7 +6038,7 @@ export class App {
       (this.undoSkipNotice &&
       this.undoSkipNotice.tripId === trip.id &&
       this.undoSkipNotice.dayId === day.id
-        ? '<p class="warn undo-skip-notice">' + esc(this.undoSkipNotice.line) + '</p>'
+        ? voiceNoteHtml('pivot', '<p>' + esc(this.undoSkipNotice.line) + '</p>', 'undo-skip-notice')
         : '') +
       branchHtml +
       (hiddenCount > 0
@@ -6840,7 +6840,7 @@ export class App {
       (this.undoSkipNotice &&
       this.undoSkipNotice.tripId === trip.id &&
       this.undoSkipNotice.dayId === day.id
-        ? '<p class="warn undo-skip-notice">' + esc(this.undoSkipNotice.line) + '</p>'
+        ? voiceNoteHtml('pivot', '<p>' + esc(this.undoSkipNotice.line) + '</p>', 'undo-skip-notice')
         : '') +
       (next ? '<h3>' + ((next.startMin ?? 1440) <= now ? 'About this stop' : s.nextDetail) + '</h3>' : '') +
       // The detail host itself is unconditional: a detail can be
@@ -6858,7 +6858,7 @@ export class App {
         ? '<p class="muted">' + s.dayTimes + ': ' + minutesToLabel(times.startMin ?? 0) + ' to ' + minutesToLabel(times.endMin ?? 0) + '</p>'
         : '') +
       (this.lateMessage && this.lateMessageTripId === trip.id && this.lateMessageDayId === day.id
-        ? '<p class="warn">' + esc(this.lateMessage) + '</p>'
+        ? voiceNoteHtml('waiting', '<p>' + esc(this.lateMessage) + '</p>', 'late-message')
         : '') +
       '<div id="today-collab"></div>' +
       '<div id="today-heads-up"></div>' +
@@ -10400,7 +10400,7 @@ export class App {
       const link = activeLinks.find((l) => isEditionLink(l, kind));
       const noticeHtml =
         this.editionShareNotice && this.editionShareNotice.tripId === trip.id
-          ? '<p class="warn edition-share-notice">' + esc(this.editionShareNotice.line) + '</p>'
+          ? voiceNoteHtml('ready', '<p>' + esc(this.editionShareNotice.line) + '</p>', 'edition-share-notice')
           : '';
       if (link) {
         return (
