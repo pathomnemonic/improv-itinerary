@@ -39,6 +39,22 @@
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { registerPlugin, WebPlugin } from '@capacitor/core';
 import { glancePayload, type Glance, type GlancePayload } from '../core/glance';
+import { getErrorLog } from './error-log';
+
+// Widget failures never break a render, but they are not silent: they land in
+// the on device error log, where Settings can show them.
+function noteFailure(what: string, error: unknown): void {
+  try {
+    getErrorLog().record('error', error, 'widget ' + what);
+  } catch {
+    // Logging a failure must never become one.
+  }
+}
+
+// Bumped by every clear. A publish that began before a clear checks it when
+// its writes land and takes its own copies back, so a sign out is not undone
+// by a write that was already in flight.
+let clearGeneration = 0;
 
 export const GLANCE_STORAGE_KEY = 'improv-itinerary.glance';
 export const GLANCE_FILE_NAME = 'glance.json';
@@ -115,18 +131,23 @@ async function filesystemClearer(): Promise<void> {
 
 async function nativePublish(payload: GlancePayload): Promise<void> {
   try {
-    await WidgetBridge.publish({ json: JSON.stringify(payload) });
-  } catch {
-    // No native bridge on this platform; the file copies above
-    // are what the widgets read, and their own cadence applies.
+    const result = await WidgetBridge.publish({ json: JSON.stringify(payload) });
+    // written false is the normal web answer and the iOS answer before the App
+    // Group entitlement lands; it is a result, not a failure.
+    void result;
+  } catch (e) {
+    // No native bridge on this platform is normal; a bridge that throws is not.
+    const message = e instanceof Error ? e.message : String(e);
+    if (!/not implemented|unimplemented|not available/i.test(message)) noteFailure('publish', e);
   }
 }
 
 async function nativeClear(): Promise<void> {
   try {
     await WidgetBridge.clear();
-  } catch {
-    // Same best effort contract as the publish side.
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    if (!/not implemented|unimplemented|not available/i.test(message)) noteFailure('clear', e);
   }
 }
 
@@ -135,14 +156,16 @@ async function nativeClear(): Promise<void> {
  *  re-read now instead of at their next cadence tick. */
 export const appGlanceWriter: GlanceWriter = {
   async write(payload: GlancePayload): Promise<void> {
+    const generation = clearGeneration;
     localStorageWriter(payload);
-    await filesystemWriter(payload);
-    await nativePublish(payload);
+    // The file and the native nudge are independent: both are in flight at once.
+    await Promise.all([filesystemWriter(payload), nativePublish(payload)]);
+    if (generation !== clearGeneration) await this.clear?.();
   },
   async clear(): Promise<void> {
+    clearGeneration += 1;
     localStorageClearer();
-    await filesystemClearer();
-    await nativeClear();
+    await Promise.all([filesystemClearer(), nativeClear()]);
   },
 };
 
@@ -154,8 +177,9 @@ export async function publishGlance(
   const payload = glancePayload(glance, nowISO);
   try {
     await writer.write(payload);
-  } catch {
+  } catch (e) {
     // The payload is returned either way; publishing is advisory.
+    noteFailure('publish', e);
   }
   return payload;
 }
@@ -172,15 +196,16 @@ export async function clearGlance(
     if (writer.clear) {
       await writer.clear();
     } else {
-      // A writer without a clear of its own still gets the
-      // storage copies removed; only its platform copies are
-      // beyond reach.
+      // A writer without a clear of its own still gets the storage copies and
+      // the native copy removed.
+      clearGeneration += 1;
       localStorageClearer();
-      await filesystemClearer();
+      await Promise.all([filesystemClearer(), nativeClear()]);
     }
-  } catch {
+  } catch (e) {
     // Clearing is advisory too; a failed clear must not break
     // the sign out it rides along with.
+    noteFailure('clear', e);
   }
 }
 
@@ -191,8 +216,11 @@ export function readPublishedGlance(): GlancePayload | null {
     const store = (globalThis as { localStorage?: Storage }).localStorage;
     const raw = store?.getItem(GLANCE_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as GlancePayload;
-    return parsed.version === 1 ? parsed : null;
+    const parsed = JSON.parse(raw) as Partial<GlancePayload> | null;
+    if (!parsed || parsed.version !== 1) return null;
+    if (typeof parsed.generatedAtISO !== 'string') return null;
+    if (parsed.glance !== null && (typeof parsed.glance !== 'object' || parsed.glance === undefined)) return null;
+    return parsed as GlancePayload;
   } catch {
     return null;
   }

@@ -323,3 +323,15 @@ describe('clearing the payload', () => {
     expect(cleared).toBe(1);
   });
 });
+
+describe('widget bridge: stored payload validation and writer fallback', () => {
+  it('rejects a version 1 object missing its fields', () => {
+    const store = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!store) return;
+    store.setItem('improv-itinerary.glance', JSON.stringify({ version: 1 }));
+    expect(readPublishedGlance()).toBeNull();
+    store.setItem('improv-itinerary.glance', JSON.stringify({ version: 1, generatedAtISO: '2027-05-15T08:00:00Z', glance: null }));
+    expect(readPublishedGlance()).not.toBeNull();
+    store.removeItem('improv-itinerary.glance');
+  });
+});
