@@ -585,7 +585,12 @@ describe('membership commands in supabase/schema.sql', () => {
     ]) {
       expect(migration).toContain(def);
     }
-    const commands = migration.split('create or replace function').slice(1);
+    // The schema file carries later sections (profiles, deletion) after these four,
+    // so only the four membership commands are checked here.
+    const commands = migration
+      .split('create or replace function')
+      .slice(1)
+      .filter((c) => /^\s*daybench\.(add_trip_member|add_trip_member_by_email|remove_trip_member|leave_trip)\(/.test(c));
     expect(commands).toHaveLength(4);
     for (const command of commands) {
       expect(command).toContain('security definer');
