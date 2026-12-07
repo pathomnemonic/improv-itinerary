@@ -116,3 +116,13 @@ describe('handoff and clipboard return', () => {
     expect(detectReplanAnswer(JSON.stringify({ blocks: [{ ref: 'b1', startMin: 1, endMin: 2 }], dropped: [] }), req())).toBeNull();
   });
 });
+
+describe('the setting governs the cloud route', () => {
+  it('never calls the transport when the setting turns the cloud off', async () => {
+    let called = 0;
+    const t: ReplanTransport = { invoke: async () => { called++; return { data: null, error: null }; } };
+    const out = await new ReplanService({ transport: t, isOnline: () => false }).replan(req());
+    expect(called).toBe(0);
+    expect(out.kind).toBe('handoff');
+  });
+});
