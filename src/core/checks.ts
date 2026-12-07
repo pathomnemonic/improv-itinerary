@@ -883,3 +883,16 @@ export function recurrenceOccurrences(check: Check, trip: Pick<Trip, 'endDate'>)
   }
   return out;
 }
+
+/**
+ * Who a shared trip check is for and who finished it, as one short line, or '' when it records
+ * neither. `label` turns a user id into a name; `meId` is the signed in user (or the local
+ * author), whose own id reads as "you".
+ */
+export function checkWhoLine(check: Check, label: (userId: string) => string, meId: string | null): string {
+  const name = (id: string): string => (id === meId || id === 'local' ? 'you' : label(id));
+  const parts: string[] = [];
+  if (check.assignee) parts.push('For ' + name(check.assignee));
+  if (check.done && check.completedBy) parts.push('Finished by ' + name(check.completedBy));
+  return parts.join(' · ');
+}

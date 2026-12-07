@@ -1,5 +1,5 @@
 import { mountScrubber } from './scrubber';
-import { checkIsOpen } from '../core/checks';
+import { checkIsOpen, checkWhoLine } from '../core/checks';
 import { wireInviteCodes } from './invite-qr';
 import { mountPlanDetail } from './plan-detail';
 import type { Repo } from '../services/repo';
@@ -11720,6 +11720,11 @@ export class App {
     const readiness = await this.readinessCard(trip, days, await this.allTripItems(tripId));
     const today = todayIso();
     const fmt = (key: string): string => dateLabel(key);
+    // Names for the people a shared check is for or was finished by.
+    const meId = this.account?.currentUser()?.id ?? null;
+    const members = this.account && meId ? await this.account.listTripMembers(tripId).catch(() => []) : [];
+    const whoFaces = meId && (members.length > 1 || checks.some((c) => c.assignee || c.completedBy)) ? await profileService().faces(toRemoteId(tripId)) : new Map();
+    const whoLabel = (userId: string): string => memberLabel(whoFaces.get(userId), userId, meId);
     const row = (c: Check): string =>
       '<li class="today-checks__item checks-row' +
       (!checkIsOpen(c) ? ' checks-row--done done' : '') +
@@ -11732,6 +11737,7 @@ export class App {
       '<span class="today-checks__meta checks-row__meta">' +
       (c.done ? 'Done' : c.status === 'skipped' ? 'Skipped' : c.status === 'cancelled' ? 'Cancelled' : c.status === 'not-applicable' ? 'Does not apply' : s.checkDeadline + ' ' + fmt(c.deadline)) +
       (c.dayId ? ' · ' + dayLabel(c.dayId) : '') +
+      (checkWhoLine(c, whoLabel, meId) ? ' · ' + esc(checkWhoLine(c, whoLabel, meId)) : '') +
       '</span><button class="today-checks__complete checks-row__toggle' +
       (!checkIsOpen(c) ? ' btn-secondary' : '') +
       '" data-action="check-toggle" data-check="' +
@@ -11740,6 +11746,11 @@ export class App {
       (!checkIsOpen(c) ? 'Reopen' : 'Done') +
       '</button>' +
       (checkIsOpen(c) ? '<button class="btn-tertiary checks-row__close" data-action="check-close" data-check="' + c.id + '">Does not apply</button>' : '') +
+      (checkIsOpen(c) && members.length > 1
+        ? '<label class="checks-row__assign muted">For <select data-check-assign="' + esc(c.id) + '" aria-label="Who is this for?"><option value="">Anyone</option>' +
+          members.map((m) => '<option value="' + esc(m.userId) + '"' + (c.assignee === m.userId ? ' selected' : '') + '>' + esc(memberLabel(whoFaces.get(m.userId), m.userId, meId)) + '</option>').join('') +
+          '</select></label>'
+        : '') +
       '</li>';
     const byDeadline = (x: Check, y: Check): number => x.deadline.localeCompare(y.deadline);
     const open = checks.filter((c) => checkIsOpen(c)).sort(byDeadline);
@@ -11785,6 +11796,19 @@ export class App {
       '</main>' +
       this.tabBar(trip.id, 'trip');
     if (checks.length >= 2 && checks.every((c) => c.done)) this.prependMoment({ pose: 'cheer', title: 'Everything on the list is done.', detail: checks.length + ' to-dos, all checked off. Nothing left but the fun part.' });
+    this.root.querySelectorAll<HTMLSelectElement>('select[data-check-assign]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        void (async () => {
+          const check = (await this.repo.listChecks(tripId)).find((c) => c.id === sel.dataset.checkAssign);
+          if (!check) return;
+          const next = { ...check };
+          if (sel.value) next.assignee = sel.value;
+          else delete next.assignee;
+          await this.repo.saveCheckUndoable(next, sel.value ? 'To-do assigned' : 'To-do unassigned');
+          await this.render();
+        })();
+      });
+    });
     this.bindCommon();
   }
 
@@ -13948,7 +13972,7 @@ export class App {
         // Reopening clears every way a check can be closed; finishing records who and when.
         delete check.status;
         if (wasOpen) {
-          check.completedBy = AUTHOR;
+          check.completedBy = this.account?.currentUser()?.id ?? AUTHOR;
           check.completedAtISO = new Date().toISOString();
         } else {
           delete check.completedBy;

@@ -25,3 +25,19 @@ describe('check status (S-374)', () => {
     expect(checkIsOpen(check({ done: true }))).toBe(false);
   });
 });
+
+describe('who a shared check is for and who finished it (S-377)', () => {
+  const base = { id: 'c', tripId: 't', dayId: null, itemId: null, title: 'Book the ferry', deadline: '2027-06-01', done: false, createdBy: 'u1', createdAtISO: '2027-01-01T00:00:00Z' } as const;
+  const names = (id: string): string => ({ u2: 'Sam', u3: 'Robin' } as Record<string, string>)[id] ?? 'Someone';
+  it('names the assignee and the finisher, and says you for the current user', async () => {
+    const { checkWhoLine } = await import('../src/core/checks');
+    expect(checkWhoLine({ ...base, assignee: 'u2' }, names, 'u1')).toBe('For Sam');
+    expect(checkWhoLine({ ...base, assignee: 'u1', done: true, completedBy: 'u3' }, names, 'u1')).toBe('For you · Finished by Robin');
+    expect(checkWhoLine({ ...base, done: true, completedBy: 'local' }, names, null)).toBe('Finished by you');
+  });
+  it('says nothing when neither is recorded, and ignores a finisher on an open check', async () => {
+    const { checkWhoLine } = await import('../src/core/checks');
+    expect(checkWhoLine(base, names, 'u1')).toBe('');
+    expect(checkWhoLine({ ...base, completedBy: 'u2' }, names, 'u1')).toBe('');
+  });
+});
