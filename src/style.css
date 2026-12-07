@@ -19301,3 +19301,6 @@ body:has(.title-edit__form) .capture-fab { display: none; }
     border-radius: var(--radius-card);
   }
 }
+
+/* "For" sits beside its select, not above it, so a to-do row stays two lines tall. */
+.checks-row__assign { display: inline-flex; align-items: center; gap: var(--space-2); }
