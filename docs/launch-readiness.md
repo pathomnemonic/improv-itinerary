@@ -272,3 +272,12 @@ Theme default, post trip phase as mode or linked trip, pricing and Pro boundarie
    Re-share once to get a link that works everywhere.
 6. The web build of ECB rates has no 90 day history; past dates fall back to the
    earliest table day.
+
+## Dec 8 touch and ecosystem pass
+
+Built and browser checked at phone width: time scrubber, long press peek (right click, touch hold, Move to another day), day drop. Built, unit tested, not yet device checked: shake to undo (Android and desktop only; iOS asks for motion access, so it is off there until a deliberate prompt is added), pinch zoom, pull down, point me to my stay (needs a compass), speak and scan in the capture sheet (Chromium based browsers and Android), contacts picker, nearby backup share.
+
+Notes for Orion (outside the repo):
+- Native halves of widgets, Live Activity, actionable notifications, watch taps and Siri or Assistant are in `docs/native/ecosystem-specs.md`.
+- Join in person by QR needs a QR drawing decision. A dependency install was refused in this session, so none was added. Either approve a small package or ask for an in repo encoder.
+- iOS shake to undo needs a motion permission prompt; decide where it should appear.
