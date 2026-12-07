@@ -258,6 +258,9 @@ import { headsUpCard } from './heads-up';
 import { whatIfCard } from './what-if-card';
 import { budgetForecastCard } from './budget-forecast';
 import { moneyCustomsCard } from './money-customs';
+import { passportCard } from './passport-card';
+import { packingAdviceCard } from './packing-advice';
+import { packingAdvice } from '../core/packing-advice';
 import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
@@ -4858,7 +4861,7 @@ export class App {
       '<div id="hub-stamps"></div><div id="hub-cities"></div>' +
       '<div class="hub-sec" data-sec="photos" hidden>' + photosCardHtml + galleryCardHtml + '</div>' +
       '<div class="hub-sec" data-sec="people" hidden>' + companionsHtml + votesHtml + '<div id="hub-collab"></div></div>' +
-      '<div class="hub-sec" data-sec="safety" hidden>' + safetyHtml + '</div>' +
+      '<div class="hub-sec" data-sec="safety" hidden>' + safetyHtml + '<div id="hub-passport"></div></div>' +
       '<div class="hub-sec" data-sec="calendar" hidden><section class="card hub-card hub-card--calendar"><h2>Put it on your calendar</h2><p class="muted">Download your plan as a calendar file (.ics). Open it on your phone or computer to add every booking and plan to Apple Calendar, Google Calendar or Outlook. Open it again after changes and events update instead of doubling.</p><p><button class="btn-primary" data-action="export-calendar" data-trip="' + trip.id + '">Download calendar file</button></p><p class="muted">It is a copy of the plan today. It does not update by itself.</p></section></div>' +
       '<div class="hub-sec" data-sec="share" hidden><section class="card share-card"><h2>' +
       s.share +
@@ -4923,6 +4926,7 @@ export class App {
       this.mounts.push({ destroy: dispose } as unknown as (typeof this.mounts)[number]);
     }
     void this.mountCollabMembers(trip);
+    this.root.querySelector('#hub-passport')?.appendChild(passportCard(trip, () => void this.render()));
     void this.mountStampPage(trip);
     void this.mountCityReadiness(trip);
     const voteAsEl = this.root.querySelector('#vote-as') as HTMLSelectElement | null;
@@ -9558,9 +9562,23 @@ export class App {
       s.packing +
       '</h1></header><main>' +
       this.tripStrip(trip.id, 'packing') +
-      '<div id="packing-mount"></div></main>' +
+      '<div id="packing-advice"></div><div id="packing-mount"></div></main>' +
       this.tabBar(trip.id, 'trip');
     if (items.length >= 3 && items.every((i) => i.done)) this.prependMoment({ pose: 'cheer', title: 'All packed.', detail: items.length + ' things, every one checked off. You are ready to roll.' });
+    {
+      const lats = trip.destinations.map((d) => candidatesForCity(d.split(',')[0].trim()).find((c) => typeof c.lat === 'number')?.lat).filter((n): n is number => typeof n === 'number');
+      const lat = lats.length ? lats.reduce((a, b) => a + b, 0) / lats.length : null;
+      const nights = Math.max(1, Math.round((Date.parse(trip.endDate) - Date.parse(trip.startDate)) / 86400000));
+      const month = Number(trip.startDate.slice(5, 7)) - 1;
+      const advice = packingAdviceCard(packingAdvice({ nights, lat, month: Number.isFinite(month) ? month : 0 }), items.map((i) => i.label), (label) => {
+        void (async () => {
+          const current = await this.repo.listPackingItems(tripId);
+          await this.repo.savePackingItem(buildPackingItem(tripId, label, AUTHOR, current));
+          await this.render();
+        })();
+      });
+      if (advice) this.root.querySelector('#packing-advice')?.appendChild(advice);
+    }
     const el = this.root.querySelector('#packing-mount');
     if (el) {
       this.mounts.push(
