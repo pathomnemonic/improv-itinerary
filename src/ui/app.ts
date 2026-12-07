@@ -249,6 +249,7 @@ import { needsCheckForItem, needsCheckForParsedBooking } from '../core/needs-che
 import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
+import { seasonNote } from '../core/season-note';
 import { getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { conflictsFor } from '../core/group-conflicts';
@@ -6584,7 +6585,7 @@ export class App {
       ': ' +
       dateLabel(day.date) +
       ' <span id="today-forecast"></span></h1>' +
-      (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' : '') +
+      (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() : '') +
       '<div id="today-moment"></div></header>' +
       // Documents and Essentials are a permanent pinned bar on
       // Today, not words in the scrolling header (owner addition,
