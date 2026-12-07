@@ -19,6 +19,7 @@
 // are stated anywhere. Straight lines are never dressed up as
 // routed numbers.
 
+import { formatDistance } from '../core/prefs';
 import { legStates, splitRouteAtStops, stopProgress, type DayRelation, type LegState, type StopState } from '../core/live-position';
 import { offlineTileCredit, offlineTileUrl, usingOfflineTiles } from './offline-tiles';
 import { durationWords } from '../core/time';
@@ -43,8 +44,7 @@ const S = DAY_MAP_STRINGS;
  *  kilometre, one decimal kilometres above. */
 export function formatDistanceM(m: number): string {
   if (!Number.isFinite(m) || m < 0) return '';
-  if (m < 1000) return Math.round(m) + ' m';
-  return (m / 1000).toFixed(1) + ' km';
+  return formatDistance(m);
 }
 
 /** A leg duration the way the map states it: duration words, the

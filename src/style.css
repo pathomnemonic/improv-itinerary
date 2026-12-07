@@ -18724,26 +18724,6 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   60% { transform: rotate(var(--stamp-tilt, 0deg)) scale(0.94); opacity: 1; }
   100% { transform: rotate(var(--stamp-tilt, 0deg)) scale(1); }
 }
-.stamp-toast .stamp { animation: stamp-press 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
-.stamp-toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--space-6) * 3);
-  transform: translateX(-50%);
-  z-index: 1000;
-  width: min(86vw, 20rem);
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow-lift, 0 10px 26px rgb(0 0 0 / 0.3));
-}
-.stamp-toast .stamps__page { grid-template-columns: 1fr; width: 9rem; margin: 0; }
-.stamp-toast__text { margin: 0; font-weight: 800; font-size: var(--type-title); }
-.stamp-toast__close { min-height: 44px; }
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 31; }
 .confetti__piece {
   position: absolute;
@@ -18758,7 +18738,7 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   to { transform: translate(calc(var(--drift) * 1px), 105vh) rotate(calc(var(--spin) * 1deg)); opacity: 0.9; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stamp-toast .stamp, .confetti__piece { animation: none; }
+  .confetti__piece { animation: none; }
 }
 
 /* Trip launcher tiles: a coloured icon above the word, tone and soft shadow, no outline. */
@@ -18799,7 +18779,6 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .city-ready__chip--on{background:var(--accent-soft,var(--surface-sunken,var(--surface)));color:var(--ink);font-weight:600}
 .city-ready__next{margin:var(--space-2) 0}
 
-.day-done .mascot, .day-done svg { width: 7rem; height: auto; }
 
 .energy__help{margin-inline:var(--space-2);inline-size:1.75rem;block-size:1.75rem;min-inline-size:1.75rem;border-radius:50%;border:0;background:var(--surface-sunken,var(--surface));color:var(--ink);font-weight:800;font-size:var(--type-small);cursor:pointer;vertical-align:middle;position:relative}
 .energy__help::after{content:'';position:absolute;inset:calc(var(--space-2) * -1)}
@@ -18836,3 +18815,24 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .journey__walker--hop{animation:walker-hop 520ms cubic-bezier(0.2,0.9,0.3,1.3)}
 @keyframes walker-hop{0%{transform:translateY(0)}35%{transform:translateY(-14px) rotate(-4deg)}70%{transform:translateY(0) rotate(3deg)}100%{transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){.journey__walker--hop{animation:none}}
+
+.moment-card{display:flex;align-items:center;gap:var(--space-4);margin:var(--space-3) 0;padding:var(--space-4);border-radius:var(--radius-card);color:var(--ink)}
+.moment-card--bright{background:linear-gradient(135deg,hsl(44 100% 88%),hsl(18 100% 86%))}
+.moment-card--soft{background:linear-gradient(135deg,hsl(205 60% 90%),hsl(235 50% 90%))}
+:root:is([data-theme='midnight'],[data-theme='forest'],[data-theme='dusk'],[data-theme='lagoon']) .moment-card{color:hsl(0 0% 10%)}
+.moment-card__art{flex:0 0 auto;display:grid;place-items:center;inline-size:5.5rem}
+.moment-card__art .mascot,.moment-card__art svg{inline-size:5rem;block-size:auto}
+.moment-card__art .stamps__page{grid-template-columns:1fr;inline-size:5.5rem;margin:0}
+.moment-card__words{display:flex;flex-direction:column;gap:var(--space-1);min-inline-size:0}
+.moment-card__title{margin:0;font-size:var(--type-title);line-height:1.15;font-weight:800}
+.moment-card__detail{margin:0;font-size:var(--type-small)}
+.moment-card__link{font-weight:700;color:inherit;text-decoration:underline}
+
+.tune__row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin:var(--space-3) 0 0}
+.tune__row--toggle{justify-content:flex-start}
+.tune__select{min-block-size:2.75rem;max-inline-size:60%;font:inherit;border-radius:var(--radius-control)}
+.tune__label{font-weight:600}
+.tune__help{margin:var(--space-1) 0 0;font-size:var(--type-small)}
+.energy-help__tune summary{font-weight:700;cursor:pointer;min-block-size:2.75rem;display:flex;align-items:center}
+.energy-help__slider{display:grid;grid-template-columns:1fr auto;gap:var(--space-1) var(--space-3);margin:var(--space-3) 0}
+.energy-help__slider input{grid-column:1 / -1;inline-size:100%}

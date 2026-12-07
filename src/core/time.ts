@@ -1,5 +1,7 @@
 // Time and date helpers. Times inside a day are minutes after local midnight.
 
+import { getPrefs } from './prefs';
+
 /**
  * A duration spelled in words: 45 is "45 minutes", 60 is "1 hour",
  * 90 is "1 hour 30 minutes", 300 is "5 hours". The one way the app
@@ -21,6 +23,7 @@ export function minutesToLabel(min: number): string {
   const wrapped = ((min % 1440) + 1440) % 1440;
   const h24 = Math.floor(wrapped / 60);
   const m = wrapped % 60;
+  if (getPrefs().timeFormat === '24') return (h24 < 10 ? '0' + h24 : String(h24)) + ':' + (m < 10 ? '0' + m : String(m));
   const suffix = h24 >= 12 ? 'PM' : 'AM';
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
   const mm = m < 10 ? '0' + m : String(m);

@@ -5,6 +5,24 @@
 // budget, so a number above 100 is possible and the sheet says so before anything changes.
 
 import { getEnergyScale, scaleFor, setEnergyScale, type DayLoad } from '../core/energy';
+import { getPrefs, setPrefs, type EnergyFactorKey } from '../core/prefs';
+
+const FACTOR_LABELS: readonly (readonly [EnergyFactorKey, string])[] = [
+  ['walking', 'Walking between stops'],
+  ['early', 'Early starts'],
+  ['backToBack', 'Stops with no rest between'],
+  ['long', 'Long days'],
+  ['highEnergy', 'Stops marked high energy'],
+  ['many', 'Lots of stops in one day'],
+];
+
+function weightWords(w: number): string {
+  if (w === 0) return 'Ignore it';
+  if (w < 1) return 'Hits me less';
+  if (w === 1) return 'As estimated';
+  if (w < 2) return 'Hits me more';
+  return 'Hits me hard';
+}
 
 const KEY = 'improv-itinerary.energy-scale';
 
@@ -76,6 +94,32 @@ export function openEnergyHelp(load: DayLoad, onChange: () => void): void {
     for (const f of load.factors) ul.append(el('li', undefined, f.text));
     sheet.append(ul);
   }
+
+  const tune = el('details', 'energy-help__tune');
+  tune.append(el('summary', undefined, 'Tune what tires you'));
+  tune.append(el('p', 'muted', 'Slide each one to how much it wears you out. Zero ignores it entirely.'));
+  for (const [key, text] of FACTOR_LABELS) {
+    const row = el('label', 'energy-help__slider');
+    const name = el('span', undefined, text);
+    const word = el('span', 'muted energy-help__sliderword', weightWords(getPrefs().energyWeights[key]));
+    const range = el('input');
+    range.type = 'range';
+    range.min = '0';
+    range.max = '3';
+    range.step = '0.5';
+    range.value = String(getPrefs().energyWeights[key]);
+    range.setAttribute('aria-label', text);
+    range.addEventListener('input', () => {
+      word.textContent = weightWords(Number(range.value));
+    });
+    range.addEventListener('change', () => {
+      setPrefs({ energyWeights: { ...getPrefs().energyWeights, [key]: Number(range.value) } });
+      onChange();
+    });
+    row.append(name, word, range);
+    tune.append(row);
+  }
+  sheet.append(tune);
 
   sheet.append(el('h3', undefined, 'Make it match you'));
   sheet.append(el('p', undefined, 'If this day felt different, tell the app how much energy it really took. Later days will be scored to match.'));

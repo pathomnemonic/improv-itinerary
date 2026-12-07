@@ -37,3 +37,18 @@ describe('gazetteer', () => {
     for (const c of gazetteerCountries()) expect(countryForPlace(c)).toBe(c);
   });
 });
+
+describe('breadth', () => {
+  it('knows at least 190 countries and territories', () => {
+    expect(gazetteerCountries().length).toBeGreaterThanOrEqual(190);
+  });
+  it('resolves places across every region', () => {
+    expect(countryForPlace('Kinshasa')).toBe('Democratic Republic of the Congo');
+    expect(countryForPlace('Bridgetown')).toBe('Barbados');
+    expect(countryForPlace('Port Moresby')).toBe('Papua New Guinea');
+    expect(countryForPlace('LOS')).toBe('Nigeria');
+    expect(countryForPlace('San Juan, Puerto Rico')).toBe('United States');
+    expect(canonicalCountry('Cabo Verde')).toBe('Cape Verde');
+    expect(canonicalCountry('Swaziland')).toBe('Eswatini');
+  });
+});

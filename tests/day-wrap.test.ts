@@ -13,7 +13,7 @@ describe('day wrap', () => {
     expect(isDayFinished(items, 1189)).toBe(false);
     expect(isDayFinished(items, 1190)).toBe(true);
   });
-  it('ignores bench, dropped and untimed', () => {
+  it('ignores bench and untimed, and dropped ones unless nothing is left', () => {
     const items = [it_({ startMin: 600 }), it_({ startMin: 700 }), it_({ kind: 'bench', startMin: 1300 }), it_({ status: 'dropped', startMin: 1400 }), it_({})];
     expect(dayEndMinute(items)).toBe(700);
   });

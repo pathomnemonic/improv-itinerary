@@ -12,6 +12,7 @@
 // is never recommended at all (see recommendForDay, which drops any
 // entry whose reason would be empty, and the tests that pin that).
 
+import { formatDistance } from './prefs';
 import {
   candidatesForCity,
   candidateForTitle,
@@ -163,8 +164,7 @@ function coordOf(candidate: PlaceCandidate): GeoPoint | null {
 }
 
 function formatKm(km: number): string {
-  if (km < 1) return Math.max(1, Math.round(km * 1000)) + ' m';
-  return (Math.round(km * 10) / 10).toString() + ' km';
+  return formatDistance(Math.max(1, km * 1000));
 }
 
 function formatGap(minutes: number): string {

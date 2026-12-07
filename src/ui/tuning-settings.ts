@@ -1,0 +1,85 @@
+// "Make it yours": the settings that change how the app speaks and scores, all on this device, all
+// reversible. The same idea as the Energy calibration: the app starts with a sensible estimate and the
+// traveler decides what is right for them. Every control here is wired to real behaviour (core/prefs.ts).
+
+import {
+  DEFAULT_PREFS,
+  getPrefs,
+  resetPrefs,
+  setPrefs,
+  type Celebrations,
+  type DistanceUnit,
+  type TempUnit,
+  type TimeFormat,
+  type WalkPace,
+} from '../core/prefs';
+import { minutesToLabel } from '../core/time';
+
+function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function select(id: string, label: string, value: string, options: readonly (readonly [string, string])[], help?: string): string {
+  return (
+    '<label class="tune__row" for="' + id + '"><span class="tune__label">' + esc(label) + '</span>' +
+    '<select id="' + id + '" class="tune__select">' +
+    options.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === value ? ' selected' : '') + '>' + esc(t) + '</option>').join('') +
+    '</select></label>' + (help ? '<p class="muted tune__help">' + esc(help) + '</p>' : '')
+  );
+}
+
+function toggle(id: string, label: string, on: boolean, help?: string): string {
+  return (
+    '<label class="tune__row tune__row--toggle"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' /> <span class="tune__label">' + esc(label) + '</span></label>' +
+    (help ? '<p class="muted tune__help">' + esc(help) + '</p>' : '')
+  );
+}
+
+function timeOptions(from: number, to: number, step: number): (readonly [string, string])[] {
+  const out: (readonly [string, string])[] = [];
+  for (let m = from; m <= to; m += step) out.push([String(m), minutesToLabel(m)]);
+  return out;
+}
+
+export function tuningSettingsHtml(): string {
+  const p = getPrefs();
+  return (
+    '<section class="card settings-card settings-card--tune"><h2>Make it yours</h2>' +
+    '<p class="muted">The app starts with its own estimates. Change any of these and it follows you. Stored on this device only.</p>' +
+    select('tune-time', 'Clock', p.timeFormat, [['12', '12 hour (1:30 PM)'], ['24', '24 hour (13:30)']]) +
+    select('tune-distance', 'Distance', p.distanceUnit, [['km', 'Kilometres'], ['mi', 'Miles']]) +
+    select('tune-temp', 'Temperature', p.tempUnit, [['c', 'Celsius'], ['f', 'Fahrenheit']]) +
+    select('tune-pace', 'I walk', p.walkPace, [['slow', 'Slowly'], ['average', 'At an average pace'], ['fast', 'Fast']], 'Changes the walking times the app works out for you.') +
+    select('tune-wake', 'My day usually starts at', String(p.wakeMin), timeOptions(5 * 60, 11 * 60, 30), 'Starts earlier than this cost extra Energy.') +
+    select('tune-wind', 'I usually wind down by', String(p.windDownMin), timeOptions(19 * 60, 25 * 60, 30), 'Finishing later than this costs extra Energy.') +
+    select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full: cards and confetti'], ['quiet', 'Quiet: cards only'], ['off', 'Off']], 'The backpacker and the end of day card.') +
+    toggle('tune-greeting', 'Show the greeting on Today', p.showGreeting) +
+    toggle('tune-energy', 'Show Energy on Today', p.showEnergy, 'You can still open it from Adjust my day.') +
+    '<p><button type="button" class="btn-tertiary" id="tune-reset">Put everything back</button></p>' +
+    '</section>'
+  );
+}
+
+export function wireTuningSettings(root: ParentNode, onChange: () => void): void {
+  const on = (id: string, fn: (el: HTMLInputElement | HTMLSelectElement) => void): void => {
+    const el = root.querySelector('#' + id) as HTMLInputElement | HTMLSelectElement | null;
+    el?.addEventListener('change', () => {
+      fn(el);
+      onChange();
+    });
+  };
+  on('tune-time', (e) => setPrefs({ timeFormat: e.value as TimeFormat }));
+  on('tune-distance', (e) => setPrefs({ distanceUnit: e.value as DistanceUnit }));
+  on('tune-temp', (e) => setPrefs({ tempUnit: e.value as TempUnit }));
+  on('tune-pace', (e) => setPrefs({ walkPace: e.value as WalkPace }));
+  on('tune-wake', (e) => setPrefs({ wakeMin: Number(e.value) }));
+  on('tune-wind', (e) => setPrefs({ windDownMin: Number(e.value) }));
+  on('tune-celebrate', (e) => setPrefs({ celebrations: e.value as Celebrations }));
+  on('tune-greeting', (e) => setPrefs({ showGreeting: (e as HTMLInputElement).checked }));
+  on('tune-energy', (e) => setPrefs({ showEnergy: (e as HTMLInputElement).checked }));
+  root.querySelector('#tune-reset')?.addEventListener('click', () => {
+    resetPrefs();
+    setPrefs({ ...DEFAULT_PREFS });
+    onChange();
+  });
+}
