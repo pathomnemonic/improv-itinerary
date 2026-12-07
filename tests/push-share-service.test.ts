@@ -257,6 +257,20 @@ describe('day share links', () => {
   });
 });
 
+describe('share link expiry from the server', () => {
+  it('reports the expiry the server stored, not the one the client asked for', async () => {
+    const gw = new FakeGateway();
+    const original = gw.createShareLink.bind(gw);
+    gw.createShareLink = async (kind: string, payloadRef: string) => {
+      const row = await original(kind, payloadRef);
+      return row ? { ...row, expiresAtISO: '2030-01-01T00:00:00.000Z' } : row;
+    };
+    const svc = new PushShareService(gw);
+    const link = await svc.createDayShare({ trip: TRIP, days: [DAY], items: [ITEM], dateIso: '2027-05-15' });
+    expect(link!.expiresAtISO).toBe('2030-01-01T00:00:00.000Z');
+  });
+});
+
 describe('missed check in sweep', () => {
   it('produces one named event per missed slot', async () => {
     const gw = new FakeGateway();

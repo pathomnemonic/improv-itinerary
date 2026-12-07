@@ -78,6 +78,8 @@ export interface ShareLinkRow {
   kind: string;
   token: string;
   payloadRef: string;
+  /** The server's own expiry, when the function returns one. */
+  expiresAtISO?: string;
 }
 
 /**
@@ -378,6 +380,9 @@ function shareLinkRow(data: unknown): ShareLinkRow | null {
     kind: row.kind as string,
     token: row.token,
     payloadRef: typeof row.payload_ref === 'string' ? row.payload_ref : '',
+    ...(typeof row.expires_at === 'string' && Number.isFinite(Date.parse(row.expires_at))
+      ? { expiresAtISO: new Date(row.expires_at).toISOString() }
+      : {}),
   };
 }
 
@@ -592,17 +597,16 @@ export class PushShareService {
     const missed = missedCheckIns(input);
     const outcomes: ProduceOutcome[] = [];
     if (input.config.buddyUserId) {
-      for (const m of missed) {
-        outcomes.push(
-          await this.produce(
-            safetyCheckInMissedEvent({
-              tripId: input.tripId,
-              buddyUserId: input.config.buddyUserId,
-              missed: m,
-            }),
+      const buddyUserId = input.config.buddyUserId;
+      // Each missed slot is its own event; they go out together, and the
+      // outcomes keep the slots' order.
+      outcomes.push(
+        ...(await Promise.all(
+          missed.map((m) =>
+            this.produce(safetyCheckInMissedEvent({ tripId: input.tripId, buddyUserId, missed: m })),
           ),
-        );
-      }
+        )),
+      );
     }
     return { missed, outcomes };
   }
@@ -682,7 +686,9 @@ export class PushShareService {
     // dies after the default week leaves the traveler believing a
     // dead link is live, so the surface that hands the link out
     // needs the date to say when it stops working.
-    return { id: row.id, token: row.token, path: '/d/' + row.token, expiresAtISO };
+    // The server's stored expiry wins; the asked for one is the fallback
+    // for a function that does not echo it back.
+    return { id: row.id, token: row.token, path: '/d/' + row.token, expiresAtISO: row.expiresAtISO ?? expiresAtISO };
   }
 
   /**

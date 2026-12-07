@@ -2839,7 +2839,10 @@ export class App {
       '#glance-hide-titles',
     ) as HTMLInputElement | null;
     glanceHideTitles?.addEventListener('change', () => {
-      setGlanceHideTitles(glanceHideTitles.checked);
+      if (!setGlanceHideTitles(glanceHideTitles.checked)) {
+        // The choice did not save: show what is actually in force.
+        glanceHideTitles.checked = readGlanceHideTitles();
+      }
       // The payload already on the home screen is rewritten in
       // the new shape at once, not at the next publish.
       this.republishGlance();
