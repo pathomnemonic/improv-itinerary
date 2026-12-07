@@ -52,12 +52,59 @@ export interface DiscoverHandle {
   destroy: () => void;
 }
 
+// The traveler's place in Discover (city, kind filter, target day) is
+// kept per trip on this device, so leaving and coming back lands where
+// they were. Render validates every restored value against the trip.
+export const DISCOVER_SELECTION_KEY = 'improv-itinerary.discover-selection';
+interface DiscoverSelection {
+  city: string | null;
+  kind: DiscoverKind | null;
+  dayId: string | null;
+}
+function readDiscoverSelection(tripId: string): DiscoverSelection {
+  const none: DiscoverSelection = { city: null, kind: null, dayId: null };
+  try {
+    const raw = (globalThis as { localStorage?: Storage }).localStorage?.getItem(DISCOVER_SELECTION_KEY);
+    if (!raw) return none;
+    const all = JSON.parse(raw) as Record<string, Partial<DiscoverSelection>>;
+    const one = all?.[tripId];
+    if (!one || typeof one !== 'object') return none;
+    return {
+      city: typeof one.city === 'string' ? one.city : null,
+      kind: DISCOVER_KINDS.find((k) => k === one.kind) ?? null,
+      dayId: typeof one.dayId === 'string' ? one.dayId : null,
+    };
+  } catch {
+    return none;
+  }
+}
+function writeDiscoverSelection(tripId: string, selection: DiscoverSelection): void {
+  try {
+    const store = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!store) return;
+    let all: Record<string, DiscoverSelection> = {};
+    try {
+      const parsed: unknown = JSON.parse(store.getItem(DISCOVER_SELECTION_KEY) ?? '{}');
+      if (parsed && typeof parsed === 'object') all = parsed as Record<string, DiscoverSelection>;
+    } catch {
+      all = {};
+    }
+    all[tripId] = selection;
+    const keys = Object.keys(all);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 30))) delete all[k];
+    store.setItem(DISCOVER_SELECTION_KEY, JSON.stringify(all));
+  } catch {
+    // A device that refuses storage just opens unfiltered next time.
+  }
+}
+
 export function mount(container: HTMLElement, options: DiscoverOptions): DiscoverHandle {
   let state = options;
   let destroyed = false;
-  let city: string | null = null;
-  let kind: DiscoverKind | null = null;
-  let dayId: string | null = null;
+  const saved = readDiscoverSelection(options.trip.id);
+  let city: string | null = saved.city;
+  let kind: DiscoverKind | null = saved.kind;
+  let dayId: string | null = saved.dayId;
 
   const root = document.createElement('section');
   root.className = 'discover';
@@ -179,6 +226,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     const focusKey =
       focused && root.contains(focused) ? { cls: focused.className, label: focused.textContent ?? '', tag: focused.tagName } : null;
     renderInner();
+    writeDiscoverSelection(state.trip.id, { city, kind, dayId });
     if (focusKey) {
       const again = Array.from(root.querySelectorAll<HTMLElement>(focusKey.tag.toLowerCase())).find(
         (el) => el.className === focusKey.cls && (el.textContent ?? '') === focusKey.label,

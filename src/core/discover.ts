@@ -296,7 +296,9 @@ export function recommendForDay(input: {
       .filter((g) => g.minutes >= candidate.estimatedDurationMin)
       .sort((a, b) => b.minutes - a.minutes)[0];
     if (fitting) {
-      score += 3;
+      // Whole points decide the tier; a fraction (never a full point) lets
+      // a snugger fit outrank a looser one before popularity is asked.
+      score += 3 + 0.4 * Math.min(1, candidate.estimatedDurationMin / Math.max(1, fitting.minutes));
       reasons.push(
         'Fits the ' + formatGap(fitting.minutes) + ' gap in this day',
       );
@@ -312,7 +314,7 @@ export function recommendForDay(input: {
         if (!nearest || km < nearest.km) nearest = { candidate: stop.candidate, km };
       }
       if (nearest && nearest.km <= 2) {
-        score += nearest.km <= 0.75 ? 3 : 2;
+        score += (nearest.km <= 0.75 ? 3 : 2) + 0.5 * (1 - Math.min(nearest.km, 2) / 2);
         reasons.push(
           'About ' + formatKm(nearest.km) + ' from ' + nearest.candidate.name + ', already on this day',
         );
@@ -380,16 +382,21 @@ export function similarPlaces(
   limit = 4,
 ): PlaceCandidate[] {
   limit = sanitizeLimit(limit, 4);
+  const kind = kindOfCandidate(candidate);
   return candidatesForCity(candidate.city)
     .filter((c) => c.id !== candidate.id)
     .map((c) => ({
       candidate: c,
       shared: c.tags.filter((t) => candidate.tags.includes(t)).length,
+      sameKind: kindOfCandidate(c) === kind,
     }))
-    .filter((entry) => entry.shared > 0)
+    // Shared tags make two places alike; failing that, the same kind
+    // does, so a place with no tags still has a row and appears in others.
+    .filter((entry) => entry.shared > 0 || entry.sameKind)
     .sort(
       (a, b) =>
         b.shared - a.shared ||
+        Number(b.sameKind) - Number(a.sameKind) ||
         b.candidate.popularity - a.candidate.popularity ||
         a.candidate.name.localeCompare(b.candidate.name),
     )

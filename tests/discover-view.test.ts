@@ -271,6 +271,37 @@ describe('discover view', () => {
     handle.destroy();
   });
 
+  it('remembers the kind filter and day per trip across a reopen, and ignores junk', () => {
+    installDom();
+    const mem = new Map<string, string>();
+    const g = globalThis as { localStorage?: unknown };
+    const real = g.localStorage;
+    g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    try {
+      const opts = { trip, days, items: [flight, jeronimos], onAddToDay: vi.fn(), onAddToBench: vi.fn() };
+      const first = new FakeElement('div');
+      const h1 = mount(first as unknown as HTMLElement, opts);
+      click(findAll(first, 'button').find((b) => b.className.includes('discover__chip') && b.textContent === 'Eat') as FakeElement);
+      chooseDay(first, 'day-2');
+      h1.destroy();
+      const second = new FakeElement('div');
+      const h2 = mount(second as unknown as HTMLElement, opts);
+      const headings = findAll(second, 'h2').map((h) => h.textContent);
+      expect(headings).toContain('Eat');
+      expect(headings).not.toContain('See');
+      const select = findAll(second, 'select').find((s) => s.className === 'discover__day-select') as FakeElement;
+      expect(select.children.some((o) => o.value === 'day-2')).toBe(true);
+      h2.destroy();
+      mem.set('improv-itinerary.discover-selection', JSON.stringify({ 'trip-1': { city: 'Atlantis', kind: 'nope', dayId: 'gone' } }));
+      const third = new FakeElement('div');
+      const h3 = mount(third as unknown as HTMLElement, opts);
+      expect(findAll(third, 'h2').map((h) => h.textContent)).toContain('See');
+      h3.destroy();
+    } finally {
+      g.localStorage = real;
+    }
+  });
+
   it('does not offer a place already on the itinerary as an addable suggestion', () => {
     installDom();
     const container = new FakeElement('div');
