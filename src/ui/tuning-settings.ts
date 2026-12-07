@@ -51,6 +51,8 @@ export function tuningSettingsHtml(): string {
     select('tune-temp', 'Temperature', p.tempUnit, [['c', 'Celsius'], ['f', 'Fahrenheit']]) +
     select('tune-pace', 'I walk', p.walkPace, [['slow', 'Slowly'], ['average', 'At an average pace'], ['fast', 'Fast']], 'Changes the walking times the app works out for you.') +
     select('tune-wake', 'My day usually starts at', String(p.wakeMin), timeOptions(5 * 60, 11 * 60, 30), 'Starts earlier than this cost extra Energy.') +
+    select('tune-lunch', 'Lunch is usually around', String(p.lunchMin), timeOptions(11 * 60, 15 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
+    select('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), timeOptions(17 * 60, 21 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
     select('tune-wind', 'I usually wind down by', String(p.windDownMin), timeOptions(19 * 60, 25 * 60, 30), 'Finishing later than this costs extra Energy.') +
     select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full: cards and confetti'], ['quiet', 'Quiet: cards only'], ['off', 'Off']], 'The backpacker and the end of day card.') +
     toggle('tune-greeting', 'Show the greeting on Today', p.showGreeting) +
@@ -74,6 +76,8 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void): void
   on('tune-pace', (e) => setPrefs({ walkPace: e.value as WalkPace }));
   on('tune-wake', (e) => setPrefs({ wakeMin: Number(e.value) }));
   on('tune-wind', (e) => setPrefs({ windDownMin: Number(e.value) }));
+  on('tune-lunch', (e) => setPrefs({ lunchMin: Number(e.value) }));
+  on('tune-dinner', (e) => setPrefs({ dinnerMin: Number(e.value) }));
   on('tune-celebrate', (e) => setPrefs({ celebrations: e.value as Celebrations }));
   on('tune-greeting', (e) => setPrefs({ showGreeting: (e as HTMLInputElement).checked }));
   on('tune-energy', (e) => setPrefs({ showEnergy: (e as HTMLInputElement).checked }));

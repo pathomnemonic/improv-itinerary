@@ -254,6 +254,7 @@ import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { lintDay } from '../core/plan-lint';
 import { dateGuard } from '../core/date-guard';
 import { jetLagFor } from '../core/jet-lag';
+import { mealFindings } from '../core/meal-gaps';
 import { headsUpCard } from './heads-up';
 import { whatIfCard } from './what-if-card';
 import { budgetForecastCard } from './budget-forecast';
@@ -6110,7 +6111,7 @@ export class App {
   }
 
   /** The plan linter's findings for today, as one quiet card. Decoration: never blocks the day. */
-  private async mountHeadsUp(trip: Trip, day: Day, items: Item[]): Promise<void> {
+  private async mountHeadsUp(trip: Trip, day: Day, items: Item[], nowMin: number): Promise<void> {
     try {
       const host = this.root.querySelector('#today-heads-up') as HTMLElement | null;
       if (!host) return;
@@ -6122,7 +6123,7 @@ export class App {
       const dayIds = new Set(dayItems.map((i) => i.id));
       const guard = dateGuard(items).filter((f) => f.itemIds.some((id) => dayIds.has(id)));
       const jet = jetLagFor(items, day.date);
-      const card = headsUpCard([...lintDay(day, dayItems, { todayISO: todayIso(), previousDayItems }), ...guard, ...(jet ? [jet] : [])].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1)));
+      const card = headsUpCard([...lintDay(day, dayItems, { todayISO: todayIso(), previousDayItems }), ...guard, ...(jet ? [jet] : []), ...mealFindings(dayItems, day.date === todayIso() ? nowMin : undefined)].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1)));
       const ask = whatIfCard(dayItems);
       const kids = [card, ask].filter((x): x is HTMLElement => x !== null);
       if (kids.length) host.replaceChildren(...kids);
@@ -6680,7 +6681,7 @@ export class App {
       '</main>' +
       this.tabBar(trip.id, 'today');
     void this.mountTodayMoment(trip, day, items, now);
-    void this.mountHeadsUp(trip, day, items);
+    void this.mountHeadsUp(trip, day, items, now);
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays
     // its atmospheric wash over the shell.
