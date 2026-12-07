@@ -15,7 +15,7 @@ export function setOfflineTilesFromPack(pack: Pick<StoredOfflinePack, 'storedTil
   credit = pack?.attribution ?? '';
   const next = new Map<string, string>();
   for (const t of pack?.storedTiles ?? []) {
-    if (t.dataBase64) next.set(key(t.z, t.x, t.y), 'data:image/png;base64,' + t.dataBase64);
+    if (t.dataBase64) next.set(key(t.z, t.x, t.y), t.dataBase64);
   }
   tiles = next;
 }
@@ -34,9 +34,23 @@ export function usingOfflineTiles(online: boolean = typeof navigator === 'undefi
   return !online && tiles.size > 0;
 }
 
+/** A downloaded tile's bytes, or null. Does not check the connection: the caller decides. */
+export function offlineTileBytes(z: number, x: number, y: number): Uint8Array | null {
+  const b64 = tiles.get(key(z, x, y));
+  if (!b64) return null;
+  try {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 export function offlineTileUrl(z: number, x: number, y: number): string | null {
   if (!usingOfflineTiles()) return null;
-  return tiles.get(key(z, x, y)) ?? null;
+  return tiles.has(key(z, x, y)) ? 'pack:' + key(z, x, y) : null;
 }
 
 export function offlineTileCount(): number {

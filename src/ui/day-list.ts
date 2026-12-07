@@ -77,6 +77,7 @@ import {
 } from './journey';
 import { fixedBadgeElement } from './fixed-badge';
 import { registerDayHead } from './day-head';
+import { defaultDayMapAdapterFactory } from './day-map-maplibre';
 import { buildDayMapModel, mountDayMap, type DayMapHandle, type DayMapLive } from './day-map';
 import { renderChangeReview } from './change-review';
 import { emptyArt } from './states';
@@ -1273,7 +1274,7 @@ export function mountDayView(
     if (!mapHandle) {
       mapRoute = null;
       mapStopsKey = key;
-      mapHandle = mountDayMap(mapMountEl, mapOptionsFor(stops, null));
+      mapHandle = mountDayMap(mapMountEl, mapOptionsFor(stops, null), defaultDayMapAdapterFactory);
       if (lastVisible) mapHandle.setBottomInset(lastVisible);
     } else if (key !== mapStopsKey) {
       mapRoute = null;

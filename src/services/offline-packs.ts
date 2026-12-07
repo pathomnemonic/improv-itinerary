@@ -5,14 +5,15 @@
 // base64, so opening a pack is a local read and works with the
 // network off by construction: nothing in the open path fetches.
 //
-// Tile fetching follows the OpenStreetMap tile usage policy: one
+// Tile fetching follows OpenFreeMap's offline terms: one
 // request per tile in the pack's capped list, sequentially, with the
 // app identified by the platform's normal fetch. A tile that fails
 // to download is skipped and counted; the pack records how many of
 // its tiles actually landed, so a partial pack never claims full
 // coverage.
 
-import { offlineTileSource, type TileSource } from '../core/tile-policy';
+import { type TileSource } from '../core/tile-policy';
+import { OFM_CREDIT, resolveTileTemplate, warmAssets } from './ofm';
 import {
   buildOfflinePack,
   type OfflinePack,
@@ -42,7 +43,7 @@ export interface StoredTile {
   z: number;
   x: number;
   y: number;
-  /** PNG bytes, base64. */
+  /** Vector tile bytes (gzip or raw pbf), base64. */
   dataBase64: string;
 }
 
@@ -71,6 +72,9 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+/** Stop downloading tiles at this many bytes (the provider's limit is about 50 MB). */
+export const OFFLINE_PACK_MAX_TILE_BYTES = 45 * 1024 * 1024;
+
 export class OfflinePackService {
   private readonly kv: OfflinePackKv;
   private readonly fetchFn: FetchTilesLike;
@@ -97,10 +101,21 @@ export class OfflinePackService {
     builtAtISO: string;
     tileSource?: TileSource | null;
   }): Promise<StoredOfflinePack> {
-    const pack = buildOfflinePack({ ...input, tileSource: input.tileSource === undefined ? offlineTileSource(import.meta.env?.VITE_OFFLINE_TILE_URL as string | undefined, import.meta.env?.VITE_OFFLINE_TILE_ATTRIBUTION as string | undefined) : input.tileSource });
+    let source = input.tileSource;
+    if (source === undefined) {
+      // OpenFreeMap is the one source packs download from: its terms allow a
+      // traveler started offline download (a few thousand tiles, about 50 MB).
+      const template = await resolveTileTemplate();
+      source = template ? { template, attribution: OFM_CREDIT, host: 'tiles.openfreemap.org' } : null;
+      // Fonts and sprites the map labels with, kept so it draws offline.
+      if (source) await warmAssets();
+    }
+    const pack = buildOfflinePack({ ...input, tileSource: source });
     const storedTiles: StoredTile[] = [];
     let tileBytes = 0;
     for (const tile of pack.tiles) {
+      // OpenFreeMap's stated ceiling for an offline download is about 50 MB.
+      if (tileBytes >= OFFLINE_PACK_MAX_TILE_BYTES) break;
       try {
         const response = await this.fetchFn(tile.url);
         if (!response || !response.ok) continue;

@@ -18445,3 +18445,10 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .nav-steps__row { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-control); }
 .nav-steps__row.is-current { background: var(--surface); font-weight: 600; outline: 2px solid var(--hairline-strong); }
 .nav-steps__dist { white-space: nowrap; }
+
+/* MapLibre canvas takes the palette recolour the Leaflet tile pane gets. */
+.day-view--map-on .day-map .maplibregl-canvas { filter: var(--map-tile-filter); }
+#plan-map-host .day-map .maplibregl-canvas { filter: var(--map-tile-filter); }
+.day-map .maplibregl-map { font: inherit; }
+.day-map .maplibregl-ctrl-attrib { font-size: var(--type-caption, 0.75rem); }
+.day-map .maplibregl-ctrl-group button { min-width: var(--tap-min); min-height: var(--tap-min); }

@@ -239,7 +239,7 @@ describe('no bulk variant and no mixing', () => {
     Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
     expect(offlineTileUrl(1, 0, 0)).toBeNull();
     Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
-    expect(offlineTileUrl(1, 0, 0)).toContain('data:image/png');
+    expect(offlineTileUrl(1, 0, 0)).toBe('pack:1/0/0');
     setOfflineTilesFromPack(null);
     expect(usingOfflineTiles(false)).toBe(false);
   });
