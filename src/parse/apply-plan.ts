@@ -6,6 +6,7 @@
 // branch whose options are items scoped to it. Nothing is applied
 // without the review screen having shown the plan first.
 
+import { checkFromChore, itemIsChore } from '../core/chores';
 import type { Repo } from '../services/repo';
 import type { Branch, BookingDetails, Check, Day, GuideNote, Item, Trip } from '../core/types';
 import { buildEmergencyContact, isDialablePhone } from '../core/emergency-contacts';
@@ -210,6 +211,21 @@ export async function applyImportPlan(
       await repo.saveItem(item);
       await repo.logEvent(trip.id, item.id, 'created', 'Imported from an itinerary');
       result.ideas += 1;
+    }
+  }
+
+  // Prep lines ("Final pack to the cabin limit") that came in as day entries
+  // belong on the checklist: move the ones this import just created, with the
+  // same conservative test the manual Move to Checklist tap uses.
+  {
+    const days = await repo.listDays(trip.id);
+    for (const d of days) {
+      for (const it of await repo.listItems(d.id)) {
+        if (it.createdAtISO !== now || !itemIsChore(it)) continue;
+        await repo.saveCheck(checkFromChore(it, d, { id: newId('check'), createdBy, atISO: now }));
+        await repo.removeItem(it.id);
+        result.checks += 1;
+      }
     }
   }
 

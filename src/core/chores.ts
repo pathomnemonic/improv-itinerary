@@ -3,7 +3,7 @@
 // trip can be tidied with one tap. Conservative: untimed, unbooked, not in a
 // choice, no price, and a chore verb first.
 
-import type { Item } from './types';
+import type { Check, Item } from './types';
 
 const TASK_START =
   /^\s*(final(?:ly)?\s+|last[ -]minute\s+)?(pack|buy|file|download|print|weigh|charge|renew|install|back ?up|submit|register|order|documents?\s+sweep|set ?up|sort out|top up|refill)\b/i;
@@ -24,4 +24,28 @@ export function itemIsChore(item: Item): boolean {
 
 export function choresIn(items: readonly Item[]): Item[] {
   return items.filter(itemIsChore);
+}
+
+/**
+ * The check a chore item becomes: same title and notes, due on its day, no
+ * loss of the item's own text. Used by the manual Move to Checklist tap and
+ * by import, so a prep line in an imported itinerary lands in Checks at once.
+ */
+export function checkFromChore(
+  item: Item,
+  day: { id: string; date: string },
+  ids: { id: string; createdBy: string; atISO: string },
+): Check {
+  return {
+    id: ids.id,
+    tripId: item.tripId,
+    dayId: day.id,
+    itemId: null,
+    title: item.title,
+    ...(item.notes ? { notes: item.notes } : {}),
+    deadline: day.date,
+    done: false,
+    createdBy: ids.createdBy,
+    createdAtISO: ids.atISO,
+  };
 }
