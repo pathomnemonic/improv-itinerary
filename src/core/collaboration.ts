@@ -238,14 +238,17 @@ export function mergePresence(
           : typeof entry.userId === 'string'
             ? entry.userId
             : null;
-      if (!userId || byUser.has(userId)) continue;
+      if (!userId) continue;
       const label =
         typeof entry.label === 'string' && entry.label.length > 0
           ? entry.label
           : typeof entry.displayName === 'string' && entry.displayName.length > 0
             ? entry.displayName
             : 'A trip member';
-      byUser.set(userId, { userId, label });
+      // Several devices collapse to one person. The label that wins is the
+      // alphabetically first, so the same state always reads the same.
+      const have = byUser.get(userId);
+      if (!have || label.localeCompare(have.label) < 0) byUser.set(userId, { userId, label });
     }
   }
   return [...byUser.values()].sort(
@@ -301,6 +304,17 @@ export function buildActivityFeed(input: {
   itemTitles?: ReadonlyMap<string, string>;
   limit?: number;
 }): ActivityEntry[] {
+  return buildActivityFeedPage(input).entries;
+}
+
+/** The feed with how many entries existed before the limit cut it. */
+export function buildActivityFeedPage(input: {
+  events: readonly ItemEvent[];
+  undoEntries?: readonly UnifiedUndoEntry[];
+  comments?: readonly TripComment[];
+  itemTitles?: ReadonlyMap<string, string>;
+  limit?: number;
+}): { entries: ActivityEntry[]; total: number; truncated: boolean } {
   const out: ActivityEntry[] = [];
   for (const event of input.events) {
     out.push({
@@ -333,5 +347,6 @@ export function buildActivityFeed(input: {
     (a, b) => b.atISO.localeCompare(a.atISO) || b.id.localeCompare(a.id),
   );
   const limit = input.limit ?? 50;
-  return out.slice(0, Math.max(0, limit));
+  const entries = out.slice(0, Math.max(0, limit));
+  return { entries, total: out.length, truncated: entries.length < out.length };
 }
