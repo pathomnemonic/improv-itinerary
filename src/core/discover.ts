@@ -61,9 +61,29 @@ const DO_NAME_HINTS = [
 export function kindOfCandidate(candidate: PlaceCandidate): Exclude<DiscoverKind, 'stay'> {
   if (candidate.tags.includes('food')) return 'eat';
   if (candidate.tags.includes('social')) return 'do';
-  const folded = ' ' + foldForMatch(candidate.name) + ' ';
-  if (DO_NAME_HINTS.some((hint) => folded.includes(hint))) return 'do';
+  if (hasDoWord(candidate.name)) return 'do';
   return 'see';
+}
+
+/** Whole word matching: "Nightingale" is not a night. A hint matches a
+ *  word exactly, or with a plural s or es. */
+function hasDoWord(name: string): boolean {
+  const words = foldForMatch(name).split(/[^a-z0-9]+/).filter(Boolean);
+  return DO_NAME_HINTS.some((raw) => {
+    const hint = raw.trim();
+    return words.some((w) => w === hint || w === hint + 's' || w === hint + 'es');
+  });
+}
+
+const EAT_WORDS = ['breakfast', 'brunch', 'lunch', 'dinner', 'supper', 'cafe', 'coffee', 'restaurant', 'tapas', 'bistro'];
+
+/** The kind a day item reads as when it is not a catalog place: only
+ *  eat and do are ever inferred, so an unknown stop never counts as a sight. */
+function kindOfFreeText(title: string): 'eat' | 'do' | null {
+  const words = foldForMatch(title).split(/[^a-z0-9]+/).filter(Boolean);
+  if (words.some((w) => EAT_WORDS.includes(w))) return 'eat';
+  if (hasDoWord(title)) return 'do';
+  return null;
 }
 
 export interface DiscoverGroup {
@@ -209,6 +229,14 @@ export function pickedCandidatesInTrip(
  * comes out empty is dropped, so a recommendation without a reason
  * cannot exist.
  */
+/** How many places a day's recommendations show unless told otherwise. */
+export const DEFAULT_RECOMMENDATION_LIMIT = 6;
+
+function sanitizeLimit(limit: number | undefined, fallback: number): number {
+  if (typeof limit !== 'number' || !Number.isFinite(limit)) return fallback;
+  return Math.max(Math.floor(limit), 0);
+}
+
 export function recommendForDay(input: {
   day: Day;
   /** The day's own items. */
@@ -222,11 +250,16 @@ export function recommendForDay(input: {
   if (pool.length === 0) return [];
   const dayItems = input.dayItems.filter((i) => i.status !== 'dropped');
 
-  const onDay = new Set(
-    pickedCandidatesInTrip(dayItems, input.city).map((c) => c.id),
-  );
+  const onDayCandidates = pickedCandidatesInTrip(dayItems, input.city);
+  const onDay = new Set(onDayCandidates.map((c) => c.id));
   const picked = pickedCandidatesInTrip(input.tripItems, input.city);
   const pickedIds = new Set(picked.map((c) => c.id));
+  // The past picks signal is what the traveler chose elsewhere: this
+  // day's own picks are not a past pick.
+  const pickedElsewhere = pickedCandidatesInTrip(
+    input.tripItems.filter((i) => i.dayId !== input.day.id),
+    input.city,
+  );
 
   // The day's stops with coordinates, matched back to the catalog.
   const dayStops: { candidate: PlaceCandidate; coord: GeoPoint }[] = [];
@@ -237,12 +270,16 @@ export function recommendForDay(input: {
     if (coord) dayStops.push({ candidate, coord });
   }
 
-  const gaps = gapsForDay(input.day, [...dayItems]);
-  const dayKinds = new Set(
-    pickedCandidatesInTrip(dayItems, input.city).map((c) => kindOfCandidate(c)),
-  );
+  const gaps = gapsForDay(input.day, dayItems as Item[]);
+  const dayKinds = new Set<string>(onDayCandidates.map((c) => kindOfCandidate(c)));
+  // Food and activities on the day that are not catalog places still count.
+  for (const item of dayItems) {
+    if (candidateForTitle(item.title, input.city)) continue;
+    const k = kindOfFreeText(item.title);
+    if (k) dayKinds.add(k);
+  }
   const pickedTags = new Map<string, number>();
-  for (const candidate of picked) {
+  for (const candidate of pickedElsewhere) {
     for (const tag of candidate.tags) {
       pickedTags.set(tag, (pickedTags.get(tag) ?? 0) + 1);
     }
@@ -257,7 +294,7 @@ export function recommendForDay(input: {
     // Gap fit: the longest real gap this candidate fits into.
     const fitting = gaps
       .filter((g) => g.minutes >= candidate.estimatedDurationMin)
-      .sort((a, b) => a.minutes - b.minutes)[0];
+      .sort((a, b) => b.minutes - a.minutes)[0];
     if (fitting) {
       score += 3;
       reasons.push(
@@ -330,7 +367,7 @@ export function recommendForDay(input: {
         b.candidate.popularity - a.candidate.popularity ||
         a.candidate.name.localeCompare(b.candidate.name),
     )
-    .slice(0, input.limit ?? 6);
+    .slice(0, sanitizeLimit(input.limit, DEFAULT_RECOMMENDATION_LIMIT));
 }
 
 // ---------- Similar places ----------
@@ -342,6 +379,7 @@ export function similarPlaces(
   candidate: PlaceCandidate,
   limit = 4,
 ): PlaceCandidate[] {
+  limit = sanitizeLimit(limit, 4);
   return candidatesForCity(candidate.city)
     .filter((c) => c.id !== candidate.id)
     .map((c) => ({

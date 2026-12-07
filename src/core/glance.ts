@@ -121,9 +121,21 @@ export function formatISODateLabel(iso: string): string {
 function daysBetweenISO(a: string, b: string): number {
   const pa = Date.parse(a + 'T00:00:00Z');
   const pb = Date.parse(b + 'T00:00:00Z');
-  if (Number.isNaN(pa) || Number.isNaN(pb)) return 0;
+  // Unparseable dates are NaN, never a quiet 0: a corrupt trip must not
+  // read as "Day 1 of 1".
+  if (Number.isNaN(pa) || Number.isNaN(pb)) return Number.NaN;
   return Math.round((pb - pa) / 86_400_000);
 }
+
+function previousISO(iso: string): string | null {
+  const t = Date.parse(iso + 'T00:00:00Z');
+  if (Number.isNaN(t)) return null;
+  return new Date(t - 86_400_000).toISOString().slice(0, 10);
+}
+
+/** An item with no end time counts as running for this long after it
+ *  starts, then drops out instead of staying "now" until midnight. */
+export const NO_END_RUNNING_WINDOW_MIN = 90;
 
 /**
  * The one trip selection every glance surface shares: the trip
@@ -209,7 +221,8 @@ export function buildGlance(
       ).length
     : 0;
 
-  const dayCount = Math.max(1, daysBetweenISO(trip.startDate, trip.endDate) + 1);
+  const span = daysBetweenISO(trip.startDate, trip.endDate);
+  const dayCount = Number.isFinite(span) ? Math.max(1, span + 1) : 1;
   if (!covering) {
     return {
       tripId: trip.id,
@@ -227,7 +240,25 @@ export function buildGlance(
     };
   }
 
-  const dayNumber = Math.min(dayCount, daysBetweenISO(trip.startDate, todayISO) + 1);
+  const elapsed = daysBetweenISO(trip.startDate, todayISO);
+  if (!Number.isFinite(elapsed) || !Number.isFinite(span)) {
+    // Bad dates on the trip: say the data is missing, never a made up Day 1.
+    return {
+      tripId: trip.id,
+      tripTitle: trip.title,
+      dateISO: todayISO,
+      state: 'missing-day',
+      dayNumber: 1,
+      dayCount: 1,
+      dayLabel: 'Today',
+      currentBlock: null,
+      nextBlock: null,
+      blocksLeft: 0,
+      statusLine: 'Open the app to see today',
+      otherCoveringTrips,
+    };
+  }
+  const dayNumber = Math.min(dayCount, elapsed + 1);
   const dayLabel = 'Day ' + dayNumber + ' of ' + dayCount;
   const day = days.find((d) => d.tripId === trip.id && d.date === todayISO);
   if (!day) {
@@ -261,13 +292,29 @@ export function buildGlance(
     .sort((a, b) => (a.startMin ?? 0) - (b.startMin ?? 0) || a.sortOrder - b.sortOrder);
   let currentBlock: GlanceNextBlock | null = null;
   let ahead = timed;
+  let runningCount = 0;
   if (nowMin !== null) {
-    const running = timed.filter(
-      (i) => (i.startMin ?? 0) <= nowMin && (i.endMin === null || i.endMin > nowMin),
-    );
+    const running = timed.filter((i) => {
+      const start = i.startMin ?? 0;
+      if (start > nowMin) return false;
+      if (i.endMin === null) return nowMin - start < NO_END_RUNNING_WINDOW_MIN;
+      // A zero length item is current at its own minute.
+      return i.endMin > nowMin || (i.endMin === start && start === nowMin);
+    });
+    // A block that started yesterday and runs past midnight is still going.
+    const prev = previousISO(todayISO);
+    const prevDay = prev ? days.find((d) => d.tripId === trip.id && d.date === prev) : undefined;
+    if (prevDay) {
+      for (const i of items) {
+        if (i.dayId === prevDay.id && i.status === 'planned' && i.startMin !== null && i.branchId === null && i.endMin !== null && i.endMin - 1440 > nowMin) {
+          running.unshift(i);
+        }
+      }
+    }
     const current = running[running.length - 1];
     if (current) currentBlock = blockFor(current, hideTitles);
     ahead = timed.filter((i) => (i.startMin ?? 0) > nowMin);
+    runningCount = running.length;
   }
   const first = ahead[0];
   const nextBlock = first ? blockFor(first, hideTitles) : null;
@@ -281,7 +328,7 @@ export function buildGlance(
     dayLabel,
     currentBlock,
     nextBlock,
-    blocksLeft: ahead.length + (currentBlock ? 1 : 0),
+    blocksLeft: ahead.length + runningCount,
     // "Nothing timed left" only when nothing is running and
     // nothing is ahead: a next block on its own (the day has not
     // reached its first block yet) is something left, and the old
