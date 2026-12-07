@@ -14526,13 +14526,21 @@ export class App {
     const detail = detailHost
       ? mountPlanDetail(detailHost, (id) => this.root.querySelector<HTMLElement>('[data-action="item-edit"][data-item="' + id + '"]')?.click())
       : null;
+    // The row whose stop the pane is reading wears a marker, so list, map and detail agree on one selection.
+    const markSelected = (itemId: string | null): void => {
+      this.root.querySelectorAll<HTMLElement>('[data-plan-selected]').forEach((el) => el.removeAttribute('data-plan-selected'));
+      if (itemId) this.root.querySelector<HTMLElement>('details[data-item="' + itemId + '"]')?.setAttribute('data-plan-selected', 'true');
+    };
     this.root.addEventListener(
       'toggle',
       (ev) => {
         const t = ev.target;
         if (!(t instanceof HTMLDetailsElement) || !t.open || !t.dataset.item) return;
         const item = allItems.find((i) => i.id === t.dataset.item);
-        if (item) detail?.show(item);
+        if (item) {
+          detail?.show(item);
+          markSelected(item.id);
+        }
       },
       true,
     );
@@ -14558,6 +14566,7 @@ export class App {
         onSelect: (item: Item) => {
           selected = item.id;
           detail?.show(item);
+          markSelected(item.id);
           const row = this.root.querySelector<HTMLElement>('[data-item="' + item.id + '"]');
           if (row instanceof HTMLDetailsElement) row.open = true;
           row?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
