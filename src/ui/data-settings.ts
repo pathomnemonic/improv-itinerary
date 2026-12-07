@@ -9,6 +9,13 @@ export interface DataSettingsDeps {
   /** True when a signed in account can delete its server data. */
   canDeleteServerData: boolean;
   deleteServerData: () => Promise<void>;
+  /** Backup and restore (services/backup.ts). Absent in tests that do not need them. */
+  backup?: {
+    create: () => Promise<{ json: string; filename: string; counts: { trips: number; records: number } }>;
+    restore: (text: string) => Promise<{ ok: true; added: number; kept: number; trips: number } | { ok: false; reason: string }>;
+    /** Hand the file to the person: a download on the web, the share sheet on a phone. */
+    save: (filename: string, json: string) => Promise<void>;
+  };
   /** Injected for tests; the real environment by default. */
   env?: () => WipeEnv;
   /** After a wipe the app restarts from a clean slate. */
@@ -32,10 +39,31 @@ export const DATA_STRINGS = {
   failed: 'That did not complete. Nothing more was changed. Try again.',
 };
 
+export const BACKUP_STRINGS = {
+  heading: 'Back up your trips',
+  intro:
+    'Save everything on this device (trips, photos, expenses, packing, notes) to one file you keep yourself. If your phone is lost or broken, restore it on a new one. Documents in the vault are not in the file; they stay encrypted on this device.',
+  save: 'Save a backup file',
+  restore: 'Restore from a backup file',
+  saved: (trips: number, records: number): string =>
+    'Saved ' + records + (records === 1 ? ' record' : ' records') + ' from ' + trips + (trips === 1 ? ' trip' : ' trips') + '. Keep the file somewhere safe, like your email or a drive.',
+  restored: (added: number, kept: number): string =>
+    added === 0
+      ? 'Nothing new to restore. Everything in that file is already here.'
+      : 'Restored ' + added + (added === 1 ? ' record' : ' records') + (kept > 0 ? '. ' + kept + ' already here were left as they are.' : '.'),
+  failed: 'That did not complete. Nothing was changed. Try again.',
+};
+
 const S = DATA_STRINGS;
 
 export function dataSectionHtml(deps: Pick<DataSettingsDeps, 'canDeleteServerData'>): string {
+  const B = BACKUP_STRINGS;
   return (
+    '<h2>' + B.heading + '</h2><p class="muted">' + B.intro + '</p>' +
+    '<p class="backup-row"><button type="button" class="btn-secondary" data-backup="save">' + B.save + '</button> ' +
+    '<button type="button" class="btn-secondary" data-backup="restore">' + B.restore + '</button>' +
+    '<input type="file" accept="application/json,.json" data-backup="file" hidden></p>' +
+    '<p class="backup-status muted" role="status"></p>' +
     '<h2>' + S.heading + '</h2><p class="muted">' + S.intro + '</p>' +
     '<div class="data-erase" data-erase="device"><button type="button" class="btn-secondary data-erase__start">' + S.eraseDevice + '</button></div>' +
     (deps.canDeleteServerData
@@ -46,6 +74,45 @@ export function dataSectionHtml(deps: Pick<DataSettingsDeps, 'canDeleteServerDat
 }
 
 export function wireDataSettings(root: ParentNode, deps: DataSettingsDeps): void {
+  const bstatus = root.querySelector('.backup-status') as HTMLElement | null;
+  const bsay = (t: string): void => {
+    if (bstatus) bstatus.textContent = t;
+  };
+  const backup = deps.backup;
+  const saveBtn = root.querySelector('[data-backup="save"]') as HTMLButtonElement | null;
+  const restoreBtn = root.querySelector('[data-backup="restore"]') as HTMLButtonElement | null;
+  const fileInput = root.querySelector('[data-backup="file"]') as HTMLInputElement | null;
+  if (backup) {
+    saveBtn?.addEventListener('click', () => {
+      void (async () => {
+        try {
+          const made = await backup.create();
+          await backup.save(made.filename, made.json);
+          bsay(BACKUP_STRINGS.saved(made.counts.trips, made.counts.records));
+        } catch {
+          bsay(BACKUP_STRINGS.failed);
+        }
+      })();
+    });
+    restoreBtn?.addEventListener('click', () => fileInput?.click());
+    fileInput?.addEventListener('change', () => {
+      void (async () => {
+        const file = fileInput.files?.[0];
+        if (!file) return;
+        try {
+          const r = await backup.restore(await file.text());
+          bsay(r.ok ? BACKUP_STRINGS.restored(r.added, r.kept) : r.reason);
+        } catch {
+          bsay(BACKUP_STRINGS.failed);
+        } finally {
+          fileInput.value = '';
+        }
+      })();
+    });
+  } else {
+    if (saveBtn) saveBtn.disabled = true;
+    if (restoreBtn) restoreBtn.disabled = true;
+  }
   const status = root.querySelector('.data-erase__status') as HTMLElement | null;
   const say = (t: string): void => {
     if (status) status.textContent = t;

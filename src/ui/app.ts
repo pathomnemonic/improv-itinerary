@@ -69,6 +69,7 @@ import { afterHtml, prepHtml } from './today-stage';
 import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
 import { aiPromptText } from '../parse/ai-prompt';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
+import { createBackup, restoreBackup } from '../services/backup';
 import { copyText, importHubHtml, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
@@ -1355,7 +1356,7 @@ export class App {
       ').</p>' +
       '<p>If you were signed in with sync on, your synced trips will come back on their own. Trips and details that only lived on this device cannot be brought back from inside the app yet.</p>' +
       '<p>The app works normally now.</p>' +
-      '<p><button class="btn-secondary" disabled>Restore from a backup file</button> <span class="muted">Backup restore is not available yet.</span></p>' +
+      '<p>If you saved a backup file, open Settings, then Back up your trips, then Restore from a backup file.</p>' +
       '<p><button class="btn-tertiary" data-action="recovery-dismiss">Dismiss</button></p></section>'
     );
   }
@@ -2689,6 +2690,24 @@ export class App {
     await this.wirePushShareSettings();
     wireProductSettings(this.root, productDeps);
     wireDataSettings(this.root, {
+      backup: {
+        create: () => createBackup(this.repo.rawStore()),
+        restore: async (text) => {
+          const r = await restoreBackup(this.repo.rawStore(), text);
+          if (r.ok && r.added > 0) setTimeout(() => void this.render(), 0);
+          return r;
+        },
+        save: async (filename, json) => {
+          const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        },
+      },
       canDeleteServerData: !!account && account.canDeleteMyAppData(),
       deleteServerData: async () => {
         if (!account) throw new Error('No account');
@@ -6387,17 +6406,11 @@ export class App {
       'Simple view' +
       '</button>' +
       this.peekButton(days, day.date, previewDate !== null) +
-      (next || this.locationShare().current()
-        ? (() => {
-            const live = this.locationShare().current();
-            const moment = live ? null : momentFor(visible, now, readShareRecipient());
-            return (
-              '<button class="today-quickbar__btn' + (live ? ' today-quickbar__btn--live' : '') +
-              '" data-action="share-status" data-trip="' + esc(trip.id) + '" data-day="' + esc(day.id) + '">' +
-              (live ? 'Sharing location' : moment ? esc(moment.label) : 'Share status') +
-              '</button>'
-            );
-          })()
+      // Live sharing in progress stays at the top, where it can be stopped. The one off "tell
+      // someone" messages are rarely used, so they live in a quiet link at the foot of Today.
+      (this.locationShare().current()
+        ? '<button class="today-quickbar__btn today-quickbar__btn--live" data-action="share-status" data-trip="' +
+          esc(trip.id) + '" data-day="' + esc(day.id) + '">Sharing location</button>'
         : '') +
       '</nav><main>' +
       this.previewBanner(trip.id, day, previewDate !== null) +
@@ -6467,7 +6480,14 @@ export class App {
       '<div id="today-tonight"></div>' +
       '</details>' +
       '<div id="today-lifeline"></div>' +
-      '</section></main>' +
+      '</section>' +
+      (!this.locationShare().current()
+        ? '<p class="today-quiet"><button type="button" class="today-quiet__link" data-action="share-status" data-trip="' +
+          esc(trip.id) + '" data-day="' + esc(day.id) + '">' +
+          esc(momentFor(visible, now, readShareRecipient())?.label ?? 'Let someone know where I am') +
+          '</button></p>'
+        : '') +
+      '</main>' +
       this.tabBar(trip.id, 'today');
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays

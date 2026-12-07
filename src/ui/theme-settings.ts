@@ -6,7 +6,7 @@
 
 export const THEME_SETTINGS_KEY = 'improv-itinerary.theme';
 
-export const THEMES = ['auto', 'lagoon', 'sand', 'midnight', 'forest', 'dusk'] as const;
+export const THEMES = ['auto', 'sunny', 'lagoon', 'sand', 'midnight', 'forest', 'dusk'] as const;
 export type ThemeChoice = (typeof THEMES)[number];
 export type ResolvedTheme = Exclude<ThemeChoice, 'auto'>;
 
@@ -14,6 +14,7 @@ export const DEFAULT_THEME: ThemeChoice = 'auto';
 
 export const THEME_LABELS: Record<ThemeChoice, string> = {
   auto: 'Match my phone',
+  sunny: 'Sunny',
   lagoon: 'Lagoon',
   sand: 'Sand',
   midnight: 'Midnight',
@@ -22,7 +23,8 @@ export const THEME_LABELS: Record<ThemeChoice, string> = {
 };
 
 export const THEME_BLURBS: Record<ThemeChoice, string> = {
-  auto: 'Sand by day, Lagoon at night',
+  auto: 'Sunny by day, Lagoon at night',
+  sunny: 'Bright sky and coral, made for daylight',
   lagoon: 'Deep teal, the original',
   sand: 'Warm paper, easy in bright sun',
   midnight: 'True black, easy on battery',
@@ -32,6 +34,7 @@ export const THEME_BLURBS: Record<ThemeChoice, string> = {
 
 // Swatches for the picker: ground, card, accent.
 export const THEME_SWATCHES: Record<ResolvedTheme, [string, string, string]> = {
+  sunny: ['#e9f7fb', '#ffffff', '#b73a28'],
   lagoon: ['#0e323d', '#123a46', '#ffb84d'],
   sand: ['#f6ecd8', '#fbf4e6', '#b73a28'],
   midnight: ['#000000', '#000000', '#ffb84d'],
@@ -41,6 +44,7 @@ export const THEME_SWATCHES: Record<ResolvedTheme, [string, string, string]> = {
 
 // The browser bar color that matches each ground.
 export const THEME_BAR: Record<ResolvedTheme, string> = {
+  sunny: '#e9f7fb',
   lagoon: '#0a2530',
   sand: '#f6ecd8',
   midnight: '#000000',
@@ -74,7 +78,7 @@ export function setTheme(theme: ThemeChoice): void {
 }
 
 export function resolveTheme(choice: ThemeChoice, systemLight: boolean): ResolvedTheme {
-  if (choice === 'auto') return systemLight ? 'sand' : 'lagoon';
+  if (choice === 'auto') return systemLight ? 'sunny' : 'lagoon';
   return choice;
 }
 

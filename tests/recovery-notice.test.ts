@@ -349,6 +349,6 @@ describe('recovery notice caller fix (spec 2.4)', () => {
     expect(root.innerHTML).not.toContain('Your synced trips will come back on their own.');
     // A forward path is named, per spec 2.3.
     expect(root.innerHTML).toContain('Restore from a backup file');
-    expect(root.innerHTML).toContain('Backup restore is not available yet');
+    expect(root.innerHTML).not.toContain('Backup restore is not available yet');
   });
 });
