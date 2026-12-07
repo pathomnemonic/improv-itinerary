@@ -4,6 +4,7 @@
 // proposal comes from core/adjust-day.ts, and app.ts applies it.
 
 import type { Day, Item } from '../core/types';
+import { voiceNoteHtml } from './mascot';
 import {
   IMPORTANCE_LABEL,
   TIME_FLEX_LABEL,
@@ -185,11 +186,12 @@ export function adjustReviewHtml(p: AdjustProposal): string {
 
 /** After applying: the confirmation, with the undo. */
 export function adjustAppliedHtml(a: AdjustApplied): string {
-  return (
-    '<section class="adjust-panel adjust-panel--done card" role="status">' +
+  return voiceNoteHtml(
+    'ready',
     '<p class="adjust-headline">Done. ' + esc(a.headline) + '</p>' +
-    '<p class="adjust-actions"><button type="button" class="btn-secondary" data-action="adjust-undo">Undo this change</button>' +
-    '<button type="button" class="btn-tertiary" data-action="adjust-close">Dismiss</button></p></section>'
+      '<p class="adjust-actions"><button type="button" class="btn-secondary" data-action="adjust-undo">Undo this change</button>' +
+      '<button type="button" class="btn-tertiary" data-action="adjust-close">Dismiss</button></p>',
+    'adjust-panel adjust-panel--done card',
   );
 }
 
