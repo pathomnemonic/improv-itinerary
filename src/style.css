@@ -19135,3 +19135,13 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   padding: 0;
   border: 0;
 }
+
+.capture-sheet__photo {
+  margin: var(--space-2) 0;
+}
+.capture-sheet__photo-btn {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap-min, 2.75rem);
+  cursor: pointer;
+}
