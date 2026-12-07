@@ -18911,3 +18911,15 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .title-edit .holiday-line {
   flex-basis: 100%;
 }
+.energy__help {
+  min-block-size: 1.75rem;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+}
+/* The arrival banner is a tinted surface, not an outlined box. */
+.arrival-banner {
+  border: 0;
+  background: color-mix(in srgb, var(--amber) 16%, var(--surface));
+}
