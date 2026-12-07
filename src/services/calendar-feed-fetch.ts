@@ -23,10 +23,28 @@ export function isPlausibleFeedUrl(url: string): boolean {
   return /^https?:\/\/.+/i.test(normalized);
 }
 
+export const FEED_TIMEOUT_MS = 20000;
+export const FEED_MAX_BYTES = 5 * 1024 * 1024;
+
 export const fetchFeedText: FeedFetcher = async (url: string): Promise<string> => {
-  const response = await fetch(normalizeFeedUrl(url));
-  if (!response.ok) {
-    throw new Error('The calendar feed answered with status ' + response.status + '.');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
+  try {
+    const response = await fetch(normalizeFeedUrl(url), { signal: controller.signal });
+    if (!response.ok) {
+      throw new Error('The calendar feed answered with status ' + response.status + '.');
+    }
+    const declared = Number(response.headers?.get?.('content-length') ?? 0);
+    if (declared > FEED_MAX_BYTES) throw new Error('That calendar feed is too large to read.');
+    const text = await response.text();
+    if (text.length > FEED_MAX_BYTES) throw new Error('That calendar feed is too large to read.');
+    return text;
+  } catch (e) {
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new Error('The calendar feed took too long to answer.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
   }
-  return response.text();
 };

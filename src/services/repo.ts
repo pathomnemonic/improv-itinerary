@@ -1,6 +1,7 @@
 // Typed repository over the store interface. All reads and writes of trips,
 // days, items, branches, checks, share links, and events go through here.
 
+import { getErrorLog } from './error-log';
 import { domesticPackingLabels, isDomesticTrip } from '../core/home';
 import { COLLECTIONS, type Store } from './store';
 import type { VaultService } from './vault';
@@ -108,6 +109,13 @@ export class Repo {
     return new CalendarSyncService({
       kv: calendarSyncKvFromStore(this.store),
       fetcher: fetcher ?? fetchFeedText,
+      onError: (error, context) => {
+        try {
+          getErrorLog().record('error', error, context);
+        } catch {
+          // Logging must never break a refresh.
+        }
+      },
     });
   }
 
