@@ -19177,3 +19177,6 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .gesture-help__row dd{margin:0;color:var(--ink);opacity:.8}
 .gesture-hint{margin:var(--space-1) 0 0;font-size:var(--type-caption)}
 .plan-row__consequence{display:block;margin:var(--space-1) 0;font-size:var(--type-caption)}
+
+.trip-spine{position:fixed;inset-block-start:0;inset-inline:0;block-size:3px;z-index:50;pointer-events:none;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.trip-spine__fill{block-size:100%;background:var(--accent,var(--ink));transform-origin:left center;transition:transform var(--motion-base,200ms) ease}

@@ -52,6 +52,7 @@ import { tripPhase } from '../core/trip-phase';
 import { consequenceOf } from '../core/consequence';
 import { inboxLine, openDecisions } from '../core/decision-inbox';
 import { phraseLine, phraseOfDay } from '../core/phrase-of-day';
+import { updateSpine } from './trip-spine';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -1570,6 +1571,8 @@ export class App {
     this.mounts = [];
     const parts = this.route();
     if (parts[0] === 'trip' && parts[1]) this.mounts.push(mountTripTint(this.root, parts[1]));
+    if (parts[0] === 'trip' && parts[1]) void this.repo.getTrip(parts[1]).then((t) => updateSpine(t ?? null), () => undefined);
+    else updateSpine(null);
     if (!(parts[0] === 'trip' && parts[2] === 'today')) {
       this.dayPreview = null;
       // A look at the day view outside the trip lasts only while you are
