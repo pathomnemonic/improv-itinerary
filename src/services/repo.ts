@@ -89,6 +89,11 @@ export class Repo {
   // (services/undo-history.ts, services/field-confirmations.ts); the
   // repo is the seam the app shell already holds.
 
+  /** The raw store, for whole device operations (backup and restore) only. */
+  rawStore(): Store {
+    return this.store;
+  }
+
   undoHistory(): UndoHistory {
     return new UndoHistory(this.store);
   }

@@ -47,7 +47,7 @@ describe('theme setting', () => {
   });
 
   it('resolves auto from the system and passes explicit choices through', () => {
-    expect(resolveTheme('auto', true)).toBe('sand');
+    expect(resolveTheme('auto', true)).toBe('sunny');
     expect(resolveTheme('auto', false)).toBe('lagoon');
     expect(resolveTheme('dusk', true)).toBe('dusk');
   });

@@ -14028,7 +14028,7 @@ h2 {
   box-shadow: none;
   background: rgba(255, 184, 77, 0.2);
 }
-:root[data-theme="sand"] .tab-bar__link--active { background: rgba(183, 58, 40, 0.12); }
+:root:is([data-theme="sand"], [data-theme="sunny"]) .tab-bar__link--active { background: rgba(183, 58, 40, 0.12); }
 
 /* Hero Now card. */
 .today-header {
@@ -14053,7 +14053,7 @@ h2 {
   border-radius: var(--radius-pill);
   background: rgba(255, 184, 77, 0.16);
 }
-:root[data-theme="sand"] .today-header__row:first-child .today-header__label { background: rgba(138, 82, 0, 0.12); }
+:root:is([data-theme="sand"], [data-theme="sunny"]) .today-header__row:first-child .today-header__label { background: rgba(138, 82, 0, 0.12); }
 .today-header__progress { height: 8px; margin-top: var(--space-3); }
 .today-header__action { min-height: 52px; font-size: var(--type-body); }
 .today-header__row:not(:first-child) { border-top: 0; padding-top: 0; }
@@ -14133,10 +14133,10 @@ main:has(> .hub-card--tasks) {
   mask: var(--hub-icon) center / 30px 30px no-repeat;
   margin-bottom: var(--space-3);
 }
-:root[data-theme="sand"] .hub-card--tasks::before,
-:root[data-theme="sand"] .hub-card--documents::before,
-:root[data-theme="sand"] .hub-card--essentials::before,
-:root[data-theme="sand"] .hub-card--money::before,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .hub-card--tasks::before,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .hub-card--documents::before,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .hub-card--essentials::before,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .hub-card--money::before,
 .hub-card--guide::before { box-shadow: 0 0 0 10px rgba(138, 82, 0, 0.1); }
 .hub-card--tasks { --hub-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11'/%3E%3Cpath d='M3.5 6l1.5 1.5L7 5M3.5 12l1.5 1.5L7 11M3.5 18l1.5 1.5L7 17'/%3E%3C/svg%3E"); }
 .hub-card--documents { --hub-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z'/%3E%3Cpath d='M14 6v12' stroke-dasharray='2 2'/%3E%3C/svg%3E"); }
@@ -14921,7 +14921,7 @@ main:has(> .hub-card--tasks) {
   --map-pin-fixed-ink: #0b2831;
   --map-pin-ring: #0b2831;
 }
-:root[data-theme="sand"] {
+:root:is([data-theme="sand"], [data-theme="sunny"]) {
   --map-tile-filter: grayscale(0.75) sepia(0.5) brightness(1.1) contrast(0.68) saturate(0.85);
   --map-tint: #d8a566;
   --map-tint-alpha: 0.32;
@@ -15184,7 +15184,7 @@ img {
   min-height: 56px;
 }
 .tab-bar__link--active,
-:root[data-theme="sand"] .tab-bar__link--active {
+:root:is([data-theme="sand"], [data-theme="sunny"]) .tab-bar__link--active {
   background: none;
 }
 
@@ -16651,7 +16651,7 @@ main[data-day-map-sheet='on'] .day-view__content {
     background: rgb(var(--ink-shell-rgb) / 0.08);
   }
   .tab-bar__link--active,
-  :root[data-theme='sand'] .tab-bar__link--active {
+  :root:is([data-theme='sand'], [data-theme='sunny']) .tab-bar__link--active {
     background: rgb(var(--ink-shell-rgb) / 0.12);
     box-shadow: none;
   }
@@ -16996,7 +16996,7 @@ body::before {
   opacity: 1;
 }
 :root[data-calm='on'] body::before,
-:root[data-theme='sand'] body::before,
+:root:is([data-theme='sand'], [data-theme='sunny']) body::before,
 :root[data-theme='midnight'] body::before {
   opacity: 0;
 }
@@ -17265,7 +17265,7 @@ a.readiness-summary .readiness-meter {
 
 /* Map progress: what is done, the path you are on, what is ahead, and you */
 :root { --map-route-done: rgb(var(--ink-shell-rgb) / 0.38); --map-route-now: var(--amber-bright); --map-route-ahead: #7fd6c9; --map-you: #4ea1ff; --map-here: #5bd68a; }
-:root[data-theme="sand"] { --map-route-now: #b73a28; --map-route-ahead: #1f7a74; --map-you: #1a64c8; --map-here: #1f8a4c; }
+:root:is([data-theme="sand"], [data-theme="sunny"]) { --map-route-now: #b73a28; --map-route-ahead: #1f7a74; --map-you: #1a64c8; --map-here: #1f8a4c; }
 .day-view--map-on .day-map .leaflet-overlay-pane svg path.day-map-route--done { stroke: var(--map-route-done); stroke-dasharray: 1 9; }
 .day-view--map-on .day-map .leaflet-overlay-pane svg path.day-map-route--next { stroke: var(--map-route-ahead); }
 .day-view--map-on .day-map .leaflet-overlay-pane svg path.day-map-route--now { stroke: var(--map-route-now); filter: drop-shadow(0 0 6px var(--map-route-now)); animation: map-path-glow calc(var(--motion-slow) * 4) ease-in-out infinite alternate; }
@@ -18562,3 +18562,124 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .trail-ex__city { font-weight: 700; }
 .trail-ex__note-text { font-style: italic; }
 .trail-ex__mine { font-size: var(--type-label); }
+
+/* Rarely used actions stay quiet: a text link at the foot of Today, not a button in the top bar. */
+.today-quiet { margin: var(--space-4) 0 var(--space-6); text-align: center; }
+.today-quiet__link {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--type-caption);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.today-quiet__link:hover, .today-quiet__link:focus-visible { color: var(--ink-shell); }
+
+/* --- Sunny: a bright travel palette (Dec 7) ----------------------------------------------
+   Sky ground, white cards, deep coral for the primary action, turquoise and sunshine as
+   accents. Text stays on the same dark ink as Sand, so contrast is unchanged; the audit
+   runs it with the rest. Every sand-only rule above also applies here. */
+:root[data-theme="sunny"] {
+  color-scheme: light;
+  --ink-shell: #10333b;
+  --warn-ground: #fdece7;
+  --health-ground: #dff4ef;
+  --warn-ground-press: #fadcd4;
+  --amber-text: #8a5200;
+  --amber-soft-text: #6b4a1a;
+  --ribbon-ink: #b73a28;
+  --ink-shell-rgb: 16 51 59;
+  --teal-top: #e9f7fb;
+  --teal-glass-rgb: 233 247 251;
+  --teal-panel-rgb: 233 247 251;
+  --teal-deep: #d3eef6;
+  --teal-panel: #e9f7fb;
+  --teal-card: #ffffff;
+  --paper: #e9f7fb;
+  --paper-deep: #d3eef6;
+  --surface: #ffffff;
+  --ink: #10333b;
+  --ink-soft: #25474f;
+  --muted: #476068;
+  --hairline: #bfe0ea;
+  --hairline-strong: #6c9fae;
+  --coral-strong: #b73a28;
+  --violet: #5b3fc4;
+  --violet-strong: #4b32a8;
+  --leaf: #2a7030;
+  --leaf-strong: #2a7030;
+  --amber-dark: #8a5200;
+  --teal: #0b7a83;
+  --danger: #b3261e;
+  --shadow-card: 0 4px 14px rgba(16, 86, 108, 0.14);
+  --shadow-lift: 0 10px 26px rgba(16, 86, 108, 0.22);
+  --map-tile-filter: grayscale(0.35) saturate(1.15) brightness(1.04) contrast(0.8);
+  --map-tint: #7fd0e0;
+  --map-tint-alpha: 0.2;
+  --map-ground: #d3eef6;
+  --map-route: #b73a28;
+  --map-route-casing: rgb(255 255 255 / 0.95);
+  --map-pin: #b73a28;
+  --map-pin-ink: #ffffff;
+  --map-pin-fixed: #10333b;
+  --map-pin-fixed-ink: #ffffff;
+  --map-pin-ring: #ffffff;
+}
+/* Airmail edge: the tab bar wears the classic red, white and blue stripe. Decoration only. */
+:root[data-theme="sunny"] .tab-bar {
+  border-top: 6px solid transparent;
+  border-image: repeating-linear-gradient(135deg, #e8503a 0 12px, #ffffff 12px 20px, #2a7fd4 20px 32px, #ffffff 32px 40px) 6;
+}
+/* Cards get a sunny top edge instead of a grey hairline. */
+:root[data-theme="sunny"] .card {
+  border-color: var(--hairline);
+}
+
+/* --- One continuous surface (Dec 7, owner feedback on the rendered app) ---------------------
+   No lighter outlines around stop cards, and no tinted box behind the day: the sheet, the day and
+   its cards read as layers of one material. Separation comes from tone and a soft shadow, as in
+   the best travel and transit apps. Branch choices keep their own state borders. */
+.journey--ts .journey__stop:not([class*='branch']),
+.journey--ts .journey__cloud,
+.journey__stop:not([class*='branch']),
+.journey__cloud {
+  border-color: transparent !important;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 10px 24px rgb(0 0 0 / 0.2);
+}
+.today-shell .expansion:not([class*='branch']),
+.today-shell .leg-card,
+.today-shell .change-review,
+.today-shell .swap-deck__peek,
+.today-shell .pivot-card__peek {
+  border-color: transparent !important;
+}
+:root:is([data-theme='sand'], [data-theme='sunny']) .journey--ts .journey__stop:not([class*='branch']),
+:root:is([data-theme='sand'], [data-theme='sunny']) .journey--ts .journey__cloud,
+:root:is([data-theme='sand'], [data-theme='sunny']) .journey__stop:not([class*='branch']),
+:root:is([data-theme='sand'], [data-theme='sunny']) .journey__cloud {
+  box-shadow: var(--shadow-card);
+}
+.today-shell[data-tod] .journey,
+.today-shell[data-tod='morning'] .journey,
+.today-shell[data-tod='afternoon'] .journey,
+.today-shell[data-tod='evening'] .journey,
+.today-shell[data-tod='night'] .journey {
+  background: none;
+}
+.journey__gap-btn { border-color: transparent; }
+
+/* The map rail's cards and the quick bar follow the same rule: tone and shadow, no outline. */
+.map-rail__card,
+.today-quickbar__btn,
+.map-digest__card {
+  border-color: transparent !important;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+:root:is([data-theme='sand'], [data-theme='sunny']) .map-rail__card,
+:root:is([data-theme='sand'], [data-theme='sunny']) .today-quickbar__btn,
+:root:is([data-theme='sand'], [data-theme='sunny']) .map-digest__card {
+  box-shadow: var(--shadow-card);
+}
