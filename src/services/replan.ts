@@ -54,9 +54,20 @@ export interface HandoffLink {
 }
 
 // A prefilled link is offered only for a provider whose query parameter has
-// been checked; decision 0002 says to verify each before shipping one. None is
-// verified yet, so the list is empty and the app falls back to copy and open.
-const VERIFIED_PREFILL: { provider: string; base: string }[] = [];
+// been checked; decision 0002 says to verify each before shipping one.
+// Verified 2026-12-07 (landing pass 7, Orion): ChatGPT fills the composer
+// from ?q= on chatgpt.com (observed in provider tests run 2026-11-11 to
+// 2026-11-17 and in OpenAI's developer community; when signed out on web it
+// can send at once, so the prompt must be safe to send as written). Claude
+// fills the composer from ?q= on claude.ai/new and does not auto send
+// (observed on web, iOS and Android in the same tests; Anthropic documents
+// the equivalent claude:// scheme). Gemini is deliberately absent:
+// gemini.google.com ignores the q parameter, so no prefilled link is
+// offered for it and the app falls back to copy and open there.
+const VERIFIED_PREFILL: { provider: string; base: string }[] = [
+  { provider: 'ChatGPT', base: 'https://chatgpt.com/?q=' },
+  { provider: 'Claude', base: 'https://claude.ai/new?q=' },
+];
 
 export function buildHandoff(request: ReplanRequest): HandoffPackage {
   const { payload } = stripPayload(request);
