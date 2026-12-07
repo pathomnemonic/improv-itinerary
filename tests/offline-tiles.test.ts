@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { offlineTileCount, offlineTileUrl, setOfflineTilesFromPack } from '../src/ui/offline-tiles';
+import { offlineTileBytes, offlineTileCount, offlineTileUrl, setOfflineTilesFromPack } from '../src/ui/offline-tiles';
 
 describe('map tiles served from an offline pack', () => {
-  it('serves stored tiles as data URLs and nothing else', () => {
+  it('serves stored tile bytes and nothing else', () => {
     setOfflineTilesFromPack({ storedTiles: [{ z: 14, x: 7, y: 9, dataBase64: 'QUJD' }, { z: 14, x: 8, y: 9, dataBase64: '' }] });
     expect(offlineTileCount()).toBe(1);
-    expect(offlineTileUrl(14, 7, 9)).toBe('data:image/png;base64,QUJD');
+    expect(offlineTileUrl(14, 7, 9)).toBe('pack:14/7/9');
+    expect(Array.from(offlineTileBytes(14, 7, 9) ?? [])).toEqual([65, 66, 67]);
+    expect(offlineTileBytes(14, 8, 9)).toBeNull();
     expect(offlineTileUrl(14, 8, 9)).toBeNull();
     expect(offlineTileUrl(15, 7, 9)).toBeNull();
     setOfflineTilesFromPack(null);

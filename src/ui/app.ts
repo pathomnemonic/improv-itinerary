@@ -452,7 +452,8 @@ import { liveCardHtml, stepsHtml } from './navigate';
 import { follow, offRouteVerdict } from '../core/navigation';
 import type { RouteStep } from '../services/day-route';
 import { OSRM_DEFAULT_BASE_URL } from '../services/travel-time-osrm';
-import { leafletAdapterFactory, mountDayMap, type DayMapHandle } from './day-map';
+import { mountDayMap, type DayMapHandle } from './day-map';
+import { defaultDayMapAdapterFactory } from './day-map-maplibre';
 import { adjustDayHandoff, tripCheckHandoff } from '../parse/ai-handoff';
 import { LiveTransitService, liveLegLine, replanDelayMin } from '../services/transit-live';
 import { promoteHighlight } from '../core/highlights';
@@ -13756,7 +13757,7 @@ export class App {
           handle?.setSelected(item.id);
         },
       });
-      if (!handle) handle = mountDayMap(host, options(null), leafletAdapterFactory);
+      if (!handle) handle = mountDayMap(host, options(null), defaultDayMapAdapterFactory);
       else handle.update(options(null));
       const mine = ++seq;
       void this.dayRoute.routeForStops(stops).then((route) => {
