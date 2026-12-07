@@ -102,6 +102,5 @@ Findings recorded, no fix attempted:
 - Two different accounts sharing one trip (trip_members). The drill is
   one account on two devices; cross account conflicts ride the same
   per record rule, but membership loss mid conflict is untested.
-- Local only collections (photos, companions, votes, cost splits,
-  recaps, undo, field confirmations) never sync, so they cannot
+- Local only collections (photos, expenses, recaps) never sync, so they cannot
   conflict; they can, however, silently diverge between devices.

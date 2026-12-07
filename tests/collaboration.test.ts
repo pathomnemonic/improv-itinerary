@@ -612,6 +612,22 @@ describe('collaboration service', () => {
     expect(rooms).toEqual([0]);
   });
 
+  it('is switched off by the sync toggle: no role, no members, flagged as paused', async () => {
+    let on = false;
+    const svc = new CollaborationService({
+      client: new FakeServer(EDITOR_ID) as unknown as SupabaseClient,
+      publicClient: null,
+      auth: authFor(user(EDITOR_ID)),
+      syncEnabled: () => on,
+    });
+    expect(svc.pausedBySyncToggle).toBe(true);
+    await expect(svc.myRole(TRIP_LOCAL)).resolves.toBeNull();
+    await expect(svc.listMembers(TRIP_LOCAL)).resolves.toEqual([]);
+    on = true;
+    expect(svc.pausedBySyncToggle).toBe(false);
+    await expect(svc.myRole(TRIP_LOCAL)).resolves.toBe('editor');
+  });
+
   it('builds the activity feed from held data plus comments', async () => {
     const svc = serviceFor(new FakeServer(EDITOR_ID), user(EDITOR_ID));
     const feed = svc.activityForTrip(

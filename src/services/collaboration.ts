@@ -89,7 +89,11 @@ export class CollaborationService {
     /** Public schema client for the foundation share_links table.
      *  Built from the same environment when not supplied. */
     publicClient?: SupabaseClient | null;
+    /** The account sync toggle. Collaboration needs sync: with it off the sections do not appear
+     *  and nothing here reads or writes the server. Omitted: always on (tests, older callers). */
+    syncEnabled?: () => boolean;
   }) {
+    this.syncEnabled = deps.syncEnabled ?? (() => true);
     this.client = deps.client;
     this.auth = deps.auth;
     this.publicClient =
@@ -102,8 +106,15 @@ export class CollaborationService {
 
   /** Collaboration exists only with a configured client and a
    *  signed in user. Everything else degrades to absence. */
+  private readonly syncEnabled: () => boolean;
+
+  /** True when collaboration is switched off by the sync toggle (a session may still be signed in). */
+  get pausedBySyncToggle(): boolean {
+    return this.client !== null && this.auth.currentUser() !== null && !this.syncEnabled();
+  }
+
   private get ready(): boolean {
-    return this.client !== null && this.auth.currentUser() !== null;
+    return this.client !== null && this.auth.currentUser() !== null && this.syncEnabled();
   }
 
   private requireReady(): SupabaseClient {
