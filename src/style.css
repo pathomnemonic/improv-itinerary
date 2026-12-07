@@ -19203,3 +19203,18 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 
 .invite-code { margin-top: var(--space-3); }
 .invite-code svg { display: block; width: 14rem; max-width: 100%; height: auto; border-radius: var(--radius-md); }
+
+/* Fold a day: the title row stays, the rest tucks away. */
+.day > .title-edit { touch-action: pan-x; user-select: none; }
+.day-collapse {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--type-body);
+  cursor: pointer;
+  border-radius: var(--radius-pill);
+}
+.day-collapse:hover, .day-collapse:focus-visible { background: var(--hairline); }
+.day--collapsed > :not(.title-edit):not(.day__hero) { display: none; }
