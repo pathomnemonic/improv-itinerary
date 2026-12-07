@@ -34,6 +34,7 @@ describe('city readiness', () => {
       { city: 'B', firstDate: '2026-12-04', lastDate: '2026-12-06', nights: 3, essentials: true, phrases: false, map: null, readyCount: 1 },
     ];
     expect(nextCityToPrepare(rows, '2026-12-02')?.city).toBe('B');
+    expect(nextCityToPrepare(rows, '2026-12-05')?.city).toBe('B');
     expect(nextCityToPrepare(rows, '2026-12-07')).toBeNull();
   });
 });
