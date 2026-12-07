@@ -99,7 +99,11 @@ const MONTHS: Record<string, number> = {
 };
 
 export function monthNumber(name: string): number | null {
-  const key = name.trim().slice(0, 3).toLowerCase();
+  const lower = name.trim().toLowerCase();
+  // French juin and juillet share their first three letters ("jui").
+  if (lower.startsWith('juil')) return 7;
+  if (lower.startsWith('jui')) return 6;
+  const key = lower.slice(0, 3);
   return MONTHS[key] ?? null;
 }
 
@@ -132,8 +136,11 @@ export function declaredNumericDateOrder(text: string): NumericDateOrder | null 
 // letter class is widened past ASCII so "März" and "mai" complete.
 const MONTH_ALT =
   'Jan|Feb|Mar|Mär|Apr|Mai|Maj|Mei|May|Jun|Jul|Aug|Sep|Okt|Oct|Nov|Des|Dez|Dec' +
-  '|Fev|Abr|Ago|Set|Out|Ene|Dic|Fév|Avr|Aoû|Déc|Gen|Mag|Giu|Lug|Ott';
+  '|Fev|Abr|Ago|Set|Out|Ene|Dic|Fév|Avr|Aoû|Déc|Gen|Mag|Giu|Lug|Ott|Jui';
 const MONTH_TAIL = '[a-zà-ÿ]*\\.?';
+// Romance languages join a date's parts with "de" or "del" ("15 de
+// junio de 2027") and French elides "d'" before a vowel: all optional.
+const DE = "(?:(?:de|del|d['’])\\s*)?";
 
 // Roman numeral months (round 3, Nov 30, 2026): a Faroese ferry
 // confirmation prints "28-III-2025", a form timetables in several
@@ -209,7 +216,7 @@ function numericIso(p: NumericParts, order: NumericDateOrder): string | null {
 // A text with none of these (bare slashes only) yields null, and
 // its ambiguous dates stay unread: a miss over a wrong date.
 const NON_ENGLISH_MONTH_RE =
-  /\b(?:mai|maj|mei|okt|des|dez|märz|mars|avril|septembre|octobre|novembre|décembre|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/i;
+  /\b(?:mai|maj|mei|okt|des|dez|märz|mars|avril|juin|juillet|juni|juli|junho|julho|giugno|luglio|septembre|octobre|novembre|décembre|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/i;
 
 export function numericDateOrderFor(text: string): NumericDateOrder | null {
   const declared = declaredNumericDateOrder(text);
@@ -239,7 +246,7 @@ export function numericDateOrderFor(text: string): NumericDateOrder | null {
   // share it. A Greenland sector block whose only numeric date is
   // "05/04/2025" reads through its sibling "01-APR-2025" this way.
   const namedDmy = new RegExp(
-    '\\b\\d{1,2}(?:st|nd|rd|th)?[\\s.-]+(?:' + MONTH_ALT + ')' + MONTH_TAIL + '[\\s.,-]+\\d{4}',
+    '\\b\\d{1,2}(?:st|nd|rd|th)?[\\s.-]+' + DE + '(?:' + MONTH_ALT + ')' + MONTH_TAIL + '[\\s.,-]+' + DE + '\\d{4}',
     'i',
   ).test(text);
   const namedMdy = new RegExp(
@@ -272,6 +279,22 @@ export function parseDateText(text: string, order?: NumericDateOrder | null): st
     const month = parseInt(iso[2], 10);
     const day = parseInt(iso[3], 10);
     if (validCalendarDate(year, month, day)) return isoDate(year, month, day);
+  }
+  // Japanese and Chinese style: 2027年6月5日.
+  for (const cjk of text.matchAll(/(?<!\d)(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g)) {
+    const year = parseInt(cjk[1], 10);
+    const month = parseInt(cjk[2], 10);
+    const day = parseInt(cjk[3], 10);
+    if (validCalendarDate(year, month, day)) return isoDate(year, month, day);
+  }
+  // Compact ticket style: 14JUN27 (day, three letter month, two digit year).
+  for (const compact of text.matchAll(/(?<![\dA-Za-z])(\d{2})([A-Za-z]{3})(\d{2})(?![\dA-Za-z])/g)) {
+    const month = monthNumber(compact[2]);
+    if (month && MONTHS[compact[2].toLowerCase()] !== undefined) {
+      const year = 2000 + parseInt(compact[3], 10);
+      const day = parseInt(compact[1], 10);
+      if (validCalendarDate(year, month, day)) return isoDate(year, month, day);
+    }
   }
   // Roman numeral month between dashes ("28-III-2025"). Tried
   // before the numeric pattern: its month is letters, so the
@@ -329,7 +352,7 @@ export function parseDateText(text: string, order?: NumericDateOrder | null): st
   }
   const dmy = text.match(
     new RegExp(
-      '(\\d{1,2})(?:st|nd|rd|th)?[\\s.-]+(' + MONTH_ALT + ')' + MONTH_TAIL + '[\\s.,-]+(\\d{4}|[\'’]\\d{2})',
+      '(\\d{1,2})(?:st|nd|rd|th)?[\\s.-]+' + DE + '(' + MONTH_ALT + ')' + MONTH_TAIL + '[\\s.,-]+' + DE + '(\\d{4}|[\'’]\\d{2})',
       'i',
     ),
   );
