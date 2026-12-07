@@ -116,6 +116,30 @@ describe('ensureEcbRates', () => {
     expect(result.table.latestDate).toBe('2027-05-15');
   });
 
+  it('marks a partial fetch stale, tries again next open, and survives a failing cache save', async () => {
+    const repo = await makeRepo();
+    let calls = 0;
+    const half: EcbFetcher = async (url) => {
+      calls += 1;
+      if (url.includes('daily')) throw new Error('daily down');
+      return HIST_XML;
+    };
+    const first = await ensureEcbRates(repo, half, '2027-05-15');
+    expect(first.stale).toBe(true);
+    expect(first.table.latestDate).toBe('2027-05-15');
+    const before = calls;
+    await ensureEcbRates(repo, half, '2027-05-15');
+    expect(calls).toBeGreaterThan(before);
+
+    const repo2 = await makeRepo();
+    repo2.saveEcbRateCache = async () => {
+      throw new Error('disk full');
+    };
+    const ok = await ensureEcbRates(repo2, async () => HIST_XML, '2027-05-15');
+    expect(ok.stale).toBe(false);
+    expect(ok.table.latestDate).toBe('2027-05-15');
+  });
+
   it('reports an empty stale table when nothing was ever fetched', async () => {
     const repo = await makeRepo();
     const failing: EcbFetcher = async () => {

@@ -22,10 +22,13 @@ import {
 } from '../core/ecb';
 import type { Repo } from './repo';
 import { isNative } from './auth-native';
+import { getErrorLog } from './error-log';
 
 export const ECB_DAILY_URL = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
 export const ECB_HIST_URL =
   'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml';
+
+export const ECB_FETCH_TIMEOUT_MS = 15_000;
 
 export type EcbFetcher = (url: string) => Promise<string>;
 
@@ -42,11 +45,18 @@ export const ECB_RATES_FUNCTION_URL =
  */
 export const fetchEcbText: EcbFetcher = async (url: string): Promise<string> => {
   const target = isNative() ? url : ECB_RATES_FUNCTION_URL;
-  const response = await fetch(target);
-  if (!response.ok) {
-    throw new Error('The ECB feed answered with status ' + response.status + '.');
+  // A stalled endpoint is abandoned so the cached table can answer.
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), ECB_FETCH_TIMEOUT_MS) : null;
+  try {
+    const response = await fetch(target, controller ? { signal: controller.signal } : undefined);
+    if (!response.ok) {
+      throw new Error('The ECB feed answered with status ' + response.status + '.');
+    }
+    return await response.text();
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
-  return response.text();
 };
 
 export interface EcbRatesResult {
@@ -62,7 +72,8 @@ export interface EcbRatesResult {
  * The current ECB table for a day: the cache when it was fetched
  * today, a fresh fetch merged over the cache otherwise, and the
  * cache marked stale when the fetch fails. Both feed documents are
- * attempted independently; one success is enough to count as fresh.
+ * attempted independently and together; the table is fresh only when both
+ * arrive, and a single one is shown but marked stale.
  */
 export async function ensureEcbRates(
   repo: Repo,
@@ -74,21 +85,42 @@ export async function ensureEcbRates(
     return { table: cached.table, stale: false, fetchedOn: cached.fetchedOn };
   }
   let fetched: EcbRateTable | null = null;
-  for (const url of [ECB_HIST_URL, ECB_DAILY_URL]) {
-    try {
-      const parsed = parseEcbRates(await fetcher(url));
-      if (parsed.latestDate !== null) {
-        fetched = fetched ? mergeEcbTables(fetched, parsed) : parsed;
+  let succeeded = 0;
+  // Both documents are asked at the same time; one failing never blocks the other.
+  const settled = await Promise.allSettled(
+    [ECB_HIST_URL, ECB_DAILY_URL].map(async (url) => parseEcbRates(await fetcher(url))),
+  );
+  for (const result of settled) {
+    if (result.status === 'rejected') {
+      try {
+        getErrorLog().record('error', result.reason, 'ecb rates');
+      } catch {
+        // Logging never becomes a second failure.
       }
-    } catch {
-      // One failed document never blocks the other; a total failure
-      // falls through to the cache below.
+      continue;
+    }
+    const parsed = result.value;
+    if (parsed.latestDate !== null) {
+      succeeded += 1;
+      fetched = fetched ? mergeEcbTables(fetched, parsed) : parsed;
     }
   }
   if (fetched) {
     const table = cached ? mergeEcbTables(cached.table, fetched) : fetched;
-    await repo.saveEcbRateCache({ id: 'ecb-rates', fetchedOn: todayISO, table });
-    return { table, stale: false, fetchedOn: todayISO };
+    // Only a fetch where both documents arrived counts as today's; a partial
+    // one is shown, marked stale, and tried again on the next open.
+    const complete = succeeded === 2;
+    try {
+      await repo.saveEcbRateCache({ id: 'ecb-rates', fetchedOn: complete ? todayISO : (cached?.fetchedOn ?? ''), table });
+    } catch (e) {
+      // A cache that cannot be saved still leaves fresh rates to show.
+      try {
+        getErrorLog().record('error', e, 'ecb rates cache');
+      } catch {
+        // Same.
+      }
+    }
+    return { table, stale: !complete, fetchedOn: complete ? todayISO : (cached?.fetchedOn || null) };
   }
   if (cached) return { table: cached.table, stale: true, fetchedOn: cached.fetchedOn };
   return { table: { ...EMPTY_ECB_TABLE, rates: {} }, stale: true, fetchedOn: null };

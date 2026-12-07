@@ -96,7 +96,8 @@ export function parseEcbRates(xml: string): EcbRateTable {
  *  fresher printing of that day. */
 export function mergeEcbTables(base: EcbRateTable, other: EcbRateTable): EcbRateTable {
   const rates: Record<string, Record<string, number>> = { ...base.rates };
-  for (const date of other.dates) rates[date] = { ...other.rates[date] };
+  // Two partial tables for one date keep both sets of currencies; the newer wins per currency.
+  for (const date of other.dates) rates[date] = { ...(rates[date] ?? {}), ...other.rates[date] };
   const dates = Object.keys(rates).sort();
   return {
     dates,
