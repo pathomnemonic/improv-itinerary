@@ -24,6 +24,8 @@ export interface KeyLike {
 
 /** What a key press means, or null to leave it alone. */
 export function shortcutFor(e: KeyLike): ShortcutAction | null {
+  // The command bar: Ctrl or Cmd and K opens the one add-or-ask box, even from a text field.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') return { kind: 'capture' };
   if (e.typing || e.ctrlKey || e.metaKey || e.altKey) return null;
   if (e.key >= '1' && e.key <= '5') return { kind: 'tab', index: Number(e.key) - 1 };
   if (e.key === '/') return { kind: 'search' };

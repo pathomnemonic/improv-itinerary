@@ -57,3 +57,11 @@ describe('capture key', () => {
     expect(k('n', { typing: true })).toBeNull();
   });
 });
+
+describe('command bar shortcut', () => {
+  it('Ctrl+K and Cmd+K open capture, even while typing', () => {
+    expect(shortcutFor({ key: 'k', ctrlKey: true, typing: true })).toEqual({ kind: 'capture' });
+    expect(shortcutFor({ key: 'K', metaKey: true, typing: false })).toEqual({ kind: 'capture' });
+    expect(shortcutFor({ key: 'k', ctrlKey: true, altKey: true, typing: false })).toBeNull();
+  });
+});
