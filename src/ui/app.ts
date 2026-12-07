@@ -1562,6 +1562,17 @@ export class App {
     // files are persisted, so they are waiting on the trip page and
     // in Settings whenever the traveler gets there; the re render
     // only saves them a trip when they are already looking.
+    this.refreshCalendarFeedsInBackground();
+    // The widget bridge refresh rides app open the same way: the
+    // native widgets read what this publishes, and a failure here
+    // must never delay or break the first screen.
+    this.republishGlance();
+  }
+
+  // Background calendar refresh. Also run after a trip is created or imported, so an event that was
+  // filed in the inbox before its trip existed is offered to the new trip without waiting for a
+  // feed change or the next app open.
+  private refreshCalendarFeedsInBackground(): void {
     void (async () => {
       try {
         const svc = this.repo.calendarSync();
@@ -1570,14 +1581,9 @@ export class App {
         await svc.refreshAll(trips);
         await this.render();
       } catch {
-        // A failed background refresh is recorded on the feed itself
-        // (lastError) and shown in Settings; startup never breaks.
+        // A failed background refresh is recorded on the feed itself (lastError); never breaks the app.
       }
     })();
-    // The widget bridge refresh rides app open the same way: the
-    // native widgets read what this publishes, and a failure here
-    // must never delay or break the first screen.
-    this.republishGlance();
   }
 
   private route(): string[] {
@@ -2356,6 +2362,7 @@ export class App {
       createdAtISO: new Date().toISOString(),
     };
     await this.repo.saveTrip(trip);
+    this.refreshCalendarFeedsInBackground();
     const count = Math.min(daysBetween(start, end), 120);
     for (let i = 0; i <= count; i++) {
       await this.repo.saveDay({
