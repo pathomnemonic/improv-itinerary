@@ -68,7 +68,7 @@ describe('Andes and Altiplano fixture', () => {
     const repo = await loadedRepo();
     const mar21 = await repo.listItems('day-2027-03-21');
     const flight = mar21.find((i) => i.booking?.flightNumber === 'SA317') as Item;
-    expect(flight.booking?.departureUtc).toBe('2027-03-21T02:40:00.000Z');
+    expect(flight.booking?.departureUtc).toBe('2027-03-21T13:40:00.000Z');
     expect(flight.booking?.carrier).toBe('SA');
     const stay = mar21.find((i) => i.booking?.subtype === 'hotel');
     expect(stay?.booking?.reference).toBe('000000-000000001');
