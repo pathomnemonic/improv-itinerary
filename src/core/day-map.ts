@@ -41,6 +41,16 @@ export interface DayStop {
   durationMin: number | null;
 }
 
+function validCoords(c: LatLng | null | undefined): c is LatLng {
+  return (
+    !!c &&
+    Number.isFinite(c.lat) &&
+    Number.isFinite(c.lng) &&
+    Math.abs(c.lat) <= 90 &&
+    Math.abs(c.lng) <= 180
+  );
+}
+
 export function isFixedTimeBlock(item: Item): boolean {
   return item.kind === 'booking' || item.kind === 'anchor';
 }
@@ -71,7 +81,7 @@ export function buildDayStops(
   const stops: DayStop[] = [];
   for (const item of placed) {
     const coords = resolveCoords(item);
-    if (!coords) continue;
+    if (!validCoords(coords)) continue;
     stops.push({
       item,
       coords,
@@ -109,6 +119,8 @@ export function haversineM(a: LatLng, b: LatLng): number {
  *  line), by local equirectangular projection: honest at the scale
  *  of a city day. An empty line has no corridor (Infinity). */
 export function distanceToLineM(point: LatLng, line: readonly LatLng[]): number {
+  if (line.length === 0 || !validCoords(point)) return Number.POSITIVE_INFINITY;
+  line = line.filter(validCoords);
   if (line.length === 0) return Number.POSITIVE_INFINITY;
   if (line.length === 1) return haversineM(point, line[0]);
   const cosLat = Math.cos(toRad(point.lat));
@@ -202,6 +214,22 @@ export function optimizeDayOrder(
   const identity = stops.map((_, i) => i);
   const beforeCost = orderCost(identity, cost);
 
+  // A trade is only allowed when each moved block still ends before
+  // the next stop in the day starts: a longer block moved into a
+  // short slot would run over whatever follows (a Fixed booking
+  // included), which the route review must never propose.
+  const feasible = (a: readonly number[]): boolean => {
+    for (const slot of movableSlots) {
+      if (a[slot] === slot) continue;
+      const slotStart = stops[slot].item.startMin;
+      const duration = itemDurationMin(stops[a[slot]].item);
+      if (slotStart === null || duration === null) continue;
+      const nextStart = slot + 1 < n ? stops[slot + 1].item.startMin : null;
+      if (nextStart !== null && slotStart + duration > nextStart) return false;
+    }
+    return true;
+  };
+
   // Assignment: assignment[slot] = stop index placed in that slot.
   // Fixed slots always hold their own stop.
   const assignment = identity.slice();
@@ -234,6 +262,10 @@ export function optimizeDayOrder(
     }
   }
 
+  if (!feasible(assignment)) {
+    for (let i = 0; i < n; i++) assignment[i] = i;
+  }
+
   // Improvement passes: swap the stops in two movable slots, or
   // relocate one movable stop to another movable slot (shifting
   // the movable stops between). Fixed slots are never touched, so
@@ -252,7 +284,7 @@ export function optimizeDayOrder(
         const tmp = next[sx];
         next[sx] = next[sy];
         next[sy] = tmp;
-        if (assignmentCost(next) < assignmentCost(assignment) - 1e-9) {
+        if (feasible(next) && assignmentCost(next) < assignmentCost(assignment) - 1e-9) {
           for (let i = 0; i < n; i++) assignment[i] = next[i];
           improved = true;
         }
@@ -268,7 +300,7 @@ export function optimizeDayOrder(
         movableSlots.forEach((slot, i) => {
           next[slot] = movableOrder[i];
         });
-        if (assignmentCost(next) < assignmentCost(assignment) - 1e-9) {
+        if (feasible(next) && assignmentCost(next) < assignmentCost(assignment) - 1e-9) {
           for (let i = 0; i < n; i++) assignment[i] = next[i];
           improved = true;
         }
@@ -277,6 +309,7 @@ export function optimizeDayOrder(
   }
 
   const afterCost = assignmentCost(assignment);
+  if (!Number.isFinite(beforeCost) || !Number.isFinite(afterCost)) return null;
   if (!(afterCost < beforeCost - 1e-9)) return null;
 
   const changes: RouteOrderChange[] = [];
@@ -333,12 +366,17 @@ export function corridorCandidates(
   onDayTitles: ReadonlySet<string>,
   radiusM: number = CORRIDOR_RADIUS_M,
 ): CorridorCandidate[] {
-  if (line.length === 0) return [];
+  if (line.length === 0 || !Number.isFinite(radiusM) || radiusM < 0) return [];
   const out: CorridorCandidate[] = [];
+  const norm = (t: string): string => t.trim().toLowerCase();
+  const onDay = new Set([...onDayTitles].map(norm));
+  const seen = new Set<string>();
   for (const candidate of candidates) {
     if (candidate.lat === null || candidate.lng === null) continue;
-    if (onDayTitles.has(candidate.name)) continue;
     const coords = { lat: candidate.lat, lng: candidate.lng };
+    if (!validCoords(coords)) continue;
+    if (onDay.has(norm(candidate.name)) || seen.has(candidate.id)) continue;
+    seen.add(candidate.id);
     const distanceM = distanceToLineM(coords, line);
     if (distanceM <= radiusM) {
       out.push({ candidateId: candidate.id, name: candidate.name, coords, distanceM });

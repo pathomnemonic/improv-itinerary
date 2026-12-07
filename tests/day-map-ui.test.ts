@@ -175,6 +175,48 @@ describe('mountDayMap', () => {
     handle.destroy();
   });
 
+  it('FALLBACK: an adapter that rejects, or throws on update, still leaves the numbered list', async () => {
+    installFakeDocument();
+    const { stops } = threeStops();
+    const rejecting: DayMapAdapterFactory = async () => {
+      throw new Error('boom');
+    };
+    const c1 = new FakeElement('div');
+    mountDayMap(c1 as unknown as HTMLElement, { stops, route: null, corridor: [], selectedItemId: null }, rejecting);
+    await settle(() => findByClass(c1, 'day-map__fallback-row').length === 3);
+
+    let calls = 0;
+    const throwing: DayMapAdapterFactory = async () => ({
+      update: () => {
+        calls += 1;
+        if (calls > 1) throw new Error('bad update');
+      },
+      destroy: () => undefined,
+    });
+    const c2 = new FakeElement('div');
+    const h2 = mountDayMap(c2 as unknown as HTMLElement, { stops, route: null, corridor: [], selectedItemId: null }, throwing);
+    await settle(() => calls >= 1);
+    h2.setSelected(stops[0].item.id);
+    expect(findByClass(c2, 'day-map__fallback-row').length).toBe(3);
+  });
+
+  it('never states a blank leg or total when the numbers are unusable', () => {
+    const { stops } = threeStops();
+    const route: DayRoute = {
+      geometry: stops.map((s) => s.coords),
+      legs: [
+        { distanceM: Number.NaN, durationSec: Number.NaN },
+        { distanceM: 400, durationSec: 300 },
+      ],
+      totalDistanceM: Number.NaN,
+      totalDurationSec: Number.NaN,
+    } as unknown as DayRoute;
+    const model = buildDayMapModel(stops, route, null);
+    expect(model.legs[0].label).toBeNull();
+    expect(model.legs[1].label).not.toContain('undefined');
+    expect(model.summary).not.toMatch(/\u00B7\s*$/);
+  });
+
   it('FALLBACK: when the map library cannot load, a numbered list carries the day, with no leg numbers', async () => {
     installFakeDocument();
     const { stops, market } = threeStops();
