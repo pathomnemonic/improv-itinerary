@@ -249,6 +249,7 @@ import { needsCheckForItem, needsCheckForParsedBooking } from '../core/needs-che
 import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
+import { awardsFor, postcardsFor } from '../core/postcards';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
 import { gazetteerCountries } from '../data/gazetteer';
 import { isDayFinished } from '../core/day-wrap';
@@ -1635,6 +1636,8 @@ export class App {
       await this.renderVault(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wallet') {
       await this.renderWallet(parts[1], parts[3] ?? null);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'postcards') {
+      await this.renderPostcards(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wrapped') {
       await this.renderWrapped(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'essentials') {
@@ -4854,6 +4857,7 @@ export class App {
       s.memories +
       '</h2><ul class="plain hub-links">' +
       memoryLink('#/trip/' + trip.id + '/album', s.album) +
+      memoryLink('#/trip/' + trip.id + '/postcards', 'Postcards and awards') +
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
@@ -9118,6 +9122,44 @@ export class App {
   // Ghost trail and the Line You Walked poster for this trip, built
   // from the itinerary itself: city level stops with relative day
   // numbers, no live location, nothing the share sanitizer would strip.
+  private async renderPostcards(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const items = await this.repo.listTripItems(tripId);
+    const cards = postcardsFor(days, items);
+    const awards = awardsFor(days, items);
+    const range = (c: { firstDate: string; lastDate: string }): string =>
+      c.firstDate === c.lastDate ? dateLabel(c.firstDate) : dateLabel(c.firstDate) + ' to ' + dateLabel(c.lastDate);
+    this.root.innerHTML =
+      '<header><a href="#/trip/' + esc(trip.id) + '">Back to ' + esc(trip.title) + '</a><h1>Postcards and awards</h1></header><main class="postcards-page">' +
+      (cards.length === 0
+        ? '<p class="muted">Postcards appear once your days have places. Add a flight, a stay or a day title and they will be waiting here.</p>'
+        : '<ul class="plain postcards">' +
+          cards
+            .map(
+              (c, i) =>
+                '<li class="postcard" style="--hue:' + c.hue + ';--tilt:' + (i % 2 === 0 ? -1.2 : 1) + 'deg">' +
+                '<div class="postcard__front"><p class="postcard__greet">Greetings from</p><h2 class="postcard__city">' + esc(c.city) + '</h2>' +
+                '<p class="postcard__where">' + (c.country ? esc(c.country) + ' · ' : '') + esc(range(c)) + '</p></div>' +
+                '<div class="postcard__stamp" aria-hidden="true">' + esc(String(c.nights)) + '<small>' + (c.nights === 1 ? 'night' : 'nights') + '</small></div>' +
+                '<p class="postcard__line">' + esc(c.line) + '</p>' +
+                '<button type="button" class="btn-secondary postcard__copy" data-action="postcard-copy" data-text="' + esc('Greetings from ' + c.city + '! ' + c.line) + '">Copy caption</button></li>',
+            )
+            .join('') +
+          '</ul>') +
+      (awards.length
+        ? '<section class="awards"><h2>Trip awards</h2><ul class="plain awards__list">' +
+          awards.map((a) => '<li class="award"><b class="award__title">' + esc(a.title) + '</b><span class="award__detail">' + esc(a.detail) + '</span></li>').join('') +
+          '</ul></section>'
+        : '') +
+      '</main>' +
+      this.tabBar(trip.id, 'trip');
+  }
+
   private async renderTrails(tripId: string): Promise<void> {
     const trip = await this.repo.getTrip(tripId);
     if (!trip) {
@@ -13633,6 +13675,11 @@ export class App {
     if (action === 'arrival-dismiss' && data.key) {
       this.arrivals().dismiss(data.key);
       await this.render();
+      return;
+    }
+    if (action === 'postcard-copy' && data.text) {
+      const ok = await copyText(data.text);
+      flashNotice(ok ? 'Copied. Send it to someone who will be jealous.' : 'Could not copy. Select the text and copy it yourself.');
       return;
     }
     if (action === 'energy-help' && data.day) {
