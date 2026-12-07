@@ -15,11 +15,21 @@ export const FREE_TIME_STRINGS = {
   optionLabel: (min: number) => durationWords(min),
   addLabel: (dayLabel: string) => 'Add to ' + dayLabel,
   anotherLabel: 'Another idea',
+  surprise: 'Surprise me',
+  surpriseNote: 'A random pick from what fits.',
   nothing: 'Nothing saved fits that long. Try a shorter time, or find new ideas in Explore.',
   fitNote: (min: number) => 'about ' + durationWords(min),
 };
 
 const S = FREE_TIME_STRINGS;
+
+function reducedMotion(): boolean {
+  try {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
 
 const DEFAULT_CONTEXT: BenchContext = { energy: 'medium', weather: 'unknown', indoorsOnly: false };
 
@@ -82,6 +92,35 @@ export function mount(container: HTMLElement, options: FreeTimeOptions): FreeTim
       });
       chips.appendChild(chip);
     }
+    const surprise = document.createElement('button');
+    surprise.type = 'button';
+    surprise.className = 'free-time__chip free-time__surprise btn-secondary';
+    surprise.dataset.action = 'free-time-surprise';
+    surprise.textContent = S.surprise;
+    surprise.addEventListener('click', () => {
+      const all = ideasForFreeTime(options.candidates, 240, options.context);
+      freeMin = 240;
+      const target = all.length ? Math.floor(Math.random() * all.length) : 0;
+      if (all.length < 2 || reducedMotion()) {
+        index = target;
+        render();
+        return;
+      }
+      // A quick slot-machine roll through the options, landing on the pick.
+      let tick = 0;
+      const total = 10;
+      const spin = (): void => {
+        if (destroyed) return;
+        index = tick >= total ? target : (target + tick + 1) % all.length;
+        render();
+        const t = root.querySelector('.free-time__title');
+        if (t && tick < total) t.classList.add('free-time__title--rolling');
+        tick += 1;
+        if (tick <= total) setTimeout(spin, 70 + tick * 12);
+      };
+      spin();
+    });
+    chips.appendChild(surprise);
     root.appendChild(chips);
 
     if (freeMin === null) return;
