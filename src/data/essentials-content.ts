@@ -617,11 +617,14 @@ export const ESSENTIALS_CONTENT: Record<string, CountryEssentials> = {
     country: 'Argentina',
     sourceNote: ESSENTIALS_CONTENT_SOURCE_NOTE,
     emergency: [
-      { label: 'All emergencies', number: '911' },
+      { label: 'Police', number: '911' },
+      { label: 'Police (alternate)', number: '101' },
+      { label: 'Ambulance', number: '107' },
+      { label: 'Fire', number: '100' },
       {
         label: 'Tourist police (Buenos Aires)',
-        number: '+541143465748',
-        note: 'The Comisaría del Turista, for visitor crime reports in the capital.',
+        number: '+54 911 5050 9260',
+        note: 'The Comisaría del Turista, for visitor crime reports in the capital. Answered 24 hours, also on WhatsApp.',
       },
     ],
     safetyNotes: [
