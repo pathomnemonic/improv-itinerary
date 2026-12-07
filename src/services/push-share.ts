@@ -58,6 +58,7 @@ import {
 import type { Day, Item, Trip } from '../core/types';
 import { registerPush, supabaseDeviceTokenWriter, type RegisterPushResult } from './push-share/push';
 import { renderCardPng, type CardLine } from './push-share/cards';
+import { toRemoteId } from './id-map';
 
 export interface EnqueueInput {
   tripId: string;
@@ -330,7 +331,9 @@ export class SupabasePushShareGateway implements PushShareGateway {
       p_recipient_user_id: input.recipientUserId,
     });
     if (error) throw new Error('push event enqueue failed: ' + error.message);
-    return typeof data === 'number' ? data : 0;
+    if (typeof data === 'number') return data;
+    if (typeof data === 'string' && data.trim() !== '' && Number.isFinite(Number(data))) return Number(data);
+    return 0;
   }
 
   async createShareLink(kind: string, payloadRef: string, expiresAtISO: string | null): Promise<ShareLinkRow | null> {
@@ -369,10 +372,10 @@ export class SupabasePushShareGateway implements PushShareGateway {
 function shareLinkRow(data: unknown): ShareLinkRow | null {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return null;
   const row = data as Record<string, unknown>;
-  if (typeof row.id !== 'string' || typeof row.token !== 'string') return null;
+  if (typeof row.id !== 'string' || typeof row.token !== 'string' || typeof row.kind !== 'string' || row.kind === '') return null;
   return {
     id: row.id,
-    kind: typeof row.kind === 'string' ? row.kind : '',
+    kind: row.kind as string,
     token: row.token,
     payloadRef: typeof row.payload_ref === 'string' ? row.payload_ref : '',
   };
@@ -381,7 +384,18 @@ function shareLinkRow(data: unknown): ShareLinkRow | null {
 export type ProduceOutcome =
   | { kind: 'enqueued'; inserted: number }
   | { kind: 'suppressed' }
-  | { kind: 'unavailable' };
+  | { kind: 'unavailable' }
+  | { kind: 'failed' };
+
+export const DEFAULT_SHARE_TTL_DAYS = 7;
+export const MAX_SHARE_TTL_DAYS = 90;
+
+/** A share link lives between one and ninety days; anything that is not a
+ *  real number gets the default. */
+export function clampTtlDays(ttlDays: number | undefined): number {
+  if (typeof ttlDays !== 'number' || !Number.isFinite(ttlDays)) return DEFAULT_SHARE_TTL_DAYS;
+  return Math.min(Math.max(ttlDays, 1), MAX_SHARE_TTL_DAYS);
+}
 
 export class PushShareService {
   constructor(private readonly gateway: PushShareGateway | null) {}
@@ -490,7 +504,7 @@ export class PushShareService {
     if (!this.gateway || !tripId) return false;
     const userId = await this.userId();
     if (!userId) return false;
-    await this.gateway.setTripMute(userId, tripId, 'all', muted);
+    await this.gateway.setTripMute(userId, toRemoteId(tripId), 'all', muted);
     return true;
   }
 
@@ -512,8 +526,12 @@ export class PushShareService {
       const enabled = await this.preferenceEnabled(draft.category);
       if (!enabled) return { kind: 'suppressed' };
     }
-    const inserted = await this.gateway.enqueueEvent({
-      tripId: draft.data.tripId ?? '',
+    // The server knows a trip by its envelope uuid, not the local id.
+    if (!draft.data.tripId) return { kind: 'unavailable' };
+    let inserted: number;
+    try {
+      inserted = await this.gateway.enqueueEvent({
+      tripId: toRemoteId(draft.data.tripId),
       category: draft.category,
       title: draft.title,
       body: draft.body,
@@ -523,7 +541,12 @@ export class PushShareService {
       collapseKey: draft.collapseKey,
       audience: draft.audience,
       recipientUserId: draft.recipientUserId,
-    });
+      });
+    } catch {
+      // An enqueue that throws is a typed failure, never a raw throw out
+      // of the caller's flow; a second event in the same action still runs.
+      return { kind: 'failed' };
+    }
     return { kind: 'enqueued', inserted };
   }
 
@@ -647,7 +670,7 @@ export class PushShareService {
     ttlDays?: number,
   ): Promise<{ id: string; token: string; path: string; expiresAtISO: string } | null> {
     if (!this.gateway) return null;
-    const ttl = ttlDays ?? 7;
+    const ttl = clampTtlDays(ttlDays);
     const expiresAtISO = new Date(Date.now() + ttl * 24 * 3600 * 1000).toISOString();
     const row = await this.gateway.createShareLink(
       'day_snapshot',
@@ -711,11 +734,20 @@ export function tripSummaryCardLines(input: {
       gapBefore: 6,
     },
   ];
-  for (const stop of input.destinations.slice(0, 8)) {
+  const shown = input.destinations.slice(0, 8);
+  for (const stop of shown) {
     lines.push({
       text: stop,
       font: '600 34px Georgia, serif',
       color: '#ffffff',
+      gapBefore: 14,
+    });
+  }
+  if (input.destinations.length > shown.length) {
+    lines.push({
+      text: '+' + (input.destinations.length - shown.length) + ' more',
+      font: '400 24px Georgia, serif',
+      color: '#f7e9d0',
       gapBefore: 14,
     });
   }

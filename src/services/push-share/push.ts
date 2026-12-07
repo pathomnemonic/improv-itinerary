@@ -77,6 +77,9 @@ export interface RegisterPushOptions {
   /** Set false to check silently without prompting (default true). */
   requestPermission?: boolean;
   onToken?: (token: string) => void;
+  /** Called when the plugin reports a registration error, including one
+   *  that arrives after a successful registration. */
+  onRegistrationError?: (message: string) => void;
   /**
    * The app's push categories, for Android channel creation: one
    * channel per category is created on registration so the system's
@@ -100,14 +103,15 @@ function providerFor(platform: "ios" | "android"): Provider {
   return platform === "ios" ? "apns" : "fcm";
 }
 
+/** Writes the token row. Resolves true only when a row was written. */
 async function upsertToken(
   appId: AppId,
   options: RegisterPushOptions,
   platform: "ios" | "android",
   token: string,
-): Promise<void> {
+): Promise<boolean> {
   const userId = await options.getUserId();
-  if (!userId || !token) return;
+  if (!userId || !token) return false;
   const now = new Date().toISOString();
   await options.writeToken({
     user_id: userId,
@@ -121,6 +125,23 @@ async function upsertToken(
     revoked_at: null,
   });
   options.onToken?.(token);
+  return true;
+}
+
+/** The listeners of the last registration, so a repeat call replaces them
+ *  instead of stacking another pair. */
+let activeHandles: { remove: () => Promise<void> | void }[] = [];
+
+async function dropActiveHandles(): Promise<void> {
+  const old = activeHandles;
+  activeHandles = [];
+  for (const h of old) {
+    try {
+      await h.remove();
+    } catch {
+      // A handle that is already gone is fine.
+    }
+  }
 }
 
 /**
@@ -150,10 +171,14 @@ export async function registerPush(
   // Android channels exist before the first push can arrive, so the
   // dispatcher's per category channel id always names a real channel.
   if (platform === "android" && options.channels) {
-    await ensureCategoryChannels(appId, options.channels);
+    await ensureCategoryChannels(appId, options.channels).catch(() => undefined);
   }
 
-  const firstToken = new Promise<string | null>((resolve) => {
+  await dropActiveHandles();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let settled = false;
+  let settleFn: (value: string | null) => void = () => undefined;
+  try {
     // Neither event is guaranteed to fire: some Android builds
     // swallow registration silently, and an unbounded await would
     // hang the caller forever. The timeout resolves null, the same
@@ -161,26 +186,45 @@ export async function registerPush(
     // listeners stay registered after the wait settles: the
     // registration listener is also the token rotation path,
     // upserting whenever the plugin reports a fresh token.
-    const timer = setTimeout(() => resolve(null), REGISTRATION_TIMEOUT_MS);
-    const settle = (value: string | null) => {
-      clearTimeout(timer);
-      resolve(value);
-    };
-    void PushNotifications.addListener("registration", (token) => {
-      settle(token.value || null);
-      void upsertToken(appId, options, platform, token.value).catch(() => {
-        // A failed upsert leaves any previous token in place; the
-        // next app open retries. Nothing user visible depends on it.
-      });
+    const firstToken = new Promise<string | null>((resolve) => {
+      timer = setTimeout(() => settleFn(null), REGISTRATION_TIMEOUT_MS);
+      settleFn = (value) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        resolve(value);
+      };
     });
-    void PushNotifications.addListener("registrationError", () => {
-      settle(null);
-    });
-  });
-  await PushNotifications.register();
-  const token = await firstToken;
-  if (!token) return null;
-  return { token, platform, provider: providerFor(platform) };
+    activeHandles.push(
+      await PushNotifications.addListener("registration", (token) => {
+        // The first token is awaited: it counts only once its row is
+        // written, so a signed out device or a failed write answers null
+        // instead of claiming a push that the server cannot reach.
+        void upsertToken(appId, options, platform, token.value)
+          .then((written) => settleFn(written ? token.value || null : null))
+          .catch((e) => {
+            settleFn(null);
+            options.onRegistrationError?.(e instanceof Error ? e.message : "token write failed");
+          });
+      }),
+    );
+    activeHandles.push(
+      await PushNotifications.addListener("registrationError", (error) => {
+        const message = (error as { error?: string } | undefined)?.error ?? "registration failed";
+        if (!settled) settleFn(null);
+        else options.onRegistrationError?.(message);
+      }),
+    );
+    await PushNotifications.register();
+    const token = await firstToken;
+    if (!token) return null;
+    return { token, platform, provider: providerFor(platform) };
+  } catch {
+    // Plugin, permission or channel exceptions are the documented null.
+    if (timer) clearTimeout(timer);
+    await dropActiveHandles();
+    return null;
+  }
 }
 
 /** Route table: path prefix to handler, longest match wins. */
@@ -194,10 +238,24 @@ export const REGISTRATION_TIMEOUT_MS = 30_000;
 
 export type RouteTable = Record<string, (path: string) => void>;
 
+const sortedPrefixes = new WeakMap<RouteTable, string[]>();
+
+/** A prefix matches on a segment boundary: "/r" matches "/r" and "/r/AB",
+ *  never "/room". A prefix that already ends in "/" matches by prefix. */
+function matchesPrefix(path: string, prefix: string): boolean {
+  if (path === prefix) return true;
+  if (!path.startsWith(prefix)) return false;
+  return prefix.endsWith("/") || path.charAt(prefix.length) === "/";
+}
+
 function dispatchRoute(routes: RouteTable, path: string): boolean {
-  const prefixes = Object.keys(routes).sort((a, b) => b.length - a.length);
+  let prefixes = sortedPrefixes.get(routes);
+  if (!prefixes || prefixes.length !== Object.keys(routes).length) {
+    prefixes = Object.keys(routes).sort((a, b) => b.length - a.length);
+    sortedPrefixes.set(routes, prefixes);
+  }
   for (const prefix of prefixes) {
-    if (path.startsWith(prefix)) {
+    if (matchesPrefix(path, prefix)) {
       routes[prefix](path);
       return true;
     }
@@ -229,12 +287,23 @@ export async function onNotificationRoute(
 /** Universal Links and App Links land here as appUrlOpen events. */
 export async function onAppUrlOpen(
   routes: RouteTable,
+  options: { allowedOrigins?: readonly string[]; onError?: (error: unknown) => void } = {},
 ): Promise<{ remove: () => Promise<void> }> {
   return App.addListener("appUrlOpen", ({ url }) => {
+    let path: string;
     try {
-      dispatchRoute(routes, new URL(url).pathname);
+      const parsed = new URL(url);
+      if (options.allowedOrigins && !options.allowedOrigins.includes(parsed.origin)) return;
+      path = parsed.pathname;
     } catch {
       // A malformed URL from another app is not ours to route.
+      return;
+    }
+    try {
+      dispatchRoute(routes, path);
+    } catch (e) {
+      // A handler that throws is a bug of ours, not a bad link.
+      options.onError?.(e);
     }
   });
 }

@@ -31,6 +31,8 @@ export interface CategoryChannelSpec {
    * from the moment the channel exists.
    */
   importance?: 1 | 2 | 3 | 4 | 5;
+  /** Lock screen visibility: -1 secret, 0 private (default), 1 public. */
+  visibility?: -1 | 0 | 1;
 }
 
 export interface CategoryChannel extends CategoryChannelSpec {
@@ -49,26 +51,33 @@ export function categoryChannel(
  * native only; safe to call on every registration (creating an
  * existing channel is a no-op on Android, and a user's changes to a
  * channel's sound or importance are never reset by re-creating it).
- * Failures are swallowed by design: a channel that fails to create
- * degrades that category to the default channel, never the app.
+ * Failures never break registration: the result names the categories
+ * whose channel failed to create.
  */
 export async function ensureCategoryChannels(
   appId: AppId,
   specs: readonly CategoryChannelSpec[],
-): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
-  if (Capacitor.getPlatform() !== "android") return;
-  for (const spec of specs) {
-    try {
-      await PushNotifications.createChannel({
-        id: androidChannelId(appId, spec.category),
-        name: spec.name,
-        description: spec.description,
-        importance: spec.importance ?? 3,
-        visibility: 0, // private: no content on a locked lock screen
-      });
-    } catch {
-      // See above: channel creation must never break registration.
-    }
-  }
+): Promise<{ failed: string[] }> {
+  const failed: string[] = [];
+  if (!Capacitor.isNativePlatform()) return { failed };
+  if (Capacitor.getPlatform() !== "android") return { failed };
+  await Promise.all(
+    specs.map(async (spec) => {
+      try {
+        await PushNotifications.createChannel({
+          id: androidChannelId(appId, spec.category),
+          name: spec.name,
+          ...(spec.description ? { description: spec.description } : {}),
+          importance: spec.importance ?? 3,
+          // Private by default: no content on a locked lock screen.
+          visibility: spec.visibility ?? 0,
+        });
+      } catch {
+        // A channel that fails to create degrades that category to the
+        // default channel, never the app; the caller can see which.
+        failed.push(spec.category);
+      }
+    }),
+  );
+  return { failed };
 }

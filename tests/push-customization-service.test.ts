@@ -1,6 +1,7 @@
 // PushShareService customization methods (Dec 3, 2026) against a
 // fake gateway: quiet hours settings round trip, delivery mode
 // writes that preserve the category's on/off state, and trip mutes.
+import { toRemoteId } from '../src/services/id-map';
 import { describe, expect, it } from 'vitest';
 import {
   PushShareService,
@@ -146,7 +147,7 @@ describe('trip mutes', () => {
     const gateway = new FakeGateway();
     const svc = new PushShareService(gateway);
     await svc.setTripMuted('trip-9', true);
-    expect(await svc.tripMutes()).toEqual([{ tripId: 'trip-9', category: 'all' }]);
+    expect(await svc.tripMutes()).toEqual([{ tripId: toRemoteId('trip-9'), category: 'all' }]);
     await svc.setTripMuted('trip-9', false);
     expect(await svc.tripMutes()).toEqual([]);
   });
