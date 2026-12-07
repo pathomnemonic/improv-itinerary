@@ -12684,7 +12684,7 @@ a.btn-secondary:not(.button) {
 }
 
 /* The mode word on its cream pill keeps dark ink in every palette (contrast pass, Dec 7). */
-.journey--ts .journey__stop.journey__stop--transfer .journey__transfer-mode.journey__transfer-mode { color: var(--cream-ink) !important; }
+.journey--ts .journey__stop.journey__stop--transfer .journey__transfer-mode.journey__transfer-mode.journey__transfer-mode.journey__transfer-mode { color: var(--cream-ink) !important; }
 
 /* The connector's own words sit on the day's dark ground, not on
    a card (landing fix, set L check): the stop title's card ink
@@ -18511,3 +18511,48 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .fork__badge { margin: 0; font-size: var(--type-label); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--amber-text); }
 .fork__choose, .fork__vote { min-height: var(--tap-min); }
 .fork__choose:hover, .fork__vote:hover { border-color: var(--hairline-strong); }
+
+/* Journey time scaling: a segment's height grows with its minutes (set as --span-min by
+   ui/journey.ts), so the day reads at its real proportions. Capped so one long stop never
+   fills the screen; a card keeps its own content height inside. */
+.journey--ts .journey__seg--stop,
+.journey--ts .journey__seg--loose,
+.journey--ts .journey__seg--gap,
+.journey--ts .journey__seg--protected {
+  --journey-px-per-min: 1.1px;
+  --journey-max-seg: 15rem;
+  min-height: min(calc(var(--span-min, 0) * var(--journey-px-per-min)), var(--journey-max-seg));
+}
+.journey--ts .journey__seg--stop:has(.journey__stop--transfer) { min-height: 0; }
+@media (prefers-reduced-data: reduce) { .journey--ts .journey__seg--gap { min-height: 0; } }
+
+/* --- Ghost Trails exchange (Dec 7): share a route with notes, load a friend's route ---------- */
+.trail-ex {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 720px;
+  margin: var(--space-4) auto 0;
+  padding: 0 0 var(--space-6);
+}
+.trail-ex__h { margin: 0 0 var(--space-1); font-size: var(--type-title, 1.125rem); }
+.trail-ex__note { display: grid; gap: var(--space-1); margin-top: var(--space-3); }
+.trail-ex__note-city { font-weight: 700; font-size: var(--type-label); }
+.trail-ex input[type='text'], .trail-ex textarea {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  font: inherit;
+}
+.trail-ex button { min-height: 44px; margin-top: var(--space-3); }
+.trail-ex__head-row, .trail-ex__ghost-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.trail-ex__ghost { margin-top: var(--space-3); padding: var(--space-4); border-radius: var(--radius-card); border: 1px dotted currentColor; }
+.trail-ex__ghost-name { margin: 0; font-size: var(--type-body); }
+.trail-ex__stops { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.trail-ex__stop { display: grid; gap: var(--space-1); padding-left: var(--space-3); border-left: 4px solid currentColor; opacity: 0.85; }
+.trail-ex__stop.is-shared { opacity: 1; border-left-width: 8px; }
+.trail-ex__days { font-size: var(--type-label); font-weight: 700; }
+.trail-ex__city { font-weight: 700; }
+.trail-ex__note-text { font-style: italic; }
+.trail-ex__mine { font-size: var(--type-label); }

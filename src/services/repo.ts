@@ -6,6 +6,7 @@ import type { VaultService } from './vault';
 import { guideNoteFromRecord, sortGuideNotes } from '../core/guide';
 import { addOpenversePhoto, searchOpenversePhotos, type PhotoCandidate } from './openverse-photos';
 import { addCommonsPhotos, pendingCommonsPhotos, type CommonsRunResult, type FetchLike } from './commons-photos';
+import type { ReceivedTrail } from '../core/trail-exchange';
 import {
   attachPhoto,
   attachPhotoToSuggestedItem,
@@ -885,5 +886,31 @@ export class Repo {
     options: { confirmed?: boolean } = {},
   ): Promise<PhotoRecord> {
     return movePhoto(this.store, vault, photoId, targetItemId, options);
+  }
+  // Ghost Trails (core/trail-exchange.ts). Notes the traveler writes for their own route, and the
+  // routes friends shared with them, are device local settings records: never synced, never read by
+  // share or edition builders, and a received route never writes into a trip.
+  async getTrailNotes(tripId: string): Promise<Record<string, string>> {
+    const record = await this.store.get<{ id: string; notes: Record<string, string> }>('settings', 'trail-notes-' + tripId);
+    return record && typeof record.notes === 'object' && record.notes ? { ...record.notes } : {};
+  }
+
+  async saveTrailNotes(tripId: string, notes: Record<string, string>): Promise<void> {
+    await this.store.put('settings', { id: 'trail-notes-' + tripId, notes });
+  }
+
+  async listReceivedTrails(): Promise<{ id: string; trail: ReceivedTrail }[]> {
+    const all = await this.store.all<{ id: string; trail?: ReceivedTrail }>('settings');
+    return all
+      .filter((r) => r.id.startsWith('ghost-trail-') && r.trail)
+      .map((r) => ({ id: r.id, trail: r.trail as ReceivedTrail }));
+  }
+
+  async saveReceivedTrail(id: string, trail: ReceivedTrail): Promise<void> {
+    await this.store.put('settings', { id: 'ghost-trail-' + id, trail });
+  }
+
+  async removeReceivedTrail(id: string): Promise<void> {
+    await this.store.remove('settings', id.startsWith('ghost-trail-') ? id : 'ghost-trail-' + id);
   }
 }
