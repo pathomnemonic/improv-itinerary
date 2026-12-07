@@ -48,8 +48,15 @@ jobs:
       # URLs must be built with that base. The flag lives only in this
       # workflow: vite.config.ts keeps the default base so the Capacitor
       # (native) builds, which load from the device root, are unaffected.
+      # The Supabase values are the same public ones the Codemagic builds
+      # carry (the anon key is public by design; row level security is
+      # what protects the data). Without them the hosted build has no
+      # accounts: isSupabaseConfigured() is false and sign in fails.
       - name: Build with Pages base path
         run: npx vite build --base=/improv-itinerary/
+        env:
+          VITE_SUPABASE_URL: https://replaqmcwynrxclunkck.supabase.co
+          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcGxhcW1jd3lucnhjbHVua2NrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk0NDM0ODMsImV4cCI6MjEwNTAxOTQ4M30.Eoe2ObROPcSWIi_7JypKo1IEjGprNS4mlRL68OyUW2k
 
       - uses: actions/upload-pages-artifact@v3
         with:
