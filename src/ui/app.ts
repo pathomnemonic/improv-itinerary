@@ -48,6 +48,7 @@ import { wireCaptureExtras } from './capture-extras';
 import { mountPointHome } from './point-home';
 import { attachShakeUndo } from './shake-undo';
 import { gestureHelpHtml, showHintOnce, wireGestureHelp } from './gesture-help';
+import { tripPhase } from '../core/trip-phase';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -8941,7 +8942,7 @@ export class App {
     const compassEl = this.root.querySelector('#today-compass') as HTMLElement | null;
     if (compassEl) {
       const stayNow = stayPresenceForDay(day, days, tripItems)[0];
-      mountPointHome(compassEl, stayNow?.item.coords ? { name: stayNow.propertyName, coords: stayNow.item.coords } : null);
+      mountPointHome(compassEl, tripPhase(trip, new Date().toISOString()) !== 'after' && stayNow?.item.coords ? { name: stayNow.propertyName, coords: stayNow.item.coords } : null);
     }
     // Just in time cards, under the Next card: at most two, each naming
     // why it appeared, each dismissible for good.

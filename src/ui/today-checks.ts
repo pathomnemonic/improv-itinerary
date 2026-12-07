@@ -189,7 +189,7 @@ export function mount(container: HTMLElement, options: TodayChecksOptions): Toda
     const otherPending = pending.has('cancel:' + check.id);
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'today-checks__complete btn-primary';
+    button.className = 'today-checks__complete btn-secondary';
     button.dataset.checkId = check.id;
     button.disabled = isPending || otherPending;
     button.setAttribute('aria-label', aria);
