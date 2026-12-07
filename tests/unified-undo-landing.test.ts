@@ -20,7 +20,7 @@ import {
   undoLastUnifiedFromHistory,
 } from '../src/services/undo-history';
 import { applyEditUndo, recordEditUndo } from '../src/services/apply-edit-undo';
-import type { Day, Item, Trip } from '../src/core/types';
+import type { Check, Day, Item, Trip } from '../src/core/types';
 
 // Unified undo landing: the 'edit' kind carries hand edits (trips,
 // days, items, checks, field confirmations) in the same persistent
@@ -401,5 +401,37 @@ describe('field confirmations ride the same stack', () => {
 
     await undoLastUnifiedFromHistory(history, repo, TRIP_ID);
     expect(await repo.listFieldConfirmations(TRIP_ID, flight.id)).toEqual([first]);
+  });
+});
+
+describe('removing a day does not strand its checks', () => {
+  const check: Check = {
+    id: 'chk_day',
+    tripId: TRIP_ID,
+    dayId: DAY_ID,
+    itemId: null,
+    title: 'Print the ferry ticket',
+    deadline: '2027-04-28',
+    done: false,
+    createdBy: 'tester',
+    createdAtISO: AT,
+  };
+  it('unlinks the check from the removed day and keeps it', async () => {
+    const { repo } = await freshRepo();
+    await repo.saveCheck(check);
+    await repo.removeDay(DAY_ID);
+    const left = await repo.listChecks(TRIP_ID);
+    expect(left).toHaveLength(1);
+    expect(left[0].dayId).toBeNull();
+    expect(left[0].title).toBe('Print the ferry ticket');
+  });
+  it('undoing the removal puts the day and the check link back', async () => {
+    const { repo, history } = await freshRepo();
+    await repo.saveCheck(check);
+    await repo.removeDayUndoable(day, 'Day removed');
+    expect((await repo.listChecks(TRIP_ID))[0].dayId).toBeNull();
+    await undoLastUnifiedFromHistory(history, repo, TRIP_ID);
+    expect(await repo.listDays(TRIP_ID)).toEqual([day]);
+    expect((await repo.listChecks(TRIP_ID))[0].dayId).toBe(DAY_ID);
   });
 });
