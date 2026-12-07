@@ -12,6 +12,7 @@ import {
   packSizeLabel,
   tileForLatLng,
   OFFLINE_PACK_MAX_TILES,
+  OFFLINE_TILE_ESTIMATE_BYTES,
 } from '../src/core/offline-pack';
 import {
   OfflinePackService,
@@ -98,6 +99,11 @@ describe('offline pack core', () => {
     expect(pack.tileZooms).toEqual([12, 13, 14]);
     expect(pack.snapshotBytes).toBeGreaterThan(0);
     expect(pack.estimatedBytes).toBeGreaterThan(pack.snapshotBytes);
+    // The places the pack carries are measured in the estimate too.
+    const placesBytes = new TextEncoder().encode(JSON.stringify(pack.places)).length;
+    expect(pack.estimatedBytes).toBeGreaterThanOrEqual(
+      pack.snapshotBytes + placesBytes + pack.tiles.length * OFFLINE_TILE_ESTIMATE_BYTES,
+    );
     expect(pack.attribution).toBe('Map data © Example Maps');
     expect(pack.tileHost).toBe('tiles.example.org');
     expect(pack.tiles.every((t) => t.url.startsWith('https://tiles.example.org/'))).toBe(true);

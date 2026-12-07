@@ -230,8 +230,11 @@ export function buildOfflinePack(input: {
 
   const snapshot = { trip, days, items };
   const snapshotBytes = new TextEncoder().encode(JSON.stringify(snapshot)).length;
+  // The places travel with the pack too, so they are measured like the rest.
+  const placesBytes = new TextEncoder().encode(JSON.stringify([...placesById.values()])).length;
   const estimatedBytes =
     snapshotBytes +
+    placesBytes +
     tiles.length * OFFLINE_TILE_ESTIMATE_BYTES +
     documents.reduce((sum, d) => sum + d.sizeBytes, 0);
 
