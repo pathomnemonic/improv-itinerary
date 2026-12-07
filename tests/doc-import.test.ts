@@ -349,3 +349,29 @@ describe('applyDocumentImport guards', () => {
     expect(await repo.listTrips()).toHaveLength(0);
   });
 });
+
+describe('doc import parser fixes', () => {
+  it('reads an hour-only AM/PM range end', () => {
+    const doc = 'Trip\nJun 5, 2027 to Jun 6, 2027\n\nJun 5 Lisbon\n7 PM - 9 PM Dinner at the tasca\n';
+    const parsed = parseItineraryDocument(doc);
+    const item = parsed.days[0]?.items.find((i) => i.title.startsWith('Dinner'));
+    expect(item?.startMin).toBe(19 * 60);
+    expect(item?.endMin).toBe(21 * 60);
+  });
+
+  it('keeps same-title same-start entries with different ends apart', () => {
+    const doc = 'Trip\nJun 5, 2027 to Jun 6, 2027\n\nJun 5 Lisbon\n10:00 - 11:00 Walk\n10:00 - 12:00 Walk\n';
+    const parsed = parseItineraryDocument(doc);
+    expect(parsed.days[0].items.filter((i) => i.title === 'Walk')).toHaveLength(2);
+  });
+
+  it('decodes hex entities', () => {
+    expect(documentToText('<p>Caf&#xE9; stop</p>')).toContain('Café stop');
+  });
+
+  it('reads a yearless heading against the nearest year of the range', () => {
+    const doc = 'Trip\nDec 28, 2027 to Jan 3, 2028\n\nDec 29 Oslo\n10:00 Walk\n\nJan 1 Oslo\n10:00 Swim\n';
+    const parsed = parseItineraryDocument(doc);
+    expect(parsed.days.map((d) => d.date)).toEqual(['2027-12-29', '2028-01-01']);
+  });
+});
