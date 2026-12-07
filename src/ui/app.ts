@@ -6733,7 +6733,10 @@ export class App {
         // A live feed that states a long transit delay counts as running behind.
         behindMin = Math.max(behindMin, this.liveDelayByDay.get(day.id) ?? 0);
         if (this.adjust.step === 'choose') {
-          adjustSection = adjustChooseHtml(day, visible, now, behindMin) + '<p class="adjust-ai">' + aiReplanButtonHtml(day.id) + '</p>';
+          // The button lives inside the Adjust card, beside Ask my AI, not under it.
+          const chooseHtml = adjustChooseHtml(day, visible, now, behindMin);
+          const aiRow = '<p class="adjust-ai">' + aiReplanButtonHtml(day.id) + '</p>';
+          adjustSection = chooseHtml.endsWith('</section>') ? chooseHtml.slice(0, -'</section>'.length) + aiRow + '</section>' : chooseHtml + aiRow;
         } else {
           const sit = this.adjustSituation(this.adjust);
           const legMinutes = sit ? await this.routedLegs(day, items, trip) : undefined;
