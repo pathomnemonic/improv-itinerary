@@ -1208,7 +1208,9 @@ export class App {
   private holidays = new NagerHolidayProvider();
   // GTFS transit feeds for the registry cities (services/gtfs-feed.ts):
   // one instance so a city's feed is fetched once per session.
-  private transit = new GtfsFeedService();
+  private transit = new GtfsFeedService(undefined, {
+    onError: (message) => getErrorLog().record('error', new Error(message), 'transit'),
+  });
   // Live transit (open GTFS Realtime feeds). The web build reads only feeds a
   // browser may fetch; the native build reads all of them.
   private liveTransit = new LiveTransitService((url, init) => fetch(url, init), Capacitor.isNativePlatform());

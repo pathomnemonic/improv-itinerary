@@ -4,7 +4,8 @@
 // status, a zip that cannot be read, a stall past the timeout)
 // resolves to null: the app shows no transit leg for that city,
 // never a fabricated one. Successful feeds are cached per city in
-// memory; failures are never cached, so a later ask can retry.
+// memory (with a lifetime and a cap); a failure is remembered briefly so a
+// broken feed is not refetched on every ask, then retried.
 
 import { parseGtfsFiles, type GtfsFeed } from '../core/gtfs';
 import { gtfsFeedForCity } from '../data/gtfs-registry';
@@ -30,7 +31,27 @@ export type FetchLike = (
 export async function unzipGtfs(
   blob: Blob,
 ): Promise<{ [name: string]: string }> {
+  return (await unzipGtfsDetailed(blob)).files;
+}
+
+/** Larger than this and a decompressed text file is refused, not decoded. */
+export const GTFS_MAX_FILE_BYTES = 120 * 1024 * 1024;
+/** Larger than this and the whole download is refused before unzipping. */
+export const GTFS_MAX_BLOB_BYTES = 80 * 1024 * 1024;
+
+/** The unzip with what it could not read: an entry that needs ZIP64, is
+ *  encrypted, will not inflate or is too large is named in problems, so a
+ *  caller can tell a partial archive from a whole one. */
+export async function unzipGtfsDetailed(
+  blob: Blob,
+): Promise<{ files: { [name: string]: string }; problems: string[] }> {
   const out: { [name: string]: string } = {};
+  const problems: string[] = [];
+  const depth: { [name: string]: number } = {};
+  if (blob.size > GTFS_MAX_BLOB_BYTES) {
+    problems.push('archive too large');
+    return { files: out, problems };
+  }
   let bytes: Uint8Array;
   let view: DataView;
   try {
@@ -38,7 +59,8 @@ export async function unzipGtfs(
     bytes = new Uint8Array(buffer);
     view = new DataView(buffer);
   } catch {
-    return out;
+    problems.push('archive unreadable');
+    return { files: out, problems };
   }
   // Find the end of central directory record (signature 0x06054b50),
   // scanning backwards over the optional zip comment.
@@ -50,7 +72,10 @@ export async function unzipGtfs(
       break;
     }
   }
-  if (eocd < 0) return out;
+  if (eocd < 0) {
+    problems.push('not a zip archive');
+    return { files: out, problems };
+  }
   const entryCount = view.getUint16(eocd + 10, true);
   let offset = view.getUint32(eocd + 16, true);
 
@@ -58,8 +83,10 @@ export async function unzipGtfs(
   for (let n = 0; n < entryCount; n += 1) {
     if (offset + 46 > bytes.length) break;
     if (view.getUint32(offset, true) !== 0x02014b50) break;
+    const flags = view.getUint16(offset + 8, true);
     const method = view.getUint16(offset + 10, true);
     const compressedSize = view.getUint32(offset + 20, true);
+    const uncompressedSize = view.getUint32(offset + 24, true);
     const nameLen = view.getUint16(offset + 28, true);
     const extraLen = view.getUint16(offset + 30, true);
     const commentLen = view.getUint16(offset + 32, true);
@@ -69,6 +96,14 @@ export async function unzipGtfs(
     );
     offset += 46 + nameLen + extraLen + commentLen;
     if (!name.toLowerCase().endsWith('.txt')) continue;
+    if (flags & 1) {
+      problems.push(name + ': encrypted');
+      continue;
+    }
+    if (uncompressedSize > GTFS_MAX_FILE_BYTES) {
+      problems.push(name + ': too large');
+      continue;
+    }
 
     // The local header repeats the name and may carry a different
     // extra field length, so the data start comes from it, not from
@@ -89,6 +124,7 @@ export async function unzipGtfs(
       compressedSize === 0xffffffff ||
       dataStart + compressedSize > bytes.length
     ) {
+      problems.push(name + (compressedSize === 0xffffffff ? ': needs ZIP64' : ': truncated'));
       continue;
     }
     const compressed = bytes.subarray(dataStart, dataStart + compressedSize);
@@ -106,10 +142,20 @@ export async function unzipGtfs(
         data = null;
       }
     }
-    if (data === null) continue;
-    out[name] = decoder.decode(data);
+    if (data === null) {
+      problems.push(name + ': could not be inflated');
+      continue;
+    }
+    // Entries are matched by their bare lower case name, so STOPS.TXT and
+    // feed/stops.txt both reach the parser's stops.txt. The shallower path
+    // wins when two entries share a bare name.
+    const parts = name.split('/');
+    const bare = (parts[parts.length - 1] ?? name).toLowerCase();
+    if (bare in out && (depth[bare] ?? 0) <= parts.length) continue;
+    depth[bare] = parts.length;
+    out[bare] = decoder.decode(data);
   }
-  return out;
+  return { files: out, problems };
 }
 
 // ---------- Service ----------
@@ -119,17 +165,32 @@ export async function unzipGtfs(
 // seconds is generous without letting a stall hang a render.
 export const GTFS_FETCH_TIMEOUT_MS = 10_000;
 
+/** How long a fetched feed is trusted before it is fetched again. */
+export const GTFS_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+/** How many cities stay cached at once. */
+export const GTFS_CACHE_MAX_CITIES = 8;
+/** After a failed fetch the same city is not asked again for this long. */
+export const GTFS_FAILURE_BACKOFF_MS = 60 * 1000;
+const REQUIRED_FILES = ['stops.txt'];
+
 export class GtfsFeedService {
   private readonly fetchFn: FetchLike;
   private readonly timeoutMs: number;
-  // Successes only, keyed by the registry's canonical city name.
-  private readonly cache = new Map<string, GtfsFeed>();
+  private readonly now: () => number;
+  private readonly onError: ((message: string) => void) | null;
+  // Successes only, keyed by the registry's canonical city name; the
+  // oldest entry leaves first once the cap is reached.
+  private readonly cache = new Map<string, { feed: GtfsFeed; atMs: number }>();
+  private readonly failedAt = new Map<string, number>();
+  private readonly inFlight = new Map<string, Promise<GtfsFeed | null>>();
 
   constructor(
     fetchFn: FetchLike = (url, init) => fetch(url, init),
-    options: { timeoutMs?: number } = {},
+    options: { timeoutMs?: number; now?: () => number; onError?: (message: string) => void } = {},
   ) {
     this.fetchFn = fetchFn;
+    this.now = options.now ?? (() => Date.now());
+    this.onError = options.onError ?? null;
     this.timeoutMs =
       options.timeoutMs !== undefined &&
       Number.isFinite(options.timeoutMs) &&
@@ -140,26 +201,52 @@ export class GtfsFeedService {
 
   /**
    * The parsed feed for a city, or null when the city has no
-   * registered feed or the feed cannot be fetched and read.
+   * registered feed or the feed cannot be fetched and read. Two asks for
+   * the same city at once share one download.
    */
   async feedForCity(city: string): Promise<GtfsFeed | null> {
     const source = gtfsFeedForCity(city);
     if (source === null) return null;
     const cached = this.cache.get(source.city);
-    if (cached) return cached;
-    try {
-      const blob = await this.fetchBlob(source.feedUrl, source.approxMb);
-      if (blob === null) return null;
-      const files = await unzipGtfs(blob);
-      if (Object.keys(files).length === 0) return null;
-      const feed = parseGtfsFiles(files);
-      this.cache.set(source.city, feed);
-      return feed;
-    } catch {
-      return null;
-    }
+    if (cached && this.now() - cached.atMs < GTFS_CACHE_TTL_MS) return cached.feed;
+    const failed = this.failedAt.get(source.city);
+    if (failed !== undefined && this.now() - failed < GTFS_FAILURE_BACKOFF_MS) return null;
+    const running = this.inFlight.get(source.city);
+    if (running) return running;
+    const work = this.load(source).finally(() => this.inFlight.delete(source.city));
+    this.inFlight.set(source.city, work);
+    return work;
   }
 
+  private async load(source: { city: string; feedUrl: string; approxMb?: number }): Promise<GtfsFeed | null> {
+    const fail = (why: string): null => {
+      this.failedAt.set(source.city, this.now());
+      this.onError?.('Transit feed for ' + source.city + ': ' + why);
+      return null;
+    };
+    try {
+      const blob = await this.fetchBlob(source.feedUrl, source.approxMb);
+      if (blob === null) return fail('could not be fetched');
+      const { files, problems } = await unzipGtfsDetailed(blob);
+      // A partial archive is never promoted to a cached success.
+      const missing = REQUIRED_FILES.filter((f) => !(f in files));
+      if (missing.length > 0) {
+        return fail('missing ' + missing.join(', ') + (problems.length ? ' (' + problems.join('; ') + ')' : ''));
+      }
+      const feed = parseGtfsFiles(files);
+      this.failedAt.delete(source.city);
+      this.cache.delete(source.city);
+      while (this.cache.size >= GTFS_CACHE_MAX_CITIES) {
+        const oldest = this.cache.keys().next().value;
+        if (oldest === undefined) break;
+        this.cache.delete(oldest);
+      }
+      this.cache.set(source.city, { feed, atMs: this.now() });
+      return feed;
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : 'unreadable');
+    }
+  }
   // One bounded fetch: the response blob, or null on any failure,
   // including a stall past the timeout (the abort is attempted; a
   // fetch that ignores the signal settles into a discarded result).
