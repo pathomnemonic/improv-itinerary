@@ -8,6 +8,8 @@
 //     questions about the trip.
 // Nothing is saved by the box itself.
 
+import { EXTRAS_HTML } from './capture-extras';
+
 export type CaptureKind = 'booking' | 'search';
 
 const BOOKING_WORDS =
@@ -47,6 +49,7 @@ export function captureSheetHtml(): string {
     '" aria-label="' +
     S.placeholder +
     '"></textarea><p class="capture-sheet__note muted" aria-live="polite"></p>' +
+    EXTRAS_HTML +
     '<p class="capture-sheet__photo"><label class="btn-secondary capture-sheet__photo-btn">Photo of a paper itinerary<input type="file" accept="image/*" capture="environment" class="capture-sheet__photo-input" hidden /></label></p>' +
     '<p class="capture-sheet__actions"><button type="button" class="btn-primary capture-sheet__go" disabled>' +
     S.searchGo +
