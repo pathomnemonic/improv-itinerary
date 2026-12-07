@@ -67,7 +67,7 @@ const ROUTES = process.env.ROUTES ? process.env.ROUTES.split(',') : ALL_ROUTES;
 // role. (Typed fields are 16px too, but they carry a value, not a text node.)
 // At TEXT_SCALE=2 the list doubles, so an element that stays at its old
 // size is one whose size ignores the platform text setting (a px literal).
-const SCALE_PX = [34, 24, 22, 18, 16, 15, 14, 13, 12, 11, 11.2]; // the type tokens, field (16) and tab (0.7rem) included
+const SCALE_PX = [85, 34, 24, 22, 18, 16, 15, 14, 13, 12, 11, 11.2]; // the type tokens, field (16) and tab (0.7rem) and the Wrapped story size (2.5 x display) included
 fs.mkdirSync(OUT, { recursive: true });
 
 const MIME = {
@@ -162,10 +162,14 @@ function measure(scale) {
     const cs = getComputedStyle(el);
     if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 1)) {
       const fs = Math.round(parseFloat(cs.fontSize) * 10) / 10;
+      // SVG text is sized in the drawing's own units and scaled with it; not a type token role.
+      if (el instanceof SVGElement) continue;
       sizes[fs] = (sizes[fs] || 0) + 1;
       (samples[fs] = samples[fs] || new Set()).add(name(el));
       const fg = parse(cs.color), bg = backdrop(el);
-      if (fg && bg) {
+      // Icon only controls draw their glyph with a pseudo element and keep the label for
+      // screen readers with fully transparent text; that is not a contrast failure.
+      if (fg && bg && fg.a > 0) {
         const f = over(fg, bg);
         const l1 = lum([f.r, f.g, f.b]), l2 = lum([bg.r, bg.g, bg.b]);
         const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);

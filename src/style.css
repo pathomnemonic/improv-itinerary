@@ -12677,6 +12677,7 @@ a.btn-secondary:not(.button) {
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--cream, #f7efdb);
+  color: var(--cream-ink);
   box-shadow: 0 0 0 2px rgba(16, 36, 38, 0.45);
   white-space: nowrap;
   z-index: 2;
@@ -17402,7 +17403,7 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
 
 /* The travel pack: a designed paper sheet. Paper colours on screen and in print,
    whatever theme is live, so the preview is what comes out of the printer. */
-.print-sheet{--p-ink:#1c1b22;--p-mute:#6a6672;--p-line:#e4ded3;--p-red:#c4543c;--p-teal:#123a46;--p-gold:#e8a33d;--p-paper:#fffdf8;margin-top:var(--space-4);background:var(--p-paper);color:var(--p-ink);border-radius:var(--radius-control);overflow:hidden;box-shadow:var(--shadow-card);-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:var(--type-body);line-height:1.45;}
+.print-sheet{--p-ink:#1c1b22;--p-mute:#6a6672;--p-line:#e4ded3;--p-red:#b84a32;--p-teal:#123a46;--p-gold:#e8a33d;--p-paper:#fffdf8;margin-top:var(--space-4);background:var(--p-paper);color:var(--p-ink);border-radius:var(--radius-control);overflow:hidden;box-shadow:var(--shadow-card);-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:var(--type-body);line-height:1.45;}
 .print-sheet *{color:inherit}
 .ps-cover{background:linear-gradient(135deg,var(--p-teal),#0a2230 70%);color:#fff7e8;padding:var(--space-6) var(--space-5) var(--space-5);position:relative;border-bottom:6px solid var(--p-gold);}
 .ps-cover::after{content:"";position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;border:26px solid rgba(232,163,61,.18);}
@@ -17473,8 +17474,8 @@ header:has(> .header-settings){position:relative;padding-right:calc(var(--tap-mi
   .print-sheet .ps-cover__brand,.print-sheet .ps-cover__places{color:#e8a33d !important;}
   .print-sheet .ps-head__n{background:#c4543c !important;}
   .print-sheet .ps-head__n,.print-sheet .ps-head__n *{color:#fff !important;}
-  .print-sheet .ps-head__k,.print-sheet .ps-tile__num,.print-sheet .ps-sec--itin .export-day__date{color:#c4543c !important;}
-  .print-sheet .ps-steps li::before{color:#c4543c !important;}
+  .print-sheet .ps-head__k,.print-sheet .ps-tile__num,.print-sheet .ps-sec--itin .export-day__date{color:#b84a32 !important;}
+  .print-sheet .ps-steps li::before{color:#b84a32 !important;}
   .print-sheet .ps-tile{background:#fff1ec !important;}
   .print-sheet .ps-ticket__ref code{background:#f4efe4 !important;}
   .print-sheet .ps-ticket::before{background:#123a46 !important;}
@@ -18455,3 +18456,13 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 
 .collab-members__face { display: inline-block; inline-size: var(--space-6); block-size: var(--space-6); vertical-align: middle; margin-inline-end: var(--space-2); }
 .collab-members__face svg { inline-size: 100%; block-size: 100%; }
+
+/* Contrast evidence pass (Dec 7): fixes for leads the design audit measured across the five palettes. */
+/* The time pill keeps its cream ink inside the expansion rule that colours every span. */
+.today-shell .journey--ts .journey__pill { color: var(--pill-ink); }
+/* The day travel line sits under the map, covered by the sheet while the map is on. */
+.day-view--map-on .day-map__summary { display: none; }
+/* MapLibre attribution: legal text stays, its controls get a 44px hit area. */
+.day-map .maplibregl-ctrl-attrib-button { min-width: var(--tap-min); min-height: var(--tap-min); }
+.day-map .maplibregl-ctrl-attrib a { position: relative; }
+.day-map .maplibregl-ctrl-attrib a::after { content: ''; position: absolute; inset: -14px -6px; }
