@@ -487,3 +487,20 @@ export function mascotFigure(pose: MascotPose): HTMLElement {
   figure.appendChild(mascotGlyph(pose));
   return figure;
 }
+
+/**
+ * The mascot as the app's one voice: a note that speaks with a small pose beside its words.
+ * `voiceNoteHtml` returns the markup (a placeholder the page fills in) and `hydrateVoices` swaps each
+ * placeholder for the drawn figure after a render. The words still carry the whole message.
+ */
+export function voiceNoteHtml(pose: MascotPose, innerHtml: string, extraClass = ''): string {
+  return '<section class="voice-note' + (extraClass ? ' ' + extraClass : '') + '" role="status"><span class="voice-note__art" data-voice-pose="' + pose + '" aria-hidden="true"></span><div class="voice-note__words">' + innerHtml + '</div></section>';
+}
+
+export function hydrateVoices(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>('[data-voice-pose]').forEach((el) => {
+    if (el.firstChild) return;
+    const pose = el.dataset.voicePose as MascotPose;
+    el.appendChild(mascotGlyph(MASCOT_POSES.includes(pose) ? pose : 'ready'));
+  });
+}
