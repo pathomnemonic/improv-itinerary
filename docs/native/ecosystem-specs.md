@@ -81,17 +81,14 @@ spoken in the device language but the place names stay as stored.
 
 ## 6. Join a trip in person by QR (task 142)
 
-The invite link comes from `create_trip_invite_link` (see
-`src/services/collaboration.ts`). Native or web: render the link as a QR code on
-the inviter's phone, and let the other phone scan it (the capture sheet already
-has "Scan a code" through `BarcodeDetector` where the device has it, and the
-scanned link lands in the box, from where the link opens the join flow).
-The web build has no QR drawing library on purpose: adding one is a dependency
-decision for the owner. A small, audited encoder written in the repo or a vetted
-package are both fine; either way the QR must carry only the invite URL.
+Done in the web layer. `src/core/qr.ts` is a small in repo encoder (byte mode, level M,
+versions 1 to 10, up to 213 bytes; checked against OpenCV's decoder at every size), and
+"Show as a code" on each live invite link in the People card draws it
+(`src/ui/invite-qr.ts`). The code carries only the invite URL. The other phone scans it
+with its camera, or with "Scan a code" in the capture sheet where `BarcodeDetector` exists.
 
-Device checks: scan from a second phone at arm's length in sunlight; an expired
-link says so plainly.
+Device checks: scan from a second phone at arm's length in sunlight; an expired link says
+so plainly.
 
 ## 7. Share into the app, native half (task 132)
 

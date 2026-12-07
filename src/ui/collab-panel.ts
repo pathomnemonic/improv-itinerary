@@ -194,6 +194,9 @@ export function membersHtml(input: MembersSectionInput): string {
           '</code> <span>' +
           esc(link.role) +
           '</span> ' +
+          '<button type="button" class="btn-quiet" data-collab-invite-code="' +
+          esc(link.path) +
+          '">Show as a code</button> ' +
           '<button type="button" class="btn-quiet" data-collab-invite-revoke="' +
           esc(link.id) +
           '">Revoke</button></li>';
