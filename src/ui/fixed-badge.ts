@@ -19,15 +19,16 @@ export const FIXED_TIP = 'Fixed: this is booked or set, so the app never moves i
 const LOCK_PATH = 'M3.5 5.5 V4 a2.5 2.5 0 0 1 5 0 v1.5';
 
 /** The badge as an HTML string, for the string renderers (Plan). */
-export function fixedBadgeHtml(): string {
+export function fixedBadgeHtml(opts: { inSummary?: boolean } = {}): string {
+  // Inside a <summary> the badge cannot be its own button (a control nested in a control);
+  // it reads as plain text there and the row's own toggle stays the one control.
+  const control = opts.inSummary
+    ? ' data-tip="' + FIXED_TIP + '"'
+    : ' role="button" tabindex="0" data-tip="' + FIXED_TIP + '" aria-label="' + FIXED_LABEL + '. Tap for what it means"';
   return (
     '<span class="' +
     FIXED_BADGE_CLASS +
-    '" role="button" tabindex="0" data-tip="' +
-    FIXED_TIP +
-    '" aria-label="' +
-    FIXED_LABEL +
-    '. Tap for what it means"><svg class="fixed-badge__lock" viewBox="0 0 12 12" aria-hidden="true"><path d="' +
+    '"' + control + '><svg class="fixed-badge__lock" viewBox="0 0 12 12" aria-hidden="true"><path d="' +
     LOCK_PATH +
     '" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2.2" y="5.2" width="7.6" height="5.6" rx="1.2" fill="currentColor"/></svg>' +
     '<span class="visually-hidden">' +

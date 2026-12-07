@@ -18717,7 +18717,7 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .stamp--ticket { border-style: dotted; border-radius: var(--radius-chip); }
 .stamp__city { font-size: var(--type-body); line-height: 1.15; }
 .stamp__dates { font-size: var(--type-label); letter-spacing: 0.04em; font-weight: 700; }
-.stamp.is-next, .stamp.is-ahead { opacity: 0.8; filter: grayscale(0.6); border-style: dotted; }
+.stamp.is-next, .stamp.is-ahead { filter: grayscale(0.6); border-style: dotted; }
 .stamp.is-current { box-shadow: 0 0 0 4px rgb(255 200 61 / 0.35); }
 @keyframes stamp-press {
   0% { transform: rotate(var(--stamp-tilt, 0deg)) scale(1.7); opacity: 0; }
@@ -18942,4 +18942,9 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   margin: calc(var(--space-1) * -1) 0 var(--space-2);
   font-size: var(--type-caption);
   color: var(--muted);
+}
+
+/* Contrast: the day's travel line uses the full ink colour, not a dimmed one. */
+.day-map__summary {
+  color: var(--ink);
 }
