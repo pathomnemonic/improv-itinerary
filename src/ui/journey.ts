@@ -2016,6 +2016,10 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       for (const [segIndex, seg] of layout.segments.entries()) {
         const li = document.createElement('li');
         li.className = 'journey__seg journey__seg--' + seg.type;
+        // Time scaling: the segment's minutes reach the stylesheet, which gives the segment a
+        // height that grows with its span (capped), so a long stop or a long open gap reads as
+        // long. The card inside keeps its own content height; the rail carries the difference.
+        if (seg.type !== 'fork') li.style.setProperty('--span-min', String(Math.max(0, seg.endMin - seg.startMin)));
         if (seg.type === 'stop') {
           const item = stops[seg.stopIndex];
           if (journeyTreatmentFor(item) === 'transfer') {

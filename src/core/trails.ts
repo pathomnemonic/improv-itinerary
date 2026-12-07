@@ -178,7 +178,7 @@ function citiesForDay(day: Day, items: readonly Item[]): string[] {
   return cities;
 }
 
-function cityKey(city: string): string {
+export function cityKey(city: string): string {
   return city.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 

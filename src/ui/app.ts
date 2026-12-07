@@ -432,6 +432,8 @@ import { buildLinePoster } from '../core/line-poster';
 import { buildLifeline } from '../core/lifeline';
 import { mount as mountLifeline } from './lifeline';
 import { mount as mountTrails } from './trails';
+import { mount as mountTrailExchange } from './trail-exchange-view';
+import { cityKey as trailCityKey } from '../core/trails';
 import { buildAlbum } from '../core/album';
 import { LICENSE_LEDGER, sizedPhotoRef } from '../data/license-ledger';
 import { mount as mountAlbum } from './album';
@@ -8977,11 +8979,47 @@ export class App {
       esc(trip.title) +
       '</a><h1>' +
       s.trails +
-      '</h1></header><main><div id="trails-mount"></div></main>' +
+      '</h1></header><main><div id="trails-mount"></div><div id="trail-exchange-mount"></div></main>' +
       this.tabBar(trip.id, 'trip');
     const el = this.root.querySelector('#trails-mount');
     if (el) {
       this.mounts.push(mountTrails(el as HTMLElement, { trail, poster }));
+    }
+    const exEl = this.root.querySelector('#trail-exchange-mount');
+    if (exEl) {
+      let notes = await this.repo.getTrailNotes(tripId);
+      let received = await this.repo.listReceivedTrails();
+      const view = mountTrailExchange(exEl as HTMLElement, {
+        trail,
+        notes,
+        received,
+        onSaveNote: (city, text) => {
+          void (async () => {
+            const next = { ...notes };
+            const key = trailCityKey(city);
+            if (text.trim() === '') delete next[key];
+            else next[key] = text.trim();
+            notes = next;
+            await this.repo.saveTrailNotes(tripId, next);
+          })();
+        },
+        onLoad: (loaded) => {
+          void (async () => {
+            await this.repo.saveReceivedTrail(newId('trail'), loaded);
+            received = await this.repo.listReceivedTrails();
+            view.update({ ...optionsOf(), received });
+          })();
+        },
+        onRemove: (id) => {
+          void (async () => {
+            await this.repo.removeReceivedTrail(id);
+            received = await this.repo.listReceivedTrails();
+            view.update({ ...optionsOf(), received });
+          })();
+        },
+      });
+      const optionsOf = () => ({ trail, notes, received, onSaveNote: () => {}, onLoad: () => {}, onRemove: () => {} });
+      this.mounts.push(view);
     }
   }
 
