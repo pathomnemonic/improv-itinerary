@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // The privacy page must say what the app actually does with the three
 // features that arrived after the page was first drafted: the
 // Openverse photo finder (a search term leaves the device), the flight
-// status lookup (flight number and date only), and the on device photo
+// status lookup (flight number only), and the on device photo
 // library scan (nothing uploaded). These pins keep the page from
 // silently falling behind the features again.
 const privacy = readFileSync('public/privacy.html', 'utf8');
@@ -19,7 +19,7 @@ describe('the privacy page covers the newer features', () => {
 
   it('names the flight status lookup and its limit', () => {
     expect(privacy).toContain('Flight status');
-    expect(privacy).toContain('flight number and date are sent');
+    expect(privacy).toContain('the flight number is sent to a flight status service');
     expect(privacy).toContain('Never your name or a booking reference');
   });
 
