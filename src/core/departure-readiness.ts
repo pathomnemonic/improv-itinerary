@@ -37,6 +37,9 @@ export const READINESS_WINDOW_DAYS = 14;
 /** Whether today falls in the window where readiness is shown. */
 export function isReadinessWindow(trip: Trip, todayISO: string): boolean {
   if (todayISO > trip.endDate) return false;
+  // The window closes after departure day: readiness is for the days
+  // before departure, not for the trip itself.
+  if (todayISO > trip.startDate) return false;
   const start = Date.parse(trip.startDate + 'T00:00:00Z');
   const today = Date.parse(todayISO + 'T00:00:00Z');
   if (Number.isNaN(start) || Number.isNaN(today)) return false;
@@ -56,7 +59,7 @@ function nightsBetween(startDate: string, endDate: string): string[] {
 
 /**
  * Build the checklist from the trip's data. Bookings are the items
- * with kind 'booking' and status 'planned'; a booking counts as
+ * with kind 'booking' that are not dropped; a booking counts as
  * confirmed when its details carry a reference, which is the only
  * confirmation evidence the app holds.
  */
@@ -69,9 +72,9 @@ export function buildDepartureReadiness(input: {
   const { trip } = input;
   const entries: ReadinessEntry[] = [];
   const tripItems = input.items.filter((i) => i.tripId === trip.id);
-  const bookings = tripItems.filter(
-    (i) => i.kind === 'booking' && i.status === 'planned',
-  );
+  // A booking marked done is still a booking: it keeps its reference
+  // line and its stay coverage. Only a dropped one leaves the list.
+  const bookings = tripItems.filter((i) => i.kind === 'booking' && i.status !== 'dropped');
 
   // Travel documents in the vault.
   if (input.documents.length > 0) {
@@ -179,6 +182,33 @@ export function buildDepartureReadiness(input: {
         label: 'Give day one an arrival plan',
         state: 'open',
         evidence: 'Nothing timed is on the first day yet.',
+      });
+    }
+  }
+
+  // The way home: a transport booking (anything but a stay) on the
+  // trip's last day proves it; its absence proves nothing (a drive, a
+  // lift), so that case is the traveler's to tick.
+  const lastDay = [...input.days]
+    .filter((d) => d.tripId === trip.id)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (lastDay && firstDay && lastDay.id !== firstDay.id) {
+    const home = bookings.find(
+      (b) => b.dayId === lastDay.id && b.booking?.subtype !== 'hotel',
+    );
+    if (home) {
+      entries.push({
+        id: 'return-travel',
+        label: 'Your way home on the last day',
+        state: 'done',
+        evidence: home.title + ' is booked for the last day.',
+      });
+    } else {
+      entries.push({
+        id: 'return-travel',
+        label: 'Plan your way home on the last day',
+        state: 'manual',
+        evidence: null,
       });
     }
   }

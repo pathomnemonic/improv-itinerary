@@ -70,6 +70,31 @@ const hotel = booking('bk_h', 'Hotel in Manhattan', 'hotel', 'HTL9', {
   checkOutDate: '2027-05-16',
 });
 
+describe('departure readiness hardening', () => {
+  it('a booking marked done still counts, stay coverage included', () => {
+    const doneHotel = { ...hotel, status: 'done' as const };
+    const entries = buildDepartureReadiness({ trip, days, items: [flight, doneHotel], documents: [] });
+    expect(entries.find((e) => e.id === 'stays')?.state).toBe('done');
+    expect(entries.find((e) => e.id === 'booking-bk_h')?.state).toBe('done');
+    const dropped = { ...hotel, status: 'dropped' as const };
+    const without = buildDepartureReadiness({ trip, days, items: [flight, dropped], documents: [] });
+    expect(without.find((e) => e.id === 'booking-bk_h')).toBeUndefined();
+  });
+
+  it('asks about the way home when the last day has no transport booking', () => {
+    const none = buildDepartureReadiness({ trip, days, items: [flight, hotel], documents: [] });
+    expect(none.find((e) => e.id === 'return-travel')?.state).toBe('manual');
+    const back = { ...booking('bk_r', 'Flight home', 'flight', 'RET456'), dayId: 'day_3' };
+    const withBack = buildDepartureReadiness({ trip, days, items: [flight, hotel, back], documents: [] });
+    const entry = withBack.find((e) => e.id === 'return-travel');
+    expect(entry?.state).toBe('done');
+    expect(entry?.evidence).toContain('Flight home');
+    // A one day trip has no separate way home to ask about.
+    const oneDay = buildDepartureReadiness({ trip, days: [days[0]], items: [], documents: [] });
+    expect(oneDay.find((e) => e.id === 'return-travel')).toBeUndefined();
+  });
+});
+
 describe('departure readiness', () => {
   it('data proven entries read done with evidence; the flight check in stays manual', () => {
     const entries = buildDepartureReadiness({
@@ -132,6 +157,8 @@ describe('departure readiness', () => {
     expect(isReadinessWindow(trip, '2027-04-29')).toBe(false);
     expect(isReadinessWindow(trip, '2027-04-30')).toBe(true);
     expect(isReadinessWindow(trip, '2027-05-14')).toBe(true);
+    // Once the trip is under way the pre-departure list is over.
+    expect(isReadinessWindow(trip, '2027-05-15')).toBe(false);
     expect(isReadinessWindow(trip, '2027-05-17')).toBe(false);
   });
 
