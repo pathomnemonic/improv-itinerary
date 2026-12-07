@@ -16,6 +16,7 @@ export const GESTURES: readonly GestureInfo[] = [
   { id: 'swipe', where: 'A to-do or idea row', touch: 'Swipe right to finish, left to remove', mouse: 'Use the buttons on the row', keyboard: 'Tab to the row buttons', hint: 'Swipe a row to finish or remove it.' },
   { id: 'day', where: 'A day', touch: 'Swipe sideways to change day', mouse: 'Day chips or Tomorrow', keyboard: 'Tab to the day chips', hint: 'Swipe sideways to change day.' },
   { id: 'pull', where: 'The top of Today', touch: 'Pull down', mouse: 'The Adjust my day button', keyboard: 'The Adjust my day button', hint: 'Pull down to adjust your day.' },
+  { id: 'zoom', where: 'The Itinerary', touch: 'Pinch in for the overview, spread for detail', mouse: 'Hold Ctrl and scroll', keyboard: 'Open or close stops with Enter', hint: 'Pinch to zoom the day.' },
   { id: 'retime', where: 'A stop on a wide screen', touch: 'Edit the stop', mouse: 'Drag the grip on the stop', keyboard: 'Edit the stop', hint: 'Drag a stop to change its time.' },
   { id: 'hold', where: 'Erasing everything', touch: 'Press and hold the button', mouse: 'Press and hold the button', keyboard: 'Enter', hint: 'Press and hold to confirm.' },
   { id: 'shake', where: 'After a change', touch: 'Shake the phone to undo', mouse: 'Undo button', keyboard: 'Undo button', hint: 'Shake to undo the last change.' },

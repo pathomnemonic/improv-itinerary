@@ -19186,3 +19186,7 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 :root[data-density='comfortable']{--space-3:16px;--space-4:20px;--space-5:24px;--space-6:32px}
 /* Quiet mode: the app keeps to the plan and nothing else. */
 :root[data-quiet='on'] .today-greeting,:root[data-quiet='on'] .today-season,:root[data-quiet='on'] .gesture-hint,:root[data-quiet='on'] .today-moment{display:none}
+
+/* Day zoom: the overview keeps titles and times and drops the rest. */
+.plan-days[data-zoom='overview'] .plan-row__preview,.plan-days[data-zoom='overview'] .plan-row__chev{display:none}
+.plan-days[data-zoom='overview'] .plan-row__summary{min-block-size:44px}
