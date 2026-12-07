@@ -118,12 +118,11 @@ function build(o: Partial<Parameters<typeof buildOfflineContract>[0]> = {}) {
     days,
     items: [stayItem, flight, train],
     bundle: bundle({ ticketsSaved: 2, ticketsTotal: 2 }),
-    // Resolved through the real path: data/phrases.ts bundles a
-    // Portuguese pack for Brazil, but there is no Portugal pack, so
-    // phrasesForPlace('Lisbon') returns null and tomorrow in Lisbon
-    // or Porto gets the not bundled line. The Brazil pack itself is
-    // exercised through the same path in the phrases describe below.
-    phrasePack: phrasesForPlace('Lisbon'),
+    // The default is a place with no bundled pack, so the not bundled
+    // line is what most tests see; the real resolution paths (a place
+    // with a pack, a place without) are exercised in the phrases
+    // describe below.
+    phrasePack: null,
     emergency: (() => {
       const c = contentForPlace('Lisbon');
       return c ? { country: c.country, numbers: c.emergency } : null;
@@ -375,10 +374,16 @@ describe('buildOfflineContract: a bundle must prove it belongs to this trip and 
 });
 
 describe('buildOfflineContract: phrase packs resolve through phrasesForPlace', () => {
-  it('Lisbon and Porto resolve to no pack, so Lisbon tomorrow gets the not bundled line', () => {
-    expect(phrasesForPlace('Lisbon')).toBeNull();
-    expect(phrasesForPlace('Porto')).toBeNull();
-    const c = build({ phrasePack: phrasesForPlace('Lisbon') });
+  it('Lisbon and Porto resolve to the Portugal pack, so tomorrow there has the pack on device', () => {
+    expect(phrasesForPlace('Lisbon')?.country).toBe('Portugal');
+    expect(phrasesForPlace('Porto')?.country).toBe('Portugal');
+    const withPack = build({ phrasePack: phrasesForPlace('Lisbon') });
+    expect(withPack.onDevice.some((l) => l.startsWith('Phrase pack on device'))).toBe(true);
+  });
+
+  it('a place with no bundled pack gets the not bundled line', () => {
+    expect(phrasesForPlace('Stockholm')).toBeNull();
+    const c = build({ phrasePack: phrasesForPlace('Stockholm') });
     expect(c.onDevice.some((l) => l.startsWith('Phrase pack on device'))).toBe(false);
     expect(c.needsConnection).toContain(
       'Phrase pack for tomorrow: not bundled, needs a connection for translation',

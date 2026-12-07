@@ -13,6 +13,7 @@
 
 import {
   PHRASE_CATEGORIES,
+  languageNoteFor,
   phrasesFor,
   type CountryPhrases,
   type Phrase,
@@ -180,7 +181,7 @@ export function mount(container: HTMLElement, options: SurvivalOptions): Surviva
       showOpener = null;
       const p = document.createElement('p');
       p.className = 'survival__empty kit-empty';
-      p.textContent = S.empty;
+      p.textContent = languageNoteFor(state.country) ?? S.empty;
       body.appendChild(p);
       return;
     }

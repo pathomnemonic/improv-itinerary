@@ -32,6 +32,7 @@
 // cover the countries the entry rules cover, plus a few neighbors so a
 // transit day does not hide a country change.
 
+import { countryForPlace as gazetteerCountryForPlace, countryInText as gazetteerCountryInText } from '../data/gazetteer';
 import type { Check, Day, Item, Trip } from './types';
 import type { EntryRule } from '../data/entry-rules';
 import { ruleStaleness } from '../data/entry-rules';
@@ -116,12 +117,12 @@ function normText(s: string | undefined | null): string {
 
 /** Country for a free text place name (a booking's fromCity or toCity). */
 export function countryForPlace(name: string | undefined | null): string | null {
-  return CITY_COUNTRY[normText(name)] ?? null;
+  return CITY_COUNTRY[normText(name)] ?? gazetteerCountryForPlace(name ?? '');
 }
 
 /** Country for an airport code (a booking's fromCode or toCode). */
 export function countryForCode(code: string | undefined | null): string | null {
-  return CODE_COUNTRY[(code ?? '').trim().toUpperCase()] ?? null;
+  return CODE_COUNTRY[(code ?? '').trim().toUpperCase()] ?? gazetteerCountryForPlace((code ?? '').trim());
 }
 
 /**
@@ -137,7 +138,7 @@ function countryInText(text: string | undefined | null): string | null {
   for (const name of names) {
     if (hay.includes(name)) return CITY_COUNTRY[name] ?? titleCaseCountry(name);
   }
-  return null;
+  return gazetteerCountryInText(hay);
 }
 
 function titleCaseCountry(lower: string): string | null {

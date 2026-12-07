@@ -256,22 +256,22 @@ describe('dish lessons', () => {
 
 describe('honest omission', () => {
   it('a country with no pack gets no lessons and is reported as omitted', () => {
-    const trip = makeTrip({ destinations: ['Mexico City'] });
-    const days = [makeDay('day_1', '2027-01-01', 'Mexico City')];
+    const trip = makeTrip({ destinations: ['Stockholm'] });
+    const days = [makeDay('day_1', '2027-01-01', 'Stockholm')];
     const items: Item[] = [
       makeItem({
         dayId: 'day_1',
         kind: 'booking',
         title: 'Hotel Reforma',
-        booking: booking('hotel', { address: 'Mexico City, Mexico' }),
+        booking: booking('hotel', { address: 'Stockholm, Sweden' }),
       }),
     ];
     const plan = buildLearnPlan(trip, days, items);
     expect(plan.days).toEqual([]);
     expect(plan.coveredCountries).toEqual([]);
-    expect(plan.omittedCountries).toEqual(['Mexico']);
+    expect(plan.omittedCountries).toEqual(['Sweden']);
     for (const pack of COUNTRY_PHRASES) {
-      expect(pack.country).not.toBe('Mexico');
+      expect(pack.country).not.toBe('Sweden');
     }
   });
 
@@ -315,19 +315,19 @@ describe('learn view', () => {
   });
 
   it('says plainly when a country has no pack', () => {
-    const trip = makeTrip({ destinations: ['Mexico City'] });
-    const days = [makeDay('day_1', '2027-01-01', 'Mexico City')];
+    const trip = makeTrip({ destinations: ['Stockholm'] });
+    const days = [makeDay('day_1', '2027-01-01', 'Stockholm')];
     const items: Item[] = [
       makeItem({
         dayId: 'day_1',
         kind: 'booking',
         title: 'Hotel Reforma',
-        booking: booking('hotel', { address: 'Mexico City, Mexico' }),
+        booking: booking('hotel', { address: 'Stockholm, Sweden' }),
       }),
     ];
     const container = new FakeElement('div');
     mount(container as unknown as HTMLElement, { trip, days, items });
-    expect(container.textContent).toContain('Phrase lessons for Mexico are not available yet');
+    expect(container.textContent).toContain('Phrase lessons for Sweden are not available yet');
     expect(container.textContent).not.toContain('No lessons yet');
   });
 });

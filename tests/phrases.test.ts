@@ -12,7 +12,7 @@ describe('COUNTRY_PHRASES', () => {
     expect(names).toEqual(
       expect.arrayContaining(['Italy', 'Germany', 'South Korea', 'Turkey', 'Indonesia']),
     );
-    expect(COUNTRY_PHRASES).toHaveLength(15);
+    expect(COUNTRY_PHRASES).toHaveLength(22);
   });
 
   it('every pack has all six categories with at least 3 entries and no empty fields', () => {
@@ -69,7 +69,7 @@ describe('phrasesFor', () => {
   });
 
   it('returns null for an unknown country', () => {
-    expect(phrasesFor('Portugal')).toBeNull();
+    expect(phrasesFor('Sweden')).toBeNull();
     expect(phrasesFor('')).toBeNull();
   });
 });
@@ -120,7 +120,7 @@ describe('phrasesForPlace', () => {
   });
 
   it('returns null for an uncovered place', () => {
-    expect(phrasesForPlace('Lisbon')).toBeNull();
+    expect(phrasesForPlace('Stockholm')).toBeNull();
     expect(phrasesForPlace('')).toBeNull();
   });
 });
@@ -257,11 +257,18 @@ describe('misunderstanding phrases', () => {
     'Germany': ['Bitte schreiben Sie das auf.', 'Bitte zeigen Sie mir den Ort auf dieser Karte.', 'Ich verstehe nicht.', 'Bitte sprechen Sie langsamer.', 'Ich habe eine Reservierung unter diesem Namen.'],
     'South Korea': ['적어 주실 수 있나요?', '이 지도에서 그곳을 가리켜 주세요.', '이해가 안 돼요.', '좀 천천히 말씀해 주실 수 있나요?', '이 이름으로 예약했습니다.'],
     'Turkey': ['Lütfen bunu yazar mısınız?', 'Lütfen yeri bu haritada gösterin.', 'Anlamıyorum.', 'Lütfen daha yavaş konuşun.', 'Bu isimle rezervasyonum var.'],
+    'Portugal': ['Por favor, escreva isso.', 'Por favor, aponte o lugar neste mapa.', 'Eu não entendo.', 'Por favor, fale mais devagar.', 'Tenho uma reserva com este nome.'],
+    'Mexico': ['Por favor, escríbalo.', 'Por favor, señale el lugar en este mapa.', 'No entiendo.', 'Por favor, hable más despacio.', 'Tengo una reserva a este nombre.'],
+    'Argentina': ['Por favor, escríbalo.', 'Por favor, señale el lugar en este mapa.', 'No entiendo.', 'Por favor, hable más despacio.', 'Tengo una reserva a este nombre.'],
+    'Greece': ['Παρακαλώ, γράψτε το.', 'Παρακαλώ, δείξτε μου το μέρος σε αυτόν τον χάρτη.', 'Δεν καταλαβαίνω.', 'Παρακαλώ, μιλήστε πιο αργά.', 'Έχω κράτηση σε αυτό το όνομα.'],
+    'Netherlands': ['Wilt u dat alstublieft opschrijven?', 'Wilt u de plek op deze kaart aanwijzen?', 'Ik begrijp het niet.', 'Kunt u alstublieft langzamer praten?', 'Ik heb een reservering op deze naam.'],
+    'Morocco': ["Pouvez-vous l'écrire, s'il vous plaît ?", "Montrez-moi l'endroit sur cette carte, s'il vous plaît.", 'Je ne comprends pas.', "Parlez plus lentement, s'il vous plaît.", "J'ai une réservation à ce nom."],
+    'Iceland': ['Vinsamlegast skrifaðu það niður.', 'Vinsamlegast bentu á staðinn á þessu korti.', 'Ég skil ekki.', 'Vinsamlegast talaðu hægar.', 'Ég er með pöntun á þetta nafn.'],
     'Indonesia': ['Tolong tuliskan itu.', 'Tolong tunjukkan tempatnya di peta ini.', 'Saya tidak mengerti.', 'Tolong bicara lebih pelan.', 'Saya punya reservasi atas nama ini.'],
   };
 
   it('every pack has exactly one entry for each phrase, in help, in order, with the agreed local form', () => {
-    expect(Object.keys(EXPECTED_LOCAL)).toHaveLength(15);
+    expect(Object.keys(EXPECTED_LOCAL)).toHaveLength(22);
     for (const pack of COUNTRY_PHRASES) {
       const expected = EXPECTED_LOCAL[pack.country];
       expect(expected, pack.country).toBeDefined();

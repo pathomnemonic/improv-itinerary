@@ -41,7 +41,7 @@ The app is built phone first, but it must work well on tablets and computers too
 
 **Navigation and onboarding.** Five tabs: Today, Itinerary (`/trip/:id`), Wallet (`/kit`), Explore (`/highlights`), Trip. Onboarding is four slides (`ui/onboarding.ts`: plan, when plans shift, the bench, where things live), replayable.
 
-**Content.** Offline Essentials for 25 countries (`src/data/essentials-content.ts`, each with its own source line, written Dec 2026, a source and not a verification); phrase packs for 4 countries; transit schedules for NYC, Boston, Chicago, Amsterdam (GVB) and Oslo (Ruter) from hosted extracts, live feeds elsewhere (`src/data/gtfs-registry.ts`).
+**Content.** Offline Essentials for 25 countries (`src/data/essentials-content.ts`, each with its own source line, written Dec 2026, a source and not a verification); phrase packs for 22 countries (plus a plain note for English-first countries, and a shared gazetteer in `src/data/gazetteer.ts` so a city or airport finds its country; `tests/content-coverage.test.ts` guards the invariants); transit schedules for NYC, Boston, Chicago, Amsterdam (GVB) and Oslo (Ruter) from hosted extracts, live feeds elsewhere (`src/data/gtfs-registry.ts`).
 
 **Built Dec 7 (browser checked at phone width).** Time scaled Journey sizing, the map strip with card rail, the branch fork on day surfaces, and the Ghost Trails exchange (share a route with per stop notes as text, load a friend's route as a display only ghost overlay; `src/core/trail-exchange.ts`, `src/ui/trail-exchange-view.ts`).
 

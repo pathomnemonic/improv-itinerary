@@ -983,10 +983,10 @@ describe('expansion recovery sequence presentation', () => {
     handle.destroy();
   });
 
-  it('renders nothing at the seam for a stay whose place has no pack', () => {
+  it('renders the reservation phrase at the seam for a stay whose place has a pack', () => {
     installFakeDom();
-    // The stock stay scene is in Lisbon: Portugal has no pack, so
-    // the seam stays silent exactly as before the phrases landed.
+    // The stock stay scene is in Lisbon: Portugal has a pack now, so
+    // the seam shows the reservation phrase.
     const { stay, items } = stayScene();
     const planB = planFor(stay, items);
     const recovery = recoveryFor(stay, items, planB);
@@ -1000,7 +1000,7 @@ describe('expansion recovery sequence presentation', () => {
     const boxes = findAll(container, 'div').filter(
       (d) => d.className === 'expansion__reservation-phrase',
     );
-    expect(boxes).toHaveLength(0);
+    expect(boxes).toHaveLength(1);
     handle.destroy();
   });
 });

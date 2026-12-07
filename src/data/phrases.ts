@@ -9,6 +9,8 @@
 // stressed English reader. Arabic local
 // strings are right to left script; render them with dir="rtl".
 
+import { countryForPlace as countryForPlaceShared } from './gazetteer';
+
 export type PhraseCategory = 'greetings' | 'thanks' | 'directions' | 'numbers' | 'food' | 'help';
 
 export interface Phrase {
@@ -914,6 +916,387 @@ export const COUNTRY_PHRASES: CountryPhrases[] = [
       ],
     },
   },
+  {
+    country: "Portugal",
+    language: "Portuguese (European)",
+    categories: {
+      greetings: [
+        { en: "Hello", local: "Olá", romanized: "oh-LAH" },
+        { en: "Good morning", local: "Bom dia", romanized: "bohm DEE-ah" },
+        { en: "Goodbye", local: "Adeus", romanized: "ah-DEH-oosh" },
+        { en: "How are you?", local: "Como está?", romanized: "KOH-moo shtah?" },
+        { en: "Yes", local: "Sim", romanized: "seem" },
+        { en: "No", local: "Não", romanized: "nowng" },
+      ],
+      thanks: [
+        { en: "Thank you (man speaker / woman speaker)", local: "Obrigado / Obrigada", romanized: "oh-bree-GAH-doo / oh-bree-GAH-dah" },
+        { en: "You're welcome", local: "De nada", romanized: "deh NAH-dah" },
+        { en: "Excuse me", local: "Com licença", romanized: "kohm lee-SEN-sah" },
+        { en: "Sorry", local: "Desculpe", romanized: "dush-KOOLP" },
+      ],
+      directions: [
+        { en: "Where is ...?", local: "Onde fica ...?", romanized: "OHN-deh FEE-kah ...?" },
+        { en: "Left", local: "Esquerda", romanized: "shKEHR-dah" },
+        { en: "Right", local: "Direita", romanized: "dee-RAY-tah" },
+        { en: "Straight ahead", local: "Em frente", romanized: "eng FREN-teh" },
+        { en: "Stop here, please", local: "Pode parar aqui, por favor", romanized: "POH-deh pah-RAR ah-KEE, poor fah-VOR" },
+      ],
+      numbers: [
+        { en: "1", local: "Um", romanized: "oong" },
+        { en: "2", local: "Dois", romanized: "doysh" },
+        { en: "3", local: "Três", romanized: "tresh" },
+        { en: "4", local: "Quatro", romanized: "KWAH-troo" },
+        { en: "5", local: "Cinco", romanized: "SEEN-koo" },
+        { en: "10", local: "Dez", romanized: "desh" },
+        { en: "100", local: "Cem", romanized: "seng" },
+      ],
+      food: [
+        { en: "The bill, please", local: "A conta, por favor", romanized: "ah KOHN-tah, poor fah-VOR" },
+        { en: "Water", local: "Água", romanized: "AH-gwah" },
+        { en: "Delicious", local: "Delicioso", romanized: "deh-lee-see-OH-zoo" },
+        { en: "I am allergic to nuts", local: "Sou alérgico a frutos secos", romanized: "soh ah-LEHR-zhee-koo ah FROO-toosh SEH-koosh" },
+        { en: "A table for two, please", local: "Uma mesa para dois, por favor", romanized: "OO-mah MEH-zah PAH-rah doysh, poor fah-VOR" },
+      ],
+      help: [
+        { en: "Help!", local: "Socorro!", romanized: "soo-KOH-hroo" },
+        { en: "I need a doctor", local: "Preciso de um médico", romanized: "preh-SEE-zoo deh oong MEH-dee-koo" },
+        { en: "Call the police", local: "Chame a polícia", romanized: "SHAH-meh ah poo-LEE-see-ah" },
+        { en: "Hospital", local: "Hospital", romanized: "osh-pee-TAL" },
+        { en: "Please write that down", local: "Por favor, escreva isso.", romanized: "pohr fah-VOHR, esh-KREH-vah EE-soo" },
+        { en: "Please point to the place on this map", local: "Por favor, aponte o lugar neste mapa.", romanized: "pohr fah-VOHR, ah-POHN-teh oo loo-GAR NESH-teh MAH-pah" },
+        { en: "I do not understand", local: "Eu não entendo.", romanized: "eh-oo nowng en-TEN-doo" },
+        { en: "Please speak more slowly", local: "Por favor, fale mais devagar.", romanized: "pohr fah-VOHR, FAH-leh mysh deh-vah-GAR" },
+        { en: "I have a reservation under this name", local: "Tenho uma reserva com este nome.", romanized: "TEN-yoo OO-mah heh-ZEHR-vah kohm ESH-teh NOH-meh" },
+      ],
+    },
+  },
+  {
+    country: "Mexico",
+    language: "Spanish (Mexican)",
+    categories: {
+      greetings: [
+        { en: "Hello", local: "Hola", romanized: "OH-lah" },
+        { en: "Good morning", local: "Buenos días", romanized: "BWAY-nohs DEE-ahs" },
+        { en: "Goodbye", local: "Adiós", romanized: "ah-DYOHS" },
+        { en: "How are you?", local: "¿Cómo está?", romanized: "KOH-moh ehs-TAH?" },
+        { en: "Yes", local: "Sí", romanized: "see" },
+        { en: "No", local: "No", romanized: "noh" },
+      ],
+      thanks: [
+        { en: "Thank you", local: "Gracias", romanized: "GRAH-syahs" },
+        { en: "Thank you very much", local: "Muchas gracias", romanized: "MOO-chahs GRAH-syahs" },
+        { en: "You're welcome", local: "De nada", romanized: "deh NAH-dah" },
+        { en: "Excuse me", local: "Con permiso", romanized: "kohn pehr-MEE-soh" },
+        { en: "Sorry", local: "Perdón", romanized: "pehr-DOHN" },
+      ],
+      directions: [
+        { en: "Where is ...?", local: "¿Dónde está ...?", romanized: "DOHN-deh ehs-TAH ...?" },
+        { en: "Left", local: "A la izquierda", romanized: "ah lah ees-KYEHR-dah" },
+        { en: "Right", local: "A la derecha", romanized: "ah lah deh-REH-chah" },
+        { en: "Straight ahead", local: "Todo derecho", romanized: "TOH-doh deh-REH-choh" },
+        { en: "Stop here, please", local: "Pare aquí, por favor", romanized: "PAH-reh ah-KEE, pohr fah-VOHR" },
+      ],
+      numbers: [
+        { en: "1", local: "Uno", romanized: "OO-noh" },
+        { en: "2", local: "Dos", romanized: "dohs" },
+        { en: "3", local: "Tres", romanized: "trehs" },
+        { en: "4", local: "Cuatro", romanized: "KWAH-troh" },
+        { en: "5", local: "Cinco", romanized: "SEEN-koh" },
+        { en: "10", local: "Diez", romanized: "dyehs" },
+        { en: "100", local: "Cien", romanized: "syehn" },
+      ],
+      food: [
+        { en: "The bill, please", local: "La cuenta, por favor", romanized: "lah KWEHN-tah, pohr fah-VOHR" },
+        { en: "Not spicy, please", local: "Sin picante, por favor", romanized: "seen pee-KAHN-teh, pohr fah-VOHR" },
+        { en: "Is the water purified?", local: "¿El agua es purificada?", romanized: "ehl AH-gwah ehs poo-ree-fee-KAH-dah?" },
+        { en: "How much is it?", local: "¿Cuánto cuesta?", romanized: "KWAHN-toh KWEHS-tah?" },
+        { en: "Delicious", local: "Está muy rico", romanized: "ehs-TAH mwee REE-koh" },
+        { en: "I am allergic to peanuts", local: "Soy alérgico a los cacahuates", romanized: "soy ah-LEHR-hee-koh ah lohs kah-kah-WAH-tehs" },
+      ],
+      help: [
+        { en: "Help!", local: "¡Ayuda!", romanized: "ah-YOO-dah" },
+        { en: "I need a doctor", local: "Necesito un médico", romanized: "neh-seh-SEE-toh oon MEH-dee-koh" },
+        { en: "Call the police", local: "Llame a la policía", romanized: "YAH-meh ah lah poh-lee-SEE-ah" },
+        { en: "Hospital", local: "Hospital", romanized: "ohs-pee-TAHL" },
+        { en: "Please write that down", local: "Por favor, escríbalo.", romanized: "pohr fah-VOHR, es-KREE-bah-loh" },
+        { en: "Please point to the place on this map", local: "Por favor, señale el lugar en este mapa.", romanized: "pohr fah-VOHR, seh-NYAH-leh ehl loo-GAHR ehn EHS-teh MAH-pah" },
+        { en: "I do not understand", local: "No entiendo.", romanized: "noh ehn-TYEHN-doh" },
+        { en: "Please speak more slowly", local: "Por favor, hable más despacio.", romanized: "pohr fah-VOHR, AH-bleh mahs dehs-PAH-syoh" },
+        { en: "I have a reservation under this name", local: "Tengo una reserva a este nombre.", romanized: "TEHN-goh OO-nah reh-SEHR-bah ah EHS-teh NOHM-breh" },
+      ],
+    },
+  },
+  {
+    country: "Argentina",
+    language: "Spanish (Argentine)",
+    categories: {
+      greetings: [
+        { en: "Hello", local: "Hola", romanized: "OH-lah" },
+        { en: "Good morning", local: "Buen día", romanized: "bwehn DEE-ah" },
+        { en: "Goodbye", local: "Chau", romanized: "chow" },
+        { en: "How are you?", local: "¿Cómo estás?", romanized: "KOH-moh ehs-TAHS?" },
+        { en: "Yes", local: "Sí", romanized: "see" },
+        { en: "No", local: "No", romanized: "noh" },
+      ],
+      thanks: [
+        { en: "Thank you", local: "Gracias", romanized: "GRAH-syahs" },
+        { en: "Thank you very much", local: "Muchas gracias", romanized: "MOO-chahs GRAH-syahs" },
+        { en: "You're welcome", local: "De nada", romanized: "deh NAH-dah" },
+        { en: "Excuse me", local: "Disculpe", romanized: "dees-KOOL-peh" },
+        { en: "Sorry", local: "Perdón", romanized: "pehr-DOHN" },
+      ],
+      directions: [
+        { en: "Where is ...?", local: "¿Dónde queda ...?", romanized: "DOHN-deh KEH-dah ...?" },
+        { en: "Left", local: "A la izquierda", romanized: "ah lah ees-KYEHR-dah" },
+        { en: "Right", local: "A la derecha", romanized: "ah lah deh-REH-chah" },
+        { en: "Straight ahead", local: "Todo derecho", romanized: "TOH-doh deh-REH-choh" },
+        { en: "Stop here, please", local: "Pare acá, por favor", romanized: "PAH-reh ah-KAH, pohr fah-VOHR" },
+      ],
+      numbers: [
+        { en: "1", local: "Uno", romanized: "OO-noh" },
+        { en: "2", local: "Dos", romanized: "dohs" },
+        { en: "3", local: "Tres", romanized: "trehs" },
+        { en: "4", local: "Cuatro", romanized: "KWAH-troh" },
+        { en: "5", local: "Cinco", romanized: "SEEN-koh" },
+        { en: "10", local: "Diez", romanized: "dyehs" },
+        { en: "100", local: "Cien", romanized: "syehn" },
+      ],
+      food: [
+        { en: "The bill, please", local: "La cuenta, por favor", romanized: "lah KWEHN-tah, pohr fah-VOHR" },
+        { en: "How much is it?", local: "¿Cuánto sale?", romanized: "KWAHN-toh SAH-leh?" },
+        { en: "Water", local: "Agua", romanized: "AH-gwah" },
+        { en: "Delicious", local: "Muy rico", romanized: "mwee REE-koh" },
+        { en: "I am coeliac (gluten free, please)", local: "Soy celíaco, sin gluten, por favor", romanized: "soy seh-LEE-ah-koh, seen GLOO-tehn, pohr fah-VOHR" },
+        { en: "A table for two, please", local: "Una mesa para dos, por favor", romanized: "OO-nah MEH-sah PAH-rah dohs, pohr fah-VOHR" },
+      ],
+      help: [
+        { en: "Help!", local: "¡Ayuda!", romanized: "ah-YOO-dah" },
+        { en: "I need a doctor", local: "Necesito un médico", romanized: "neh-seh-SEE-toh oon MEH-dee-koh" },
+        { en: "Call the police", local: "Llame a la policía", romanized: "ZHAH-meh ah lah poh-lee-SEE-ah" },
+        { en: "Hospital", local: "Hospital", romanized: "ohs-pee-TAHL" },
+        { en: "Please write that down", local: "Por favor, escríbalo.", romanized: "pohr fah-VOHR, es-KREE-bah-loh" },
+        { en: "Please point to the place on this map", local: "Por favor, señale el lugar en este mapa.", romanized: "pohr fah-VOHR, seh-NYAH-leh ehl loo-GAHR ehn EHS-teh MAH-pah" },
+        { en: "I do not understand", local: "No entiendo.", romanized: "noh ehn-TYEHN-doh" },
+        { en: "Please speak more slowly", local: "Por favor, hable más despacio.", romanized: "pohr fah-VOHR, AH-bleh mahs dehs-PAH-syoh" },
+        { en: "I have a reservation under this name", local: "Tengo una reserva a este nombre.", romanized: "TEHN-goh OO-nah reh-SEHR-bah ah EHS-teh NOHM-breh" },
+      ],
+    },
+  },
+  {
+    country: "Greece",
+    language: "Greek",
+    categories: {
+      greetings: [
+        { en: "Hello", local: "Γεια σας", romanized: "YAH sahs" },
+        { en: "Good morning", local: "Καλημέρα", romanized: "kah-lee-MEH-rah" },
+        { en: "Goodbye", local: "Αντίο", romanized: "ahn-DEE-oh" },
+        { en: "How are you?", local: "Τι κάνετε;", romanized: "tee KAH-neh-teh?" },
+        { en: "Yes", local: "Ναι", romanized: "neh" },
+        { en: "No", local: "Όχι", romanized: "OH-hee" },
+      ],
+      thanks: [
+        { en: "Thank you", local: "Ευχαριστώ", romanized: "ef-hah-ree-STOH" },
+        { en: "Please / You are welcome", local: "Παρακαλώ", romanized: "pah-rah-kah-LOH" },
+        { en: "Excuse me / Sorry", local: "Συγγνώμη", romanized: "seeg-NOH-mee" },
+      ],
+      directions: [
+        { en: "Where is ...?", local: "Πού είναι ...;", romanized: "poo EE-neh ...?" },
+        { en: "Left", local: "Αριστερά", romanized: "ah-ree-steh-RAH" },
+        { en: "Right", local: "Δεξιά", romanized: "dek-see-AH" },
+        { en: "Straight ahead", local: "Ευθεία", romanized: "ef-THEE-ah" },
+        { en: "Stop here, please", local: "Σταματήστε εδώ, παρακαλώ", romanized: "stah-mah-TEE-steh eh-DOH, pah-rah-kah-LOH" },
+      ],
+      numbers: [
+        { en: "1", local: "Ένα", romanized: "EH-nah" },
+        { en: "2", local: "Δύο", romanized: "DEE-oh" },
+        { en: "3", local: "Τρία", romanized: "TREE-ah" },
+        { en: "4", local: "Τέσσερα", romanized: "TEH-seh-rah" },
+        { en: "5", local: "Πέντε", romanized: "PEN-deh" },
+        { en: "10", local: "Δέκα", romanized: "DEH-kah" },
+        { en: "100", local: "Εκατό", romanized: "eh-kah-TOH" },
+      ],
+      food: [
+        { en: "The bill, please", local: "Τον λογαριασμό, παρακαλώ", romanized: "tohn loh-ghah-ree-az-MOH, pah-rah-kah-LOH" },
+        { en: "Water", local: "Νερό", romanized: "neh-ROH" },
+        { en: "Delicious", local: "Νόστιμο", romanized: "NOH-stee-moh" },
+        { en: "How much is it?", local: "Πόσο κάνει;", romanized: "POH-soh KAH-nee?" },
+        { en: "A table for two, please", local: "Ένα τραπέζι για δύο, παρακαλώ", romanized: "EH-nah trah-PEH-zee yah DEE-oh, pah-rah-kah-LOH" },
+      ],
+      help: [
+        { en: "Help!", local: "Βοήθεια!", romanized: "vo-EE-thee-ah" },
+        { en: "I need a doctor", local: "Χρειάζομαι γιατρό", romanized: "hree-AH-zo-meh yah-TROH" },
+        { en: "Call the police", local: "Καλέστε την αστυνομία", romanized: "kah-LEH-steh teen ah-stee-no-MEE-ah" },
+        { en: "Hospital", local: "Νοσοκομείο", romanized: "no-so-ko-MEE-oh" },
+        { en: "Please write that down", local: "Παρακαλώ, γράψτε το.", romanized: "pah-rah-kah-LOH, GHRAH-pste toh" },
+        { en: "Please point to the place on this map", local: "Παρακαλώ, δείξτε μου το μέρος σε αυτόν τον χάρτη.", romanized: "pah-rah-kah-LOH, DEEK-steh moo toh MEH-ros seh af-TOHN tohn HAR-tee" },
+        { en: "I do not understand", local: "Δεν καταλαβαίνω.", romanized: "dhen kah-tah-lah-VEH-noh" },
+        { en: "Please speak more slowly", local: "Παρακαλώ, μιλήστε πιο αργά.", romanized: "pah-rah-kah-LOH, mee-LEE-steh pyoh ar-GHAH" },
+        { en: "I have a reservation under this name", local: "Έχω κράτηση σε αυτό το όνομα.", romanized: "EH-hoh KRAH-tee-see seh af-TOH toh OH-noh-mah" },
+      ],
+    },
+  },
+  {
+    country: "Netherlands",
+    language: "Dutch",
+    categories: {
+      greetings: [
+        { en: "Hello", local: "Hallo", romanized: "HAH-loh" },
+        { en: "Good morning", local: "Goedemorgen", romanized: "KHOO-deh-MOR-khen" },
+        { en: "Goodbye", local: "Tot ziens", romanized: "tot ZEENS" },
+        { en: "How are you?", local: "Hoe gaat het?", romanized: "hoo KHAHT het?" },
+        { en: "Yes", local: "Ja", romanized: "yah" },
+        { en: "No", local: "Nee", romanized: "nay" },
+      ],
+      thanks: [
+        { en: "Thank you", local: "Dank je wel", romanized: "dahnk yeh VEL" },
+        { en: "Please (formal)", local: "Alstublieft", romanized: "AHL-stoo-bleeft" },
+        { en: "You're welcome", local: "Graag gedaan", romanized: "khrahkh kheh-DAHN" },
+        { en: "Excuse me / Sorry", local: "Pardon", romanized: "par-DON" },
+      ],
+      directions: [
+        { en: "Where is ...?", local: "Waar is ...?", romanized: "vahr iss ...?" },
+        { en: "Left", local: "Linksaf", romanized: "LINKS-ahf" },
+        { en: "Right", local: "Rechtsaf", romanized: "REKHTS-ahf" },
+        { en: "Straight ahead", local: "Rechtdoor", romanized: "rekht-DOOR" },
+        { en: "Stop here, please", local: "Stop hier, alstublieft", romanized: "stop heer, AHL-stoo-bleeft" },
+      ],
+      numbers: [
+        { en: "1", local: "Een", romanized: "ayn" },
+        { en: "2", local: "Twee", romanized: "tway" },
+        { en: "3", local: "Drie", romanized: "dree" },
+        { en: "4", local: "Vier", romanized: "veer" },
+        { en: "5", local: "Vijf", romanized: "vife" },
+        { en: "10", local: "Tien", romanized: "teen" },
+        { en: "100", local: "Honderd", romanized: "HON-dert" },
+      ],
+      food: [
+        { en: "The bill, please", local: "De rekening, alstublieft", romanized: "deh RAY-keh-ning, AHL-stoo-bleeft" },
+        { en: "Water", local: "Water", romanized: "VAH-ter" },
+        { en: "Delicious", local: "Lekker", romanized: "LEK-ker" },
+        { en: "I am allergic to nuts", local: "Ik ben allergisch voor noten", romanized: "ik ben ah-LER-gees fohr NOH-ten" },
+        { en: "A table for two, please", local: "Een tafel voor twee, alstublieft", romanized: "ayn TAH-fel fohr tway, AHL-stoo-bleeft" },
+      ],
+      help: [
+        { en: "Help!", local: "Help!", romanized: "help" },
+        { en: "I need a doctor", local: "Ik heb een dokter nodig", romanized: "ik hep en DOK-ter NOH-dikh" },
+        { en: "Call the police", local: "Bel de politie", romanized: "bel deh poh-LEET-see" },
+        { en: "Hospital", local: "Ziekenhuis", romanized: "ZEE-ken-hows" },
+        { en: "Please write that down", local: "Wilt u dat alstublieft opschrijven?", romanized: "vilt oo daht AHL-stoo-bleeft OP-skhrai-ven" },
+        { en: "Please point to the place on this map", local: "Wilt u de plek op deze kaart aanwijzen?", romanized: "vilt oo deh plek op DAY-zeh kahrt AHN-vai-zen" },
+        { en: "I do not understand", local: "Ik begrijp het niet.", romanized: "ik beh-KHRAIP het neet" },
+        { en: "Please speak more slowly", local: "Kunt u alstublieft langzamer praten?", romanized: "koont oo AHL-stoo-bleeft LAHNG-zah-mer PRAH-ten" },
+        { en: "I have a reservation under this name", local: "Ik heb een reservering op deze naam.", romanized: "ik hep en ray-zer-VAY-ring op DAY-zeh nahm" },
+      ],
+    },
+  },
+  {
+    country: "Morocco",
+    language: "Moroccan Arabic (Darija), with French for emergencies",
+    categories: {
+      greetings: [
+        { en: "Hello", local: "Salam", romanized: "sah-LAM" },
+        { en: "Goodbye", local: "Bslama", romanized: "b-SLAH-mah" },
+        { en: "How are you?", local: "Labas?", romanized: "lah-BAHS?" },
+        { en: "Fine, thanks", local: "Labas, hamdullah", romanized: "lah-BAHS, ham-doo-LAH" },
+        { en: "Yes", local: "Iyeh", romanized: "EE-yeh" },
+        { en: "No", local: "La", romanized: "lah" },
+      ],
+      thanks: [
+        { en: "Thank you", local: "Shukran", romanized: "SHOOK-ran" },
+        { en: "Thank you very much", local: "Shukran bzaf", romanized: "SHOOK-ran b-ZAF" },
+        { en: "Please", local: "Afak", romanized: "ah-FAK" },
+        { en: "No, thank you", local: "La, shukran", romanized: "lah, SHOOK-ran" },
+        { en: "Excuse me / Sorry", local: "Smahli", romanized: "SMAH-lee" },
+      ],
+      directions: [
+        { en: "Where is ...?", local: "Fin kayn ...?", romanized: "feen KAYN ...?" },
+        { en: "Left", local: "L-isser", romanized: "liss-SER" },
+        { en: "Right", local: "L-imen", romanized: "lee-MEN" },
+        { en: "Straight ahead", local: "Nishan", romanized: "nee-SHAN" },
+        { en: "Stop here, please", local: "Wqef hna, afak", romanized: "WKEF hna, ah-FAK" },
+      ],
+      numbers: [
+        { en: "1", local: "Wahed", romanized: "WAH-hed" },
+        { en: "2", local: "Juj", romanized: "joozh" },
+        { en: "3", local: "Tlata", romanized: "t-LAH-tah" },
+        { en: "4", local: "Rb3a", romanized: "r-BAH-ah" },
+        { en: "5", local: "Khamsa", romanized: "KHAM-sah" },
+        { en: "10", local: "3ashra", romanized: "ah-SHRAH" },
+        { en: "100", local: "Mia", romanized: "MEE-ah" },
+      ],
+      food: [
+        { en: "How much is it?", local: "Bshhal?", romanized: "b-SHAL?" },
+        { en: "Too expensive", local: "Ghali bzaf", romanized: "GHAH-lee b-ZAF" },
+        { en: "Water", local: "Lma", romanized: "l-MAH" },
+        { en: "The bill, please (French)", local: "L’addition, s’il vous plaît", romanized: "lah-dee-SYON, seel voo PLEH" },
+        { en: "Delicious", local: "Bnin", romanized: "b-NEEN" },
+      ],
+      help: [
+        { en: "Help! (French)", local: "Au secours !", romanized: "oh suh-KOOR" },
+        { en: "I need a doctor (French)", local: "J’ai besoin d’un médecin", romanized: "zhay buh-ZWAN dun mayd-SAN" },
+        { en: "Call the police (French)", local: "Appelez la police", romanized: "ap-LAY lah poh-LEESS" },
+        { en: "Hospital (French)", local: "Hôpital", romanized: "oh-pee-TAL" },
+        { en: "Please write that down", local: "Pouvez-vous l'écrire, s'il vous plaît ?", romanized: "poo-vay VOO lay-KREER, seel voo PLEH" },
+        { en: "Please point to the place on this map", local: "Montrez-moi l'endroit sur cette carte, s'il vous plaît.", romanized: "mon-TRAY mwah lon-DRWAH sur set KART, seel voo PLEH" },
+        { en: "I do not understand", local: "Je ne comprends pas.", romanized: "zhuh nuh kom-PRON pah" },
+        { en: "Please speak more slowly", local: "Parlez plus lentement, s'il vous plaît.", romanized: "par-LAY ploo lont-MON, seel voo PLEH" },
+        { en: "I have a reservation under this name", local: "J'ai une réservation à ce nom.", romanized: "zhay oon ray-zer-vah-SYON ah suh NOM" },
+      ],
+    },
+  },
+  {
+    country: "Iceland",
+    language: "Icelandic",
+    categories: {
+      greetings: [
+        { en: "Hello", local: "Halló", romanized: "HAH-loh" },
+        { en: "Good morning", local: "Góðan daginn", romanized: "GOH-than DYE-in" },
+        { en: "Goodbye", local: "Bless", romanized: "bless" },
+        { en: "How are you?", local: "Hvernig hefurðu það?", romanized: "KVER-nik HEH-vur-thoo thahth?" },
+        { en: "Yes", local: "Já", romanized: "yow" },
+        { en: "No", local: "Nei", romanized: "nay" },
+      ],
+      thanks: [
+        { en: "Thank you", local: "Takk", romanized: "tahk" },
+        { en: "Thank you very much", local: "Takk fyrir", romanized: "tahk FIH-rir" },
+        { en: "No problem", local: "Ekkert mál", romanized: "EH-kehrt mowl" },
+        { en: "Excuse me / Sorry", local: "Fyrirgefðu", romanized: "FIH-rir-gev-thu" },
+      ],
+      directions: [
+        { en: "Where is ...?", local: "Hvar er ...?", romanized: "kvar er ...?" },
+        { en: "Left", local: "Til vinstri", romanized: "til VIN-strih" },
+        { en: "Right", local: "Til hægri", romanized: "til HIE-grih" },
+        { en: "Straight ahead", local: "Beint áfram", romanized: "baint OW-fram" },
+      ],
+      numbers: [
+        { en: "1", local: "Einn", romanized: "aitn" },
+        { en: "2", local: "Tveir", romanized: "tvayr" },
+        { en: "3", local: "Þrír", romanized: "three-r" },
+        { en: "4", local: "Fjórir", romanized: "FYOH-rir" },
+        { en: "5", local: "Fimm", romanized: "fim" },
+        { en: "10", local: "Tíu", romanized: "TEE-u" },
+        { en: "100", local: "Hundrað", romanized: "HUN-drath" },
+      ],
+      food: [
+        { en: "The bill, please", local: "Reikninginn, takk", romanized: "RAYK-ning-in, tahk" },
+        { en: "Water", local: "Vatn", romanized: "vahtn" },
+        { en: "Delicious", local: "Mjög gott", romanized: "myurg got" },
+        { en: "A table for two, please", local: "Borð fyrir tvo, takk", romanized: "borth FIH-rir tvoh, tahk" },
+      ],
+      help: [
+        { en: "Help!", local: "Hjálp!", romanized: "hyowlp" },
+        { en: "I need a doctor", local: "Ég þarf lækni", romanized: "yeg tharf LIE-knih" },
+        { en: "Call the police", local: "Hringdu í lögregluna", romanized: "HRING-du ee LUR-grekh-lu-na" },
+        { en: "Hospital", local: "Sjúkrahús", romanized: "SYOO-kra-hoos" },
+        { en: "Do you speak English?", local: "Talarðu ensku?", romanized: "TAH-lar-thu EN-sku?" },
+        { en: "Please write that down", local: "Vinsamlegast skrifaðu það niður.", romanized: "VIN-sam-leg-ast SKRIV-a-thu thath NI-thur" },
+        { en: "Please point to the place on this map", local: "Vinsamlegast bentu á staðinn á þessu korti.", romanized: "VIN-sam-leg-ast BEN-tu ow STA-thin ow THES-su KOR-ti" },
+        { en: "I do not understand", local: "Ég skil ekki.", romanized: "yeg skil EH-kih" },
+        { en: "Please speak more slowly", local: "Vinsamlegast talaðu hægar.", romanized: "VIN-sam-leg-ast TAH-la-thu HIE-gar" },
+        { en: "I have a reservation under this name", local: "Ég er með pöntun á þetta nafn.", romanized: "yeg er meth PURN-tun ow THET-ta nabn" },
+      ],
+    },
+  },
 ];
 
 // Country name spellings that name one country. The bundled
@@ -1016,5 +1399,22 @@ export function phrasesForPlace(place: string): CountryPhrases | null {
   const country = Object.hasOwn(CITY_TO_COUNTRY, wanted)
     ? CITY_TO_COUNTRY[wanted]
     : undefined;
-  return country ? phrasesFor(country) : null;
+  if (country) return phrasesFor(country);
+  // Anything the short list above does not know falls to the shared gazetteer.
+  const known = countryForPlaceShared(place);
+  return known ? phrasesFor(known) : null;
+}
+
+// Countries where English is the everyday language, so a phrase pack is not the point. The
+// screens say so plainly instead of showing an empty state that reads like missing content.
+const ENGLISH_FIRST: ReadonlySet<string> = new Set([
+  'united kingdom', 'united states', 'canada', 'australia', 'new zealand', 'ireland', 'singapore',
+  'south africa', 'malta', 'hong kong',
+]);
+
+/** A short line for a country with no phrase pack because English is widely used, or null. */
+export function languageNoteFor(country: string): string | null {
+  const key = countryKey(country);
+  if (!ENGLISH_FIRST.has(key)) return null;
+  return 'English is widely used in ' + country.trim() + ', so there is no phrase pack here.';
 }

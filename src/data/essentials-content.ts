@@ -15,6 +15,7 @@
 // mainland, so place lookups for Hong Kong resolve here, not to the
 // mainland China entry.
 
+import { countryForPlace as countryForPlaceShared } from './gazetteer';
 import type { Trip } from '../core/types';
 import { PLACE_CANDIDATES } from './places';
 import { countryKey } from './phrases';
@@ -830,6 +831,13 @@ export function contentForPlace(place: string): CountryEssentials | null {
   if (key) return ESSENTIALS_CONTENT[key] ?? null;
   for (const content of Object.values(ESSENTIALS_CONTENT)) {
     if (content.country.toLowerCase() === wanted) return content;
+  }
+  // The shared gazetteer knows far more cities, airport codes and spellings than the list above.
+  const country = countryForPlaceShared(place);
+  if (country) {
+    for (const content of Object.values(ESSENTIALS_CONTENT)) {
+      if (content.country === country) return content;
+    }
   }
   return null;
 }
