@@ -19,6 +19,8 @@ import { EngineVaultService } from './services/vault';
 import { EncryptedVaultEngine, KeyVault } from './services/vault-crypto';
 import { LockingVaultService, WebAuthnGate } from './services/vault-lock';
 import { PinFallbackGate, PinStore } from './services/vault-pin';
+import { NativeBiometricGate } from './services/vault-biometric-native';
+import { isNative } from './services/auth-native';
 import { promptPin } from './ui/pin-pad';
 import { createSupabaseClient } from './services/supabase-client';
 import { createAuthService } from './services/auth';
@@ -145,7 +147,7 @@ async function boot(): Promise<void> {
       new EngineVaultService({
         engine: new EncryptedVaultEngine(await createVaultEngine(), new KeyVault()),
       }),
-      { gate: new PinFallbackGate(new WebAuthnGate(), new PinStore(localStorage), promptPin) },
+      { gate: new PinFallbackGate(isNative() ? new NativeBiometricGate() : new WebAuthnGate(), new PinStore(localStorage), promptPin) },
     ),
     account,
     pushShare,
