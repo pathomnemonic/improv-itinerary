@@ -299,3 +299,53 @@ describe('applyDocumentImport', () => {
     expect(stay?.booking?.reference).toBe('PTL8842');
   });
 });
+
+describe('applyDocumentImport guards', () => {
+  const base = () => parseItineraryDocument(PORTUGAL_DOC);
+
+  it('refuses a reversed range and saves no trip', async () => {
+    const repo = new Repo(new MemoryStore());
+    const parsed = { ...base(), startDate: '2027-06-14', endDate: '2027-06-05' };
+    await expect(applyDocumentImport(repo, parsed, 'local')).rejects.toThrow(/before its start/i);
+    expect(await repo.listTrips()).toHaveLength(0);
+  });
+
+  it('refuses a parse with no days and no bookings', async () => {
+    const repo = new Repo(new MemoryStore());
+    const parsed = { ...base(), days: [], bookings: [] };
+    await expect(applyDocumentImport(repo, parsed, 'local')).rejects.toThrow(/nothing/i);
+    expect(await repo.listTrips()).toHaveLength(0);
+  });
+
+  it('prebuilds exactly 366 days for a very long range', async () => {
+    const repo = new Repo(new MemoryStore());
+    const parsed = { ...base(), startDate: '2027-01-01', endDate: '2031-01-01', days: [], unparsed: [], bookings: base().bookings.slice(0, 1) };
+    const { trip } = await applyDocumentImport(repo, parsed, 'local');
+    const days = await repo.listDays(trip.id);
+    expect(days.length).toBeLessThanOrEqual(367); // a booking past the cap may add its own day
+    expect(days.filter((d) => d.date >= '2027-01-01' && d.date <= '2028-01-01').length).toBe(366);
+  });
+
+  it('puts the preamble on the earliest day even when days arrive out of order', async () => {
+    const repo = new Repo(new MemoryStore());
+    const p = base();
+    const parsed = { ...p, days: [...p.days].reverse(), unparsed: ['Pack light'] };
+    const { trip } = await applyDocumentImport(repo, parsed, 'local');
+    const days = (await repo.listDays(trip.id)).sort((a, b) => a.date.localeCompare(b.date));
+    const first = days.find((d) => d.note.includes('Pack light'));
+    expect(first?.date).toBe(p.days.map((d) => d.date).sort()[0]);
+  });
+
+  it('removes the half built trip when the import fails midway', async () => {
+    const repo = new Repo(new MemoryStore());
+    const parsed = base();
+    const orig = repo.saveItem.bind(repo);
+    let calls = 0;
+    repo.saveItem = async (item) => {
+      if (++calls === 2) throw new Error('disk full');
+      return orig(item);
+    };
+    await expect(applyDocumentImport(repo, parsed, 'local')).rejects.toThrow(/disk full/);
+    expect(await repo.listTrips()).toHaveLength(0);
+  });
+});
