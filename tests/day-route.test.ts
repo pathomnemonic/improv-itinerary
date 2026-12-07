@@ -247,3 +247,32 @@ describe('DayRouteService', () => {
     expect(counter.calls).toBe(0);
   });
 });
+
+describe('DayRouteService hardening', () => {
+  it('rejects negative numbers and off-globe coordinates', () => {
+    const bad = JSON.parse(JSON.stringify(ROUTE_BODY));
+    bad.routes[0].legs[0].duration = -5;
+    expect(parseDayRoute(bad, 3)).toBeNull();
+    const off = JSON.parse(JSON.stringify(ROUTE_BODY));
+    off.routes[0].geometry.coordinates[0] = [-9.2, 123];
+    expect(parseDayRoute(off, 3)).toBeNull();
+  });
+
+  it('keeps routes from two routing servers apart', async () => {
+    const counter = { calls: 0 };
+    const storage = memoryStorage();
+    const a = new DayRouteService(fetchReturning(ROUTE_BODY, counter), { storage, baseUrl: 'https://a.example' });
+    const b = new DayRouteService(fetchReturning(ROUTE_BODY, counter), { storage, baseUrl: 'https://b.example' });
+    await a.routeForStops(stops());
+    await b.routeForStops(stops());
+    expect(counter.calls).toBe(2);
+  });
+
+  it('does not refetch an unroutable day straight away', async () => {
+    const counter = { calls: 0 };
+    const service = new DayRouteService(fetchReturning({ code: 'NoRoute' }, counter), { storage: memoryStorage() });
+    expect(await service.routeForStops(stops())).toBeNull();
+    expect(await service.routeForStops(stops())).toBeNull();
+    expect(counter.calls).toBe(1);
+  });
+});
