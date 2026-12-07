@@ -14521,27 +14521,8 @@ export class App {
     if (!pane || !host || !title || days.length === 0) return;
     if (typeof window === 'undefined' || !window.matchMedia || !window.matchMedia('(min-width: 1100px)').matches) return;
     pane.hidden = false;
-    let handle: DayMapHandle | null = null;
-    let current = '';
-    let selected: string | null = null;
-    let seq = 0;
-    const show = (dayId: string): void => {
-      const day = days.find((d) => d.id === dayId);
-      if (!day) return;
-      current = dayId;
-      title.textContent = dateLabel(day.date) + (day.title ? ' \u00b7 ' + day.title : '');
-      const city = cityForDay(day, allItems)?.city ?? null;
-      const stops = buildDayStops(
-        allItems.filter((i) => i.dayId === dayId),
-        (item) => catalogCoordsForItem(item, city),
-      );
-      const options = (route: Awaited<ReturnType<DayRouteService['routeForStops']>> | null) => ({
-        stops,
-        route,
-        corridor: [],
-        selectedItemId: selected,
-        onSelect: (item: Item) => {
-          selected = item.id;
+          detail?.show(item);
+          markSelected(item.id);
           const row = this.root.querySelector<HTMLElement>('[data-item="' + item.id + '"]');
           if (row instanceof HTMLDetailsElement) row.open = true;
           row?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });

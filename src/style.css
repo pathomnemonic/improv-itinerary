@@ -18450,9 +18450,18 @@ body:has(.title-edit__form) .capture-fab { display: none; }
     padding: var(--space-3) var(--space-4);
     font-size: var(--type-title);
   }
-  #plan-map-host { height: calc(100% - 3.5rem); }
-  #plan-map-host .day-map { height: 100%; }
-  #plan-map-host .day-map__canvas { height: 100%; min-height: 16rem; }
+  /* Pane is a column: title, a map that takes the rest, and a detail pane that grows to
+     its words up to 45% of the height and scrolls past that. */
+.plan-map-pane:not([hidden]) { display: flex; flex-direction: column; }
+#plan-map-host { flex: 1 1 auto; min-height: 14rem; height: auto; }
+#plan-detail-host { flex: 0 1 auto; max-height: 45%; overflow-y: auto; }
+  .plan-detail { padding: var(--space-3) var(--space-4); min-height: 11rem; border-top: 1px solid var(--hairline); }
+  .plan-detail h3 { margin: 0; font-size: var(--type-title); }
+  /* The canvas takes what the legs line leaves, so the line never spills into the detail pane. */
+  #plan-map-host { overflow: hidden; }
+  #plan-map-host .day-map { color: var(--ink-shell); background: transparent; padding: 0; height: 100%; display: flex; flex-direction: column; box-sizing: border-box; }
+  #plan-map-host .day-map__canvas { height: auto; flex: 1 1 auto; min-height: 12rem; }
+  #plan-map-host .day-map__legs { flex: 0 0 auto; }
 }
 
 /* Map zoom buttons are a real tap target (Leaflet draws them at 30px). */
@@ -19279,4 +19288,13 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 }
 .voice-note__words p {
   margin: 0 0 var(--space-2);
+}
+
+/* Desktop planner: the list row the detail pane is reading. */
+@media (min-width: 1100px) {
+  details[data-plan-selected='true'] {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+    border-radius: var(--radius-card);
+  }
 }
