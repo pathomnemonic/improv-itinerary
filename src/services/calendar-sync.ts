@@ -510,6 +510,20 @@ export class CalendarSyncService {
       return { summary: message, proposalsCreated: 0 };
     }
     const diff = diffFeedEvents(state.events, parsed.events);
+    // An event filed in the inbox before its trip existed is unchanged as far as the feed goes, but
+    // the trips may have changed under it: re-read each unchanged inbox event against the current
+    // trips, and offer it where it now belongs through the same path a changed one takes.
+    {
+      const changedUids = new Set(diff.changed.map((c) => c.event.uid));
+      for (const event of dedupeIcsEvents(parsed.events)) {
+        const stored = state.events[event.uid];
+        if (!stored || stored.status !== 'inbox' || changedUids.has(event.uid)) continue;
+        if (tripForFeedEvent(feed, event, trips)) {
+          diff.changed.push({ event, stored });
+          diff.unchanged = Math.max(0, diff.unchanged - 1);
+        }
+      }
+    }
     const tripIds = new Set(trips.map((t) => t.id));
     const tripTitle = new Map(trips.map((t) => [t.id, t.title]));
 

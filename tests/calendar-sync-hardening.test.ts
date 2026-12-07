@@ -125,4 +125,19 @@ describe('calendar sync hardening', () => {
     const f = { tripId: null } as never;
     expect(tripForFeedEvent(f, e, [A, B])!.id).toBe('trip_b');
   });
+
+  it('offers an inbox event to a trip made after it was filed, with no feed change (S-21)', async () => {
+    body = feed(ev('late1', 'Dinner', '20270603T190000', '20270603T210000'));
+    const f = await svc.addFeed({ label: 'x', url: 'https://example.com/a.ics', tripId: null });
+    // Only trip A exists: the June dinner has nowhere to go.
+    await svc.refreshFeed(f.id, [A]);
+    expect((await svc.listInbox()).map((e) => e.stored.uid)).toEqual(['late1']);
+    expect(await svc.listProposals()).toHaveLength(0);
+    // Trip B is created; the feed text is byte for byte the same.
+    const r = await svc.refreshFeed(f.id, [A, B]);
+    expect(r.proposalsCreated).toBe(1);
+    expect(await svc.listInbox()).toHaveLength(0);
+    const [p] = await svc.listProposals();
+    expect(p.tripId).toBe('trip_b');
+  });
 });

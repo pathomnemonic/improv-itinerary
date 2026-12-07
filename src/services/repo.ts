@@ -220,6 +220,7 @@ export class Repo {
   async removeDayUndoable(day: Day, label: string): Promise<UnifiedUndoEntry | null> {
     const before = await this.store.get<Day>('days', day.id);
     if (!before) return null;
+    const checksBefore = await this.checksOfDay(before);
     await this.removeDay(day.id);
     return recordEditUndo(this.undoHistory(), {
       tripId: day.tripId,
@@ -227,6 +228,9 @@ export class Repo {
       label,
       changes: [
         editChange('days', before as unknown as Record<string, unknown> & { id: string }, null),
+        ...checksBefore.map((c) =>
+          editChange('checks', c as unknown as Record<string, unknown> & { id: string }, { ...c, dayId: null } as unknown as Record<string, unknown> & { id: string }),
+        ),
       ],
     });
   }
@@ -308,7 +312,18 @@ export class Repo {
     await this.store.put('days', day);
   }
 
+  /** The checks tied to a day: they would otherwise dangle and keep driving the Today split. */
+  private async checksOfDay(day: Day): Promise<Check[]> {
+    const checks = await this.store.allByTrip<Check>('checks', day.tripId);
+    return checks.filter((c) => c.dayId === day.id);
+  }
+
   async removeDay(id: string): Promise<void> {
+    const day = await this.store.get<Day>('days', id);
+    if (day) {
+      // Unlink, never delete: the check and its deadline survive as a trip level to do.
+      for (const check of await this.checksOfDay(day)) await this.store.put('checks', { ...check, dayId: null });
+    }
     await this.store.remove('days', id);
   }
 
