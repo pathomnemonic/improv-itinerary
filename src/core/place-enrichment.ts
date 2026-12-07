@@ -68,6 +68,20 @@ export interface OsmPlaceTags {
   openingHours?: string;
   wikidataId?: string;
   wikipediaTitle?: string;
+  /** The language code of the wikipedia tag ("en", "de"); en when absent. */
+  wikipediaLang?: string;
+}
+
+/** An http(s) URL as the platform parses it, or undefined: a javascript: link or
+ *  plain text from a source never reaches a surface as a link. */
+function safeHttpUrl(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function cleanTag(value: unknown): string | undefined {
@@ -91,15 +105,17 @@ export function parseOsmElement(json: unknown): OsmPlaceTags {
   if (typeof tags !== 'object' || tags === null) return out;
   const t = tags as Record<string, unknown>;
   out.description = cleanTag(t['description']);
-  out.website = cleanTag(t['website']) ?? cleanTag(t['contact:website']);
+  out.website = safeHttpUrl(cleanTag(t['website'])) ?? safeHttpUrl(cleanTag(t['contact:website']));
   out.openingHours = cleanTag(t['opening_hours']);
   const wikidata = cleanTag(t['wikidata']);
   if (wikidata && /^Q\d+$/.test(wikidata)) out.wikidataId = wikidata;
   const wikipedia = cleanTag(t['wikipedia']);
   if (wikipedia) {
     const split = wikipedia.indexOf(':');
-    if (split > 0 && wikipedia.slice(0, split) === 'en') {
+    const lang = wikipedia.slice(0, split);
+    if (split > 0 && /^[a-z]{2,3}(-[a-z]+)?$/i.test(lang) && wikipedia.slice(split + 1).trim() !== '') {
       out.wikipediaTitle = wikipedia.slice(split + 1);
+      out.wikipediaLang = lang.toLowerCase();
     }
   }
   return out;
@@ -157,14 +173,23 @@ function claimString(entity: Record<string, unknown>, property: string): string 
   if (typeof claims !== 'object' || claims === null) return undefined;
   const list = (claims as Record<string, unknown>)[property];
   if (!Array.isArray(list) || list.length === 0) return undefined;
-  const first = list[0];
-  if (typeof first !== 'object' || first === null) return undefined;
-  const snak = (first as { mainsnak?: unknown }).mainsnak;
-  if (typeof snak !== 'object' || snak === null) return undefined;
-  const datavalue = (snak as { datavalue?: unknown }).datavalue;
-  if (typeof datavalue !== 'object' || datavalue === null) return undefined;
-  const value = (datavalue as { value?: unknown }).value;
-  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+  // The first usable string wins, preferring a preferred rank, then normal,
+  // and never a deprecated claim unless it is all there is.
+  const rankOrder = (c: unknown): number => {
+    const rank = (c as { rank?: unknown } | null)?.rank;
+    return rank === 'preferred' ? 0 : rank === 'deprecated' ? 2 : 1;
+  };
+  const ordered = [...list].sort((a, b) => rankOrder(a) - rankOrder(b));
+  for (const claim of ordered) {
+    if (typeof claim !== 'object' || claim === null) continue;
+    const snak = (claim as { mainsnak?: unknown }).mainsnak;
+    if (typeof snak !== 'object' || snak === null) continue;
+    const datavalue = (snak as { datavalue?: unknown }).datavalue;
+    if (typeof datavalue !== 'object' || datavalue === null) continue;
+    const value = (datavalue as { value?: unknown }).value;
+    if (typeof value === 'string' && value.trim() !== '') return value.trim();
+  }
+  return undefined;
 }
 
 /** The facts one Wikidata entity document offers: the English
@@ -190,7 +215,9 @@ export function parseWikidataEntity(json: unknown, qid: string): WikidataPlaceFa
         // them as a sentence fragment made whole, capitalized and
         // terminated, never dressed up as more than they are.
         const text = value.trim();
-        out.description = text.charAt(0).toUpperCase() + text.slice(1) + (text.endsWith('.') ? '' : '.');
+        // Unicode aware: the first code point, not the first UTF-16 unit.
+        const [head = ''] = text;
+        out.description = head.toUpperCase() + text.slice(head.length) + (/[.!?…]$/.test(text) ? '' : '.');
       }
     }
   }
@@ -205,21 +232,21 @@ export function parseWikidataEntity(json: unknown, qid: string): WikidataPlaceFa
     out.imagePageUrl = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(file);
   }
 
-  out.website = claimString(e, 'P856');
+  out.website = safeHttpUrl(claimString(e, 'P856'));
 
   const sitelinks = e['sitelinks'];
   if (typeof sitelinks === 'object' && sitelinks !== null) {
     const enwiki = (sitelinks as Record<string, unknown>)['enwiki'];
     if (typeof enwiki === 'object' && enwiki !== null) {
       const url = (enwiki as { url?: unknown }).url;
-      if (typeof url === 'string' && url.trim() !== '') out.wikipediaUrl = url.trim();
+      if (typeof url === 'string') out.wikipediaUrl = safeHttpUrl(url);
     }
   }
   return out;
 }
 
-export function wikipediaArticleUrl(title: string): string {
-  return 'https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_'));
+export function wikipediaArticleUrl(title: string, lang = 'en'): string {
+  return 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_'));
 }
 
 /** Merge the two sources' offerings into one record. OSM wins for
@@ -245,7 +272,7 @@ export function mergeEnrichment(
   const qid = wikidataId ?? osm.wikidataId;
   if (qid) record.wikidataId = qid;
   if (wikidata.wikipediaUrl) record.wikipediaUrl = wikidata.wikipediaUrl;
-  else if (osm.wikipediaTitle) record.wikipediaUrl = wikipediaArticleUrl(osm.wikipediaTitle);
+  else if (osm.wikipediaTitle) record.wikipediaUrl = wikipediaArticleUrl(osm.wikipediaTitle, osm.wikipediaLang ?? 'en');
   if (
     osm.description || osm.website || osm.openingHours || osm.wikidataId || osm.wikipediaTitle
   ) {

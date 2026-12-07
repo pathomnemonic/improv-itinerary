@@ -71,7 +71,12 @@ export class PlaceEnrichmentService {
    *  Never fetches: surfaces that must not trigger network work
    *  read through this. */
   async cached(candidateId: string): Promise<PlaceEnrichment | null> {
-    return this.cache.get(candidateId);
+    try {
+      return await this.cache.get(candidateId);
+    } catch {
+      // A cache that cannot be read is an empty cache.
+      return null;
+    }
   }
 
   /**
@@ -81,17 +86,23 @@ export class PlaceEnrichmentService {
    * failed lookup persists nothing.
    */
   async enrich(candidate: PlaceCandidate): Promise<PlaceEnrichment> {
-    const existing = await this.cache.get(candidate.id);
-    if (existing && this.now() - Date.parse(existing.fetchedAtISO) < ENRICHMENT_TTL_MS) {
-      return existing;
-    }
+    // Registered before anything is awaited, so two opens at once share one
+    // cache read and one fetch.
     const running = this.inFlight.get(candidate.id);
     if (running) return running;
-    const lookup = this.lookup(candidate, existing).finally(() => {
+    const work = (async (): Promise<PlaceEnrichment> => {
+      const existing = await this.cached(candidate.id);
+      if (existing) {
+        const age = this.now() - Date.parse(existing.fetchedAtISO);
+        // A record stamped in the future (a bad clock then) is stale, not eternally fresh.
+        if (Number.isFinite(age) && age >= 0 && age < ENRICHMENT_TTL_MS) return existing;
+      }
+      return this.lookup(candidate, existing);
+    })().finally(() => {
       this.inFlight.delete(candidate.id);
     });
-    this.inFlight.set(candidate.id, lookup);
-    return lookup;
+    this.inFlight.set(candidate.id, work);
+    return work;
   }
 
   private async lookup(
@@ -164,8 +175,12 @@ export class PlaceEnrichmentService {
       // A successful lookup persists even when it found nothing:
       // the empty record is the cache's "looked, nothing offered",
       // and it is what keeps absence cheap instead of refetched on
-      // every open.
-      await this.cache.save(record);
+      // every open. A save that fails still returns the fresh record.
+      try {
+        await this.cache.save(record);
+      } catch {
+        // Nothing persisted; the next open looks again.
+      }
       return record;
     } catch {
       // Any failure (offline, a source down, a cache write error)
@@ -193,7 +208,16 @@ export class PlaceEnrichmentService {
         headers: { 'Api-User-Agent': API_USER_AGENT },
       });
       if (!response.ok) return null;
-      return await response.json();
+      // A body that stalls after the headers is cut off too.
+      let stallTimer: ReturnType<typeof setTimeout> | undefined;
+      const stall = new Promise<null>((resolve) => {
+        stallTimer = setTimeout(() => resolve(null), FETCH_TIMEOUT_MS);
+      });
+      try {
+        return await Promise.race([response.json(), stall]);
+      } finally {
+        if (stallTimer !== undefined) clearTimeout(stallTimer);
+      }
     } catch {
       return null;
     } finally {
