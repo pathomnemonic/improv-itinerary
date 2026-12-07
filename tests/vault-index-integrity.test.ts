@@ -120,10 +120,6 @@ describe('GPT 72: structurally wrong index content is torn, never silently dropp
     ['a bare number', '42'],
     ['an array of nulls', '[null]'],
     ['an array with a non string id', '[{"id": 7}]'],
-    [
-      'an array mixing a good entry with a malformed one',
-      JSON.stringify([doc('doc_1', 'trip_1'), { id: 'doc_2' }]),
-    ],
   ])('index holding %s reads as torn and is quarantined on the next write', async (_label, text) => {
     const fs = new FakeFilesystem();
     fs.files.set(INDEX_KEY, text);
@@ -146,6 +142,20 @@ describe('GPT 72: structurally wrong index content is torn, never silently dropp
       keys[0].slice((Directory.Data + ':').length),
     );
     expect((await engine.listByTrip('trip_1')).map((d) => d.id)).toEqual(['doc_new']);
+  });
+
+  it('an array mixing a good entry with a malformed one keeps the good entry and quarantines the raw text', async () => {
+    const text = JSON.stringify([doc('doc_1', 'trip_1'), { id: 'doc_2' }]);
+    const fs = new FakeFilesystem();
+    fs.files.set(INDEX_KEY, text);
+    const engine = new NativeFilesystemVaultEngine(fs);
+    expect((await engine.listByTrip('trip_1')).map((d) => d.id)).toEqual(['doc_1']);
+    expect(engine.recoveryInfo()!.reason).toBe('torn-index');
+    await engine.put(doc('doc_new', 'trip_1'), blobOf([9]));
+    const keys = quarantineKeys(fs);
+    expect(keys).toHaveLength(1);
+    expect(fs.files.get(keys[0])).toBe(text);
+    expect((await engine.listByTrip('trip_1')).map((d) => d.id).sort()).toEqual(['doc_1', 'doc_new']);
   });
 
   it('a well formed index with legacy entries missing linkedItemId still reads', async () => {
