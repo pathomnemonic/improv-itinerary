@@ -5,7 +5,7 @@
 // repo, or a test double.
 
 import type { Branch, Check, Day, Item, Trip } from '../core/types';
-import { isTimed, visibleUnderBranch } from '../core/derive';
+import { isTimed, leaveByMin, visibleUnderBranch } from '../core/derive';
 import { cityForDay } from '../core/jit';
 import { zoneFor, zoneForCity } from '../core/tz';
 
@@ -427,6 +427,11 @@ export function buildTripCalendar(input: CalendarInput, options: CalendarOptions
     if (description) textProp(lines, 'DESCRIPTION', description);
     lines.push('STATUS:' + (tentative ? 'TENTATIVE' : 'CONFIRMED'));
     if (timing.transparent) lines.push('TRANSP:TRANSPARENT');
+    // The leave-by alarm: it rings on the phone's own calendar even when this app is closed.
+    if (item.startMin != null && !timing.transparent) {
+      const lb = leaveByMin(item, 30);
+      if (lb !== null && lb < item.startMin) lines.push(...alarmLines('Time to leave for ' + summaryFor(item), formatDuration(-(item.startMin - lb))));
+    }
     if (timing.local !== null) {
       for (const check of checksByItem.get(item.id) ?? []) {
         const offset = minutesBetween(timing.local, { date: check.deadline, min: CHECK_ALARM_LOCAL_MIN });
