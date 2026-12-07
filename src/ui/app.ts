@@ -46,6 +46,7 @@ import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { locationCardHtml, locationEnabled, setLocationEnabled } from './location-settings';
 import { energyMeterHtml } from './energy-meter';
+import { loadEnergyScale, openEnergyHelp } from './energy-help';
 import { Capacitor } from '@capacitor/core';
 import { buildArrivalCards, scheduledArrivals, type Arrival } from '../core/arrival';
 import { ArrivalService } from '../services/arrival';
@@ -1279,6 +1280,7 @@ export class App {
     recovery: SqliteRecoveryInfo | null = null,
   ) {
     this.root = root;
+    loadEnergyScale();
     setProfileAdoptedHandler((p) => void this.applyAdoptedProfile(p));
     this.repo = repo;
     this.parser = parser;
@@ -13616,6 +13618,15 @@ export class App {
     if (action === 'arrival-dismiss' && data.key) {
       this.arrivals().dismiss(data.key);
       await this.render();
+      return;
+    }
+    if (action === 'energy-help' && data.day) {
+      const tripId = this.route()[1];
+      const days = tripId ? await this.repo.listDays(tripId) : [];
+      const dayFound = days.find((d) => d.id === data.day);
+      if (!dayFound) return;
+      const dayItems = await this.repo.listItems(dayFound.id);
+      openEnergyHelp(dayLoad(dayItems.filter((i) => i.status !== 'dropped'), { pacing: readPacing() }), () => void this.render());
       return;
     }
     if (action === 'energy-lighten' && data.trip && data.day) {

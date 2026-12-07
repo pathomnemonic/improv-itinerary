@@ -14,7 +14,8 @@ export function energyMeterHtml(load: DayLoad, tripId: string, dayId: string): s
   const why = hot ? load.factors.slice(0, 2).map((f) => f.text).join(' ') : '';
   return (
     '<section class="energy energy--' + load.level + '" aria-label="Energy for the day">' +
-    '<p class="energy__line"><span class="energy__label">Energy</span> ' +
+    '<p class="energy__line"><span class="energy__label">Energy</span>' +
+    '<button type="button" class="energy__help" data-action="energy-help" data-day="' + esc(dayId) + '" aria-label="What is Energy? Explain and calibrate">?</button> ' +
     '<b class="energy__num">' + load.score + ' of ' + load.budget + '</b> ' +
     '<span class="energy__level">' + esc(LEVEL_LABEL[load.level]) + '</span></p>' +
     '<div class="energy__bar" role="img" aria-label="' + pct + ' percent of the energy budget"><span style="width:' + pct + '%"></span></div>' +
