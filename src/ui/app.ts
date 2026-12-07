@@ -6186,6 +6186,19 @@ export class App {
     else main.prepend(card);
   }
 
+  /** Save today's walking legs on the device while there is a connection, so the step by step guide still works offline. */
+  private async prefetchDayLegs(day: Day, items: Item[]): Promise<void> {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const dayItems = items.filter((i) => i.dayId === day.id);
+      const city = cityForDay(day, dayItems)?.city ?? null;
+      const stops = buildDayStops(dayItems, (it) => catalogCoordsForItem(it, city));
+      for (let i = 1; i < stops.length; i++) await this.walkRoute.routeForStops([stops[i - 1], stops[i]]);
+    } catch {
+      // Warming a cache is never worth an error.
+    }
+  }
+
   /** The plan linter's findings for today, as one quiet card. Decoration: never blocks the day. */
   private async mountHeadsUp(trip: Trip, day: Day, items: Item[], nowMin: number): Promise<void> {
     try {
@@ -6758,6 +6771,7 @@ export class App {
       this.tabBar(trip.id, 'today');
     void this.mountTodayMoment(trip, day, items, now);
     void this.mountHeadsUp(trip, day, items, now);
+    void this.prefetchDayLegs(day, items);
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays
     // its atmospheric wash over the shell.
