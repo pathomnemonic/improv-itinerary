@@ -6,6 +6,7 @@
 
 import { rankBench, type BenchContext } from '../core/bench';
 import { durationWords } from '../core/time';
+import { companionsNear, companionsWords } from '../core/walk-cluster';
 import type { Item } from '../core/types';
 
 export const FREE_TIME_STRINGS = {
@@ -163,7 +164,15 @@ export function mount(container: HTMLElement, options: FreeTimeOptions): FreeTim
       });
       actions.appendChild(another);
     }
-    card.append(title, meta, actions);
+    const near = companionsWords(companionsNear(pick, options.candidates, freeMin));
+    if (near) {
+      const nearEl = document.createElement('span');
+      nearEl.className = 'free-time__near muted';
+      nearEl.textContent = near;
+      card.append(title, meta, nearEl, actions);
+    } else {
+      card.append(title, meta, actions);
+    }
     root.appendChild(card);
   }
 

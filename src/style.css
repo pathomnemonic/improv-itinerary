@@ -18887,3 +18887,5 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .packing-advice__item p{margin:var(--space-1) 0 0;font-size:var(--type-small)}
 .packing-advice__add{flex:0 0 auto;min-block-size:2.75rem;padding:0 var(--space-4);border:0;border-radius:var(--radius-pill);background:var(--accent-soft,var(--paper-deep));color:var(--ink);font-weight:700;font-size:var(--type-body);cursor:pointer}
 .packing-advice__add:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.free-time__near{display:block;margin-block-start:var(--space-2);font-size:var(--type-small)}

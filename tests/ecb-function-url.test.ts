@@ -11,7 +11,8 @@ test('web ECB fetch goes to the ecb-rates function, never the transit proxy', as
   });
   await fetchEcbText(ECB_HIST_URL);
   await fetchEcbText(ECB_DAILY_URL);
-  expect(seen[0]).toMatch(/functions\/v1\/ecb-rates\?feed=hist$/);
-  expect(seen[1]).toMatch(/functions\/v1\/ecb-rates\?feed=daily$/);
+  // The function takes no parameters: both calls go to the bare address, with no query string.
+  expect(seen[0]).toMatch(/functions\/v1\/ecb-rates$/);
+  expect(seen[1]).toMatch(/functions\/v1\/ecb-rates$/);
   expect(seen.join()).not.toMatch(/transit-proxy/);
 });

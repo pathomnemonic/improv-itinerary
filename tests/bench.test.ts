@@ -130,3 +130,18 @@ describe('daily promotion cap', () => {
     expect(dailyPromotionCap('day_2', items, events).exceeded).toBe(false);
   });
 });
+
+describe('closed days in the bench ranking', () => {
+  const idea = { id: 'museum', title: 'Museum', kind: 'bench', status: 'planned', notes: 'Closed Mondays', durationMin: 60, conditions: null } as never;
+  const base = { energy: 'medium', weather: 'unknown', indoorsOnly: false } as const;
+  it('does not offer an idea that says it is closed that weekday', () => {
+    // 2027-09-13 is a Monday.
+    const r = rankBench([idea], 120, { ...base, dateISO: '2027-09-13' });
+    expect(r[0].verdict).toBe('does-not-fit');
+    expect(r[0].reason).toBe('bench.open.closed');
+  });
+  it('offers it on another day, and when no date is given', () => {
+    expect(rankBench([idea], 120, { ...base, dateISO: '2027-09-14' })[0].verdict).not.toBe('does-not-fit');
+    expect(rankBench([idea], 120, base)[0].verdict).not.toBe('does-not-fit');
+  });
+});
