@@ -40,6 +40,7 @@ import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
+import { attachDayCollapse, dayCollapseButtonHtml, isDayCollapsed } from './day-collapse';
 import { attachScrollBar } from './scroll-bar';
 import { playHaptic, tickHaptic } from '../services/haptics-capacitor';
 import { navDirection } from './nav-direction';
@@ -1357,6 +1358,7 @@ export class App {
       });
     }
     if (typeof root.addEventListener === 'function') attachDaySwipe(root);
+    if (typeof root.addEventListener === 'function') attachDayCollapse(root);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') attachScrollBar(window, root, '.plan-bar');
     if (typeof root.addEventListener === 'function') attachShakeUndo(root);
     if (typeof root.addEventListener === 'function') attachCardMute(root, () => void this.render());
@@ -5910,6 +5912,7 @@ export class App {
     return (
       '<section class="card day day--accent-' +
       heroAccentIndex(dayPlace?.city ?? null) +
+      (isDayCollapsed(day.id) ? ' day--collapsed' : '') +
       '" id="day-' +
       day.id +
       '">' +
@@ -5923,7 +5926,7 @@ export class App {
       esc(trip.id) +
       '" aria-label="Rename this day">' +
       icon('pencil', { size: 16 }) +
-      '</button> <span id="forecast-' +
+      '</button> ' + dayCollapseButtonHtml(day.id) + ' <span id="forecast-' +
       day.id +
       '"></span> <span class="holiday-line" id="holiday-' +
       day.id +
