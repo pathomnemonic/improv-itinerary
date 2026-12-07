@@ -18785,3 +18785,7 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   background: hsl(var(--hue) 45% 26%);
 }
 .hub-tile:hover, .hub-tile:focus-visible, .hub-tile[aria-expanded='true'] { box-shadow: 0 0 0 2px var(--amber-bright, var(--amber)), var(--shadow-card, 0 4px 12px rgb(0 0 0 / 0.16)); }
+
+.essentials-noguide{margin:var(--space-4) 0;padding:var(--space-4);border-radius:var(--radius-card);background:var(--surface-sunken,var(--surface))}
+.essentials-noguide h2{margin:0 0 var(--space-2)}
+.essentials-noguide ul{margin:var(--space-2) 0 0;padding-left:var(--space-5);display:flex;flex-direction:column;gap:var(--space-2)}

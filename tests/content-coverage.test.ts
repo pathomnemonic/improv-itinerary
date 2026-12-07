@@ -55,3 +55,19 @@ describe('content coverage', () => {
     expect(phrasesForPlace('Lisbon (LIS)')?.country).toBe('Portugal');
   });
 });
+
+import { uncoveredForTrip } from '../src/data/essentials-content';
+
+describe('uncovered destinations are named, not skipped', () => {
+  const trip = (destinations: string[]) => ({ destinations }) as never;
+  it('reports a country with no guide', () => {
+    const out = uncoveredForTrip(trip(['Lisbon', 'Nairobi']));
+    expect(out.map((u) => u.destination)).toEqual(['Nairobi']);
+  });
+  it('reports an unrecognised place with null country', () => {
+    expect(uncoveredForTrip(trip(['Xyzzyville']))).toEqual([{ destination: 'Xyzzyville', country: null }]);
+  });
+  it('does not repeat a country', () => {
+    expect(uncoveredForTrip(trip(['Nairobi', 'Mombasa'])).length).toBeLessThanOrEqual(1);
+  });
+});

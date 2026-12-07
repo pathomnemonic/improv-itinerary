@@ -247,7 +247,7 @@ import { buildNowView } from '../core/now-mode';
 import { needsCheckForItem, needsCheckForParsedBooking } from '../core/needs-check';
 import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
-import { ESSENTIALS_CONTENT, contentForPlace, essentialsForCountry, essentialsForTrip } from '../data/essentials-content';
+import { ESSENTIALS_CONTENT, contentForPlace, essentialsForCountry, essentialsForTrip, uncoveredForTrip } from '../data/essentials-content';
 import { buildOfflineContract } from '../core/offline-contract';
 import { benchRankingGap, DEFAULT_BENCH_DURATION_MIN, rankBench, stayForDay, type BenchContext } from '../core/bench';
 import { placeHoursLabel } from '../core/place-hours';
@@ -9490,6 +9490,20 @@ export class App {
             '. Check the official government page for visa and entry rules before you book.</p>') +
         '</section>'
       : '';
+    const uncovered = uncoveredForTrip(trip);
+    const noGuideHtml = uncovered.length
+      ? '<section class="essentials-noguide"><h2>No offline guide yet</h2>' +
+        '<p>' +
+        uncovered.map((u) => esc(u.country ?? u.destination)).join(', ') +
+        (uncovered.length === 1 ? ' has' : ' have') +
+        ' no built in safety guide, so nothing here has been checked for ' +
+        (uncovered.length === 1 ? 'it' : 'them') +
+        '. Before you go:</p><ul>' +
+        '<li>Read your government\'s current travel advice for the country.</li>' +
+        '<li>Save the address and phone number of your embassy or consulate in Wallet.</li>' +
+        '<li>112 reaches emergency services from most mobile phones in many countries, but not all. Look up the local number.</li>' +
+        '<li>Check that your insurance covers the country and the activities you plan.</li></ul></section>'
+      : '';
     this.root.innerHTML =
       '<header><a href="#/trip/' +
       esc(trip.id) +
@@ -9506,6 +9520,7 @@ export class App {
       s.packing +
       '<span class="essentials-pack__arrow" aria-hidden="true">›</span></a></p><div id="essentials-safety-mount"></div><div id="where-am-i-mount"></div>' +
       beforeGoHtml +
+      (picked ? '' : noGuideHtml) +
       '<div id="entry-cards-mount"></div><div id="survival-mount"></div></main>' +
       this.tabBar(trip.id, 'wallet');
     this.root.querySelector('#essentials-country')?.addEventListener('change', (ev) => {
