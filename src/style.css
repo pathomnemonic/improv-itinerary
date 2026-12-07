@@ -9243,6 +9243,12 @@ ul.plain > li.trip-row {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+/* In the map sheet the content box starts 28px in from the screen and clips there, so the
+   shift floor is 28px shorter and the pill keeps all of its words (Dec 7, found in the rendered app). */
+main[data-day-map-sheet='on'] .journey__gap-line {
+  transform: translateX(max(-50%, -23px));
+}
+
 /* The free time pill sits on the rail (iteration 6, set G
    judging): centered on the rail line, so the rail passes behind
    the opaque pill and reads as interrupted by it, instead of the
