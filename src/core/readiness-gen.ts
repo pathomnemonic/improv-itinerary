@@ -34,6 +34,7 @@
 
 import { countryForPlace as gazetteerCountryForPlace, countryInText as gazetteerCountryInText } from '../data/gazetteer';
 import type { Check, Day, Item, Trip } from './types';
+import { isHomePlace } from './home';
 import type { EntryRule } from '../data/entry-rules';
 import { ruleStaleness } from '../data/entry-rules';
 
@@ -378,6 +379,7 @@ export function generateReadiness(
   const tripDays = days.filter((d) => d.tripId === trip.id);
   const desired = new Map<string, Check>();
   for (const entry of entryEvents(tripDays, tripItems)) {
+    if (isHomePlace(entry.country)) continue;
     for (const rule of rules) {
       if (rule.country !== entry.country) continue;
       if (rule.appliesWhen !== 'any' && rule.appliesWhen !== entry.kind) continue;

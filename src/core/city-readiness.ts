@@ -5,6 +5,7 @@
 import { contentForPlace } from '../data/essentials-content';
 import { phrasesForPlace } from '../data/phrases';
 import { cityForDay } from './jit';
+import { isHomePlace } from './home';
 import { cityKey } from './trails';
 import type { Day, Item } from './types';
 
@@ -18,6 +19,8 @@ export interface CityStay {
 export interface CityReadiness extends CityStay {
   essentials: boolean;
   phrases: boolean;
+  /** False for a place at home: no phrase pack is needed, so the chip is not shown. */
+  phrasesNeeded: boolean;
   /** null when no map pack was ever built, so "no pack" and "not in the pack" read differently. */
   map: boolean | null;
   /** How many of the three checks are green (a missing map pack counts as not ready). */
@@ -51,9 +54,10 @@ export function cityReadiness(
   const packed = packCities ? new Set(packCities.map(cityKey)) : null;
   return cityStays(days, items).map((stay) => {
     const essentials = contentForPlace(stay.city) !== null;
-    const phrases = phrasesForPlace(stay.city) !== null;
+    const phrasesNeeded = !isHomePlace(stay.city);
+    const phrases = !phrasesNeeded || phrasesForPlace(stay.city) !== null;
     const map = packed ? packed.has(cityKey(stay.city)) : null;
-    return { ...stay, essentials, phrases, map, readyCount: [essentials, phrases, map === true].filter(Boolean).length };
+    return { ...stay, essentials, phrases, phrasesNeeded, map, readyCount: [essentials, phrases, map === true].filter(Boolean).length };
   });
 }
 

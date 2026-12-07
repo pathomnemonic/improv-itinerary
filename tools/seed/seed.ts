@@ -46,6 +46,18 @@ async function seed(): Promise<void> {
   await repo.saveDay({ id: 'day-empty-2027-06-10', tripId: 'trip-empty-proof', date: '2027-06-10', title: 'Day one', note: '' });
   await repo.saveDay({ id: 'day-empty-2027-06-11', tripId: 'trip-empty-proof', date: '2027-06-11', title: 'Day two', note: '' });
 
+  // A trip that stays at home (US locale): no phrases, entry forms or passport help expected.
+  await repo.saveTrip({
+    id: 'trip-domestic-proof',
+    title: 'Arkansas road trip (sample)',
+    startDate: '2027-06-10',
+    endDate: '2027-06-11',
+    destinations: ['Arkansas', 'Hot Springs'],
+    createdBy: 'sample-seed',
+    createdAtISO: '2027-04-01T00:00:00.000Z',
+  });
+  await repo.saveDay({ id: 'day-dom-2027-06-10', tripId: 'trip-domestic-proof', date: '2027-06-10', title: 'Hot Springs', note: '' });
+
   // Zero day trip: for the album/wrapped states that need no days at all.
   await repo.saveTrip({
     id: 'trip-noday-proof',

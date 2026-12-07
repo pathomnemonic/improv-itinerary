@@ -100,6 +100,8 @@ export interface OfflineContractInput {
   bundle?: OfflineBundleLike | null;
   /** Phrase pack for tomorrow's country, when one is bundled. */
   phrasePack?: OfflinePhrasePackLike;
+  /** False when tomorrow is at home: no phrase pack is expected, so a missing one is not a gap. */
+  phrasePackNeeded?: boolean;
   /** Emergency numbers for tomorrow's country, when content exists. */
   emergency?: OfflineEmergencyLike;
   now: Date | string;
@@ -382,7 +384,7 @@ export function buildOfflineContract(input: OfflineContractInput): OfflineContra
         pack.country +
         (count !== null && count > 0 ? ' (' + count + ' phrases)' : ''),
     );
-  } else if (!tripEnds) {
+  } else if (!tripEnds && input.phrasePackNeeded !== false) {
     needsConnection.push('Phrase pack for tomorrow: not bundled, needs a connection for translation');
   }
 
