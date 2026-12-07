@@ -44,6 +44,7 @@ import { tickHaptic } from '../services/haptics-capacitor';
 import { navDirection } from './nav-direction';
 import { attachReorder } from './reorder-drag';
 import { attachRetimeDrag } from './retime-drag';
+import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { locationCardHtml, locationEnabled, setLocationEnabled } from './location-settings';
@@ -1340,6 +1341,7 @@ export class App {
     }
     if (typeof root.addEventListener === 'function') attachDaySwipe(root);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') attachScrollBar(window, root, '.plan-bar');
+    if (typeof root.addEventListener === 'function') attachStopPeek(root, (id) => this.planAllItems.find((i) => i.id === id));
     if (typeof root.addEventListener === 'function') {
       attachRetimeDrag(root, {
         itemsFor: (id) => {
