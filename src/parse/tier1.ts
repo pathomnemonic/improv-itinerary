@@ -1219,7 +1219,7 @@ function routePlaces(chunk: string): RoutePlace[] {
   // town and its island group, and a comma less class captured
   // only "Føroyar", the group, as the city. resolveFlightCity
   // splits a comma capture back into its parts.
-  for (const m of chunk.matchAll(/([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .,]*?)\s*\(([A-Z]{3})\)/g)) {
+  for (const m of chunk.matchAll(/([A-Za-zÀ-ÿ\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af][A-Za-zÀ-ÿ\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af .,]*?)\s*\(([A-Z]{3})\)/g)) {
     out.push({ city: m[1], code: m[2], at: m.index ?? 0 });
   }
   for (const m of chunk.matchAll(/\(([^()]*?)-\s*([A-Z]{3})(?:\s*,[^()]*)?\)/g)) {
@@ -3518,7 +3518,7 @@ function parseTableStays(text: string, reference: string): ParsedStay[] {
 // ---------------------------------------------------------------------------
 
 const STAY_MONTH_RE =
-  '(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Mai|Maj|Mei|Jun(?:e|i|ho)?|Ju(?:ly|li|lho)|Juin|Juil(?:let)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Des(?:ember)?|Dez(?:ember)?|Mär(?:z)?|Set(?:embro)?|Out(?:ubro)?|Fev(?:ereiro)?|Abr(?:il)?|Ago(?:sto)?|Ene(?:ro)?|Dic(?:iembre)?|Fév(?:rier)?|Avr(?:il)?|Aoû(?:t)?|Déc(?:embre)?|Gen(?:naio)?|Mag(?:gio)?|Giu(?:gno)?|Lug(?:lio)?|Ott(?:obre)?)\\.?(?![a-z])';
+  '(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Mai|Maj|Mei|Jun(?:e|i|ho)?|Jul(?:y|i|ho)?|Juin|Juil(?:let)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Des(?:ember)?|Dez(?:ember)?|Mär(?:z)?|Set(?:embro)?|Out(?:ubro)?|Fev(?:ereiro)?|Abr(?:il)?|Ago(?:sto)?|Ene(?:ro)?|Dic(?:iembre)?|Fév(?:rier)?|Avr(?:il)?|Aoû(?:t)?|Déc(?:embre)?|Gen(?:naio)?|Mag(?:gio)?|Giu(?:gno)?|Lug(?:lio)?|Ott(?:obre)?)\\.?(?![a-z])';
 
 const STAY_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -4454,6 +4454,64 @@ export function parseEvent(text: string): ParsedEvent | null {
   if (address) event.address = address;
   return event;
 }
+// Free flow ticket confirmations: no labelled title or venue, just "Summer Concert at Royal Albert
+// Hall", one dated line ("Fri 2 Jul 2027, doors 6:30 PM, show 7:30 PM") and a seat line. Strict
+// anchors: the text must say tickets, exactly one "<title with an event word> at <Venue>" line must
+// exist, there must be one dated line with a year and a show or start time. Anything else is a miss.
+const FREE_EVENT_WORD = /\b(?:concert|show|festival|match|game|gig|play|musical|opera|ballet|recital|tour|performance|comedy)\b/i;
+
+function parseEventFreeFlow(text: string): ParsedEvent | null {
+  if (/\bflights?\b|\bairports?\b|\bairlines?\b|\btrains?\b|\brail(?:ways?)?\b/i.test(text)) return null;
+  if (CHECK_IN_LABEL.test(text) && CHECK_OUT_LABEL.test(text)) return null;
+  if (!/\btickets?\b/i.test(text)) return null;
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '');
+  const heads: { title: string; venue: string }[] = [];
+  for (const line of lines) {
+    const m = line.match(/^([A-Z][^,:|]{2,70}?)\s+at\s+([A-Z][^,:|]{2,60})$/);
+    if (!m || !FREE_EVENT_WORD.test(m[1])) continue;
+    const title = cleanEventText(m[1]);
+    const venue = cleanEventText(m[2]);
+    if (title && venue) heads.push({ title, venue });
+  }
+  if (heads.length !== 1) return null;
+  const dated = lines.filter((l) => findStayDateTokens(l).length > 0 && findTimes(l).length > 0);
+  if (dated.length !== 1) return null;
+  const tokens = findStayDateTokens(dated[0]);
+  if (tokens.length !== 1 || tokens[0].year === null) return null;
+  const t = tokens[0];
+  if (!validCalendarDate(t.year!, t.month, t.day)) return null;
+  const dateIso = isoFromParts(t.year!, t.month, t.day);
+  const line = dated[0];
+  const timeAfter = (re: RegExp): number | null => {
+    const m = line.match(re);
+    if (!m) return null;
+    const found = findTimes(m[1]);
+    return found.length === 1 ? found[0] : null;
+  };
+  const doorsMin = timeAfter(/\bdoors?\s*(?:open)?\s*:?\s*(\d{1,2}(?::\d{2})?\s*(?:[AP]M)?)/i);
+  const startMin = timeAfter(/\b(?:show|start|starts|curtain|begins?)\s*:?\s*(\d{1,2}(?::\d{2})?\s*(?:[AP]M)?)/i) ?? (doorsMin === null && findTimes(line).length === 1 ? findTimes(line)[0] : null);
+  if (startMin === null) return null;
+  const event: ParsedEvent = {
+    kind: 'event',
+    title: heads[0].title,
+    venue: heads[0].venue,
+    provider: 'Event',
+    dateIso,
+    startMin,
+    endMin: null,
+    doorsMin: doorsMin !== null && doorsMin <= startMin ? doorsMin : null,
+    section: printedCode(text, /\b(?:[Ss]ection|SECTION|[Ss]ec|SEC)\b\.?\s*:?\s*([A-Z0-9]{1,8})(?![A-Za-z0-9])/g, false),
+    row: printedCode(text, /\b(?:[Rr]ow|ROW)\b\.?\s*:?\s*([A-Z0-9]{1,4})(?![A-Za-z0-9])/g, false),
+    seat: printedCode(
+      text,
+      /\b(?:[Ss]eats?|SEATS?)\b\.?\s*:?\s*([A-Z0-9]{1,5}(?:\s*[-–]\s*[A-Z0-9]{1,5})?)(?![A-Za-z0-9])/g,
+      true,
+    ),
+    reference: eventReference(text),
+  };
+  return event;
+}
+
 // ---------------------------------------------------------------------------
 // Extension: ground transport and vehicle hire (defect D7, Nov 30,
 // 2026), multi leg rail vouchers (defect D9), and guided activities
@@ -6406,7 +6464,9 @@ function normalizeStayLabels(text: string): string {
     // "vertrek 08:12, aankomst 08:55" (Dutch) reads as a time range.
     .replace(/\b(?:vertrek|abfahrt)[ \t]+(\d{1,2}:\d{2})[ \t]*,?[ \t]*(?:aankomst|ankunft)[ \t]+(\d{1,2}:\d{2})/gi, '$1 - $2')
     // "à 09:20, arrivée à 11:00" and "um 09:20, Ankunft um 11:00" read as a time range.
-    .replace(/(?:^|[\s,])(?:à|a|um)[ \t]+(\d{1,2}:\d{2})[ \t]*,?[ \t]*(?:arriv[ée]e|ankunft)[ \t]+(?:à|a|um)[ \t]+(\d{1,2}:\d{2})/gim, ' $1 - $2');
+    .replace(/(?:^|[\s,])(?:à|a|um)[ \t]+(\d{1,2}:\d{2})[ \t]*,?[ \t]*(?:arriv[ée]e|ankunft)[ \t]+(?:à|a|um)[ \t]+(\d{1,2}:\d{2})/gim, ' $1 - $2')
+    // Ticket receipts print a four digit clock after its own label: "Dep 0645   Arr 1005".
+    .replace(/\b(Dep|Depart|Departs|Departure|Arr|Arrive|Arrives|Arrival|ETD|ETA)[ \t]*:?[ \t]+([01]\d|2[0-3])([0-5]\d)\b(?!:)/g, '$1 $2:$3');
 }
 
 export function parseTier1(text: string, knownCities: readonly string[] = []): Tier1Result {
@@ -6580,7 +6640,7 @@ function parseTier1Whole(text: string, knownCities: readonly string[] = []): Tie
   // Toledo day trip, Nov 30, 2026).
   let events: ParsedEvent[] = [];
   if (flights.length === 0 && stays.length === 0) {
-    const event = parseEvent(text) ?? parseActivity(text);
+    const event = parseEvent(text) ?? parseActivity(text) ?? parseEventFreeFlow(text);
     if (event) events = [event];
   }
   // Items embedded in a stay confirmation (a museum pass, a gear
