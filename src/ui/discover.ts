@@ -106,7 +106,8 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
   function placeCard(
     candidate: PlaceCandidate,
     picked: Set<string>,
-    reason?: string,
+    reason: string | undefined,
+    forDay: string | null,
   ): HTMLElement {
     const card = document.createElement('article');
     card.className = 'discover__card';
@@ -147,20 +148,20 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
       toDay.className = 'discover__add-day btn-primary';
       toDay.textContent = S.addToDay;
       toDay.addEventListener('click', () => {
-        if (dayId) state.onAddToDay(candidate, dayId);
+        if (forDay) state.onAddToDay(candidate, forDay);
       });
       const toBench = document.createElement('button');
       toBench.type = 'button';
       toBench.className = 'discover__add-bench';
       toBench.textContent = S.addToBench;
       toBench.addEventListener('click', () => {
-        if (dayId) state.onAddToBench(candidate, dayId);
+        if (forDay) state.onAddToBench(candidate, forDay);
       });
       // With no day to land on (a trip that has destinations but no
       // days yet), dayId is null and the handlers above can only
       // swallow the tap. Render the buttons disabled instead of live
       // and silent (code review pass 3, slice 15, finding 4).
-      if (dayId === null) {
+      if (forDay === null) {
         toDay.disabled = true;
         toBench.disabled = true;
       }
@@ -172,6 +173,21 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
 
   function render(): void {
     if (destroyed) return;
+    // A render rebuilds every control, so remember which one had focus
+    // (by its class and label) and give it back afterwards.
+    const focused = document.activeElement as HTMLElement | null;
+    const focusKey =
+      focused && root.contains(focused) ? { cls: focused.className, label: focused.textContent ?? '', tag: focused.tagName } : null;
+    renderInner();
+    if (focusKey) {
+      const again = Array.from(root.querySelectorAll<HTMLElement>(focusKey.tag.toLowerCase())).find(
+        (el) => el.className === focusKey.cls && (el.textContent ?? '') === focusKey.label,
+      );
+      again?.focus?.();
+    }
+  }
+
+  function renderInner(): void {
     root.replaceChildren();
 
     const cities = discoverCitiesForTrip(state.trip.destinations);
@@ -184,8 +200,9 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     }
     if (city === null || !cities.includes(city)) city = cities[0];
     if (dayId === null || !state.days.some((d) => d.id === dayId)) {
+      // A day in the city on show, or none: never a day in another city.
       const inCity = state.days.find((d) => resolvedCityForDay(d, cities) === city);
-      dayId = (inCity ?? state.days[0])?.id ?? null;
+      dayId = inCity?.id ?? null;
     }
 
     if (cities.length > 1) {
@@ -199,6 +216,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
         chip.addEventListener('click', () => {
           city = c;
           dayId = null;
+          kind = null; // a new city opens unfiltered
           render();
         });
         cityRow.appendChild(chip);
@@ -213,6 +231,13 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     const select = document.createElement('select');
     select.className = 'discover__day-select';
     select.setAttribute('aria-label', 'Target day');
+    if (dayId === null) {
+      const none = document.createElement('option');
+      none.value = '';
+      none.textContent = state.days.length === 0 ? 'No days yet' : 'No day in ' + city + ' yet';
+      none.selected = true;
+      select.appendChild(none);
+    }
     for (const day of state.days) {
       const option = document.createElement('option');
       option.value = day.id;
@@ -221,6 +246,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
       select.appendChild(option);
     }
     select.addEventListener('change', () => {
+      if (!select.value) return;
       dayId = select.value;
       const chosen = state.days.find((d) => d.id === dayId);
       const resolved = chosen ? resolvedCityForDay(chosen, cities) : null;
@@ -229,6 +255,15 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     });
     picker.appendChild(select);
     root.appendChild(picker);
+    if (dayId === null) {
+      const note = document.createElement('p');
+      note.className = 'discover__no-day muted';
+      note.textContent =
+        state.days.length === 0
+          ? 'This trip has no days yet, so there is nowhere to add a place.'
+          : 'None of your days are in ' + city + ' yet, so adds are off here. Pick another city to add places.';
+      root.appendChild(note);
+    }
 
     const kindRow = document.createElement('div');
     kindRow.className = 'discover__kinds';
@@ -256,6 +291,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
 
     const picked = new Set(pickedCandidatesInTrip(state.items, city).map((c) => c.id));
     const targetDay = state.days.find((d) => d.id === dayId) ?? null;
+    let recommendedIds = new Set<string>();
 
     // Recommendations for the target day, when the day resolves to
     // the city on show. The strip stays above the groups under a
@@ -268,6 +304,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
         tripItems: state.items,
         city,
       });
+      recommendedIds = new Set(recommendations.map((r) => r.candidate.id));
       if (recommendations.length > 0) {
         const section = document.createElement('section');
         section.className = 'discover__recommendations';
@@ -275,7 +312,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
         heading.textContent = S.forDay(state.days.findIndex((d) => d.id === targetDay.id) + 1);
         section.appendChild(heading);
         for (const rec of recommendations) {
-          section.appendChild(placeCard(rec.candidate, picked, rec.reason));
+          section.appendChild(placeCard(rec.candidate, picked, rec.reason, dayId));
         }
         root.appendChild(section);
       }
@@ -306,10 +343,18 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
       // more, so it leaves the group. The one exception: when every
       // place in the group is already picked, they stay with their
       // Added treatment rather than the group vanishing.
-      const fresh = group.places.filter((c) => !picked.has(c.id));
-      const shown = fresh.length > 0 ? fresh : group.places;
+      // A place already shown in the recommendations strip is not shown
+      // a second time.
+      const fresh = group.places.filter((c) => !picked.has(c.id) && !recommendedIds.has(c.id));
+      const shown = fresh.length > 0 ? fresh : group.places.filter((c) => !recommendedIds.has(c.id));
       for (const candidate of shown) {
-        section.appendChild(placeCard(candidate, picked));
+        section.appendChild(placeCard(candidate, picked, undefined, dayId));
+      }
+      if (shown.length === 0 && group.kind !== 'stay') {
+        const above = document.createElement('p');
+        above.className = 'discover__above muted';
+        above.textContent = 'These are in the recommendations above.';
+        section.appendChild(above);
       }
       root.appendChild(section);
     }
