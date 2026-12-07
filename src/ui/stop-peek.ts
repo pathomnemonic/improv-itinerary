@@ -15,7 +15,13 @@ const LABEL: Record<PeekAction, string> = {
   'item-drop': 'Remove',
 };
 
-export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item | undefined): () => void {
+export interface PeekMove {
+  /** The days a stop can move to, in order. */
+  days: (itemId: string) => { id: string; label: string }[];
+  move: (itemId: string, dayId: string) => void;
+}
+
+export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item | undefined, mover?: PeekMove): () => void {
   let card: HTMLElement | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let sx = 0;
@@ -58,6 +64,32 @@ export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item |
         src?.click();
       });
       card.appendChild(b);
+    }
+    if (mover && item.kind !== 'booking' && item.status === 'planned') {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'stop-peek__action';
+      more.setAttribute('role', 'menuitem');
+      more.dataset.peek = 'move-day';
+      more.textContent = 'Move to another day';
+      more.addEventListener('click', () => {
+        const days = mover.days(id).filter((d) => d.id !== item.dayId);
+        card?.querySelectorAll('.stop-peek__action').forEach((b) => b.remove());
+        for (const d of days) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'stop-peek__action';
+          b.setAttribute('role', 'menuitem');
+          b.textContent = d.label;
+          b.addEventListener('click', () => {
+            close();
+            mover.move(id, d.id);
+          });
+          card?.appendChild(b);
+        }
+        (card?.querySelector('button') as HTMLElement | null)?.focus();
+      });
+      card.appendChild(more);
     }
     document.body.appendChild(card);
     const w = card.offsetWidth || 220;
