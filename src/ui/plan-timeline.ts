@@ -6,7 +6,7 @@ import type { Item } from '../core/types';
 import type { DayIdea } from '../core/idea-suggest';
 import { durationWords, minutesToLabel } from '../core/time';
 
-const PX_PER_MIN = 0.7;
+export const PX_PER_MIN = 0.7;
 const MIN_BLOCK_PX = 56;
 const MAX_BLOCK_PX = 168;
 
