@@ -62,6 +62,7 @@ import type { AuthService } from './auth';
 import type { ShareLink } from '../core/types';
 import { toRemoteId } from './id-map';
 import { isFixtureTripRecord, KNOWN_FIXTURE_TRIP_IDS } from './fixture-trips';
+import { RelationalSync, SupabaseRelationalDb } from './relational-sync';
 
 const TABLES: Record<CollectionName, string> = {
   trips: 'trips',
@@ -161,6 +162,9 @@ export const LOCAL_ONLY: ReadonlySet<CollectionName> = new Set<CollectionName>([
   'undoEntries',
   'fieldConfirmations',
 ]);
+
+/** Local-only for the envelope engine, but synced by RelationalSync (services/relational-sync.ts). */
+const RELATIONAL_COLLECTIONS: ReadonlySet<CollectionName> = new Set<CollectionName>(['undoEntries', 'fieldConfirmations']);
 
 const APPEND_ONLY: ReadonlySet<CollectionName> = new Set<CollectionName>(['events']);
 
@@ -316,6 +320,9 @@ export interface SyncState {
   // Pulled rows that could not be resolved to a local id yet (audit
   // finding 18), retried on every pull of their collection.
   deferred: Record<string, RemoteRow[]>;
+  // Ids on both sides after the last relational sync (undo entries and field
+  // confirmations), keyed account|trip|collection. Drives the delete rule.
+  relationalKnown?: Record<string, string[]>;
 }
 
 interface RemoteRow {
@@ -711,6 +718,7 @@ export class SupabaseStore implements Store {
     if (this.closed) throw new Error('SupabaseStore is closed');
     await this.local.put(collection, record);
     if (COMMAND_ONLY.has(collection)) return;
+    if (RELATIONAL_COLLECTIONS.has(collection)) this.scheduleSync();
     if (LOCAL_ONLY.has(collection)) return;
     // Fixture trips and everything under them stay on this device
     // (services/fixture-trips.ts). A marked trip registers its id so
@@ -778,6 +786,7 @@ export class SupabaseStore implements Store {
     const existing = await this.local.get<{ id: string } & Record<string, unknown>>(collection, id);
     await this.local.remove(collection, id);
     if (COMMAND_ONLY.has(collection)) return;
+    if (RELATIONAL_COLLECTIONS.has(collection)) this.scheduleSync();
     if (LOCAL_ONLY.has(collection)) return;
     const tripId =
       collection === 'trips'
@@ -1518,6 +1527,8 @@ export class SupabaseStore implements Store {
       // The pull runs even when some pushes failed (audit finding 5):
       // one bad record must not freeze both directions.
       failures += await this.pull(userId);
+      if (!this.isRunCurrent(userId)) throw new SyncAbortedError();
+      failures += await this.syncRelational(userId);
     } catch (error) {
       if (error instanceof SyncAbortedError) {
         this.setStatus('idle');
@@ -1537,6 +1548,31 @@ export class SupabaseStore implements Store {
     } else {
       this.setStatus('idle');
     }
+  }
+
+  /** True while the server's undo and confirmation tables lack the columns this client needs. */
+  private relationalPending = false;
+  relationalSchemaPending(): boolean {
+    return this.relationalPending;
+  }
+
+  /** Undo entries and field confirmations for every trip this account is a member of. */
+  private async syncRelational(userId: string): Promise<number> {
+    const client = this.client;
+    if (!client) return 0;
+    const known = (this.state.relationalKnown ??= {});
+    const runner = new RelationalSync(
+      this.local,
+      new SupabaseRelationalDb(client),
+      { get: (k) => known[k] ?? [], set: (k, ids) => void (known[k] = ids) },
+    );
+    const tripIds = Object.entries(this.state.tripVisibility)
+      .filter(([id, v]) => v === 'member' && !this.fixtureTripIds.has(id))
+      .map(([id]) => id);
+    const res = await runner.run(userId, tripIds);
+    this.relationalPending = res.pending;
+    await this.settle();
+    return res.failures;
   }
 
   private async settle(): Promise<void> {
