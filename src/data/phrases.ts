@@ -9,6 +9,7 @@
 // stressed English reader. Arabic local
 // strings are right to left script; render them with dir="rtl".
 
+import { isHomePlace } from '../core/home';
 import { countryForPlace as countryForPlaceShared } from './gazetteer';
 
 export type PhraseCategory = 'greetings' | 'thanks' | 'directions' | 'numbers' | 'food' | 'help';
@@ -1392,6 +1393,8 @@ const CITY_TO_COUNTRY: Readonly<Record<string, string>> = {
  * Matching is trimmed and case insensitive. Unknown places return null.
  */
 export function phrasesForPlace(place: string): CountryPhrases | null {
+  // Nobody needs a phrase pack for their own country.
+  if (isHomePlace(place)) return null;
   const direct = phrasesFor(place);
   if (direct) return direct;
   const wanted = place.trim().toLowerCase();

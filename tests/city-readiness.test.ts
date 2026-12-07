@@ -30,8 +30,8 @@ describe('city readiness', () => {
   });
   it('picks the next unfinished city', () => {
     const rows = [
-      { city: 'A', firstDate: '2026-12-01', lastDate: '2026-12-03', nights: 3, essentials: true, phrases: true, map: true, readyCount: 3 },
-      { city: 'B', firstDate: '2026-12-04', lastDate: '2026-12-06', nights: 3, essentials: true, phrases: false, map: null, readyCount: 1 },
+      { city: 'A', firstDate: '2026-12-01', lastDate: '2026-12-03', nights: 3, essentials: true, phrases: true, phrasesNeeded: true, map: true, readyCount: 3 },
+      { city: 'B', firstDate: '2026-12-04', lastDate: '2026-12-06', nights: 3, essentials: true, phrases: false, phrasesNeeded: true, map: null, readyCount: 1 },
     ];
     expect(nextCityToPrepare(rows, '2026-12-02')?.city).toBe('B');
     expect(nextCityToPrepare(rows, '2026-12-05')?.city).toBe('B');

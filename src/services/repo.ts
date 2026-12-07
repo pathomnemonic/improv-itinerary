@@ -1,6 +1,7 @@
 // Typed repository over the store interface. All reads and writes of trips,
 // days, items, branches, checks, share links, and events go through here.
 
+import { domesticPackingLabels, isDomesticTrip } from '../core/home';
 import { COLLECTIONS, type Store } from './store';
 import type { VaultService } from './vault';
 import { guideNoteFromRecord, sortGuideNotes } from '../core/guide';
@@ -55,6 +56,7 @@ import type {
 import { newId } from '../core/types';
 import {
   buildDefaultPackingItems,
+  DEFAULT_PACKING_LABELS,
   buildPackingItemsFromLabels,
   sortPackingItems,
   templateLabelsFromItems,
@@ -737,10 +739,14 @@ export class Repo {
     await this.store.put('settings', { id: markerId, tripId });
     if (existing.length > 0) return existing;
     const template = await this.getPackingTemplate();
+    const trip = await this.getTrip(tripId);
+    const atHome = trip !== null && isDomesticTrip(trip);
     const seeded =
       template !== null
-        ? buildPackingItemsFromLabels(tripId, template, createdBy)
-        : buildDefaultPackingItems(tripId, createdBy);
+        ? buildPackingItemsFromLabels(tripId, atHome ? domesticPackingLabels(template) : template, createdBy)
+        : atHome
+          ? buildPackingItemsFromLabels(tripId, domesticPackingLabels(DEFAULT_PACKING_LABELS), createdBy)
+          : buildDefaultPackingItems(tripId, createdBy);
     for (const item of seeded) await this.store.put('packingItems', item);
     return sortPackingItems(seeded);
   }

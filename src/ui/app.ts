@@ -249,6 +249,8 @@ import { needsCheckForItem, needsCheckForParsedBooking } from '../core/needs-che
 import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
+import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
+import { gazetteerCountries } from '../data/gazetteer';
 import { isDayFinished } from '../core/day-wrap';
 import { cityReadiness, nextCityToPrepare } from '../core/city-readiness';
 import { ESSENTIALS_CONTENT, contentForPlace, essentialsForCountry, essentialsForTrip, uncoveredForTrip } from '../data/essentials-content';
@@ -1281,6 +1283,7 @@ export class App {
   ) {
     this.root = root;
     loadEnergyScale();
+    loadHome();
     setProfileAdoptedHandler((p) => void this.applyAdoptedProfile(p));
     this.repo = repo;
     this.parser = parser;
@@ -2593,6 +2596,11 @@ export class App {
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
+      '<section class="card settings-card settings-card--home"><h2>Where is home?</h2>' +
+      '<p class="muted">Trips that stay in your home country skip phrase packs, entry forms and passport reminders. Stored on this device only.</p>' +
+      '<select id="home-country" aria-label="Home country"><option value="">Not set</option>' +
+      gazetteerCountries().map((c) => '<option value="' + esc(c) + '"' + (c === getHomeCountry() ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
+      '</select></section>' +
       '<section class="card settings-card settings-card--pacing"><h2>Travel pacing</h2>' +
       '<p class="muted">How much breathing room leave by times include. ' +
       'Bookings and travel time never change.</p>' +
@@ -2671,6 +2679,10 @@ export class App {
           applyCalm(value);
         }
       });
+    });
+    this.root.querySelector('#home-country')?.addEventListener('change', (ev) => {
+      const v = (ev.target as HTMLSelectElement).value;
+      saveHome(v === '' ? null : v);
     });
     this.root.querySelectorAll('input[name="pacing"]').forEach((el) => {
       el.addEventListener('change', () => {
@@ -6036,7 +6048,7 @@ export class App {
             (r) =>
               '<li class="city-ready__row"><span class="city-ready__city">' + esc(r.city) +
               '<span class="muted"> ' + esc(r.firstDate.slice(5)) + (r.lastDate !== r.firstDate ? ' to ' + esc(r.lastDate.slice(5)) : '') + '</span></span>' +
-              mark(r.essentials, 'Safety guide') + mark(r.phrases, 'Phrases') + mark(r.map, r.map ? 'Map saved' : 'Map not saved') + '</li>',
+              mark(r.essentials, 'Safety guide') + (r.phrasesNeeded ? mark(r.phrases, 'Phrases') : '') + mark(r.map, r.map ? 'Map saved' : 'Map not saved') + '</li>',
           )
           .join('') +
         '</ul></section>';
@@ -8546,6 +8558,7 @@ export class App {
         checks: allChecks,
         bundle: nextBundle,
         phrasePack: tomorrowCity ? phrasesForPlace(tomorrowCity) : null,
+        phrasePackNeeded: tomorrowCity ? !isHomePlace(tomorrowCity) : true,
         emergency: tomorrowContent
           ? { country: tomorrowContent.country, numbers: tomorrowContent.emergency }
           : null,
@@ -9572,6 +9585,8 @@ export class App {
             '. Check the official government page for visa and entry rules before you book.</p>') +
         '</section>'
       : '';
+    // A trip that stays at home needs no phrases, entry forms or passport help.
+    const atHome = !picked && isDomesticTrip(trip);
     const uncovered = uncoveredForTrip(trip);
     const noGuideHtml = uncovered.length
       ? '<section class="essentials-noguide"><h2>No offline guide yet</h2>' +
@@ -9601,9 +9616,9 @@ export class App {
       '/packing">' +
       s.packing +
       '<span class="essentials-pack__arrow" aria-hidden="true">›</span></a></p><div id="essentials-safety-mount"></div><div id="where-am-i-mount"></div>' +
-      beforeGoHtml +
-      (picked ? '' : noGuideHtml) +
-      '<div id="entry-cards-mount"></div><div id="survival-mount"></div></main>' +
+      (atHome ? '' : beforeGoHtml) +
+      (picked || atHome ? '' : noGuideHtml) +
+      (atHome ? '' : '<div id="entry-cards-mount"></div><div id="survival-mount"></div>') + '</main>' +
       this.tabBar(trip.id, 'wallet');
     this.root.querySelector('#essentials-country')?.addEventListener('change', (ev) => {
       this.essentialsPick = (ev.target as HTMLSelectElement).value;
