@@ -9,12 +9,14 @@ import {
   setPrefs,
   INTEREST_KEYS,
   type Celebrations,
+  type Density,
   type InterestKey,
   type DistanceUnit,
   type TempUnit,
   type TimeFormat,
   type WalkPace,
 } from '../core/prefs';
+import { applyDisplayPrefs } from './display-prefs';
 import { minutesToLabel } from '../core/time';
 import type { PrefSuggestion } from '../core/learned-prefs';
 
@@ -78,6 +80,8 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     select('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), timeOptions(17 * 60, 21 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
     select('tune-wind', 'I usually wind down by', String(p.windDownMin), timeOptions(19 * 60, 25 * 60, 30), 'Finishing later than this costs extra Energy.') +
     select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full: cards and confetti'], ['quiet', 'Quiet: cards only'], ['off', 'Off']], 'The backpacker and the end of day card.') +
+    select('tune-density', 'Spacing', p.density, [['comfortable', 'Comfortable'], ['standard', 'Standard'], ['compact', 'Compact']], 'How much room the screens give each row.') +
+    toggle('tune-quiet', 'Quiet mode', p.quiet, 'Hides the greeting, seasonal and phrase lines, tips and celebrations.') +
     interestsHtml(p.interestWeights) +
     toggle('tune-greeting', 'Show the greeting on Today', p.showGreeting) +
     toggle('tune-energy', 'Show Energy on Today', p.showEnergy, 'You can still open it from Adjust my day.') +
@@ -111,6 +115,14 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
   on('tune-lunch', (e) => setPrefs({ lunchMin: Number(e.value) }));
   on('tune-dinner', (e) => setPrefs({ dinnerMin: Number(e.value) }));
   on('tune-celebrate', (e) => setPrefs({ celebrations: e.value as Celebrations }));
+  on('tune-density', (e) => {
+    setPrefs({ density: e.value as Density });
+    applyDisplayPrefs();
+  });
+  on('tune-quiet', (e) => {
+    setPrefs({ quiet: (e as HTMLInputElement).checked });
+    applyDisplayPrefs();
+  });
   on('tune-greeting', (e) => setPrefs({ showGreeting: (e as HTMLInputElement).checked }));
   on('tune-energy', (e) => setPrefs({ showEnergy: (e as HTMLInputElement).checked }));
   root.querySelector('#tune-reset')?.addEventListener('click', () => {

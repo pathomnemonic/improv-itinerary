@@ -53,6 +53,7 @@ import { consequenceOf } from '../core/consequence';
 import { inboxLine, openDecisions } from '../core/decision-inbox';
 import { phraseLine, phraseOfDay } from '../core/phrase-of-day';
 import { updateSpine } from './trip-spine';
+import { applyDisplayPrefs } from './display-prefs';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -1316,6 +1317,7 @@ export class App {
   ) {
     this.root = root;
     loadPrefs();
+    applyDisplayPrefs();
     loadEnergyScale();
     loadHome();
     // The walking backpacker hops when tapped. A little treat, nothing depends on it.

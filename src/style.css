@@ -19180,3 +19180,9 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 
 .trip-spine{position:fixed;inset-block-start:0;inset-inline:0;block-size:3px;z-index:50;pointer-events:none;background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .trip-spine__fill{block-size:100%;background:var(--accent,var(--ink));transform-origin:left center;transition:transform var(--motion-base,200ms) ease}
+
+/* Spacing choice: the same tokens, a little more or less air. */
+:root[data-density='compact']{--space-2:4px;--space-3:8px;--space-4:12px;--space-5:16px;--space-6:20px}
+:root[data-density='comfortable']{--space-3:16px;--space-4:20px;--space-5:24px;--space-6:32px}
+/* Quiet mode: the app keeps to the plan and nothing else. */
+:root[data-quiet='on'] .today-greeting,:root[data-quiet='on'] .today-season,:root[data-quiet='on'] .gesture-hint,:root[data-quiet='on'] .today-moment{display:none}

@@ -8,6 +8,7 @@ export type DistanceUnit = 'km' | 'mi';
 export type TempUnit = 'c' | 'f';
 export type WalkPace = 'slow' | 'average' | 'fast';
 /** full: confetti and the backpacker. quiet: the cards, no confetti. off: none of it. */
+export type Density = 'comfortable' | 'standard' | 'compact';
 export type Celebrations = 'full' | 'quiet' | 'off';
 
 export type InterestKey = 'food' | 'culture' | 'outdoors' | 'nightlife' | 'shopping' | 'quiet';
@@ -34,6 +35,10 @@ export interface Prefs {
   interestWeights: Record<InterestKey, number>;
   showEnergy: boolean;
   showGreeting: boolean;
+  /** How much air the screens give: roomy, as designed, or tighter. */
+  density: Density;
+  /** One switch for a calmer app: no greeting, seasonal or phrase lines, tips, Energy, or celebrations. */
+  quiet: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -50,6 +55,8 @@ export const DEFAULT_PREFS: Prefs = {
   interestWeights: { food: 1, culture: 1, outdoors: 1, nightlife: 1, shopping: 1, quiet: 1 },
   showEnergy: true,
   showGreeting: true,
+  density: 'standard',
+  quiet: false,
 };
 
 const KEY = 'improv-itinerary.prefs';
@@ -102,6 +109,8 @@ export function normalizePrefs(raw: unknown): Prefs {
     },
     showEnergy: typeof r.showEnergy === 'boolean' ? r.showEnergy : d.showEnergy,
     showGreeting: typeof r.showGreeting === 'boolean' ? r.showGreeting : d.showGreeting,
+    density: oneOf(r.density, ['comfortable', 'standard', 'compact'], d.density),
+    quiet: typeof r.quiet === 'boolean' ? r.quiet : d.quiet,
   };
 }
 

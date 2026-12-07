@@ -21,7 +21,7 @@ export interface MomentCardOptions {
 }
 
 export function celebrationsOn(): boolean {
-  return getPrefs().celebrations !== 'off';
+  return getPrefs().celebrations !== 'off' && !getPrefs().quiet;
 }
 
 export function momentCard(o: MomentCardOptions): HTMLElement {
