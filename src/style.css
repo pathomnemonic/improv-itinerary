@@ -19039,3 +19039,78 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   padding: 0;
   font-weight: 700;
 }
+
+/* Trip book: a quiet, paper-like reading page; the print rules below make it a clean keepsake. */
+.trip-book {
+  max-inline-size: 44rem;
+  margin-inline: auto;
+}
+.trip-book__cover {
+  padding: var(--space-5) 0;
+  text-align: center;
+}
+.trip-book__title {
+  font-size: var(--type-display);
+  margin: 0 0 var(--space-2);
+}
+.trip-book__cities {
+  font-weight: 700;
+}
+.trip-book__page {
+  margin: var(--space-4) 0;
+  break-inside: avoid;
+}
+.trip-book__stops {
+  display: grid;
+  gap: var(--space-2);
+}
+.trip-book__stop {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+}
+.trip-book__stop--skipped {
+  opacity: 0.7;
+}
+.trip-book__time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+@media print {
+  .trip-book__tools {
+    display: none !important;
+  }
+  .trip-book,
+  .trip-book * {
+    color: #000 !important;
+    background: transparent !important;
+  }
+  .trip-book__cover {
+    break-after: page;
+  }
+}
+
+.trip-book__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.trip-book__tools p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.trip-book__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--tap-min, 2.75rem);
+}
+@media print {
+  .trip-book__head {
+    display: none !important;
+  }
+}

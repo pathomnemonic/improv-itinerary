@@ -268,6 +268,7 @@ import { packingAdvice } from '../core/packing-advice';
 import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
 import { suggestPrefs, type PrefSuggestion } from '../core/learned-prefs';
 import { awardsFor, postcardsFor } from '../core/postcards';
+import { buildTripBook } from '../core/trip-book';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
 import { gazetteerCountries } from '../data/gazetteer';
 import { dayMood, isDayFinished } from '../core/day-wrap';
@@ -1683,6 +1684,8 @@ export class App {
       await this.renderWallet(parts[1], parts[3] ?? null);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'postcards') {
       await this.renderPostcards(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'book') {
+      await this.renderTripBook(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wrapped') {
       await this.renderWrapped(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'essentials') {
@@ -4919,6 +4922,7 @@ export class App {
       '</h2><ul class="plain hub-links">' +
       memoryLink('#/trip/' + trip.id + '/album', s.album) +
       memoryLink('#/trip/' + trip.id + '/postcards', 'Postcards and awards') +
+      memoryLink('#/trip/' + trip.id + '/book', 'Trip book') +
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
@@ -9214,6 +9218,52 @@ export class App {
         },
       });
     }
+  }
+
+  // ---------- Trip book ----------
+
+  private bookPrivateNotes = false;
+
+  // A keepsake built from the plan: cover, a page per day, postcards, awards. Printable (or
+  // saved as a PDF from the print dialog). Private notes stay out unless the traveler asks.
+  private async renderTripBook(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const book = buildTripBook(trip, await this.repo.listDays(tripId), await this.repo.listTripItems(tripId), { includePrivateNotes: this.bookPrivateNotes });
+    const range = book.startDate === book.endDate ? dateLabel(book.startDate) : dateLabel(book.startDate) + ' to ' + dateLabel(book.endDate);
+    this.root.innerHTML =
+      '<header class="trip-book__head"><a href="#/trip/' + esc(trip.id) + '">Back to ' + esc(trip.title) + '</a><h1>Trip book</h1></header>' +
+      '<main class="trip-book">' +
+      '<div class="trip-book__tools"><p class="muted">Built from your plan. Print it, or choose Save as PDF in the print window.</p>' +
+      '<label class="trip-book__check"><input type="checkbox" id="book-private"' + (this.bookPrivateNotes ? ' checked' : '') + ' /> Include my private notes</label>' +
+      '<button type="button" class="btn-primary" id="book-print">Print the book</button></div>' +
+      '<section class="trip-book__cover"><h2 class="trip-book__title">' + esc(book.title) + '</h2><p>' + esc(range) + '</p>' +
+      (book.cities.length ? '<p class="trip-book__cities">' + book.cities.map(esc).join(' · ') + '</p>' : '') +
+      '<p class="muted">' + book.dayCount + (book.dayCount === 1 ? ' day' : ' days') + ', ' + book.stopCount + (book.stopCount === 1 ? ' plan' : ' plans') + '</p></section>' +
+      book.pages.map((pg) =>
+        '<section class="trip-book__page"><h3>' + esc(dateLabel(pg.date)) + (pg.title ? ' · ' + esc(pg.title) : '') + '</h3>' +
+        (pg.stops.length
+          ? '<ul class="plain trip-book__stops">' + pg.stops.map((st) =>
+              '<li class="trip-book__stop trip-book__stop--' + st.fate + '"><span class="trip-book__time">' + esc(st.time) + '</span><span><b>' + esc(st.title) + '</b>' +
+              (st.fate === 'skipped' ? ' <span class="muted">(skipped)</span>' : '') +
+              (st.note ? '<br /><span class="muted">' + esc(st.note) + '</span>' : '') + '</span></li>').join('') + '</ul>'
+          : '<p class="muted">A day left open.</p>') + '</section>').join('') +
+      (book.postcards.length
+        ? '<section class="trip-book__page"><h3>Postcards</h3><ul class="plain">' + book.postcards.map((c) => '<li><b>' + esc(c.city) + '</b> <span class="muted">' + esc(c.line) + '</span></li>').join('') + '</ul></section>'
+        : '') +
+      (book.awards.length
+        ? '<section class="trip-book__page"><h3>Awards</h3><ul class="plain">' + book.awards.map((a) => '<li><b>' + esc(a.title) + '</b> <span class="muted">' + esc(a.detail) + '</span></li>').join('') + '</ul></section>'
+        : '') +
+      '</main>' +
+      this.tabBar(trip.id, 'trip');
+    this.root.querySelector('#book-print')?.addEventListener('click', () => window.print());
+    this.root.querySelector('#book-private')?.addEventListener('change', (ev) => {
+      this.bookPrivateNotes = (ev.target as HTMLInputElement).checked;
+      void this.renderTripBook(tripId);
+    });
   }
 
   // ---------- Trails view ----------
