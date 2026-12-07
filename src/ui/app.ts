@@ -47,6 +47,7 @@ import { attachRetimeDrag } from './retime-drag';
 import { wireCaptureExtras } from './capture-extras';
 import { mountPointHome } from './point-home';
 import { attachShakeUndo } from './shake-undo';
+import { gestureHelpHtml, showHintOnce, wireGestureHelp } from './gesture-help';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -2693,6 +2694,7 @@ export class App {
       body +
       '</section>' +
       tuningSettingsHtml(tuneSuggestions) +
+      gestureHelpHtml() +
       '<section class="card settings-card settings-card--home"><h2>Where is home?</h2>' +
       '<p class="muted">Trips that stay in your home country skip phrase packs, entry forms and passport reminders. Stored on this device only.</p>' +
       '<select id="home-country" aria-label="Home country"><option value="">Not set</option>' +
@@ -2778,6 +2780,7 @@ export class App {
       });
     });
     wireTuningSettings(this.root, () => void this.renderSettings(), tuneSuggestions);
+    wireGestureHelp(this.root);
     this.root.querySelector('#home-country')?.addEventListener('change', (ev) => {
       const v = (ev.target as HTMLSelectElement).value;
       saveHome(v === '' ? null : v);
@@ -6781,7 +6784,10 @@ export class App {
     void this.mountHeadsUp(trip, day, items, now);
     {
       const scrubHost = this.root.querySelector('#today-scrub') as HTMLElement | null;
-      if (scrubHost) mountScrubber(scrubHost, items.filter((i) => i.dayId === day.id), now);
+      if (scrubHost) {
+        mountScrubber(scrubHost, items.filter((i) => i.dayId === day.id), now);
+        if (scrubHost.firstChild) showHintOnce(scrubHost, 'scrub');
+      }
     }
     void this.prefetchDayLegs(day, items);
     // Time of day tint (UI phase 3, pass 2): the shell wears the
