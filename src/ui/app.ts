@@ -56,6 +56,7 @@ import { updateSpine } from './trip-spine';
 import { applyDisplayPrefs } from './display-prefs';
 import { attachPullDown } from './pull-down';
 import { attachPinchZoom } from './pinch-zoom';
+import { attachDayDrop } from './day-drop';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -1083,6 +1084,7 @@ export class App {
   private walletItemIds = new Set<string>();
   // Every item of the trip being rendered: ideas suggested for a day can live on another.
   private planAllItems: Item[] = [];
+  private planDays: Day[] = [];
   // Bench picks whose daypart prompt the traveler answered "Not sure
   // yet": the prompt collapses to a quiet "Add a time of day" on
   // their card for this session. Session only, like the promote and
@@ -1357,7 +1359,14 @@ export class App {
     if (typeof root.addEventListener === 'function') attachShakeUndo(root);
     if (typeof root.addEventListener === 'function') attachPinchZoom(root);
     if (typeof root.addEventListener === 'function') attachPullDown(root, '[data-action="adjust-open"]');
-    if (typeof root.addEventListener === 'function') attachStopPeek(root, (id) => this.planAllItems.find((i) => i.id === id));
+    if (typeof root.addEventListener === 'function') attachStopPeek(root, (id) => this.planAllItems.find((i) => i.id === id), {
+      days: (id) => {
+        const it = this.planAllItems.find((i) => i.id === id);
+        return it ? this.planDays.filter((d) => d.tripId === it.tripId).map((d) => ({ id: d.id, label: dateLabel(d.date) })) : [];
+      },
+      move: (id, dayId) => void this.moveStopToDay(id, dayId),
+    });
+    if (typeof root.addEventListener === 'function') attachDayDrop(root, (id, dayId) => void this.moveStopToDay(id, dayId));
     if (typeof root.addEventListener === 'function') {
       attachRetimeDrag(root, {
         itemsFor: (id) => {
@@ -1860,6 +1869,14 @@ export class App {
 
   // One undoable change for a whole drag: the same move the Earlier and
   // Later buttons make, applied `steps` times (negative is earlier).
+  /** Moves a stop to another day, keeping its time, as one undoable change. Bookings stay put. */
+  private async moveStopToDay(itemId: string, dayId: string): Promise<void> {
+    const it = this.planAllItems.find((i) => i.id === itemId);
+    if (!it || it.kind === 'booking' || it.dayId === dayId) return;
+    await this.repo.saveItemUndoable({ ...it, dayId }, 'Stop moved to another day');
+    await this.render();
+  }
+
   private async moveCutOrder(tripId: string, dayId: string, itemId: string, steps: number): Promise<void> {
     const original = (await this.repo.listDays(tripId)).find((d) => d.id === dayId);
     if (!original) return;
@@ -3918,6 +3935,7 @@ export class App {
     const days = await this.repo.listDays(tripId);
     const allItems = await this.repo.listTripItems(tripId);
     this.planAllItems = allItems;
+    this.planDays = days;
     const walletDocs = await Promise.resolve()
       .then(() => this.vault.list({ tripId: trip.id }))
       .catch(() => []);

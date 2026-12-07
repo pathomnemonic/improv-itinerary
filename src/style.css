@@ -19190,3 +19190,5 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 /* Day zoom: the overview keeps titles and times and drops the rest. */
 .plan-days[data-zoom='overview'] .plan-row__preview,.plan-days[data-zoom='overview'] .plan-row__chev{display:none}
 .plan-days[data-zoom='overview'] .plan-row__summary{min-block-size:44px}
+
+.plan-day-rail__day--drop{background:color-mix(in srgb,var(--ink) 18%,transparent)}
