@@ -19176,3 +19176,4 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .gesture-help__row dt{font-weight:600}
 .gesture-help__row dd{margin:0;color:var(--ink);opacity:.8}
 .gesture-hint{margin:var(--space-1) 0 0;font-size:var(--type-caption)}
+.plan-row__consequence{display:block;margin:var(--space-1) 0;font-size:var(--type-caption)}

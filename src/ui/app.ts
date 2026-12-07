@@ -49,6 +49,7 @@ import { mountPointHome } from './point-home';
 import { attachShakeUndo } from './shake-undo';
 import { gestureHelpHtml, showHintOnce, wireGestureHelp } from './gesture-help';
 import { tripPhase } from '../core/trip-phase';
+import { consequenceOf } from '../core/consequence';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -5711,9 +5712,13 @@ export class App {
       // button on screen. Remove keeps its two step arm and
       // confirm, and a booking's overflow carries the never
       // cancels note with it, as its expansion card does.
+      const dropConsequence =
+        this.dropArmId === item.id
+          ? consequenceOf({ type: 'drop', itemId: item.id }, this.planAllItems.filter((i) => i.dayId === item.dayId), { pacing: readPacing() })
+          : '';
       const dropButton =
         this.dropArmId === item.id
-          ? '<button class="btn-drop btn-drop--armed" data-action="item-drop-confirm" data-item="' +
+          ? (dropConsequence ? '<span class="plan-row__consequence muted" role="status">' + esc(dropConsequence) + '</span>' : '') + '<button class="btn-drop btn-drop--armed" data-action="item-drop-confirm" data-item="' +
             item.id +
             '">' +
             s.dropConfirm +
