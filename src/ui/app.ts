@@ -139,7 +139,7 @@ import {
   todayIso,
 } from '../core/time';
 import type { Branch, Check, Companion, Day, EmergencyContact, GuideNote, Item, ShareLink, Trip, VoteChoice } from '../core/types';
-import { newId } from '../core/types';
+import { newId, newShareToken } from '../core/types';
 import { familyViewHtml, familyErrorHtml } from './family-view';
 import { mountFamilyBuilder } from './family-builder';
 import { decodeFamilyPayload } from '../core/family-link';
@@ -8088,6 +8088,7 @@ export class App {
           const benchCtx: BenchContext = benchContextForDay({
             forecast: benchForecast,
             load: dayLoad(visible, { pacing }),
+            dateISO: day.date,
           });
           const ranked = rankBench(benchIdeas, currentGap.minutes, benchCtx, {
             gapStartMin: currentGap.startMin,
@@ -12801,7 +12802,7 @@ export class App {
       return;
     }
     if (action === 'share-create' && data.trip) {
-      const token = newId('share').replace('share_', '');
+      const token = newShareToken();
       const link: ShareLink = {
         id: newId('link'),
         tripId: data.trip,
@@ -12887,7 +12888,7 @@ export class App {
               kind,
               {
                 id: newId('link'),
-                token: newId('share').replace('share_', ''),
+                token: newShareToken(),
                 createdAtISO: new Date().toISOString(),
                 createdBy: AUTHOR,
               },

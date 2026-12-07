@@ -17,6 +17,7 @@
 // Apply visibleUnderBranch (derive.ts) before calling when branch selection
 // should apply.
 
+import { closedOnDate } from './closed-days';
 import { benchFitsGap, freeSubSpans, type Gap, type ProtectedSpan } from './derive';
 import { addDays } from './time';
 import type { Day, Item, ItemEvent } from './types';
@@ -28,6 +29,8 @@ export interface BenchContext {
   energy: ContextEnergy;
   weather: ContextWeather;
   indoorsOnly: boolean;
+  /** The day being planned (YYYY-MM-DD). When set, an idea whose own words say it is closed that weekday does not fit. */
+  dateISO?: string;
 }
 
 export type BenchVerdict = 'fits' | 'does-not-fit' | 'unknown';
@@ -47,10 +50,12 @@ export type BenchReasonKey =
   | 'bench.energy.stretch'
   | 'bench.energy.unstated'
   | 'bench.travel.too-long'
+  | 'bench.open.closed'
   | 'bench.travel.unstated';
 
 export const BENCH_REASON_TEXT: Record<BenchReasonKey, string> = {
   'bench.fits': 'Fits the available time.',
+  'bench.open.closed': 'Closed that day.',
   'bench.gap.too-long': 'Longer than the available time.',
   'bench.gap.duration-unstated': 'No duration set; less than an hour available.',
   'bench.indoors.not-indoor': 'Outdoor only; you asked for indoors.',
@@ -407,6 +412,13 @@ function travelEval(
   return { axis: NEUTRAL, deductionMin, leftoverMin };
 }
 
+function openAxis(item: Item, ctx: BenchContext): AxisResult {
+  if (ctx.dateISO && closedOnDate(item, ctx.dateISO)?.closed) {
+    return { verdict: 'does-not-fit', reason: 'bench.open.closed', score: 0 };
+  }
+  return NEUTRAL;
+}
+
 function matchInternal(
   item: Item,
   gapMin: number,
@@ -424,6 +436,7 @@ function matchInternal(
     indoorsAxis(item, ctx),
     weatherAxis(item, ctx),
     energyAxis(item, ctx),
+    openAxis(item, ctx),
     travel.axis,
   ]);
   return {

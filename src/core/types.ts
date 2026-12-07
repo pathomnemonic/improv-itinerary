@@ -534,6 +534,18 @@ export interface ItemEvent {
   detail: string;
 }
 
+/**
+ * A share link token: 32 random bytes as 64 lowercase hex characters, the shape the server's
+ * get_shared_trip demands. The token in the address is the whole authorization, so it comes from the
+ * platform's secure random source only; with none available this throws instead of minting a weak one.
+ */
+export function newShareToken(): string {
+  const c = typeof crypto !== 'undefined' ? crypto : undefined;
+  if (!c || typeof c.getRandomValues !== 'function') throw new Error('No secure random source is available to make a share link.');
+  const bytes = c.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export function newId(prefix: string): string {
   const rand =
     typeof crypto !== 'undefined' && 'randomUUID' in crypto

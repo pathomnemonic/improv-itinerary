@@ -35,14 +35,13 @@ export const ECB_RATES_FUNCTION_URL =
 
 /**
  * The ECB files send no CORS headers, so a browser cannot read them directly. Web builds ask the
- * ecb-rates edge function (`?feed=daily` or `?feed=hist`), which answers with the ECB XML and the
- * open cross-origin header. The transit proxy is not used: it stays transit only. The native shell
+ * ecb-rates edge function at its bare address (it takes no parameters: every call returns the same
+ * daily ECB XML, with the open cross-origin header). The transit proxy is not used: it stays transit only. The native shell
  * has no CORS and reads the ECB itself. If the function is unreachable the caller's cached table is
  * used and Money says the rates are not live.
  */
 export const fetchEcbText: EcbFetcher = async (url: string): Promise<string> => {
-  const feed = url === ECB_HIST_URL ? 'hist' : 'daily';
-  const target = isNative() ? url : ECB_RATES_FUNCTION_URL + '?feed=' + feed;
+  const target = isNative() ? url : ECB_RATES_FUNCTION_URL;
   const response = await fetch(target);
   if (!response.ok) {
     throw new Error('The ECB feed answered with status ' + response.status + '.');
