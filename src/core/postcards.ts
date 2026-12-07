@@ -6,6 +6,8 @@
 import { canonicalCountry, countryForPlace } from '../data/gazetteer';
 import { cityStays } from './city-readiness';
 import { minutesToLabel } from './time';
+import { dayLoad } from './energy';
+import { formatKm } from './prefs';
 import type { Day, Item } from './types';
 
 export interface Postcard {
@@ -92,6 +94,16 @@ export function awardsFor(days: readonly Day[], items: readonly Item[]): Award[]
     out.push({ id: 'roamer', title: 'Border hopper', detail: countries.size + ' countries, ' + stays.length + ' stays.' });
   } else if (stays.length >= 3) {
     out.push({ id: 'roamer', title: 'Road warrior', detail: stays.length + ' stops along the way.' });
+  }
+  // The longest walk, from the same estimate the Energy meter uses.
+  let walkDay: Day | null = null;
+  let walkKm = 0;
+  for (const d of days) {
+    const km = dayLoad(items.filter((i) => i.dayId === d.id)).walkKm;
+    if (km > walkKm) { walkKm = km; walkDay = d; }
+  }
+  if (walkDay && walkKm >= 5) {
+    out.push({ id: 'walker', title: 'Most walked day', detail: (walkDay.title || 'One day') + ', about ' + formatKm(walkKm) + ' on foot.' });
   }
   const flights = items.filter((i) => counted(i) && i.booking?.subtype === 'flight').length;
   if (flights >= 2) out.push({ id: 'flyer', title: 'Frequent flyer', detail: flights + ' flights.' });
