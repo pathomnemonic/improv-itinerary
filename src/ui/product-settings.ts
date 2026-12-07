@@ -24,7 +24,8 @@ function esc(text: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export function feedbackSectionHtml(deps: ProductSettingsDeps): string {
@@ -32,7 +33,7 @@ export function feedbackSectionHtml(deps: ProductSettingsDeps): string {
   const available = deps.feedback?.available ?? false;
   const entries = deps.errorLog.entries().length;
   const topicOptions = FEEDBACK_TOPICS.map(
-    (t) => '<option value="' + t + '">' + t + '</option>',
+    (t) => '<option value="' + esc(t) + '">' + esc(t) + '</option>',
   ).join('');
   const gate = !available
     ? '<p class="muted">Feedback sending is not available in this build.</p>'
@@ -51,26 +52,29 @@ export function feedbackSectionHtml(deps: ProductSettingsDeps): string {
     '</select></label>' +
     '<label>Your message ' +
     '<textarea name="message" rows="4" maxlength="4000" required aria-label="Your feedback message"></textarea></label>' +
-    '<label class="settings-toggle"><input type="checkbox" name="attach" /> Attach the on device error log (' +
+    '<label class="settings-toggle"><input type="checkbox" name="attach" /> Attach the on device error log (<span data-error-count-label>' +
     entries +
     (entries === 1 ? ' entry' : ' entries') +
-    ')</label>' +
+    '</span>)</label>' +
     '<p class="muted">The log stays on this device unless you tick that box for this send.</p>' +
     '<p class="settings-actions"><button type="submit" class="btn-primary"' +
-    (!available || !signedIn ? ' disabled' : '') +
+    (!available ? ' disabled' : '') +
     '>Send feedback</button></p>' +
     '<p class="feedback-status" role="status"></p>' +
     '</form>'
   );
 }
 
-export function diagnosticsSectionHtml(deps: ProductSettingsDeps): string {
-  const entries = deps.errorLog.entries();
-  const recent = entries.slice(-5).reverse();
-  const list =
-    recent.length === 0
-      ? '<p class="muted">Nothing recorded. When the app hits an error, it lands here, on this device only.</p>'
-      : '<ul class="error-log-list">' +
+const EMPTY_LOG_HTML =
+  '<p class="muted" data-error-empty>Nothing recorded. When the app hits an error, it lands here, on this device only.</p>';
+
+const RECENT_SHOWN = 5;
+
+function errorListHtml(entries: ReturnType<ErrorLog['entries']>, all: boolean): string {
+  const recent = (all ? entries : entries.slice(-RECENT_SHOWN)).slice().reverse();
+  if (recent.length === 0) return EMPTY_LOG_HTML;
+  return (
+    '<ul class="error-log-list">' +
         recent
           .map(
             (e) =>
@@ -83,12 +87,23 @@ export function diagnosticsSectionHtml(deps: ProductSettingsDeps): string {
               '</li>',
           )
           .join('') +
-        '</ul>';
+    '</ul>' +
+    (!all && entries.length > RECENT_SHOWN
+      ? '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="show-all-errors">Show all ' +
+        entries.length +
+        '</button></p>'
+      : '')
+  );
+}
+
+export function diagnosticsSectionHtml(deps: ProductSettingsDeps): string {
+  const entries = deps.errorLog.entries();
+  const list = '<div data-error-list>' + errorListHtml(entries, false) + '</div>';
   return (
     '<h2>Diagnostics</h2>' +
-    '<p class="muted">Errors the app has recorded on this device (' +
+    '<p class="muted">Errors the app has recorded on this device (<span data-error-count>' +
     entries.length +
-    '). Nothing here is sent anywhere on its own. Export it yourself, or attach it to feedback above when you choose to.</p>' +
+    '</span>). Nothing here is sent anywhere on its own. Export it yourself, or attach it to feedback above when you choose to.</p>' +
     list +
     '<p class="settings-actions">' +
     '<button type="button" class="btn-secondary" data-action="export-error-log">Export the log</button> ' +
@@ -105,7 +120,10 @@ function downloadText(filename: string, text: string): boolean {
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
   } catch {
@@ -129,18 +147,36 @@ export function wireProductSettings(root: HTMLElement, deps: ProductSettingsDeps
   root.querySelector('[data-action="clear-error-log"]')?.addEventListener('click', () => {
     deps.errorLog.clear();
     if (status) status.textContent = 'Log cleared.';
-    const list = root.querySelector('.error-log-list');
-    if (list) list.remove();
+    const list = root.querySelector('[data-error-list]');
+    if (list) list.innerHTML = EMPTY_LOG_HTML;
+    const count = root.querySelector('[data-error-count]');
+    if (count) count.textContent = '0';
+    const label = root.querySelector('[data-error-count-label]');
+    if (label) label.textContent = '0 entries';
   });
+  const bindShowAll = (): void => {
+    root.querySelector('[data-action="show-all-errors"]')?.addEventListener('click', () => {
+      const list = root.querySelector('[data-error-list]');
+      if (list) list.innerHTML = errorListHtml(deps.errorLog.entries(), true);
+    });
+  };
+  bindShowAll();
 
   const form = root.querySelector('#feedback-form') as HTMLFormElement | null;
+  let sending = false;
   form?.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (sending) return;
+    sending = true;
+    const button = form.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+    if (button) button.disabled = true;
     void (async () => {
       const out = root.querySelector('.feedback-status');
       const data = new FormData(form);
       const attach = data.get('attach') === 'on';
+      const sentMessage = String(data.get('message') ?? '');
       try {
+        if (deps.userId() === null) throw new Error('Sign in above to send feedback.');
         if (!deps.feedback) throw new Error('Feedback is not available in this build.');
         await deps.feedback.submit(
           {
@@ -151,9 +187,14 @@ export function wireProductSettings(root: HTMLElement, deps: ProductSettingsDeps
           deps.userId(),
         );
         if (out) out.textContent = 'Sent. Thank you.';
-        form.reset();
+        // Words typed while the send was in flight stay put.
+        const box = form.querySelector('textarea[name="message"]') as HTMLTextAreaElement | null;
+        if (!box || box.value === sentMessage) form.reset();
       } catch (e) {
         if (out) out.textContent = e instanceof Error ? e.message : 'Feedback could not be sent.';
+      } finally {
+        sending = false;
+        if (button && (deps.feedback?.available ?? false)) button.disabled = false;
       }
     })();
   });

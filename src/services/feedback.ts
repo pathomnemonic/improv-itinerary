@@ -53,7 +53,12 @@ export function buildFeedbackRow(draft: FeedbackDraft, userId: string): Feedback
   }
   let diagnostics: string | null = null;
   if (typeof draft.diagnostics === 'string' && draft.diagnostics.length > 0) {
-    diagnostics = draft.diagnostics.slice(0, FEEDBACK_DIAGNOSTICS_MAX);
+    // Keep the newest entries (the log is oldest first) and say it was cut.
+    const marker = '[older diagnostics omitted]\n';
+    diagnostics =
+      draft.diagnostics.length > FEEDBACK_DIAGNOSTICS_MAX
+        ? marker + draft.diagnostics.slice(draft.diagnostics.length - (FEEDBACK_DIAGNOSTICS_MAX - marker.length))
+        : draft.diagnostics;
   }
   return {
     user_id: userId,
@@ -90,8 +95,7 @@ export class FeedbackService {
     if (!this.client) {
       throw new Error('Feedback needs an account connection, which this build does not have.');
     }
-    if (!userId) throw new Error('Sign in to send feedback.');
-    const row = buildFeedbackRow(draft, userId);
+    const row = buildFeedbackRow(draft, userId ?? '');
     const { error } = await this.client.schema('public').from('feedback').insert(row);
     if (error) throw new Error('Feedback could not be sent. ' + error.message);
   }
