@@ -221,11 +221,13 @@ export const CARRIER_NAMES: Record<string, string> = {
 // exactly as it does there.
 const DATE_MONTH_ALT =
   'Jan|Feb|Mar|Mär|Apr|Mai|Maj|Mei|May|Jun|Jul|Aug|Sep|Okt|Oct|Nov|Des|Dez|Dec' +
-  '|Fev|Abr|Ago|Set|Out|Ene|Dic|Fév|Avr|Aoû|Déc|Gen|Mag|Giu|Lug|Ott';
+  '|Fev|Abr|Ago|Set|Out|Ene|Dic|Fév|Avr|Aoû|Déc|Gen|Mag|Giu|Lug|Ott|Jui';
 const DATE_RE = new RegExp(
   '(?:' + DATE_MONTH_ALT + ')[a-zà-ÿ]*\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:\\d{4}|[\'’]\\d{2})' +
   '|\\d{4}-\\d{2}-\\d{2}' +
-  '|\\d{1,2}(?:st|nd|rd|th)?[\\s.-]+(?:' + DATE_MONTH_ALT + ')[a-zà-ÿ]*\\.?[\\s.,-]+(?:\\d{4}|[\'’]\\d{2})' +
+  '|\\d{1,2}(?:st|nd|rd|th)?[\\s.-]+(?:(?:de|del|d[\'’])\\s*)?(?:' + DATE_MONTH_ALT + ')[a-zà-ÿ]*\\.?[\\s.,-]+(?:(?:de|del)\\s+)?(?:\\d{4}|[\'’]\\d{2})' +
+  '|(?<!\\d)\\d{4}\\s*年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日' +
+  '|(?<![\\dA-Za-z])\\d{2}(?:' + DATE_MONTH_ALT + ')\\d{2}(?![\\dA-Za-z])' +
   '|\\d{1,2}-(?:XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)-\\d{4}' +
   '|(?<!\\d)\\d{1,2}[/.-]\\d{1,2}[/.\\- ](?:\\d{4}|\\d{2})(?!\\d)',
   'gi',
@@ -258,7 +260,7 @@ export function extractReference(text: string): string | null {
 }
 
 const REFERENCE_RE =
-  /(?:booking reference|booking number|booking ref|record locator|reservation code|confirmation code|booking code|booking id|voucher code|itinerary number|dispatch reference|transport order|service order|rail locator|booking acknowledgement|field visit id|hire docket|bíleggingarnr|bókingarnummar|bókunarnúmer|PNR|reserva|voucher|locator|reference|\bref|confirmation|booking|reservation(?:\s+(?:number|no\.?|#))?)(?:[:#. \t]*|:[ \t]*\r?\n[ \t]*)(?:<[^>]{1,40}>)?([A-Z0-9][A-Z0-9./-]{4,})(?![A-Za-z0-9])/gi;
+  /(?:buchungscode|buchungsnummer|buchungsreferenz|réf[ée]rence de r[ée]servation|num[ée]ro de r[ée]servation|codice (?:di )?prenotazione|c[óo]digo de reserva|booking reference|booking number|booking ref|record locator|reservation code|confirmation code|booking code|booking id|voucher code|itinerary number|dispatch reference|transport order|service order|rail locator|booking acknowledgement|field visit id|hire docket|bíleggingarnr|bókingarnummar|bókunarnúmer|PNR|reserva|voucher|locator|reference|\bref|confirmation|booking|reservation(?:\s+(?:number|no\.?|#))?)(?:[:#. \t]*|:[ \t]*\r?\n[ \t]*)(?:<[^>]{1,40}>)?([A-Z0-9][A-Z0-9./-]{4,})(?![A-Za-z0-9])/gi;
 
 interface ReferenceMatch {
   value: string;

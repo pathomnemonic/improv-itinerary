@@ -115,6 +115,11 @@ function readPart(raw: string, depth = 0): Part[] {
 
 export function looksLikeEml(text: string): boolean {
   const head = text.slice(0, 2000);
+  // Real mail has a blank line between its headers and its body. Pasted
+  // text that merely starts with a "Subject:" line and runs on has no
+  // such split; reading it as mail would drop everything after the first
+  // line, so it is treated as plain text.
+  if (!/\r?\n\r?\n/.test(text)) return false;
   return /^(from|to|subject|date|message-id|mime-version|received|return-path):/im.test(head) && /^subject:/im.test(head);
 }
 
