@@ -1,12 +1,16 @@
 // Heads up: the plan linter's findings as one quiet in-page card on Today. Nothing to dismiss, and
 // it disappears when the plan is fixed. Warnings lead; the words always say what and where.
 
-import type { PlanFinding } from '../core/plan-lint';
-import type { DateFinding } from '../core/date-guard';
+
+/** What the card needs from any checker: how serious, and the words. */
+export interface HeadsUpFinding {
+  severity: 'warn' | 'note';
+  text: string;
+}
 
 const MAX_SHOWN = 4;
 
-export function headsUpCard(findings: readonly (PlanFinding | DateFinding)[]): HTMLElement | null {
+export function headsUpCard(findings: readonly HeadsUpFinding[]): HTMLElement | null {
   if (!findings.length) return null;
   const card = document.createElement('section');
   card.className = 'heads-up';

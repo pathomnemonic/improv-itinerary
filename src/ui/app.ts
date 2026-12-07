@@ -253,8 +253,11 @@ import { getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { lintDay } from '../core/plan-lint';
 import { dateGuard } from '../core/date-guard';
+import { jetLagFor } from '../core/jet-lag';
 import { headsUpCard } from './heads-up';
 import { whatIfCard } from './what-if-card';
+import { budgetForecastCard } from './budget-forecast';
+import { moneyCustomsCard } from './money-customs';
 import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
@@ -6114,7 +6117,8 @@ export class App {
       // Date guard findings belong to the day a flight is on; the rest of the trip's flights stay quiet here.
       const dayIds = new Set(dayItems.map((i) => i.id));
       const guard = dateGuard(items).filter((f) => f.itemIds.some((id) => dayIds.has(id)));
-      const card = headsUpCard([...lintDay(day, dayItems, { todayISO: todayIso(), previousDayItems }), ...guard].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1)));
+      const jet = jetLagFor(items, day.date);
+      const card = headsUpCard([...lintDay(day, dayItems, { todayISO: todayIso(), previousDayItems }), ...guard, ...(jet ? [jet] : [])].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1)));
       const ask = whatIfCard(dayItems);
       const kids = [card, ask].filter((x): x is HTMLElement => x !== null);
       if (kids.length) host.replaceChildren(...kids);
@@ -10357,10 +10361,16 @@ export class App {
       splitHtml +
       expensesHtml +
       budgetHtml +
+      '<div id="money-forecast"></div><div id="money-customs"></div>' +
       this.statementImportHtml(trip, items) +
       '</main>' +
       this.tabBar(trip.id, 'wallet');
     this.bindCommon();
+    const forecastHost = this.root.querySelector('#money-forecast');
+    const forecastCard = budgetForecastCard(trip.id, budget, todayIso(), () => void this.render());
+    if (forecastHost && forecastCard) forecastHost.appendChild(forecastCard);
+    const customsCard = moneyCustomsCard(trip.destinations);
+    if (customsCard) this.root.querySelector('#money-customs')?.appendChild(customsCard);
     // The split section's Add companions link lands on the Trip tab;
     // flag the scroll so the companions card is what the traveler
     // arrives at, not the top of a long page.
