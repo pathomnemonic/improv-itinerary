@@ -171,3 +171,20 @@ describe('unavailable service', () => {
     expect(await svc.setTripMuted('trip-1', true)).toBe(false);
   });
 });
+
+import { cleanDeliverySettings, DEFAULT_DELIVERY_SETTINGS, tripMuted } from '../src/core/notification-customization';
+
+describe('notification customization hardening', () => {
+  it('returns a copy of the defaults', () => {
+    const a = cleanDeliverySettings(null);
+    a.digestTime = '23:59';
+    expect(DEFAULT_DELIVERY_SETTINGS.digestTime).toBe('08:00');
+  });
+  it('rejects unknown and blank zones and equal quiet times', () => {
+    expect(cleanDeliverySettings({ timezone: 'Not/AZone' }).timezone).toBeNull();
+    expect(cleanDeliverySettings({ timezone: '   ' }).timezone).toBeNull();
+    expect(cleanDeliverySettings({ timezone: ' Europe/Oslo ' }).timezone).toBe('Europe/Oslo');
+    const s = cleanDeliverySettings({ quietStart: '09:00', quietEnd: '09:00' });
+    expect(s.quietStart).not.toBe(s.quietEnd);
+  });
+});

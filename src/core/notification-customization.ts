@@ -48,20 +48,43 @@ export const DEFAULT_DELIVERY_SETTINGS: DeliverySettings = {
 export function cleanDeliverySettings(
   raw: Partial<DeliverySettings> | null | undefined,
 ): DeliverySettings {
-  if (!raw) return DEFAULT_DELIVERY_SETTINGS;
+  // Always a fresh object: a caller that edits what it got must not edit the defaults.
+  if (!raw) return { ...DEFAULT_DELIVERY_SETTINGS };
+  let quietStart = isTimeOfDay(raw.quietStart) ? raw.quietStart : DEFAULT_DELIVERY_SETTINGS.quietStart;
+  let quietEnd = isTimeOfDay(raw.quietEnd) ? raw.quietEnd : DEFAULT_DELIVERY_SETTINGS.quietEnd;
+  // A window that starts and ends at the same minute holds nothing back (or everything):
+  // neither is what anyone means, so it falls back to the default window.
+  if (quietStart === quietEnd) {
+    quietStart = DEFAULT_DELIVERY_SETTINGS.quietStart;
+    quietEnd = DEFAULT_DELIVERY_SETTINGS.quietEnd;
+  }
   return {
     quietHoursEnabled: raw.quietHoursEnabled === true,
-    quietStart: isTimeOfDay(raw.quietStart) ? raw.quietStart : DEFAULT_DELIVERY_SETTINGS.quietStart,
-    quietEnd: isTimeOfDay(raw.quietEnd) ? raw.quietEnd : DEFAULT_DELIVERY_SETTINGS.quietEnd,
-    timezone:
-      typeof raw.timezone === 'string' && raw.timezone.length > 0 ? raw.timezone : null,
+    quietStart,
+    quietEnd,
+    timezone: cleanTimezone(raw.timezone),
     digestTime: isTimeOfDay(raw.digestTime) ? raw.digestTime : DEFAULT_DELIVERY_SETTINGS.digestTime,
   };
 }
 
+/** A trimmed IANA zone the platform can resolve, or null. */
+function cleanTimezone(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const zone = value.trim();
+  if (zone.length === 0) return null;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone;
+  } catch {
+    return null;
+  }
+}
+
 /** The safety family: always instant, always through quiet hours. */
+export const URGENT_PUSH_CATEGORIES: readonly PushCategory[] = ['safety.checkin_missed', 'safety.help_requested'];
+
 export function isUrgentPushCategory(category: PushCategory): boolean {
-  return category === 'safety.checkin_missed' || category === 'safety.help_requested';
+  return URGENT_PUSH_CATEGORIES.includes(category);
 }
 
 /** One trip mute row; category 'all' mutes every category. */

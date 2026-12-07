@@ -20,6 +20,7 @@ import {
   type PushCategory,
   type SafetyCheckInConfig,
 } from '../core/push-events';
+import { URGENT_PUSH_CATEGORIES } from '../core/notification-customization';
 
 /**
  * The Settings card's three toggles and the categories each one
@@ -53,7 +54,7 @@ export const NOTIFICATION_TOGGLE_GROUPS: readonly NotificationToggleGroup[] = [
     id: 'safety',
     label: 'Safety buddy',
     note: 'Missed check ins and help requests between you and a configured safety buddy.',
-    categories: ['safety.checkin_missed', 'safety.help_requested'],
+    categories: [...URGENT_PUSH_CATEGORIES],
   },
 ];
 
