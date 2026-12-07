@@ -6297,12 +6297,24 @@ export function splitAiImportBlocks(text: string): AiImportBlock[] | null {
   return blocks;
 }
 
+// German stay labels read as the English ones the stay rules know: only a
+// whole line that starts with the label and a colon is changed, and a night
+// count in words ("2 Nächte") reads as "2 nights". Other languages are
+// already covered by their own labels or are filed in
+// docs/import-battery-misses.md.
+function normalizeStayLabels(text: string): string {
+  return text
+    .replace(/^([ \t]*)Anreise[ \t]*:/gim, '$1Check-in:')
+    .replace(/^([ \t]*)Abreise[ \t]*:/gim, '$1Check-out:')
+    .replace(/\b(\d{1,2})[ \t]+N(?:ä|ae)chte?\b/gi, '$1 nights');
+}
+
 export function parseTier1(text: string, knownCities: readonly string[] = []): Tier1Result {
   // The paste is normalized before any rule reads it (round 3,
   // Nov 30, 2026): transfer encodings and HTML entities decoded,
   // and sections the mail itself declares dead (superseded,
   // voided, annulled) blanked, so no rule below can import them.
-  text = blankDeadSections(normalizePasteText(text));
+  text = normalizeStayLabels(blankDeadSections(normalizePasteText(text)));
   // An AI import document is read block by block (see above); any
   // other paste takes the whole text path unchanged.
   const blocks = splitAiImportBlocks(text);
