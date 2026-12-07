@@ -38,8 +38,8 @@ export const PROFILE_COLUMNS = {
   name: 'display_name',
   passport: 'passport_country',
   homeCurrency: 'home_currency',
-  avatar: 'traveler_avatar',
-  skin: 'traveler_skin',
+  /** One text column holding the look exactly as the app serializes it: {"avatar":..,"skin":..}. */
+  look: 'traveler_look',
   pacing: 'pacing',
   updatedAt: 'updated_at',
 } as const;
@@ -64,16 +64,30 @@ export function cleanProfile(raw: unknown): AccountProfile {
 
 export function profileToRow(userId: string, p: AccountProfile): Record<string, unknown> {
   const c = PROFILE_COLUMNS;
-  return {
+  const row: Record<string, unknown> = {
     [c.userId]: userId,
     [c.name]: p.name,
     [c.passport]: p.passport,
-    [c.homeCurrency]: p.homeCurrency === '' ? null : p.homeCurrency,
-    [c.avatar]: p.avatar === '' ? null : p.avatar,
-    [c.skin]: p.skin === '' ? null : p.skin,
     [c.pacing]: p.pacing,
-    [c.updatedAt]: p.updatedAt || new Date().toISOString(),
   };
+  // home_currency must be exactly three letters when present, so an empty one is left out.
+  if (p.homeCurrency !== '') row[c.homeCurrency] = p.homeCurrency;
+  if (p.avatar !== '') row[c.look] = serializeLook(p.avatar, p.skin);
+  return row;
+}
+
+/** The look as the app stores it on the device (ui/avatar.ts saveLook). */
+export function serializeLook(avatar: string, skin: string): string {
+  return JSON.stringify({ avatar, skin });
+}
+
+export function parseLook(raw: unknown): { avatar: string; skin: string } {
+  try {
+    const j = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, unknown> | null;
+    return { avatar: str(j?.avatar, 24), skin: str(j?.skin, 24) };
+  } catch {
+    return { avatar: '', skin: '' };
+  }
 }
 
 export function rowToProfile(row: unknown): AccountProfile {
@@ -83,8 +97,7 @@ export function rowToProfile(row: unknown): AccountProfile {
     name: r[c.name],
     passport: r[c.passport],
     homeCurrency: r[c.homeCurrency],
-    avatar: r[c.avatar],
-    skin: r[c.skin],
+    ...parseLook(r[c.look]),
     pacing: r[c.pacing],
     updatedAt: r[c.updatedAt],
   });

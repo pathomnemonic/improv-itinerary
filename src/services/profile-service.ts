@@ -20,6 +20,7 @@ import {
   cleanProfile,
   isEmptyProfile,
   isNewer,
+  parseLook,
   profileToRow,
   rowToProfile,
   type AccountProfile,
@@ -209,7 +210,7 @@ export class SupabaseProfileRemote implements ProfileRemote {
     const { data, error } = await this.db().rpc('trip_member_faces', { p_trip_id: remoteTripId });
     if (error) throw new Error(error.message);
     return ((data as Array<Record<string, unknown>> | null) ?? []).map((r) =>
-      cleanFace(String(r.user_id ?? ''), { name: r.display_name, avatar: r.traveler_avatar, skin: r.traveler_skin }),
+      cleanFace(String(r.user_id ?? ''), { name: r.display_name, ...parseLook(r.traveler_look) }),
     );
   }
 }
