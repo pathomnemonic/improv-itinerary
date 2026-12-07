@@ -172,7 +172,7 @@ import { avatarPickerHtml, wireAvatarPicker } from './avatar-picker';
 import { loadProfile, profileCardHtml, profileStore, profileService, profileStatusLine, setProfileAdoptedHandler } from './profile';
 import { toRemoteId } from '../services/id-map';
 import { memberLabel } from '../core/profile';
-import { mascotGlyph } from './mascot';
+import { hydrateVoices, mascotGlyph, voiceNoteHtml } from './mascot';
 const shareFromName = (): string | null => loadProfile(profileStore()).name.trim().split(/\s+/)[0] || null;
 import {
   OWNER_COMPANION_ID,
@@ -1778,6 +1778,7 @@ export class App {
     } else {
       await this.renderHome();
     }
+    hydrateVoices(this.root);
     if (location.hash !== this.lastHash) {
       this.lastHash = location.hash;
       window.scrollTo(0, 0);
@@ -3856,16 +3857,18 @@ export class App {
 
   private previewBanner(tripId: string, day: Day, previewing: boolean): string {
     if (!previewing) return '';
-    return (
-      '<section class="card peek-banner" role="status"><p><b>Looking ahead at ' +
-      esc(dateLabel(day.date)) +
-      '.</b> Today is for the day you are on. To browse the plan, use the Itinerary.</p><p>' +
-      '<button type="button" class="btn-primary" data-action="peek-itinerary" data-trip="' +
-      esc(tripId) +
-      '" data-day="' +
-      esc(day.id) +
-      '">Open this day in Itinerary</button> ' +
-      '<button type="button" class="btn-tertiary" data-action="today-peek-back">Back to today</button></p></section>'
+    return voiceNoteHtml(
+      'waiting',
+      '<p><b>Looking ahead at ' +
+        esc(dateLabel(day.date)) +
+        '.</b> Today is for the day you are on. To browse the plan, use the Itinerary.</p><p>' +
+        '<button type="button" class="btn-primary" data-action="peek-itinerary" data-trip="' +
+        esc(tripId) +
+        '" data-day="' +
+        esc(day.id) +
+        '">Open this day in Itinerary</button> ' +
+        '<button type="button" class="btn-tertiary" data-action="today-peek-back">Back to today</button></p>',
+      'peek-banner',
     );
   }
 
@@ -6790,9 +6793,13 @@ export class App {
       '</nav><main>' +
       this.previewBanner(trip.id, day, previewDate !== null) +
       (stage !== 'during' && this.todayPreviewTripId === tripId
-        ? '<section class="card peek-banner" role="status"><p><b>You are previewing a day.</b> Today normally shows ' +
-          (stage === 'before' ? 'your countdown and what to do before the trip' : 'your trip summary') +
-          '.</p><p><button type="button" class="btn-primary" data-action="today-preview-end">Back to the overview</button></p></section>'
+        ? voiceNoteHtml(
+            'waiting',
+            '<p><b>You are previewing a day.</b> Today normally shows ' +
+              (stage === 'before' ? 'your countdown and what to do before the trip' : 'your trip summary') +
+              '.</p><p><button type="button" class="btn-primary" data-action="today-preview-end">Back to the overview</button></p>',
+            'peek-banner',
+          )
         : '') +
       // The Today header (iteration 11, leg B): one compact block
       // at the very top of the day view stating Now, Leave by, and

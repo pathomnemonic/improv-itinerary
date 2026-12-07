@@ -19256,3 +19256,27 @@ body:has(.title-edit__form) .capture-fab { display: none; }
     transform: none;
   }
 }
+
+/* The mascot as the one voice: a note with a small pose beside the words. */
+.voice-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--card-bg, rgba(255, 255, 255, 0.06));
+}
+.voice-note__art {
+  flex: 0 0 auto;
+  inline-size: 3.5rem;
+}
+.voice-note__art svg {
+  inline-size: 100%;
+  block-size: auto;
+}
+.voice-note__words {
+  min-inline-size: 0;
+}
+.voice-note__words p {
+  margin: 0 0 var(--space-2);
+}
