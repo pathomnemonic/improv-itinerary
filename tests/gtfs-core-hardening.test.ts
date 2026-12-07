@@ -71,3 +71,72 @@ describe('gtfs questions', () => {
     expect(transitLegBetween(f, from, to, 36000, new Set(['weekend']))).toBeNull();
   });
 });
+
+import { GtfsFeedService, unzipGtfsDetailed } from '../src/services/gtfs-feed';
+
+function storedZip(entries: [string, string][]): Uint8Array {
+  const enc = new TextEncoder();
+  const locals: number[][] = [];
+  const centrals: number[][] = [];
+  let offset = 0;
+  const u16 = (n: number) => [n & 255, (n >> 8) & 255];
+  const u32 = (n: number) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+  for (const [name, text] of entries) {
+    const nm = Array.from(enc.encode(name));
+    const data = Array.from(enc.encode(text));
+    const local = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(data.length), ...u32(data.length), ...u16(nm.length), ...u16(0), ...nm, ...data];
+    const central = [0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(data.length), ...u32(data.length), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset), ...nm];
+    locals.push(local);
+    centrals.push(central);
+    offset += local.length;
+  }
+  const cd = centrals.flat();
+  const eocd = [0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(entries.length), ...u16(entries.length), ...u32(cd.length), ...u32(offset), ...u16(0)];
+  return new Uint8Array([...locals.flat(), ...cd, ...eocd]);
+}
+
+describe('gtfs feed service hardening', () => {
+  it('matches entries by lower case bare name', async () => {
+    const zip = storedZip([['feed/STOPS.TXT', stopsTxt], ['routes.txt', 'route_id\nR\n']]);
+    const { files } = await unzipGtfsDetailed(new Blob([new Uint8Array(zip)]));
+    expect(Object.keys(files).sort()).toEqual(['routes.txt', 'stops.txt']);
+  });
+
+  it('coalesces concurrent asks, caches, expires and evicts', async () => {
+    let fetches = 0;
+    let t = 0;
+    const svc = new GtfsFeedService(
+      async () => {
+        fetches += 1;
+        return { ok: true, blob: async () => new Blob([new Uint8Array(storedZip([['stops.txt', stopsTxt]]))]) };
+      },
+      { now: () => t },
+    );
+    const [a, b] = await Promise.all([svc.feedForCity('Boston'), svc.feedForCity('Boston')]);
+    expect(a).toBe(b);
+    expect(fetches).toBe(1);
+    t += 13 * 3600 * 1000;
+    await svc.feedForCity('Boston');
+    expect(fetches).toBe(2);
+  });
+
+  it('does not promote an archive without stops.txt, logs it and backs off', async () => {
+    let fetches = 0;
+    let t = 0;
+    const logged: string[] = [];
+    const svc = new GtfsFeedService(
+      async () => {
+        fetches += 1;
+        return { ok: true, blob: async () => new Blob([new Uint8Array(storedZip([['routes.txt', 'route_id\nR\n']]))]) };
+      },
+      { now: () => t, onError: (m) => logged.push(m) },
+    );
+    expect(await svc.feedForCity('Boston')).toBeNull();
+    expect(await svc.feedForCity('Boston')).toBeNull();
+    expect(fetches).toBe(1);
+    expect(logged).toHaveLength(1);
+    t += 61_000;
+    await svc.feedForCity('Boston');
+    expect(fetches).toBe(2);
+  });
+});
