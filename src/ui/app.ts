@@ -1205,7 +1205,7 @@ export class App {
   // Public holidays by country and year (Nager.Date, free, no key):
   // one instance so its per country and year cache is shared across
   // the day cards of a render.
-  private holidays = new NagerHolidayProvider();
+  private holidays = new NagerHolidayProvider(undefined, { storage: typeof localStorage !== 'undefined' ? localStorage : null });
   // GTFS transit feeds for the registry cities (services/gtfs-feed.ts):
   // one instance so a city's feed is fetched once per session.
   private transit = new GtfsFeedService(undefined, {

@@ -32,17 +32,50 @@ export class NagerHolidayProvider implements HolidayProvider {
     { fetchedAtMs: number; holidays: PublicHoliday[] }
   >();
 
+  private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null;
+
   constructor(
     fetchFn: FetchLike = (url, init) => fetch(url, init),
-    options: { timeoutMs?: number } = {},
+    options: { timeoutMs?: number; storage?: Pick<Storage, 'getItem' | 'setItem'> | null } = {},
   ) {
     this.fetchFn = fetchFn;
+    this.storage = options.storage ?? null;
+    this.restore();
     this.timeoutMs =
       options.timeoutMs !== undefined &&
       Number.isFinite(options.timeoutMs) &&
       options.timeoutMs > 0
         ? options.timeoutMs
         : NAGER_FETCH_TIMEOUT_MS;
+  }
+
+  // The cache survives a reload when a storage is given: each year's
+  // list keeps its own fetch stamp, so the one day TTL still applies.
+  private restore(): void {
+    if (!this.storage) return;
+    try {
+      const raw = this.storage.getItem(HOLIDAY_STORAGE_KEY);
+      if (!raw) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null) return;
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        const v = value as { fetchedAtMs?: unknown; holidays?: unknown };
+        if (typeof v?.fetchedAtMs !== 'number' || !Number.isFinite(v.fetchedAtMs) || !Array.isArray(v.holidays)) continue;
+        this.cache.set(key, { fetchedAtMs: v.fetchedAtMs, holidays: holidaysFromNager(v.holidays) });
+      }
+    } catch {
+      // A corrupt or unreadable store is just an empty cache.
+    }
+  }
+
+  private persist(): void {
+    if (!this.storage) return;
+    try {
+      const entries = [...this.cache.entries()].sort((a, b) => b[1].fetchedAtMs - a[1].fetchedAtMs).slice(0, 40);
+      this.storage.setItem(HOLIDAY_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)));
+    } catch {
+      // A full or refused store only costs a refetch.
+    }
   }
 
   /**
@@ -131,7 +164,15 @@ export class NagerHolidayProvider implements HolidayProvider {
     }
     const holidays = holidaysFromNager(body);
     this.failedAt.delete(cacheKey);
-    this.cache.set(cacheKey, { fetchedAtMs: Date.now(), holidays });
+    // Stamped when the answer arrived, and written only if it is newer
+    // than what is already held, so a slow older fetch can never
+    // overwrite a fresher entry.
+    const doneMs = Date.now();
+    const held = this.cache.get(cacheKey);
+    if (!held || held.fetchedAtMs <= doneMs) {
+      this.cache.set(cacheKey, { fetchedAtMs: doneMs, holidays });
+      this.persist();
+    }
     return holidays;
   }
 }
@@ -140,6 +181,7 @@ export class NagerHolidayProvider implements HolidayProvider {
 // before a refetch. A year's public holidays are published well in
 // advance and rarely change, so a day bounds the staleness.
 // After a failed fetch the same country and year is not asked again for a minute.
+export const HOLIDAY_STORAGE_KEY = 'improv-itinerary.holidays-cache';
 export const HOLIDAY_FAILURE_BACKOFF_MS = 60_000;
 export const HOLIDAY_CACHE_TTL_MS = 24 * 60 * 60_000;
 

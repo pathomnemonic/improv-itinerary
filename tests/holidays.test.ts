@@ -173,19 +173,18 @@ test('day context: a day with no holiday has no line and no flags', () => {
   assert.deepEqual(ctx.closureFlags, []);
 });
 
-test('day context: a booking with no catalog place gets no flag', () => {
+test('day context: no catalog place means no flag, and a placed bench idea at a catalog place is flagged', () => {
   const ctx = holidayContextForDay({
     day: DAY,
     items: [
       makeItem({ id: 'item_x', title: 'Aunt Keiko’s house visit' }),
-      // A bench item is not booked or anchored, so it gets no flag
-      // even when it names a catalog place.
+      // Any place bearing item gets the warning, bench ideas included.
       makeItem({ id: 'item_b', kind: 'bench', title: 'Kinkaku-ji (Golden Pavilion)' }),
     ],
     holidays: [CONSTITUTION_DAY],
   });
   assert.equal(ctx.contextLine, 'Constitution Memorial Day is a public holiday today.');
-  assert.deepEqual(ctx.closureFlags, []);
+  assert.deepEqual(ctx.closureFlags.map((f) => f.itemId), ['item_b']);
 });
 
 test('provider: a canned Nager payload parses through the fake fetch', async () => {
@@ -262,5 +261,36 @@ describe('holidays hardening', () => {
     expect(await p.holidaysFor('SE', 2027)).toEqual([]);
     expect(await p.holidaysFor('SE', 2027)).toEqual([]);
     expect(calls).toBe(2);
+  });
+});
+
+describe('holidays persistence and shared aliases', () => {
+  it('a reload within the TTL serves holidays without a fetch', async () => {
+    const mem = new Map<string, string>();
+    const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    let calls = 0;
+    const fetchFn = async () => {
+      calls += 1;
+      return { ok: true, json: async () => [{ date: '2027-05-17', name: 'Constitution Day', localName: 'Grunnlovsdagen', countryCode: 'NO' }] };
+    };
+    const first = new NHP(fetchFn, { storage });
+    await first.holidaysFor('NO', 2027);
+    expect(calls).toBe(1);
+    const second = new NHP(fetchFn, { storage });
+    expect((await second.holidaysFor('NO', 2027)).length).toBe(1);
+    expect(calls).toBe(1);
+    mem.set('improv-itinerary.holidays-cache', '{not json');
+    const third = new NHP(fetchFn, { storage });
+    await third.holidaysFor('NO', 2027);
+    expect(calls).toBe(2);
+  });
+
+  it('holidays and forecast read one alias table', async () => {
+    const { CITY_ALIASES } = await import('../src/core/city-aliases');
+    expect(CITY_ALIASES['new york']).toBe('New York City');
+    const fs = await import('node:fs');
+    for (const f of ['src/core/holidays.ts', 'src/core/forecast.ts']) {
+      expect(fs.readFileSync(f, 'utf8')).not.toMatch(/const CITY_ALIASES/);
+    }
   });
 });
