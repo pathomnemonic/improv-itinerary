@@ -18937,3 +18937,9 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   padding: 0;
   border: 0;
 }
+
+.today-season {
+  margin: calc(var(--space-1) * -1) 0 var(--space-2);
+  font-size: var(--type-caption);
+  color: var(--muted);
+}
