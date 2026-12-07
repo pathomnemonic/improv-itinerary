@@ -3806,6 +3806,9 @@ export class App {
         '"><span class="readiness-meter__fill" style="width:' +
         pct +
         '%"></span></span>' +
+        (!pending.length && proven.length && celebrationsOn()
+          ? momentCard({ pose: 'cheer', title: "You're all set.", detail: 'Everything we can check is in place. Have a great trip.' }).outerHTML
+          : '') +
         (pending.length
           ? '<ul class="today-checks__list plain">' + pending.map(readinessRow).join('') + '</ul>'
           : '') +
