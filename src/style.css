@@ -18711,7 +18711,7 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
-:root:is([data-theme='sand'], [data-theme='sunny']) .stamp { --stamp-ink: hsl(var(--stamp-hue) 75% 34%); }
+:root:is([data-theme='sand'], [data-theme='sunny']) .stamp { --stamp-ink: hsl(var(--stamp-hue) 78% 28%); }
 .stamp--round { border-radius: 50%; aspect-ratio: 1; min-height: 0; }
 .stamp--oval { border-radius: 50% / 42%; }
 .stamp--ticket { border-style: dotted; border-radius: var(--radius-chip); }
