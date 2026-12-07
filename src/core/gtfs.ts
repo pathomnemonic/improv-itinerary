@@ -15,7 +15,9 @@
  * is ignored. Short rows leave the missing fields absent; extra fields
  * beyond the header are dropped.
  */
-export function parseCsv(text: string): Record<string, string>[] {
+export function parseCsv(input: string): Record<string, string>[] {
+  // A byte order mark in front of the first header would hide its name.
+  const text = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input;
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -41,6 +43,9 @@ export function parseCsv(text: string): Record<string, string>[] {
         } else {
           inQuotes = false;
         }
+      } else if (ch === '\r') {
+        // A line break inside a quoted field reads as one LF.
+        if (text[i + 1] !== '\n') field += '\n';
       } else {
         field += ch;
       }
@@ -72,7 +77,8 @@ export function parseCsv(text: string): Record<string, string>[] {
   for (const r of data.slice(1)) {
     const record: Record<string, string> = {};
     for (let c = 0; c < header.length && c < r.length; c += 1) {
-      record[header[c]] = r[c];
+      // A repeated header name keeps its first column.
+      if (!(header[c] in record)) record[header[c]] = r[c];
     }
     records.push(record);
   }
@@ -123,6 +129,7 @@ function parseGtfsTimeSec(value: string | undefined): number | null {
   if (value === undefined) return null;
   const match = /^(\d+):(\d{1,2}):(\d{1,2})$/.exec(value.trim());
   if (!match) return null;
+  if (Number(match[2]) > 59 || Number(match[3]) > 59) return null;
   const sec = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
   return Number.isFinite(sec) ? sec : null;
 }
@@ -136,9 +143,14 @@ function parseGtfsTimeSec(value: string | undefined): number | null {
 export function parseGtfsFiles(files: { [name: string]: string }): GtfsFeed {
   const stops: GtfsStop[] = [];
   for (const row of parseCsv(files['stops.txt'] ?? '')) {
-    const lat = Number(row['stop_lat']);
-    const lng = Number(row['stop_lon']);
+    // Empty strings are missing, not zero (Number('') is 0, Null Island).
+    const rawLat = (row['stop_lat'] ?? '').trim();
+    const rawLng = (row['stop_lon'] ?? '').trim();
+    if (rawLat === '' || rawLng === '') continue;
+    const lat = Number(rawLat);
+    const lng = Number(rawLng);
     if (!row['stop_id'] || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
     stops.push({
       stopId: row['stop_id'],
       name: row['stop_name'] ?? '',
@@ -170,10 +182,11 @@ export function parseGtfsFiles(files: { [name: string]: string }): GtfsFeed {
   for (const row of parseCsv(files['stop_times.txt'] ?? '')) {
     const arrivalSec = parseGtfsTimeSec(row['arrival_time']);
     const departureSec = parseGtfsTimeSec(row['departure_time']);
-    const stopSequence = Number(row['stop_sequence']);
+    const rawSeq = (row['stop_sequence'] ?? '').trim();
+    const stopSequence = rawSeq === '' ? NaN : Number(rawSeq);
     if (!row['trip_id'] || !row['stop_id']) continue;
     if (arrivalSec === null || departureSec === null) continue;
-    if (!Number.isFinite(stopSequence)) continue;
+    if (!Number.isFinite(stopSequence) || stopSequence < 0) continue;
     stopTimes.push({
       tripId: row['trip_id'],
       stopId: row['stop_id'],
@@ -200,11 +213,16 @@ function haversineMeters(
   return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** The closest stop in the feed to a point, or null when the feed has no stops. */
+/** A stop farther than this from the point is not "near" it for a transit leg. */
+export const MAX_STOP_DISTANCE_METERS = 3000;
+
+/** The closest stop within maxMeters of a point, or null when the feed has
+ *  no stops or none is close enough. */
 export function nearestStop(
   feed: GtfsFeed,
   lat: number,
   lng: number,
+  maxMeters: number = MAX_STOP_DISTANCE_METERS,
 ): GtfsStop | null {
   let best: GtfsStop | null = null;
   let bestMeters = Infinity;
@@ -215,7 +233,24 @@ export function nearestStop(
       best = stop;
     }
   }
-  return best;
+  return bestMeters <= maxMeters ? best : null;
+}
+
+// Stop times grouped by stop, built once per feed object, so a question
+// reads the few rows at its stop instead of every row in the feed.
+const BY_STOP = new WeakMap<GtfsFeed, Map<string, GtfsStopTime[]>>();
+function stopTimesAt(feed: GtfsFeed, stopId: string): readonly GtfsStopTime[] {
+  let index = BY_STOP.get(feed);
+  if (!index || index.size === 0) {
+    index = new Map();
+    for (const st of feed.stopTimes) {
+      const list = index.get(st.stopId);
+      if (list) list.push(st);
+      else index.set(st.stopId, [st]);
+    }
+    BY_STOP.set(feed, index);
+  }
+  return index.get(stopId) ?? [];
 }
 
 /**
@@ -233,16 +268,20 @@ export function headwayMinForRoute(
   stopId: string,
   atSec: number,
   serviceIds: ReadonlySet<string> | null,
+  only?: { tripIds: ReadonlySet<string> },
 ): number | null {
   const tripIds = new Set<string>();
   for (const trip of feed.trips) {
     if (trip.routeId !== routeId) continue;
     if (serviceIds !== null && !serviceIds.has(trip.serviceId)) continue;
+    // Only trips that actually go on to the destination (and so, in the
+    // leg's direction) count toward how often the traveler's ride leaves.
+    if (only && !only.tripIds.has(trip.tripId)) continue;
     tripIds.add(trip.tripId);
   }
   const departures: number[] = [];
-  for (const st of feed.stopTimes) {
-    if (st.stopId !== stopId || !tripIds.has(st.tripId)) continue;
+  for (const st of stopTimesAt(feed, stopId)) {
+    if (!tripIds.has(st.tripId)) continue;
     if (st.departureSec < atSec - 1800 || st.departureSec > atSec + 7200) continue;
     departures.push(st.departureSec);
   }
@@ -258,7 +297,8 @@ export function headwayMinForRoute(
   const mid = Math.floor(gaps.length / 2);
   const median =
     gaps.length % 2 === 1 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2;
-  return Math.round(median / 60);
+  // Never "every 0 minutes": the floor is one.
+  return Math.max(1, Math.round(median / 60));
 }
 
 export interface TransitLeg {
@@ -275,8 +315,10 @@ export interface TransitLeg {
 /**
  * A one ride transit leg between two points, or null when no single
  * trip in the feed serves the nearest stop to each point in the right
- * order. Among the routes that do connect them, one with a computable
- * headway at the boarding stop is preferred. The line is one plain
+ * order. Among the routes that do connect them, the one with the
+ * smallest computable headway at the boarding stop is preferred (the
+ * window for a headway runs from 30 minutes before to 2 hours after the
+ * time asked; it is a typical gap, not a timetable). The line is one plain
  * sentence, with the headway clause only when a headway was computed.
  */
 export function transitLegBetween(
@@ -284,51 +326,55 @@ export function transitLegBetween(
   from: { lat: number; lng: number },
   to: { lat: number; lng: number },
   atSec: number,
+  serviceIds: ReadonlySet<string> | null = null,
 ): TransitLeg | null {
   const fromStop = nearestStop(feed, from.lat, from.lng);
   const toStop = nearestStop(feed, to.lat, to.lng);
   if (fromStop === null || toStop === null) return null;
   if (fromStop.stopId === toStop.stopId) return null;
 
-  // Stop sequences per trip at each end: a trip connects the points
-  // when it stops at the from stop before the to stop.
-  const seqAt = (stopId: string): Map<string, number> => {
-    const map = new Map<string, number>();
-    for (const st of feed.stopTimes) {
-      if (st.stopId === stopId) map.set(st.tripId, st.stopSequence);
+  // Stop sequences per trip at each end. A loop trip can visit a stop
+  // twice, so every sequence is kept: the trip connects the points when
+  // some visit to the from stop comes before some visit to the to stop.
+  const seqAt = (stopId: string): Map<string, number[]> => {
+    const map = new Map<string, number[]>();
+    for (const st of stopTimesAt(feed, stopId)) {
+      const list = map.get(st.tripId);
+      if (list) list.push(st.stopSequence);
+      else map.set(st.tripId, [st.stopSequence]);
     }
     return map;
   };
   const fromSeq = seqAt(fromStop.stopId);
   const toSeq = seqAt(toStop.stopId);
   const tripById = new Map(feed.trips.map((t) => [t.tripId, t]));
-  const routeIds: string[] = [];
-  for (const [tripId, seq] of fromSeq) {
-    const other = toSeq.get(tripId);
-    if (other === undefined || seq >= other) continue;
+  const routeIds = new Set<string>();
+  const reaching = new Map<string, Set<string>>();
+  for (const [tripId, seqs] of fromSeq) {
+    const others = toSeq.get(tripId);
+    if (!others || Math.min(...seqs) >= Math.max(...others)) continue;
     const trip = tripById.get(tripId);
-    if (trip && !routeIds.includes(trip.routeId)) routeIds.push(trip.routeId);
+    if (!trip) continue;
+    if (serviceIds !== null && !serviceIds.has(trip.serviceId)) continue;
+    routeIds.add(trip.routeId);
+    const set = reaching.get(trip.routeId) ?? new Set<string>();
+    set.add(tripId);
+    reaching.set(trip.routeId, set);
   }
-  if (routeIds.length === 0) return null;
+  if (routeIds.size === 0) return null;
 
-  let chosenRouteId = routeIds[0];
+  // The route with the best (smallest) headway wins; routes with none
+  // computable only win when no route has one.
+  let chosenRouteId = [...routeIds][0];
   let chosenHeadway: number | null = null;
   for (const routeId of routeIds) {
-    const headway = headwayMinForRoute(feed, routeId, fromStop.stopId, atSec, null);
-    if (headway !== null) {
+    const headway = headwayMinForRoute(feed, routeId, fromStop.stopId, atSec, serviceIds, {
+      tripIds: reaching.get(routeId) ?? new Set<string>(),
+    });
+    if (headway !== null && (chosenHeadway === null || headway < chosenHeadway)) {
       chosenRouteId = routeId;
       chosenHeadway = headway;
-      break;
     }
-  }
-  if (chosenHeadway === null) {
-    chosenHeadway = headwayMinForRoute(
-      feed,
-      chosenRouteId,
-      fromStop.stopId,
-      atSec,
-      null,
-    );
   }
 
   const route = feed.routes.find((r) => r.routeId === chosenRouteId);
