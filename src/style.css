@@ -18791,3 +18791,10 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .essentials-noguide ul{margin:var(--space-2) 0 0;padding-left:var(--space-5);display:flex;flex-direction:column;gap:var(--space-2)}
 
 .today-greeting{margin:var(--space-1) 0 0;font-size:var(--type-label);font-weight:600;color:var(--ink-soft,var(--ink))}
+
+.city-ready__list{display:flex;flex-direction:column;gap:var(--space-3);margin:var(--space-3) 0 0}
+.city-ready__row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.city-ready__city{flex:1 1 100%;font-weight:600}
+.city-ready__chip{padding:var(--space-1) var(--space-2);border-radius:var(--radius-chip);background:var(--surface-sunken,var(--surface));font-size:var(--type-caption);color:var(--ink-soft,var(--ink))}
+.city-ready__chip--on{background:var(--accent-soft,var(--surface-sunken,var(--surface)));color:var(--ink);font-weight:600}
+.city-ready__next{margin:var(--space-2) 0}

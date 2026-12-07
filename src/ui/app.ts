@@ -248,6 +248,7 @@ import { needsCheckForItem, needsCheckForParsedBooking } from '../core/needs-che
 import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
+import { cityReadiness, nextCityToPrepare } from '../core/city-readiness';
 import { ESSENTIALS_CONTENT, contentForPlace, essentialsForCountry, essentialsForTrip, uncoveredForTrip } from '../data/essentials-content';
 import { buildOfflineContract } from '../core/offline-contract';
 import { benchRankingGap, DEFAULT_BENCH_DURATION_MIN, rankBench, stayForDay, type BenchContext } from '../core/bench';
@@ -4804,7 +4805,7 @@ export class App {
       ': people, lists, memories and settings.</p></header><main class="trip-hub">' +
       this.safeStatus() +
       this.tripTiles(trip.id) +
-      '<div id="hub-stamps"></div>' +
+      '<div id="hub-stamps"></div><div id="hub-cities"></div>' +
       '<div class="hub-sec" data-sec="photos" hidden>' + photosCardHtml + galleryCardHtml + '</div>' +
       '<div class="hub-sec" data-sec="people" hidden>' + companionsHtml + votesHtml + '<div id="hub-collab"></div></div>' +
       '<div class="hub-sec" data-sec="safety" hidden>' + safetyHtml + '</div>' +
@@ -4872,6 +4873,7 @@ export class App {
     }
     void this.mountCollabMembers(trip);
     void this.mountStampPage(trip);
+    void this.mountCityReadiness(trip);
     const voteAsEl = this.root.querySelector('#vote-as') as HTMLSelectElement | null;
     voteAsEl?.addEventListener('change', () => {
       this.voteAsCompanionId = voteAsEl.value;
@@ -5996,6 +5998,39 @@ export class App {
     const dates = days.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date)).map((d) => d.date).sort();
     if (trail.stops.length === 0 || dates.length === 0) return [];
     return stampsFor(trail, dates[0], todayIso());
+  }
+
+  /** Offline readiness city by city, shown only when the trip moves between places. */
+  private async mountCityReadiness(trip: Trip): Promise<void> {
+    const el = this.root.querySelector('#hub-cities') as HTMLElement | null;
+    if (!el) return;
+    try {
+      const days = await this.repo.listDays(trip.id);
+      const items = await this.allTripItems(trip.id);
+      const pack = await this.repo.offlinePacks().openPack(trip.id);
+      const rows = cityReadiness(days, items, pack ? pack.places.map((p) => p.city) : null);
+      if (rows.length < 2) return;
+      const next = nextCityToPrepare(rows, todayIso());
+      const mark = (ok: boolean | null, label: string): string =>
+        '<span class="city-ready__chip' + (ok ? ' city-ready__chip--on' : '') + '">' +
+        (ok ? '✓ ' : ok === null ? '– ' : '· ') + esc(label) + '</span>';
+      el.innerHTML =
+        '<section class="card hub-card city-ready"><h2>Ready for each city</h2>' +
+        '<p class="muted">What works with no signal in every place you stay. Download maps from Wallet before you move on.</p>' +
+        (next ? '<p class="city-ready__next">Next to prepare: <strong>' + esc(next.city) + '</strong></p>' : '') +
+        '<ul class="plain city-ready__list">' +
+        rows
+          .map(
+            (r) =>
+              '<li class="city-ready__row"><span class="city-ready__city">' + esc(r.city) +
+              '<span class="muted"> ' + esc(r.firstDate.slice(5)) + (r.lastDate !== r.firstDate ? ' to ' + esc(r.lastDate.slice(5)) : '') + '</span></span>' +
+              mark(r.essentials, 'Safety guide') + mark(r.phrases, 'Phrases') + mark(r.map, 'Map') + '</li>',
+          )
+          .join('') +
+        '</ul></section>';
+    } catch {
+      // Absent rather than wrong.
+    }
   }
 
   private async mountStampPage(trip: Trip): Promise<void> {
