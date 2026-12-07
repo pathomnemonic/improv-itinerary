@@ -1,6 +1,6 @@
 // Choose who walks the journey: a grid of looks and a row of skin tones.
 // Used on the first-run "Pick your traveler" screen and in Settings.
-import { AVATARS, SKIN_TONES, saveLook, type AvatarLook } from './avatar';
+import { AVATARS, SKIN_TONES, isCritter, saveLook, type AvatarLook } from './avatar';
 import { mascotGlyph } from './mascot';
 
 function esc(s: string): string {
@@ -21,8 +21,9 @@ export function avatarPickerHtml(look: AvatarLook): string {
   ).join('');
   return (
     '<div class="avatar-picker"><div class="avatar-grid" role="radiogroup" aria-label="Traveler look">' + looks + '</div>' +
+    '<div class="avatar-picker__tones"' + (isCritter(look.avatar) ? ' hidden' : '') + '>' +
     '<p class="muted avatar-picker__tone-label" id="skin-label">Skin tone</p>' +
-    '<div class="skin-row" role="radiogroup" aria-labelledby="skin-label">' + tones + '</div></div>'
+    '<div class="skin-row" role="radiogroup" aria-labelledby="skin-label">' + tones + '</div></div></div>'
   );
 }
 
@@ -39,6 +40,8 @@ export function wireAvatarPicker(root: HTMLElement, look: AvatarLook, onChange?:
     i.addEventListener('change', () => {
       state.avatar = i.value as AvatarLook['avatar'];
       saveLook(state);
+      const tonesEl = root.querySelector<HTMLElement>('.avatar-picker__tones');
+      if (tonesEl) tonesEl.hidden = isCritter(state.avatar);
       onChange?.(state);
     }),
   );
