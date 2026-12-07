@@ -87,6 +87,8 @@ export class NagerHolidayProvider implements HolidayProvider {
     ) {
       return [];
     }
+    // Nager.Date publishes a limited span of years; outside it there is nothing to ask.
+    if (year < 1975 || year > 2075) return [];
     const code = countryCode.toUpperCase();
     const cacheKey = code + '|' + year;
     const nowMs = Date.now();
@@ -94,15 +96,42 @@ export class NagerHolidayProvider implements HolidayProvider {
     if (cached && nowMs - cached.fetchedAtMs < HOLIDAY_CACHE_TTL_MS) {
       return cached.holidays;
     }
+    const failed = this.failedAt.get(cacheKey);
+    if (failed !== undefined && nowMs - failed < HOLIDAY_FAILURE_BACKOFF_MS) {
+      return cached ? cached.holidays : [];
+    }
+    // Concurrent asks for one country and year share one request.
+    const running = this.inFlight.get(cacheKey);
+    if (running) return running;
+    const work = this.refresh(cacheKey, code, year, cached ?? null).finally(() => {
+      this.inFlight.delete(cacheKey);
+    });
+    this.inFlight.set(cacheKey, work);
+    return work;
+  }
+
+  private readonly inFlight = new Map<string, Promise<PublicHoliday[]>>();
+  private readonly failedAt = new Map<string, number>();
+
+  private async refresh(
+    cacheKey: string,
+    code: string,
+    year: number,
+    expired: { fetchedAtMs: number; holidays: PublicHoliday[] } | null,
+  ): Promise<PublicHoliday[]> {
     const body = await this.fetchJson(
       'https://date.nager.at/api/v3/PublicHolidays/' + year + '/' + code,
     );
-    if (body === null) return [];
-    const holidays = holidaysFromNager(body);
-    const existing = this.cache.get(cacheKey);
-    if (!existing || existing.fetchedAtMs <= nowMs) {
-      this.cache.set(cacheKey, { fetchedAtMs: nowMs, holidays });
+    // Only a body that is a holiday array is a success; anything else
+    // (an error page, an object) is a failure and is not cached.
+    if (body === null || !Array.isArray(body)) {
+      this.failedAt.set(cacheKey, Date.now());
+      // The last known list beats none when a refresh fails.
+      return expired ? expired.holidays : [];
     }
+    const holidays = holidaysFromNager(body);
+    this.failedAt.delete(cacheKey);
+    this.cache.set(cacheKey, { fetchedAtMs: Date.now(), holidays });
     return holidays;
   }
 }
@@ -110,6 +139,8 @@ export class NagerHolidayProvider implements HolidayProvider {
 // How long one country and year of holidays is served from cache
 // before a refetch. A year's public holidays are published well in
 // advance and rarely change, so a day bounds the staleness.
+// After a failed fetch the same country and year is not asked again for a minute.
+export const HOLIDAY_FAILURE_BACKOFF_MS = 60_000;
 export const HOLIDAY_CACHE_TTL_MS = 24 * 60 * 60_000;
 
 // The bound on one Nager.Date request, the same value the weather

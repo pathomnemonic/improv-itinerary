@@ -32,8 +32,10 @@ export interface PublicHoliday {
 const COUNTRY_CODES: Record<string, string> = {
   Argentina: 'AR',
   Australia: 'AU',
+  Bolivia: 'BO',
   Brazil: 'BR',
   China: 'CN',
+  Ecuador: 'EC',
   Egypt: 'EG',
   France: 'FR',
   Germany: 'DE',
@@ -45,6 +47,7 @@ const COUNTRY_CODES: Record<string, string> = {
   Mexico: 'MX',
   Morocco: 'MA',
   Netherlands: 'NL',
+  Peru: 'PE',
   Portugal: 'PT',
   Singapore: 'SG',
   'South Africa': 'ZA',
@@ -57,7 +60,9 @@ const COUNTRY_CODES: Record<string, string> = {
 };
 
 function countryKey(country: string): string {
-  return country.trim().toLowerCase().replace(/\s+/g, ' ');
+  const key = country.trim().toLowerCase().replace(/\s+/g, ' ');
+  // The country's older English name resolves to the catalog's spelling.
+  return key === 'turkey' ? 'türkiye' : key;
 }
 
 /**
@@ -86,6 +91,23 @@ const CITY_ALIASES: Record<string, string> = {
   rio: 'Rio de Janeiro',
 };
 
+const US_STATE_CODES = new Set(
+  'al ak az ar ca co ct de fl ga hi id il in ia ks ky la me md ma mi mn ms mo mt ne nv nh nj nm ny nc nd oh ok or pa ri sc sd tn tx ut vt va wa wv wi wy dc'.split(' '),
+);
+
+// One country per catalog city: the first candidate for a city names its
+// country. Built once, on first use.
+let countryByCityCache: Map<string, string> | null = null;
+function catalogCountryByCity(): Map<string, string> {
+  if (!countryByCityCache) {
+    countryByCityCache = new Map<string, string>();
+    for (const candidate of PLACE_CANDIDATES) {
+      if (!countryByCityCache.has(candidate.city)) countryByCityCache.set(candidate.city, candidate.country);
+    }
+  }
+  return countryByCityCache;
+}
+
 /**
  * Resolve a free form place or city name to a country code via the
  * catalog, the same resolution core/forecast.ts uses for
@@ -95,17 +117,16 @@ const CITY_ALIASES: Record<string, string> = {
  */
 export function countryCodeForPlace(place: string): string | null {
   if (typeof place !== 'string') return null;
-  const key = placeKey(place);
+  let key = placeKey(place);
   if (key === '') return null;
-  // One country per catalog city: the first candidate for a city
-  // names its country, and every other candidate for that city in
-  // the catalog carries the same country.
-  const countryByCity = new Map<string, string>();
-  for (const candidate of PLACE_CANDIDATES) {
-    if (!countryByCity.has(candidate.city)) {
-      countryByCity.set(candidate.city, candidate.country);
-    }
-  }
+  // "Paris, TX" is not Paris, France: a trailing two letter US state
+  // abbreviation means a US place, which the catalog cannot place by name alone.
+  const tail = /,\s*([a-z]{2})$/.exec(key);
+  if (tail && US_STATE_CODES.has(tail[1])) return null;
+  // A trailing ", Country" qualifier is dropped before matching the city.
+  const comma = key.indexOf(',');
+  if (comma > 0) key = key.slice(0, comma).trim() + (key.slice(comma + 1).trim() ? ' ' + key.slice(comma + 1).trim() : '');
+  const countryByCity = catalogCountryByCity();
   let city: string | null = null;
   for (const name of countryByCity.keys()) {
     if (placeKey(name) === key) city = name;
@@ -153,27 +174,29 @@ export function holidaysFromNager(json: unknown): PublicHoliday[] {
       countryCode?: unknown;
       types?: unknown;
     };
-    if (e.types !== undefined && e.types !== null) {
+    // An empty types list reads like a missing one.
+    if (e.types !== undefined && e.types !== null && !(Array.isArray(e.types) && e.types.length === 0)) {
       if (!Array.isArray(e.types) || !e.types.includes('Public')) continue;
     }
     if (
       typeof e.date !== 'string' ||
-      e.date === '' ||
       typeof e.name !== 'string' ||
-      e.name === '' ||
       typeof e.localName !== 'string' ||
-      e.localName === '' ||
-      typeof e.countryCode !== 'string' ||
-      e.countryCode === ''
+      typeof e.countryCode !== 'string'
     ) {
       continue;
     }
-    holidays.push({
-      date: e.date,
-      name: e.name,
-      localName: e.localName,
-      countryCode: e.countryCode,
-    });
+    const date = e.date.trim();
+    const name = e.name.trim();
+    const localName = e.localName.trim();
+    const countryCode = e.countryCode.trim();
+    if (name === '' || localName === '' || countryCode === '') continue;
+    // A real calendar date, not just something date shaped.
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!m) continue;
+    const probe = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    if (probe.getUTCFullYear() !== Number(m[1]) || probe.getUTCMonth() !== Number(m[2]) - 1 || probe.getUTCDate() !== Number(m[3])) continue;
+    holidays.push({ date, name, localName, countryCode });
   }
   return holidays;
 }
@@ -221,21 +244,26 @@ export function holidayContextForDay(input: {
   // One flag per item, naming the day's first holiday: the warning
   // is that the day is a public holiday at all, not a claim about
   // which holiday closes which place.
-  const holiday = dayHolidays[0];
+  const holidayName = names.join(' and ');
   const closureFlags: HolidayClosureFlag[] = [];
   for (const item of items) {
     if (item.dayId !== day.id) continue;
     if (item.kind !== 'booking' && item.kind !== 'anchor') continue;
+    // A stop the traveler dropped is not going to be closed on them.
+    if (item.status === 'dropped') continue;
     const place = catalogPlaceForItem(item);
     if (!place) continue;
+    // The holiday is a country's: a place in another country is not affected by it.
+    const placeCode = countryCodeForCountry(place.country);
+    if (placeCode !== null && !dayHolidays.some((h) => h.countryCode.toUpperCase() === placeCode)) continue;
     closureFlags.push({
       itemId: item.id,
       itemTitle: item.title,
-      holidayName: holiday.name,
+      holidayName,
       line:
         item.title +
         ' falls on ' +
-        holiday.name +
+        holidayName +
         ', a public holiday, so ' +
         place.name +
         ' may be closed or on holiday hours. It is worth checking before you go.',
