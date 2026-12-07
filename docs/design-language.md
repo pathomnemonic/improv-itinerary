@@ -282,3 +282,7 @@ Defects found in the running app that the unit tests did not catch. Each is a ru
 | Four to twelve filled coral buttons on one screen (Kit, Discover) | doors and repeated row actions styled as primaries | 8.3 one primary |
 | A blank cream pill in the Documents header | an empty status span with a fill | empty chips draw nothing (`:empty`) |
 | Idea clouds at 11px | micro type used for the content of a shape | 3.2: content is never micro |
+
+## Thumb zone (audited Dec 7, 2026, phone 390 by 844)
+
+Measured in the rendered app with the seeded trip: on Today the one filled primary ("Check the travel time") centres at y 774, and on the Itinerary tab ("Choose this plan") at y 746, both in the bottom third (below y 563). Sheets (`.sheet__panel`, capture sheet) rise from the bottom edge. The Wallet, Explore and Trip tabs carry "Plan or import with your AI" at the end of the page (about y 1399 before scrolling); it is reachable by scrolling but not on first screen, which is acceptable because it is not a first screen action. Rule going forward: a screen's one filled primary sits in the bottom third or in a bottom sheet, never in the top third.
