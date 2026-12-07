@@ -18923,3 +18923,17 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   border: 0;
   background: color-mix(in srgb, var(--amber) 16%, var(--surface));
 }
+
+.group-votes__conflicts {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  font-size: var(--type-caption);
+  display: grid;
+  gap: var(--space-1);
+}
+.group-votes__conflicts li {
+  padding: 0;
+  border: 0;
+}
