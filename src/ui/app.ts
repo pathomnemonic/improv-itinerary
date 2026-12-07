@@ -1050,7 +1050,7 @@ export class App {
   private adjust: AdjustState | null = null;
   // AI replan on the Adjust my day panel (decisions 0002 and 0003); one mount.
   private aiReplan = new AiReplanController({
-    service: new ReplanService({ transport: (createReplanClient()?.functions as import('../services/replan').ReplanTransport | undefined) ?? null, isOnline: () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false) }),
+    service: new ReplanService({ transport: (createReplanClient()?.functions as import('../services/replan').ReplanTransport | undefined) ?? null, isOnline: () => getPrefs().cloudReplan && (typeof navigator === 'undefined' ? true : navigator.onLine !== false) }),
     listItems: (dayId) => this.repo.listItems(dayId),
     saveItems: async (its) => { for (const it of its) await this.repo.saveItem(it); },
     copy: (t) => copyText(t),

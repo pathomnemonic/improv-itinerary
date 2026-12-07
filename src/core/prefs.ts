@@ -35,6 +35,8 @@ export interface Prefs {
   interestWeights: Record<InterestKey, number>;
   showEnergy: boolean;
   showGreeting: boolean;
+  /** Send a stripped copy of a day (times and places only) to the cloud helper for AI replans. */
+  cloudReplan: boolean;
   /** How much air the screens give: roomy, as designed, or tighter. */
   density: Density;
   /** One switch for a calmer app: no greeting, seasonal or phrase lines, tips, Energy, or celebrations. */
@@ -55,6 +57,7 @@ export const DEFAULT_PREFS: Prefs = {
   interestWeights: { food: 1, culture: 1, outdoors: 1, nightlife: 1, shopping: 1, quiet: 1 },
   showEnergy: true,
   showGreeting: true,
+  cloudReplan: true,
   density: 'standard',
   quiet: false,
 };
@@ -109,6 +112,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     },
     showEnergy: typeof r.showEnergy === 'boolean' ? r.showEnergy : d.showEnergy,
     showGreeting: typeof r.showGreeting === 'boolean' ? r.showGreeting : d.showGreeting,
+    cloudReplan: typeof r.cloudReplan === 'boolean' ? r.cloudReplan : d.cloudReplan,
     density: oneOf(r.density, ['comfortable', 'standard', 'compact'], d.density),
     quiet: typeof r.quiet === 'boolean' ? r.quiet : d.quiet,
   };

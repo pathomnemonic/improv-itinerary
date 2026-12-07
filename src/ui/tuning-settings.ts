@@ -84,6 +84,7 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     toggle('tune-quiet', 'Quiet mode', p.quiet, 'Hides the greeting, seasonal and phrase lines, tips and celebrations.') +
     interestsHtml(p.interestWeights) +
     toggle('tune-greeting', 'Show the greeting on Today', p.showGreeting) +
+    toggle('tune-cloud-replan', 'Let the cloud helper replan my day', p.cloudReplan, 'Sends only times, lengths and place names, never names, bookings or references. Off keeps replanning on this device or in your own AI.') +
     toggle('tune-energy', 'Show Energy on Today', p.showEnergy, 'You can still open it from Adjust my day.') +
     '<p><button type="button" class="btn-tertiary" id="tune-reset">Put everything back</button></p>' +
     '</section>'
@@ -124,6 +125,7 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
     applyDisplayPrefs();
   });
   on('tune-greeting', (e) => setPrefs({ showGreeting: (e as HTMLInputElement).checked }));
+  on('tune-cloud-replan', (e) => setPrefs({ cloudReplan: (e as HTMLInputElement).checked }));
   on('tune-energy', (e) => setPrefs({ showEnergy: (e as HTMLInputElement).checked }));
   root.querySelector('#tune-reset')?.addEventListener('click', () => {
     resetPrefs();
