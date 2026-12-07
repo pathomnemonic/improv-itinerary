@@ -87,6 +87,7 @@ import { buildShareContext, momentFor, walkEtaMin } from './location-share-conte
 import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
 import { askTrip } from '../core/ask';
 import { checkFromChore, choresIn } from '../core/chores';
+import { checkAssignHtml } from './check-assign';
 import { checkToItem, firstFreeSlot, itemCanBecomeCheck, itemToCheck, reserveTimeForCheck } from '../core/transition-items';
 import { dedupeChecks } from '../core/check-dedupe';
 import { linkifySegments } from './expansion';
@@ -11765,11 +11766,7 @@ export class App {
       (reservedLive(c) ? '<span class="muted checks-row__reserved">Time reserved on the plan</span>' : '') +
       (checkIsOpen(c) && c.dayId ? '<button class="btn-tertiary checks-row__plan" data-action="check-to-plan" data-check="' + c.id + '">Put on the plan</button>' : '') +
       (checkIsOpen(c) ? '<button class="btn-tertiary checks-row__close" data-action="check-close" data-check="' + c.id + '">Does not apply</button>' : '') +
-      (checkIsOpen(c) && members.length > 1
-        ? '<label class="checks-row__assign muted">For <select data-check-assign="' + esc(c.id) + '" aria-label="Who is this for?"><option value="">Anyone</option>' +
-          members.map((m) => '<option value="' + esc(m.userId) + '"' + (c.assignee === m.userId ? ' selected' : '') + '>' + esc(memberLabel(whoFaces.get(m.userId), m.userId, meId)) + '</option>').join('') +
-          '</select></label>'
-        : '') +
+      (checkIsOpen(c) ? checkAssignHtml(c, members, (id) => memberLabel(whoFaces.get(id), id, meId)) : '') +
       '</li>';
     const byDeadline = (x: Check, y: Check): number => x.deadline.localeCompare(y.deadline);
     const open = checks.filter((c) => checkIsOpen(c)).sort(byDeadline);
