@@ -55,6 +55,7 @@ import { phraseLine, phraseOfDay } from '../core/phrase-of-day';
 import { updateSpine } from './trip-spine';
 import { applyDisplayPrefs } from './display-prefs';
 import { attachPullDown } from './pull-down';
+import { attachPinchZoom } from './pinch-zoom';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -1354,6 +1355,7 @@ export class App {
     if (typeof root.addEventListener === 'function') attachDaySwipe(root);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') attachScrollBar(window, root, '.plan-bar');
     if (typeof root.addEventListener === 'function') attachShakeUndo(root);
+    if (typeof root.addEventListener === 'function') attachPinchZoom(root);
     if (typeof root.addEventListener === 'function') attachPullDown(root, '[data-action="adjust-open"]');
     if (typeof root.addEventListener === 'function') attachStopPeek(root, (id) => this.planAllItems.find((i) => i.id === id));
     if (typeof root.addEventListener === 'function') {
