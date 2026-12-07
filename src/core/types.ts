@@ -219,6 +219,8 @@ export interface Item {
   kind: ItemKind;
   title: string;
   notes: string;
+  // Back reference: this item is time reserved for the check with this id (Check.reservedItemId).
+  forCheckId?: string;
   // The gloss: a one or two line, model written and human editable
   // line saying what this thing is, for someone who may not remember
   // booking it (UI-SPEC.md, "Expansion: tap any block"). Optional:
@@ -331,6 +333,11 @@ export interface Check {
   // core/checks.ts recurrenceOccurrences, so each can be done or closed on its own.
   recurrence?: { everyDays: number; until?: string };
   recurrenceOf?: string;
+  // Lossless two way conversion with a plan item: when a plan item becomes this check, the
+  // item's own fields ride here so putting it back on the plan restores them (core/transition-items.ts).
+  itemSnapshot?: Omit<Item, 'tripId' | 'dayId'>;
+  // Time reserved to do this check: the plan item that holds it. The item points back with forCheckId.
+  reservedItemId?: string;
   // Optional time of day for the deadline, minutes after midnight in the trip's zone.
   deadlineTimeMin?: number;
   done: boolean;
