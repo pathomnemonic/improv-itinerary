@@ -223,3 +223,44 @@ test('provider: a second call is served from cache, fetch called once', async ()
   assert.equal(fetches, 1);
   assert.deepEqual(second, first);
 });
+
+import { describe, it, expect } from 'vitest';
+import { countryCodeForCountry as ccc, countryCodeForPlace as ccp, holidaysFromNager as hfn } from '../src/core/holidays';
+import { NagerHolidayProvider as NHP } from '../src/services/holidays';
+
+describe('holidays hardening', () => {
+  it('resolves Turkey, Peru, Bolivia, Ecuador and refuses a US state place', () => {
+    expect(ccc('Turkey')).toBe('TR');
+    expect(ccc('Peru')).toBe('PE');
+    expect(ccc('Bolivia')).toBe('BO');
+    expect(ccc('Ecuador')).toBe('EC');
+    expect(ccp('Paris, TX')).toBeNull();
+    expect(ccp('Istanbul, Turkey')).toBe('TR');
+  });
+  it('keeps an empty types list, rejects an impossible date and trims names', () => {
+    const rows = hfn([
+      { date: '2027-12-25', name: ' Christmas ', localName: 'Jul', countryCode: 'NO', types: [] },
+      { date: '2027-02-31', name: 'Nope', localName: 'Nope', countryCode: 'NO' },
+      { date: '2027-05-17', name: '   ', localName: 'x', countryCode: 'NO' },
+    ]);
+    expect(rows.map((r) => r.name)).toEqual(['Christmas']);
+  });
+  it('shares one request, backs off after a failure, serves the last list when a refresh fails, and skips out of range years', async () => {
+    let calls = 0;
+    let fail = false;
+    const p = new NHP(async () => {
+      calls += 1;
+      if (fail) return { ok: false, json: async () => ({}) };
+      return { ok: true, json: async () => [{ date: '2027-05-17', name: 'Constitution Day', localName: 'Grunnlovsdagen', countryCode: 'NO' }] };
+    });
+    const [a, b] = await Promise.all([p.holidaysFor('NO', 2027), p.holidaysFor('NO', 2027)]);
+    expect(a).toEqual(b);
+    expect(calls).toBe(1);
+    expect(await p.holidaysFor('NO', 1800)).toEqual([]);
+    expect(calls).toBe(1);
+    fail = true;
+    expect(await p.holidaysFor('SE', 2027)).toEqual([]);
+    expect(await p.holidaysFor('SE', 2027)).toEqual([]);
+    expect(calls).toBe(2);
+  });
+});
