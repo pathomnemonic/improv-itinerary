@@ -67,6 +67,37 @@ export interface PresenceHandle {
   close: () => void;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A v4 UUID without depending on crypto.randomUUID being present. */
+function newUuid(): string {
+  const c = (globalThis as { crypto?: Crypto }).crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  const b = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === 'function') c.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+}
+
+type RealtimeChannel = ReturnType<SupabaseClient['channel']>;
+interface PresenceChannel {
+  channel: RealtimeChannel;
+  listeners: Set<(members: PresenceMember[]) => void>;
+  last: PresenceMember[] | null;
+}
+
+/** A consumer callback must never be mistaken for bad presence data. */
+function safeCall(fn: (members: PresenceMember[]) => void, members: PresenceMember[]): void {
+  try {
+    fn(members);
+  } catch {
+    // The consumer's problem; presence carries on.
+  }
+}
+
 interface CommentRow {
   id: string;
   trip_id: string;
@@ -123,6 +154,9 @@ export class CollaborationService {
     }
     if (!this.auth.currentUser()) {
       throw new Error('Collaboration needs a signed in user');
+    }
+    if (!this.syncEnabled()) {
+      throw new Error('Collaboration is paused while sync is off');
     }
     return this.client;
   }
@@ -247,13 +281,25 @@ export class CollaborationService {
       .from('share_links')
       .select('id, token, payload_ref, expires_at, revoked_at')
       .eq('app_id', 'improv')
-      .eq('kind', 'trip_invite');
+      .eq('kind', 'trip_invite')
+      // payload_ref is a JSON string holding the trip uuid: narrow the read to
+      // this trip on the server, then verify exactly below.
+      .like('payload_ref', '%' + remoteTripId + '%')
+      .is('revoked_at', null)
+      .order('created_at', { ascending: false })
+      .limit(50);
     if (error || !data) return [];
+    const nowMs = Date.now();
     const out: TripInviteLink[] = [];
     for (const row of data as Record<string, unknown>[]) {
       const payload = parseInvitePayload(row.payload_ref);
       if (!payload || payload.tripId !== remoteTripId) continue;
       if (typeof row.id !== 'string' || typeof row.token !== 'string') continue;
+      if (typeof row.revoked_at === 'string') continue;
+      if (typeof row.expires_at === 'string') {
+        const exp = Date.parse(row.expires_at);
+        if (Number.isFinite(exp) && exp <= nowMs) continue;
+      }
       out.push({
         id: row.id,
         token: row.token,
@@ -270,11 +316,9 @@ export class CollaborationService {
   /** Revoke one of the caller's own invite links, through the
    *  foundation's revoke command. */
   async revokeInviteLink(id: string): Promise<void> {
+    this.requireReady();
     if (!this.publicClient) {
       throw new Error('Collaboration needs an account connection');
-    }
-    if (!this.auth.currentUser()) {
-      throw new Error('Collaboration needs a signed in user');
     }
     const { error } = await this.publicClient.rpc('revoke_share_link', {
       p_id: id,
@@ -287,13 +331,14 @@ export class CollaborationService {
   // -----------------------------------------------------------------
 
   private toComment(row: CommentRow): TripComment | null {
+    const me = this.auth.currentUser();
     return parseTripComment({
       id: row.id,
       tripId: row.trip_id,
       dayId: row.day_id,
       itemId: row.item_id,
       authorId: row.author_id,
-      authorLabel: 'A trip member',
+      authorLabel: me && me.id === row.author_id ? 'You' : 'A trip member',
       body: row.body,
       createdAtISO: row.created_at,
       editedAtISO: row.edited_at,
@@ -327,6 +372,8 @@ export class CollaborationService {
     dayId: string | null;
     itemId: string | null;
     body: string;
+    /** Optional stable id for this draft; reuse it when retrying. */
+    id?: string;
   }): Promise<TripComment> {
     const client = this.requireReady();
     const user = this.auth.currentUser();
@@ -338,18 +385,29 @@ export class CollaborationService {
     if (!input.dayId && !input.itemId) {
       throw new Error('A comment needs a day or a block to attach to');
     }
-    const row: CommentRow = {
-      id: crypto.randomUUID(),
+    // The id comes from the caller when it keeps one per draft, so a retry
+    // re-sends the same row instead of posting twice. Timestamps are the
+    // server's (created_at defaults to now()), never the device clock.
+    const id = input.id && UUID_RE.test(input.id) ? input.id : newUuid();
+    const insertRow = {
+      id,
       trip_id: toRemoteId(input.tripId),
       day_id: input.dayId,
       item_id: input.itemId,
       author_id: user.id,
       body,
+    };
+    const { data, error } = await client
+      .from('trip_comments')
+      .upsert(insertRow, { onConflict: 'id', ignoreDuplicates: true })
+      .select('id, trip_id, day_id, item_id, author_id, body, created_at, edited_at');
+    if (error) throw error;
+    const stored = (Array.isArray(data) ? data[0] : null) as CommentRow | null;
+    const row: CommentRow = stored ?? {
+      ...insertRow,
       created_at: new Date().toISOString(),
       edited_at: null,
     };
-    const { error } = await client.from('trip_comments').insert(row);
-    if (error) throw error;
     const comment = this.toComment(row);
     if (!comment) throw new Error('The comment could not be recorded');
     return { ...comment, tripId: input.tripId };
@@ -362,21 +420,31 @@ export class CollaborationService {
     if (next === null) {
       throw new Error('A comment needs text (up to 2000 characters)');
     }
-    const { error } = await client
+    const { data, error } = await client
       .from('trip_comments')
       .update({ body: next, edited_at: new Date().toISOString() })
-      .eq('id', comment.id);
+      .eq('id', comment.id)
+      .eq('trip_id', toRemoteId(comment.tripId))
+      .select('id');
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new Error('That comment could not be edited');
+    }
   }
 
   /** Delete a comment. RLS allows the author and the trip owner. */
   async deleteComment(comment: TripComment): Promise<void> {
     const client = this.requireReady();
-    const { error } = await client
+    const { data, error } = await client
       .from('trip_comments')
       .delete()
-      .eq('id', comment.id);
+      .eq('id', comment.id)
+      .eq('trip_id', toRemoteId(comment.tripId))
+      .select('id');
     if (error) throw error;
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new Error('That comment could not be deleted');
+    }
   }
 
   // -----------------------------------------------------------------
@@ -392,57 +460,89 @@ export class CollaborationService {
     me: { userId: string; label: string },
     onChange: (members: PresenceMember[]) => void,
   ): PresenceHandle {
-    if (!this.client) {
+    const user = this.auth.currentUser();
+    const client = this.client;
+    // Identity is the signed in user's, never the caller's claim.
+    if (!client || !this.ready || !user) {
       onChange([]);
       return { close: () => {} };
     }
+    const key = toRemoteId(tripId);
+    const shared = this.presence.get(key);
+    if (shared) {
+      // One channel per trip: a second join listens on the first.
+      shared.listeners.add(onChange);
+      if (shared.last) safeCall(onChange, shared.last);
+      return { close: () => this.leavePresence(key, onChange) };
+    }
     try {
-      const channel = this.client.channel(
-        'trip-presence:' + toRemoteId(tripId),
-        { config: { presence: { key: me.userId } } },
-      );
+      const channel = client.channel('trip-presence:' + key, {
+        config: { presence: { key: user.id } },
+      });
+      const entry: PresenceChannel = { channel, listeners: new Set([onChange]), last: null };
+      this.presence.set(key, entry);
+      const emit = (members: PresenceMember[]): void => {
+        entry.last = members;
+        for (const l of entry.listeners) safeCall(l, members);
+      };
       channel.on('presence', { event: 'sync' }, () => {
+        let members: PresenceMember[];
         try {
-          onChange(
-            mergePresence(
-              channel.presenceState() as Record<
-                string,
-                readonly { user_id?: unknown; label?: unknown }[]
-              >,
-            ),
+          members = mergePresence(
+            channel.presenceState() as Record<
+              string,
+              readonly { user_id?: unknown; label?: unknown }[]
+            >,
           );
         } catch {
-          onChange([]);
+          members = [];
         }
+        emit(members);
       });
       channel.subscribe((status: string) => {
         if (status === 'SUBSCRIBED') {
-          void channel.track({
-            user_id: me.userId,
+          const tracked = channel.track({
+            user_id: user.id,
             label: me.label,
             online_at: new Date().toISOString(),
           });
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          onChange([]);
+          Promise.resolve(tracked).catch(() => {});
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          // Presence is best effort: an empty room, never an error surface.
+          emit([]);
         }
       });
-      return {
-        close: () => {
-          try {
-            void channel.untrack();
-          } catch {
-            // Closing is best effort too.
-          }
-          try {
-            void this.client?.removeChannel(channel);
-          } catch {
-            // Same.
-          }
-        },
-      };
+      return { close: () => this.leavePresence(key, onChange) };
     } catch {
-      onChange([]);
+      this.presence.delete(key);
+      safeCall(onChange, []);
       return { close: () => {} };
+    }
+  }
+
+  private readonly presence = new Map<string, PresenceChannel>();
+
+  private leavePresence(key: string, listener: (members: PresenceMember[]) => void): void {
+    const entry = this.presence.get(key);
+    if (!entry || !entry.listeners.delete(listener)) return;
+    if (entry.listeners.size > 0) return;
+    this.presence.delete(key);
+    const swallow = (p: unknown): void => {
+      try {
+        Promise.resolve(p).catch(() => {});
+      } catch {
+        // Closing is best effort too.
+      }
+    };
+    try {
+      swallow(entry.channel.untrack());
+    } catch {
+      // Same.
+    }
+    try {
+      swallow(this.client?.removeChannel(entry.channel));
+    } catch {
+      // Same.
     }
   }
 
@@ -453,7 +553,9 @@ export class CollaborationService {
   /** The trip's activity feed, built from data the app already
    *  holds: the synced item events and the unified undo history
    *  (read by the caller through the repository, so this service
-   *  stays free of the local store), plus the server comments. */
+   *  stays free of the local store), plus the server comments. It is
+   *  synchronous on purpose: the caller fetches the comments (listComments)
+   *  and passes them in, so one render reads each source once. */
   activityForTrip(
     data: {
       events: readonly ItemEvent[];

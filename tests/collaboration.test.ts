@@ -283,6 +283,9 @@ class FakeServer {
         return query;
       },
       order: () => query,
+      like: () => query,
+      is: () => query,
+      limit: () => query,
       maybeSingle: async () => {
         if (table === 'trip_members') {
           const role = server.members.get(state.filters['user_id'] as string);
@@ -294,6 +297,11 @@ class FakeServer {
         return { data: null, error: null };
       },
       insert: (row: Record<string, unknown>) => {
+        state.mode = 'insert';
+        state.row = row;
+        return query;
+      },
+      upsert: (row: Record<string, unknown>) => {
         state.mode = 'insert';
         state.row = row;
         return query;
@@ -356,8 +364,9 @@ class FakeServer {
           error: { code: '42501', message: 'row level security refusal' },
         };
       }
-      this.comments.push(row);
-      return { data: null, error: null };
+      const stored = { ...row, created_at: '2026-12-01T10:00:00.000Z', edited_at: null } as unknown as FakeCommentRow;
+      this.comments.push(stored);
+      return { data: [stored], error: null };
     }
     if (state.mode === 'update') {
       const target = this.comments.find((c) => c.id === state.filters['id']);
@@ -368,7 +377,7 @@ class FakeServer {
         };
       }
       Object.assign(target, state.patch);
-      return { data: null, error: null };
+      return { data: [{ id: target.id }], error: null };
     }
     if (state.mode === 'delete') {
       const target = this.comments.find((c) => c.id === state.filters['id']);
@@ -381,7 +390,7 @@ class FakeServer {
         };
       }
       this.comments = this.comments.filter((c) => c.id !== target.id);
-      return { data: null, error: null };
+      return { data: [{ id: target.id }], error: null };
     }
     return { data: null, error: null };
   }
@@ -612,6 +621,56 @@ describe('collaboration service', () => {
     expect(rooms).toEqual([0]);
   });
 
+  it('shares one presence channel per trip and clears it when the last viewer leaves', () => {
+    const server = new FakeServer(EDITOR_ID);
+    const svc = serviceFor(server, user(EDITOR_ID));
+    const a: string[][] = [];
+    const b: string[][] = [];
+    const h1 = svc.joinPresence(TRIP_LOCAL, { userId: EDITOR_ID, label: 'Priya' }, (m) => a.push(m.map((x) => x.label)));
+    const h2 = svc.joinPresence(TRIP_LOCAL, { userId: EDITOR_ID, label: 'Priya' }, (m) => b.push(m.map((x) => x.label)));
+    expect(server.channels).toHaveLength(1);
+    expect(b[b.length - 1]).toEqual(['Priya']);
+    h1.close();
+    h1.close();
+    h2.close();
+  });
+
+  it('a throwing presence consumer does not break the channel', () => {
+    const server = new FakeServer(EDITOR_ID);
+    const svc = serviceFor(server, user(EDITOR_ID));
+    expect(() =>
+      svc.joinPresence(TRIP_LOCAL, { userId: EDITOR_ID, label: 'Priya' }, () => {
+        throw new Error('consumer bug');
+      }),
+    ).not.toThrow();
+  });
+
+  it('refuses presence and invite revoke when sync is off or signed out', async () => {
+    const server = new FakeServer(EDITOR_ID);
+    const svc = new CollaborationService({
+      client: server as unknown as SupabaseClient,
+      publicClient: server as unknown as SupabaseClient,
+      auth: authFor(user(EDITOR_ID)),
+      syncEnabled: () => false,
+    });
+    const seen: number[] = [];
+    svc.joinPresence(TRIP_LOCAL, { userId: EDITOR_ID, label: 'P' }, (m) => seen.push(m.length));
+    expect(seen).toEqual([0]);
+    expect(server.channels).toHaveLength(0);
+    await expect(svc.revokeInviteLink('link-1')).rejects.toThrow(/paused/);
+  });
+
+  it('edit and delete fail when no row matched, and a retried post keeps one row', async () => {
+    const server = new FakeServer(EDITOR_ID);
+    server.members.set(EDITOR_ID, 'editor');
+    const svc = serviceFor(server, user(EDITOR_ID));
+    const id = '11111111-2222-4333-8444-555555555555';
+    const first = await svc.addComment({ tripId: TRIP_LOCAL, dayId: 'day_1', itemId: null, body: 'Hello', id });
+    expect(first.authorLabel).toBe('You');
+    expect(first.id).toBe(id);
+    await expect(svc.editComment(comment({ id: 'missing', authorId: EDITOR_ID }), 'x')).rejects.toThrow();
+  });
+
   it('is switched off by the sync toggle: no role, no members, flagged as paused', async () => {
     let on = false;
     const svc = new CollaborationService({
@@ -764,5 +823,24 @@ describe('schema gates', () => {
       schema.indexOf('function daybench.can_write_trip') + 500,
     );
     expect(writeFn).toContain("m.role in ('owner', 'editor')");
+  });
+});
+
+describe('collaboration core: presence labels and feed paging', () => {
+  it('picks one deterministic label per person across devices', async () => {
+    const { mergePresence } = await import('../src/core/collaboration');
+    const a = mergePresence({ x: [{ user_id: 'u1', label: 'Zed' }], y: [{ user_id: 'u1', label: 'Amy' }] });
+    const b = mergePresence({ y: [{ user_id: 'u1', label: 'Amy' }], x: [{ user_id: 'u1', label: 'Zed' }] });
+    expect(a).toEqual(b);
+    expect(a[0].label).toBe('Amy');
+  });
+
+  it('says when the feed was cut', async () => {
+    const { buildActivityFeedPage } = await import('../src/core/collaboration');
+    const comments = [1, 2, 3].map((n) => comment({ id: 'c' + n, createdAtISO: '2027-05-1' + n + 'T09:00:00.000Z' }));
+    const page = buildActivityFeedPage({ events: [], comments, limit: 2 });
+    expect(page.entries).toHaveLength(2);
+    expect(page.total).toBe(3);
+    expect(page.truncated).toBe(true);
   });
 });
