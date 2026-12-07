@@ -14,6 +14,7 @@
 
 import { formatTemp } from './prefs';
 import { PLACE_CANDIDATES } from '../data/places';
+import { CITY_ALIASES } from './city-aliases';
 
 export interface DailyForecast {
   /** ISO date (yyyy-mm-dd) the forecast is for. */
@@ -85,10 +86,6 @@ function placeKey(place: string): string {
   return place.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-const CITY_ALIASES: Record<string, string> = {
-  'new york': 'New York City',
-  rio: 'Rio de Janeiro',
-};
 
 /**
  * Resolve a free form day place to its catalog city: an exact

@@ -12,6 +12,7 @@
 import type { Day, Item } from './types';
 import { PLACE_CANDIDATES } from '../data/places';
 import { catalogPlaceForItem } from './location-line';
+import { CITY_ALIASES } from './city-aliases';
 
 export interface PublicHoliday {
   /** ISO date (yyyy-mm-dd) the holiday falls on. */
@@ -84,12 +85,6 @@ function placeKey(place: string): string {
   return place.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-// Short forms travelers write that name one catalog city in full
-// elsewhere, mirroring the aliases in core/forecast.ts.
-const CITY_ALIASES: Record<string, string> = {
-  'new york': 'New York City',
-  rio: 'Rio de Janeiro',
-};
 
 const US_STATE_CODES = new Set(
   'al ak az ar ca co ct de fl ga hi id il in ia ks ky la me md ma mi mn ms mo mt ne nv nh nj nm ny nc nd oh ok or pa ri sc sd tn tx ut vt va wa wv wi wy dc'.split(' '),
@@ -248,7 +243,6 @@ export function holidayContextForDay(input: {
   const closureFlags: HolidayClosureFlag[] = [];
   for (const item of items) {
     if (item.dayId !== day.id) continue;
-    if (item.kind !== 'booking' && item.kind !== 'anchor') continue;
     // A stop the traveler dropped is not going to be closed on them.
     if (item.status === 'dropped') continue;
     const place = catalogPlaceForItem(item);
