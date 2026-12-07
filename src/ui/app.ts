@@ -3082,7 +3082,7 @@ export class App {
           trips
             .map((t) => {
               const muted = (mutes ?? []).some(
-                (m) => m.tripId === t.id && m.category === 'all',
+                (m) => m.tripId === toRemoteId(t.id) && m.category === 'all',
               );
               return (
                 '<label class="settings-toggle"><input type="checkbox" class="switch push-mute" data-trip="' +
