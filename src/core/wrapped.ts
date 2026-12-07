@@ -76,6 +76,7 @@
 //
 // - All inputs are filtered to trip.id. Records from other trips are ignored.
 
+import { countryForPlace as gazetteerCountryForPlace } from '../data/gazetteer';
 import type { BookingSubtype, Check, Day, Item, ItemEvent, Trip } from './types';
 import { durationWords } from './time';
 import { deriveDayTimes } from './derive';
@@ -216,7 +217,7 @@ function countryForPlaceName(name: string): string | null {
     const byCountry = KNOWN_COUNTRIES.get(fold(candidate));
     if (byCountry) return byCountry;
   }
-  return null;
+  return gazetteerCountryForPlace(trimmed);
 }
 
 function addressTailCity(address: string): string | null {

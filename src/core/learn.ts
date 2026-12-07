@@ -11,6 +11,7 @@
 // omission is reported on the plan (omittedCountries) rather than
 // papered over with another language's words.
 
+import { countryInText as gazetteerCountryInText } from '../data/gazetteer';
 import type { BookingSubtype, Day, Item, Trip } from './types';
 import {
   phrasesFor,
@@ -101,7 +102,7 @@ function countryInFreeText(text: string | undefined | null): string | null {
   for (const country of KNOWN_COUNTRIES) {
     if (hay.includes(country.toLowerCase())) return country;
   }
-  return null;
+  return gazetteerCountryInText(hay);
 }
 
 function fallbackCountryForDay(day: Day, dayItems: readonly Item[]): string | null {
