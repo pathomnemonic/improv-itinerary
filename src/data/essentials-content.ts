@@ -756,6 +756,27 @@ export const ESSENTIALS_CONTENT: Record<string, CountryEssentials> = {
 // extras cover places the catalog or the sample trips name that are
 // not catalog cities themselves, and the one catalog city whose
 // services differ from its catalog country (Hong Kong).
+/** The date the content was written, stated as a writing date and never as a verification date. */
+export const ESSENTIALS_CONTENT_WRITTEN_ON = '2026-11-28';
+
+/**
+ * Per country provenance: when this entry was written, and the named official pages to check it
+ * against. It says plainly that the content has not been checked against them on a recorded date.
+ */
+export function essentialsSourceNote(country: string): string {
+  return (
+    country +
+    ': written for this app on 28 November 2026 from general travel guidance, ' +
+    'not as a verification and not checked against an official page on any recorded date, so the date is when it was written, ' +
+    'not when it was verified. To check it: the UK foreign travel advice for ' + country +
+    ', the US State Department travel advisory for ' + country +
+    ', and the CDC travelers health page for ' + country +
+    '. Confirm emergency numbers and rules with an official source before you rely on them.'
+  );
+}
+
+for (const entry of Object.values(ESSENTIALS_CONTENT)) entry.sourceNote = essentialsSourceNote(entry.country);
+
 const CITY_TO_CONTENT_KEY: Readonly<Record<string, string>> = (() => {
   const map: Record<string, string> = {};
   for (const candidate of PLACE_CANDIDATES) {

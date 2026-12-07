@@ -21,6 +21,8 @@ import {
   type EcbRateTable,
 } from '../core/ecb';
 import type { Repo } from './repo';
+import { proxiedUrl } from '../data/transit-live-registry';
+import { isNative } from './auth-native';
 
 export const ECB_DAILY_URL = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
 export const ECB_HIST_URL =
@@ -28,8 +30,16 @@ export const ECB_HIST_URL =
 
 export type EcbFetcher = (url: string) => Promise<string>;
 
+/**
+ * The ECB files send no CORS headers, so a browser cannot read them directly. Web builds go
+ * through the same edge function proxy the transit feeds use (it adds the open cross-origin
+ * header); the native shell has no CORS and reads the ECB itself. If the proxy refuses the
+ * address (it only serves addresses on its list) the caller's cached table is used and Money
+ * says the rates are not live.
+ */
 export const fetchEcbText: EcbFetcher = async (url: string): Promise<string> => {
-  const response = await fetch(url);
+  const target = isNative() ? url : proxiedUrl(url) ?? url;
+  const response = await fetch(target);
   if (!response.ok) {
     throw new Error('The ECB feed answered with status ' + response.status + '.');
   }
