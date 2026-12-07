@@ -250,3 +250,25 @@ The product is not final. Done means built, tested (5,757 tests, tsc strict clea
 
 ### Owner's calls
 Theme default, post trip phase as mode or linked trip, pricing and Pro boundaries, legal text.
+- Dec 7 (night): Orion applied both sync migrations; share tokens now mint as
+  64 character hex and resolve through `get_shared_trip`; ECB rates called at
+  the bare address. Claude finished the remaining list (see CLAUDE.md, "Built
+  Dec 7, night pass"). Final pass: 5,945 tests green, `tsc` clean, axe clean at
+  390, 820 and 1440 in five palettes, design audit clean except the capped tab
+  bar type at 200 percent text, route sweep with no console errors.
+
+## Notes for Orion (outside the repo)
+
+1. Server `create_share_link` only requires a non-empty token. It could be
+   tightened to the same `^[0-9a-f]{64}$` check `get_shared_trip` uses, so a bad
+   token fails on create instead of silently never resolving. I did not touch SQL.
+2. Device checks that stay open and cannot be run here: biometric vault gate,
+   native Google and Apple sign in, the watch app, wake lock, notifications.
+3. Optional native work: a `PhotoTextReader` implementation (iOS Vision or
+   Android ML Kit text) so "Photo of a paper itinerary" works outside Chromium.
+4. Airport cards, seasonal notes, money customs and the other authored data are
+   written from general knowledge in Dec 2026: sources, not verifications.
+5. Old hyphenated share links resolve only on the device that made them.
+   Re-share once to get a link that works everywhere.
+6. The web build of ECB rates has no 90 day history; past dates fall back to the
+   earliest table day.
