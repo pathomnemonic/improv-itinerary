@@ -1,0 +1,143 @@
+// Tuning: the traveler's own settings for how the app speaks and scores. Every one is device local,
+// has an honest default that reproduces the app's original behaviour exactly, and can be reset. Held
+// in one module level object (like the energy scale) so every surface, pure core code included, reads
+// the same value without it being threaded through. Nothing here ever syncs or enters a share.
+
+export type TimeFormat = '12' | '24';
+export type DistanceUnit = 'km' | 'mi';
+export type TempUnit = 'c' | 'f';
+export type WalkPace = 'slow' | 'average' | 'fast';
+/** full: confetti and the backpacker. quiet: the cards, no confetti. off: none of it. */
+export type Celebrations = 'full' | 'quiet' | 'off';
+
+export type EnergyFactorKey = 'walking' | 'early' | 'backToBack' | 'long' | 'highEnergy' | 'many';
+
+export interface Prefs {
+  timeFormat: TimeFormat;
+  distanceUnit: DistanceUnit;
+  tempUnit: TempUnit;
+  walkPace: WalkPace;
+  celebrations: Celebrations;
+  /** Minutes after midnight the traveler usually gets going; earlier starts cost extra energy. */
+  wakeMin: number;
+  /** Minutes after midnight the traveler usually winds down; later finishes cost extra energy. */
+  windDownMin: number;
+  /** Per factor multiplier on energy points, 0 (ignore it) to 3 (it hits me hard). 1 is the estimate. */
+  energyWeights: Record<EnergyFactorKey, number>;
+  showEnergy: boolean;
+  showGreeting: boolean;
+}
+
+export const DEFAULT_PREFS: Prefs = {
+  timeFormat: '12',
+  distanceUnit: 'km',
+  tempUnit: 'c',
+  walkPace: 'average',
+  celebrations: 'full',
+  wakeMin: 8 * 60,
+  windDownMin: 22 * 60,
+  energyWeights: { walking: 1, early: 1, backToBack: 1, long: 1, highEnergy: 1, many: 1 },
+  showEnergy: true,
+  showGreeting: true,
+};
+
+const KEY = 'improv-itinerary.prefs';
+let current: Prefs = clonePrefs(DEFAULT_PREFS);
+
+function clonePrefs(p: Prefs): Prefs {
+  return { ...p, energyWeights: { ...p.energyWeights } };
+}
+
+export function getPrefs(): Readonly<Prefs> {
+  return current;
+}
+
+const clamp = (n: unknown, lo: number, hi: number, fallback: number): number =>
+  typeof n === 'number' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T =>
+  typeof v === 'string' && (all as readonly string[]).includes(v) ? (v as T) : fallback;
+
+/** Read any stored shape defensively: unknown or broken fields fall back to the default. */
+export function normalizePrefs(raw: unknown): Prefs {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const w = (typeof r.energyWeights === 'object' && r.energyWeights !== null ? r.energyWeights : {}) as Record<string, unknown>;
+  const d = DEFAULT_PREFS;
+  return {
+    timeFormat: oneOf(r.timeFormat, ['12', '24'], d.timeFormat),
+    distanceUnit: oneOf(r.distanceUnit, ['km', 'mi'], d.distanceUnit),
+    tempUnit: oneOf(r.tempUnit, ['c', 'f'], d.tempUnit),
+    walkPace: oneOf(r.walkPace, ['slow', 'average', 'fast'], d.walkPace),
+    celebrations: oneOf(r.celebrations, ['full', 'quiet', 'off'], d.celebrations),
+    wakeMin: clamp(r.wakeMin, 4 * 60, 12 * 60, d.wakeMin),
+    windDownMin: clamp(r.windDownMin, 18 * 60, 26 * 60, d.windDownMin),
+    energyWeights: {
+      walking: clamp(w.walking, 0, 3, 1),
+      early: clamp(w.early, 0, 3, 1),
+      backToBack: clamp(w.backToBack, 0, 3, 1),
+      long: clamp(w.long, 0, 3, 1),
+      highEnergy: clamp(w.highEnergy, 0, 3, 1),
+      many: clamp(w.many, 0, 3, 1),
+    },
+    showEnergy: typeof r.showEnergy === 'boolean' ? r.showEnergy : d.showEnergy,
+    showGreeting: typeof r.showGreeting === 'boolean' ? r.showGreeting : d.showGreeting,
+  };
+}
+
+function persist(): void {
+  try {
+    (globalThis as { localStorage?: Storage }).localStorage?.setItem(KEY, JSON.stringify(current));
+  } catch {
+    // Kept for this session only.
+  }
+}
+
+export function loadPrefs(): void {
+  try {
+    const raw = (globalThis as { localStorage?: Storage }).localStorage?.getItem(KEY);
+    current = raw ? normalizePrefs(JSON.parse(raw)) : clonePrefs(DEFAULT_PREFS);
+  } catch {
+    current = clonePrefs(DEFAULT_PREFS);
+  }
+}
+
+export function setPrefs(patch: Partial<Prefs>): void {
+  current = normalizePrefs({ ...current, ...patch, energyWeights: { ...current.energyWeights, ...(patch.energyWeights ?? {}) } });
+  persist();
+}
+
+export function resetPrefs(): void {
+  current = clonePrefs(DEFAULT_PREFS);
+  persist();
+}
+
+/** For tests: set without touching storage. */
+export function setPrefsForTest(patch: Partial<Prefs>): void {
+  current = normalizePrefs({ ...current, ...patch });
+}
+
+export const WALK_SPEED_MPS: Record<WalkPace, number> = { slow: 1.1, average: 1.33, fast: 1.6 };
+export function walkSpeedMps(): number {
+  return WALK_SPEED_MPS[current.walkPace];
+}
+
+const M_PER_MI = 1609.344;
+const FT_PER_M = 3.28084;
+
+/** A distance in metres in the traveler's unit: "300 m", "1.3 km", "900 ft", "0.8 mi". */
+export function formatDistance(m: number): string {
+  if (current.distanceUnit === 'mi') {
+    if (m < 0.1 * M_PER_MI) return Math.round((m * FT_PER_M) / 10) * 10 + ' ft';
+    return (m / M_PER_MI).toFixed(1) + ' mi';
+  }
+  if (m < 1000) return Math.round(m) + ' m';
+  return (m / 1000).toFixed(1) + ' km';
+}
+
+/** Kilometres as a bare number plus unit ("2.4 km" or "1.5 mi"), for sums such as a day's walking. */
+export function formatKm(km: number): string {
+  return current.distanceUnit === 'mi' ? Math.round((km / 1.609344) * 10) / 10 + ' mi' : km + ' km';
+}
+
+export function formatTemp(celsius: number): string {
+  return current.tempUnit === 'f' ? Math.round((celsius * 9) / 5 + 32) + '°' : Math.round(celsius) + '°';
+}

@@ -12,6 +12,7 @@
 // made, and a place that does not resolve to a catalog city gets no
 // chip rather than a guessed location.
 
+import { formatTemp } from './prefs';
 import { PLACE_CANDIDATES } from '../data/places';
 
 export interface DailyForecast {
@@ -200,12 +201,7 @@ export function forecastFromOpenMeteo(
 /** The compact chip text: condition word, then high / low in °C. */
 export function forecastChipText(forecast: DailyForecast): string {
   return (
-    forecast.label +
-    ' · ' +
-    Math.round(forecast.highC) +
-    '° / ' +
-    Math.round(forecast.lowC) +
-    '°'
+    forecast.label + ' · ' + formatTemp(forecast.highC) + ' / ' + formatTemp(forecast.lowC)
   );
 }
 

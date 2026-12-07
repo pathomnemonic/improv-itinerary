@@ -31,7 +31,7 @@
 
 import { avatarDef, readLook, skinColor, type AvatarLook } from './avatar';
 
-export type MascotPose = 'ready' | 'walking' | 'waiting' | 'pivot' | 'finished';
+export type MascotPose = 'ready' | 'walking' | 'waiting' | 'pivot' | 'finished' | 'cheer' | 'tired';
 
 /** The five poses of the first slice, in build order. */
 export const MASCOT_POSES: readonly MascotPose[] = [
@@ -40,6 +40,8 @@ export const MASCOT_POSES: readonly MascotPose[] = [
   'waiting',
   'pivot',
   'finished',
+  'cheer',
+  'tired',
 ];
 
 export interface MascotStateInput {
@@ -124,7 +126,7 @@ function headParts(pose: MascotPose, dx = -2.5): SVGElement[] {
   const parts: SVGElement[] = [
     svgEl('circle', { cx: '23', cy: '9.2', r: '4.7', fill: SKIN }),
   ];
-  if (pose === 'finished') {
+  if (pose === 'finished' || pose === 'tired') {
     parts.push(
       svgEl('path', { d: 'M19.6 9.6 Q20.9 8.6 22.2 9.6', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
       svgEl('path', { d: 'M24.4 9.6 Q25.7 8.6 27 9.6', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
@@ -146,6 +148,10 @@ function headParts(pose: MascotPose, dx = -2.5): SVGElement[] {
     pivot: svgEl('path', { d: 'M21.4 12.5 Q23.2 13.9 25.4 11.9', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
     // Content closed smile.
     finished: svgEl('path', { d: 'M21.6 12.1 Q23.3 13.5 25 12.1', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
+    // Big open grin, arms up.
+    cheer: svgEl('path', { d: 'M20.9 11.6 Q23.3 15.6 25.7 11.6 Q23.3 12.8 20.9 11.6 Z', fill: INK }),
+    // Soft tired mouth, a little off to one side.
+    tired: svgEl('path', { d: 'M21.8 12.8 Q23.6 12.2 25.2 12.9', stroke: INK, 'stroke-width': '1.1', 'stroke-linecap': 'round', fill: 'none' }),
   };
   parts.push(mouths[pose]);
   // The hat: crown first, then the brim across the brow. Five styles, one
@@ -209,7 +215,7 @@ function limb(d: string, stroke: string, width: string, cls?: string): SVGElemen
  *  data-wx-gear, so no surface has to pass the weather in. Positions follow
  *  the pose: the seated figure sits further right. */
 function weatherGear(pose: MascotPose): SVGElement[] {
-  const x = pose === 'finished' ? 24.5 : 20.5;
+  const x = pose === 'finished' || pose === 'tired' ? 24.5 : 20.5;
   const g = (cls: string, ...kids: SVGElement[]): SVGElement => {
     const el = document.createElementNS(SVG_NS, 'g') as unknown as SVGElement;
     el.setAttribute('class', 'wx-gear wx-gear--' + cls);
@@ -267,6 +273,25 @@ export function mascotGlyph(pose: MascotPose, look?: AvatarLook): SVGSVGElement 
     return svg;
   }
 
+  if (pose === 'tired') {
+    // Slumped at the day's end: sitting low, shoulders down, head tipped, pack beside him, a few Zs.
+    svg.append(
+      svgEl('rect', { x: '2.8', y: '23.5', width: '10.5', height: '4.4', rx: '2.2', fill: ROLL }),
+      svgEl('rect', { x: '3.4', y: '27.5', width: '11', height: '11', rx: '3.4', fill: PACK }),
+      svgEl('rect', { x: '5.6', y: '31.5', width: '6.4', height: '5.2', rx: '1.7', fill: PACK_DEEP }),
+      limb('M24.2 29 L19.5 34 L26 37.5', TROUSERS, '4.2'),
+      limb('M23.4 19 L20 27', SHIRT_DARK, '3.6'),
+      limb('M24.6 17.5 L24.6 28', SHIRT, '6.4'),
+      limb('M25 28 L31 32 L24 36', TROUSERS, '4.2'),
+      limb('M25.4 20 L29 28', SHIRT, '3.8'),
+      ...headParts(pose, 1.5),
+      svgEl('path', { d: 'M31 4 h3.4 l-3.4 3.6 h3.4', stroke: INK, 'stroke-width': '0.9', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none', opacity: '0.7' }),
+      svgEl('path', { d: 'M35 0.6 h2.4 l-2.4 2.6 h2.4', stroke: INK, 'stroke-width': '0.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none', opacity: '0.5' }),
+      ...weatherGear(pose),
+    );
+    return svg;
+  }
+
   const bob = document.createElementNS(SVG_NS, 'g');
   bob.setAttribute('class', 'wbob');
 
@@ -293,6 +318,19 @@ export function mascotGlyph(pose: MascotPose, look?: AvatarLook): SVGSVGElement 
       limb('M20.5 15 L20.5 27', SHIRT, '6'),
       limb('M18.6 17 L16.4 25', SHIRT_DARK, '3.4'),
       limb('M22.4 17 L24.6 25', SHIRT, '3.4'),
+      ...headParts(pose),
+    );
+  } else if (pose === 'cheer') {
+    // Both arms up in a V, feet apart, the big grin: a day that went the way it was planned.
+    bob.append(
+      limb('M19.4 27 L17.2 37', TROUSERS, '4'),
+      limb('M21.6 27 L24.6 37', TROUSERS, '4'),
+      ...packParts(),
+      limb('M20.5 15 L20.5 27', SHIRT, '6'),
+      limb('M19 16.6 L14.6 8.4 L13.4 4.6', SHIRT_DARK, '3.4'),
+      limb('M22 16.6 L26.4 8.4 L28 5', SHIRT, '3.4'),
+      svgEl('circle', { cx: '13.2', cy: '4', r: '1.5', fill: SKIN }),
+      svgEl('circle', { cx: '28.2', cy: '4.4', r: '1.5', fill: SKIN }),
       ...headParts(pose),
     );
   } else if (pose === 'waiting') {

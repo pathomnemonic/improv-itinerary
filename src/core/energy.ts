@@ -5,6 +5,7 @@
 // It is a guide, never a verdict: every number is explained in words, and
 // the budget moves with the traveler's pacing setting.
 
+import { formatKm, getPrefs, type EnergyFactorKey } from './prefs';
 import { haversineM } from './day-map';
 import type { Item } from './types';
 import type { Pacing } from './leaveby';
@@ -112,13 +113,16 @@ export function dayLoad(items: readonly Item[], opts: LoadOptions = {}): DayLoad
     else meters += UNKNOWN_LEG_M;
   }
   const walkKm = Math.round((meters / 1000) * 10) / 10;
-  const walkPts = Math.round(walkKm * POINTS_PER_KM);
-  if (walkPts > 0) factors.push({ kind: 'walking', points: walkPts, text: 'About ' + walkKm + ' km of walking between stops.' });
+  const wt = getPrefs().energyWeights;
+  const w = (k: EnergyFactorKey, pts: number): number => Math.round(pts * wt[k]);
+  const walkPts = w('walking', Math.round(walkKm * POINTS_PER_KM));
+  if (walkPts > 0) factors.push({ kind: 'walking', points: walkPts, text: 'About ' + formatKm(walkKm) + ' of walking between stops.' });
 
   // An early start.
   const first = acts[0] ?? placed[0];
-  if (first && (first.startMin as number) < 8 * 60) {
-    const pts = Math.min(20, Math.round((((8 * 60 - (first.startMin as number)) / 30) * 4)));
+  const wake = getPrefs().wakeMin;
+  if (first && (first.startMin as number) < wake) {
+    const pts = w('early', Math.min(20, Math.round((((wake - (first.startMin as number)) / 30) * 4))));
     if (pts > 0) factors.push({ kind: 'early', points: pts, text: 'An early start.' });
   }
 
@@ -135,7 +139,7 @@ export function dayLoad(items: readonly Item[], opts: LoadOptions = {}): DayLoad
       pts += 3;
     }
   }
-  pts = Math.min(30, pts);
+  pts = w('backToBack', Math.min(30, pts));
   if (pts > 0) factors.push({ kind: 'backToBack', points: pts, text: tight + (tight === 1 ? ' stop follows' : ' stops follow') + ' the one before with under half an hour of rest.' });
 
   // A long day, and a late finish.
@@ -143,15 +147,15 @@ export function dayLoad(items: readonly Item[], opts: LoadOptions = {}): DayLoad
     const lastEnd = Math.max(...acts.map(endOf));
     const span = lastEnd - (acts[0].startMin as number);
     const extraHours = Math.max(0, span / 60 - 10);
-    const late = lastEnd > 22 * 60 ? 5 : 0;
-    const p = Math.round(extraHours * 3) + late;
+    const late = lastEnd > getPrefs().windDownMin ? 5 : 0;
+    const p = w('long', Math.round(extraHours * 3) + late);
     if (p > 0) factors.push({ kind: 'long', points: p, text: 'A long day' + (late ? ', finishing late.' : '.') });
   }
 
   const high = acts.filter((i) => i.conditions?.energy === 'high').length;
-  if (high > 0) factors.push({ kind: 'highEnergy', points: high * 8, text: high + (high === 1 ? ' stop is' : ' stops are') + ' marked high energy.' });
+  if (high > 0) factors.push({ kind: 'highEnergy', points: w('highEnergy', high * 8), text: high + (high === 1 ? ' stop is' : ' stops are') + ' marked high energy.' });
   const many = Math.max(0, acts.length - 6);
-  if (many > 0) factors.push({ kind: 'many', points: many * 2, text: acts.length + ' stops in one day.' });
+  if (many > 0) factors.push({ kind: 'many', points: w('many', many * 2), text: acts.length + ' stops in one day.' });
 
   const rawScore = factors.reduce((n, f) => n + f.points, 0);
   const score = Math.round(rawScore * energyScale);
@@ -163,7 +167,7 @@ export function dayLoad(items: readonly Item[], opts: LoadOptions = {}): DayLoad
     ratio,
     level: levelFor(ratio),
     walkKm,
-    factors: factors.sort((a, b) => b.points - a.points),
+    factors: factors.filter((f) => f.points > 0).sort((a, b) => b.points - a.points),
     stops: acts.length,
   };
 }

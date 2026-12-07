@@ -58,6 +58,18 @@ async function seed(): Promise<void> {
   });
   await repo.saveDay({ id: 'day-dom-2027-06-10', tripId: 'trip-domestic-proof', date: '2027-06-10', title: 'Hot Springs', note: '' });
 
+  // End of day mood proofs: one trip, three days, each with a different outcome.
+  await repo.saveTrip({ id: 'trip-mood-proof', title: 'Mood proof (sample)', startDate: '2027-06-10', endDate: '2027-06-12', destinations: ['Lisbon'], createdBy: 'sample-seed', createdAtISO: '2027-04-01T00:00:00.000Z' });
+  const mk = (day: string, n: number, status: 'planned' | 'dropped') => ({
+    id: 'item-mood-' + day + '-' + n, tripId: 'trip-mood-proof', dayId: 'day-mood-' + day, kind: 'anchor' as const, title: 'Plan ' + n, notes: '',
+    startMin: 540 + n * 90, endMin: 600 + n * 90, durationMin: 60, leaveByBufferMin: null, conditions: null, booking: null, branchId: null, branchOptionId: null,
+    status, sortOrder: n * 10, costAmount: null, costCurrency: null, createdBy: 'sample-seed', visibility: 'private' as const, createdAtISO: '2027-04-01T00:00:00.000Z',
+  });
+  for (const [day, statuses] of [['10', ['planned', 'planned', 'planned', 'planned']], ['11', ['planned', 'dropped', 'planned', 'planned']], ['12', ['dropped', 'dropped', 'planned', 'dropped']]] as const) {
+    await repo.saveDay({ id: 'day-mood-' + day, tripId: 'trip-mood-proof', date: '2027-06-' + day, title: 'Lisbon', note: '' });
+    for (let n = 0; n < statuses.length; n++) await repo.saveItem(mk(day, n, statuses[n] as 'planned' | 'dropped'));
+  }
+
   // Zero day trip: for the album/wrapped states that need no days at all.
   await repo.saveTrip({
     id: 'trip-noday-proof',

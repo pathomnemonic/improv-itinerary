@@ -4,6 +4,7 @@
 // the device. It is a guide on top of the map, never a promise: accuracy is
 // stated, and an unsure position is reported as unsure rather than guessed.
 
+import { formatDistance, getPrefs, walkSpeedMps } from './prefs';
 import { haversineM, type LatLng } from './day-map';
 import type { RouteStep } from '../services/day-route';
 
@@ -57,6 +58,7 @@ function at(name: string): string {
 /** "120 m" under a kilometre, "1.3 km" above, rounded the way a person says it. */
 export function distanceWords(m: number): string {
   if (m < 20) return 'now';
+  if (getPrefs().distanceUnit === 'mi') return formatDistance(m);
   if (m < 100) return Math.round(m / 10) * 10 + ' m';
   if (m < 1000) return Math.round(m / 50) * 50 + ' m';
   return (Math.round(m / 100) / 10).toFixed(1) + ' km';
@@ -156,6 +158,6 @@ export function offRouteVerdict(recentOffM: readonly number[], accuracyM: number
 }
 
 /** Minutes left on foot at an even pace, rounded up to a whole minute. */
-export function walkMinutes(m: number, speedMps = 1.33): number {
+export function walkMinutes(m: number, speedMps = walkSpeedMps()): number {
   return Math.max(1, Math.ceil(m / speedMps / 60));
 }

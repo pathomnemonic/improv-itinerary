@@ -22,7 +22,7 @@ The app is built phone first, but it must work well on tablets and computers too
 
 ## Commands
 
-- Tests: `npx vitest run` (about 5,740 tests, 467 files, all passing on Dec 7, 2026)
+- Tests: `npx vitest run` (about 5,830 tests, 483 files, all passing on Dec 7, 2026)
 - Types: `npx tsc --noEmit` (strict, clean)
 - Build: `npm run build`
 - Privacy scan: `bash scripts/scan-personal.sh` before every push
@@ -48,6 +48,8 @@ The app is built phone first, but it must work well on tablets and computers too
 **Built Dec 7, later (browser checked).** Shared gazetteer (`src/data/gazetteer.ts`) so city, airport and country spellings resolve the same in Essentials, phrases, Learn, readiness and Wrapped; phrase packs for 22 countries and a plain "English is widely used" note for English-first ones; an Essentials card naming destinations with no offline guide (`uncoveredForTrip`); time aware greeting on Today (`core/greeting.ts`); city by city offline readiness on the Trip tab (`core/city-readiness.ts`); Itinerary opens on today for a trip under way; a day finished moment (`core/day-wrap.ts`, mascot plus confetti, once per day); a 21 day, five city fictional sample for the harness (`data/fixture-long-trip.ts`, seeded by `tools/seed/seed.ts`, not in the first run samples).
 
 **Built Dec 7, fun and home pass (browser checked).** Energy question mark with an explainer and per traveler calibration (`ui/energy-help.ts`, a single multiplier in `core/energy.ts`, device local, limited to 0.2 to 5 times, warns that scores can pass the budget); home country (`core/home.ts`, Settings "Where is home?", guessed from the device language until chosen): a trip whose every destination is at home skips phrase packs, entry forms, passport and adapter packing, and US states and Canadian and Australian regions resolve in the gazetteer; postcards and awards recap (`core/postcards.ts`, Trip tab, Memories); celebration moments (`ui/moments.ts`: day done, day one, all packed, to-dos cleared); Surprise me roll in the free time picker; the walking backpacker hops when tapped. The ticket wallet is already a stack of passes with a full screen pass (`ui/wallet-deck.ts`).
+
+**Built Dec 7, tuning and moments pass (browser checked).** Device local preferences (`core/prefs.ts`, Settings "Make it yours" in `ui/tuning-settings.ts`): 12 or 24 hour clock, km or miles, Celsius or Fahrenheit, walking pace, day start, wind down time, celebrations (full, quiet, off), greeting and Energy meter on or off, and per factor Energy weights in the Energy explainer; defaults reproduce the original behavior and "Put everything back" resets. In page moment cards (`ui/moments.ts`) replaced the toast and the Nice button; the day end card reads the day (`dayMood` in `core/day-wrap.ts`: went to plan, shuffled but fit, rolled with changes, big day, not the day you planned) and picks a mascot pose (seven now, with cheer and tired). The gazetteer now recognizes 190+ countries and territories; safety guides, phrases and entry rules stay authored per country, and uncovered ones show the "No offline guide yet" card.
 
 **Not built (spec only).** photographing a paper itinerary; per airport content cards; dragging a stop with live travel time; share page with live items; in app ticket wallet stack; infographic edition; group trip polish beyond the above; bank connection. Native paths (biometric gate, Google and Apple sign in, watch app) are written but cannot be verified without a device build.
 

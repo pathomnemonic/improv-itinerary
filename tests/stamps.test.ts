@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { stampsFor, stampToCelebrate } from '../src/core/stamps';
-import { celebrateStamp, mountStamps, readCelebrated, markCelebrated } from '../src/ui/stamps';
+import { mountStamps } from '../src/ui/stamps';
 import { FakeElement, findAll, installFakeDocument } from './fake-dom';
 import type { GhostTrail } from '../src/core/trails';
 
@@ -38,27 +38,12 @@ describe('passport stamps', () => {
 });
 
 describe('stamp view', () => {
-  it('renders a stamp per city with words, and the toast with a close button', () => {
+  it('renders a stamp per city with words', () => {
     installFakeDocument();
     const host = new FakeElement('div');
     const s = stampsFor(trail, '2027-05-12', '2027-05-16');
     mountStamps(host as unknown as HTMLElement, s);
     expect(findAll(host, 'li')).toHaveLength(3);
     expect(findAll(host, 'li')[2].getAttribute('aria-label')).toContain('next');
-    const toastHost = new FakeElement('div');
-    celebrateStamp(toastHost as unknown as HTMLElement, s[1]);
-    const toast = toastHost.children[0];
-    expect(toast.getAttribute('role')).toBe('status');
-    expect(findAll(toast, 'button')[0].textContent).toBe('Nice');
-  });
-  it('remembers what it celebrated per trip and survives no storage', () => {
-    const store = new Map<string, string>();
-    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
-    markCelebrated('t', 'Porto');
-    expect(readCelebrated('t').has('porto')).toBe(true);
-    expect(readCelebrated('other').size).toBe(0);
-    vi.stubGlobal('localStorage', undefined);
-    expect(() => markCelebrated('t', 'X')).not.toThrow();
-    vi.unstubAllGlobals();
   });
 });

@@ -77,8 +77,8 @@ describe('mascotPoseFor', () => {
 });
 
 describe('mascotGlyph', () => {
-  it('draws exactly the five poses of the first slice', () => {
-    expect(MASCOT_POSES).toEqual(['ready', 'walking', 'waiting', 'pivot', 'finished']);
+  it('draws exactly the seven poses', () => {
+    expect(MASCOT_POSES).toEqual(['ready', 'walking', 'waiting', 'pivot', 'finished', 'cheer', 'tired']);
   });
 
   it('keeps the hat and the daypack anchors in every pose', () => {

@@ -249,11 +249,13 @@ import { needsCheckForItem, needsCheckForParsedBooking } from '../core/needs-che
 import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
-import { showMoment } from './moments';
+import { getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
+import { celebrationsOn, momentCard, puffOnce } from './moments';
+import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
 import { gazetteerCountries } from '../data/gazetteer';
-import { isDayFinished } from '../core/day-wrap';
+import { dayMood, isDayFinished } from '../core/day-wrap';
 import { cityReadiness, nextCityToPrepare } from '../core/city-readiness';
 import { ESSENTIALS_CONTENT, contentForPlace, essentialsForCountry, essentialsForTrip, uncoveredForTrip } from '../data/essentials-content';
 import { buildOfflineContract } from '../core/offline-contract';
@@ -443,7 +445,7 @@ import { mount as mountLifeline } from './lifeline';
 import { mount as mountTrails } from './trails';
 import { mount as mountTrailExchange } from './trail-exchange-view';
 import { stampsFor, stampToCelebrate, type Stamp } from '../core/stamps';
-import { celebrateStamp, markCelebrated, mountStamps, readCelebrated } from './stamps';
+import { mountStamps } from './stamps';
 import { cityKey as trailCityKey } from '../core/trails';
 import { buildAlbum } from '../core/album';
 import { LICENSE_LEDGER, sizedPhotoRef } from '../data/license-ledger';
@@ -1284,6 +1286,7 @@ export class App {
     recovery: SqliteRecoveryInfo | null = null,
   ) {
     this.root = root;
+    loadPrefs();
     loadEnergyScale();
     loadHome();
     // The walking backpacker hops when tapped. A little treat, nothing depends on it.
@@ -2610,6 +2613,7 @@ export class App {
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
+      tuningSettingsHtml() +
       '<section class="card settings-card settings-card--home"><h2>Where is home?</h2>' +
       '<p class="muted">Trips that stay in your home country skip phrase packs, entry forms and passport reminders. Stored on this device only.</p>' +
       '<select id="home-country" aria-label="Home country"><option value="">Not set</option>' +
@@ -2694,6 +2698,7 @@ export class App {
         }
       });
     });
+    wireTuningSettings(this.root, () => void this.renderSettings());
     this.root.querySelector('#home-country')?.addEventListener('change', (ev) => {
       const v = (ev.target as HTMLSelectElement).value;
       saveHome(v === '' ? null : v);
@@ -6082,27 +6087,47 @@ export class App {
     }
   }
 
-  /** The day's last plan has ended: the walking backpacker takes a bow, once per day. Decoration only. */
-  private maybeCelebrateDayDone(trip: Trip, day: Day, items: Item[], nowMin: number): void {
-    if (this.todayPreviewTripId === trip.id || day.date !== todayIso()) return;
-    if (!isDayFinished(items.filter((i) => i.dayId === day.id), nowMin)) return;
-    showMoment({ key: 'day-done:' + day.id, text: 'Day done. That was a good one.' });
+  /** A celebration card at the top of a page's main area, when the setting allows it. */
+  private prependMoment(o: Parameters<typeof momentCard>[0]): void {
+    if (!celebrationsOn()) return;
+    const main = this.root.querySelector('main');
+    if (!main) return;
+    const card = momentCard(o);
+    const strip = main.querySelector('.strip, .tab-strip');
+    if (strip && strip.nextSibling) main.insertBefore(card, strip.nextSibling);
+    else main.prepend(card);
   }
 
-  /** The first morning of the trip. */
-  private maybeCelebrateDayOne(trip: Trip, day: Day): void {
-    if (this.todayPreviewTripId === trip.id || day.date !== trip.startDate || day.date !== todayIso()) return;
-    showMoment({ key: 'day-one:' + trip.id, text: 'Day one. Let the trip begin.', pose: 'ready' });
-  }
-
-  /** A new city's stamp, pressed once with a puff of confetti the first time Today opens there. */
-  private async maybeCelebrateStamp(trip: Trip): Promise<void> {
+  /** One in-page card for the state of Today: the day's wrap, a new stamp, or day one. Never a pop-up. */
+  private async mountTodayMoment(trip: Trip, day: Day, items: Item[], nowMin: number): Promise<void> {
     try {
-      if (this.todayPreviewTripId === trip.id) return;
-      const s = stampToCelebrate(await this.stampsForTrip(trip), readCelebrated(trip.id));
-      if (!s) return;
-      markCelebrated(trip.id, s.city);
-      celebrateStamp(document.body, s);
+      const host = this.root.querySelector('#today-moment') as HTMLElement | null;
+      if (!host || !celebrationsOn() || this.todayPreviewTripId === trip.id || day.date !== todayIso()) return;
+      const dayItems = items.filter((i) => i.dayId === day.id);
+      let card: HTMLElement | null = null;
+      let puff = '';
+      if (isDayFinished(dayItems, nowMin)) {
+        const events = await this.repo.listEvents(trip.id);
+        const mood = dayMood(dayItems, events, day.date, dayLoad(dayItems.filter((i) => i.status !== 'dropped'), { pacing: readPacing() }).ratio);
+        if (mood) {
+          card = momentCard({ pose: mood.pose, title: mood.title, detail: mood.detail, tone: mood.pose === 'tired' || mood.pose === 'pivot' ? 'soft' : 'bright' });
+          if (mood.kind === 'great') puff = 'day-done:' + day.id;
+        }
+      }
+      if (!card) {
+        const stamp = (await this.stampsForTrip(trip)).find((x) => x.current && x.status === 'earned' && x.startISO === day.date);
+        if (stamp) {
+          card = momentCard({ pose: 'cheer', title: 'New stamp: ' + stamp.city, detail: 'Added to your passport on the Trip tab.', stamp, href: '#/trip/' + trip.id + '/trip', hrefLabel: 'See your stamps' });
+          puff = 'stamp:' + trip.id + ':' + stamp.city;
+        }
+      }
+      if (!card && day.date === trip.startDate) {
+        card = momentCard({ pose: 'ready', title: 'Day one. Let the trip begin.' });
+        puff = 'day-one:' + trip.id;
+      }
+      if (!card) return;
+      host.replaceChildren(card);
+      if (puff) puffOnce(puff, card);
     } catch {
       // Decoration only.
     }
@@ -6513,9 +6538,8 @@ export class App {
       ': ' +
       dateLabel(day.date) +
       ' <span id="today-forecast"></span></h1>' +
-      '<p class="today-greeting">' +
-      esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) +
-      '</p></header>' +
+      (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' : '') +
+      '<div id="today-moment"></div></header>' +
       // Documents and Essentials are a permanent pinned bar on
       // Today, not words in the scrolling header (owner addition,
       // Nov 29, 2026): the ticket vault is the thing a traveler
@@ -6558,7 +6582,7 @@ export class App {
       // travel time are known.
       adjustSection +
       (previewDate === null && this.arrivals().active(trip.id) ? arrivalBannerHtml(this.arrivals().active(trip.id) as Arrival) : '') +
-      (previewDate === null && !this.adjust ? energyMeterHtml(dayLoad(visible, { pacing }), trip.id, day.id) : '') +
+      (previewDate === null && !this.adjust && getPrefs().showEnergy ? energyMeterHtml(dayLoad(visible, { pacing }), trip.id, day.id) : '') +
       '<div id="today-header"></div>' +
       // daySkin variant area: 'darkTeal' is the settled default and
       // wears the today-shell skin; another skin registers its own id
@@ -6621,9 +6645,7 @@ export class App {
         : '') +
       '</main>' +
       this.tabBar(trip.id, 'today');
-    void this.maybeCelebrateStamp(trip);
-    this.maybeCelebrateDayDone(trip, day, items, now);
-    this.maybeCelebrateDayOne(trip, day);
+    void this.mountTodayMoment(trip, day, items, now);
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays
     // its atmospheric wash over the shell.
@@ -9507,6 +9529,7 @@ export class App {
       this.tripStrip(trip.id, 'packing') +
       '<div id="packing-mount"></div></main>' +
       this.tabBar(trip.id, 'trip');
+    if (items.length >= 3 && items.every((i) => i.done)) this.prependMoment({ pose: 'cheer', title: 'All packed.', detail: items.length + ' things, every one checked off. You are ready to roll.' });
     const el = this.root.querySelector('#packing-mount');
     if (el) {
       this.mounts.push(
@@ -9528,9 +9551,7 @@ export class App {
               if (!item) return;
               await this.repo.savePackingItem({ ...item, done: !item.done });
               await this.render();
-              if (!item.done && current.length >= 3 && current.every((i) => i.id === itemId || i.done)) {
-                showMoment({ key: 'packed:' + tripId, text: 'All packed. You are ready to roll.' });
-              }
+
             })();
           },
           onRemove: (itemId: string) => {
@@ -11439,6 +11460,7 @@ export class App {
       '/packing">Open the packing list</a></p></section>' +
       '</main>' +
       this.tabBar(trip.id, 'trip');
+    if (checks.length >= 2 && checks.every((c) => c.done)) this.prependMoment({ pose: 'cheer', title: 'Everything on the list is done.', detail: checks.length + ' to-dos, all checked off. Nothing left but the fun part.' });
     this.bindCommon();
   }
 
@@ -13577,9 +13599,7 @@ export class App {
         check.done = !check.done;
         await this.repo.saveCheckUndoable(check, check.done ? 'To-do done' : 'To-do reopened');
         await this.render();
-        if (check.done && checks.length >= 2 && checks.every((c) => c.done)) {
-          showMoment({ key: 'todo-clear:' + check.tripId, text: 'To-do list cleared. Nothing left but fun.' });
-        }
+
       }
       return;
     }
