@@ -77,6 +77,9 @@ import { buildStatusMessage } from '../core/status-share';
 import { decodeJsonFragment } from '../core/family-link';
 import { smsUrl, validateLocationPayload } from '../core/location-share';
 import { LinkRelay, LocationShareService } from '../services/location-share';
+import { AiReplanController, aiReplanButtonHtml, aiReplanHtml } from './ai-replan';
+import { ReplanService } from '../services/replan';
+import { createSupabaseClient as createReplanClient } from '../services/supabase-client';
 import { flashNotice, locationErrorHtml, locationViewHtml, openShareSheet, readShareRecipient } from './location-share';
 import { buildShareContext, momentFor, walkEtaMin } from './location-share-context';
 import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
@@ -1044,6 +1047,16 @@ export class App {
   private dayPreview: { tripId: string; date: string } | null = null;
   // Adjust my day: the open panel, and the last applied change with its undo.
   private adjust: AdjustState | null = null;
+  // AI replan on the Adjust my day panel (decisions 0002 and 0003); one mount.
+  private aiReplan = new AiReplanController({
+    service: new ReplanService({ transport: (createReplanClient()?.functions as import('../services/replan').ReplanTransport | undefined) ?? null, isOnline: () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false) }),
+    listItems: (dayId) => this.repo.listItems(dayId),
+    saveItems: async (its) => { for (const it of its) await this.repo.saveItem(it); },
+    copy: (t) => copyText(t),
+    readClipboard: async () => { try { return (await (navigator as { clipboard?: { readText?: () => Promise<string> } }).clipboard?.readText?.()) ?? null; } catch { return null; } },
+    rerender: () => this.render(),
+    notice: (t) => flashNotice(t),
+  });
   private adjustApplied: (AdjustApplied & { undo: import('../core/reflow').ReflowUndo }) | null = null;
   // The Itinerary day to scroll to once it renders.
   private scrollToDay: string | null = null;
@@ -1516,6 +1529,8 @@ export class App {
     void this.render();
     void this.syncProfile();
     window.addEventListener('online', () => void this.syncProfile());
+    window.addEventListener('online', () => void this.aiReplan.retryWaiting());
+    setInterval(() => void this.aiReplan.retryWaiting(), 60_000);
     this.account?.onAuthStateChange(() => void this.syncProfile());
     // Push taps and universal links land on in app routes: a day
     // snapshot link (/d/<token>) opens the read only snapshot view, a
@@ -6702,7 +6717,9 @@ export class App {
     if (previewDate === null) {
       const mine = (st: { tripId: string; dayId: string } | null): boolean =>
         st !== null && st.tripId === trip.id && st.dayId === day.id;
-      if (mine(this.adjustApplied)) {
+      if (this.aiReplan.state && this.aiReplan.state.dayId === day.id) {
+        adjustSection = aiReplanHtml(this.aiReplan.state, items);
+      } else if (mine(this.adjustApplied)) {
         adjustSection = adjustAppliedHtml(this.adjustApplied as AdjustApplied);
       } else if (mine(this.adjust) && this.adjust) {
         let behindMin = 0;
@@ -6714,7 +6731,7 @@ export class App {
         // A live feed that states a long transit delay counts as running behind.
         behindMin = Math.max(behindMin, this.liveDelayByDay.get(day.id) ?? 0);
         if (this.adjust.step === 'choose') {
-          adjustSection = adjustChooseHtml(day, visible, now, behindMin);
+          adjustSection = adjustChooseHtml(day, visible, now, behindMin) + '<p class="adjust-ai">' + aiReplanButtonHtml(day.id) + '</p>';
         } else {
           const sit = this.adjustSituation(this.adjust);
           const legMinutes = sit ? await this.routedLegs(day, items, trip) : undefined;
@@ -14035,6 +14052,23 @@ export class App {
       await this.render();
       return;
     }
+    if (action === 'adjust-ai-replan' && data.day) {
+      const tripId = this.route()[1];
+      const day = (tripId ? await this.repo.listDays(tripId) : []).find((d) => d.id === data.day);
+      if (!day) return;
+      this.adjust = null;
+      await this.aiReplan.start(day, nowMinutes());
+      return;
+    }
+    if (action === 'ai-replan-tap') {
+      const tripId = this.route()[1];
+      const st = this.aiReplan.state;
+      this.aiReplan.state = null;
+      if (tripId && st) this.adjust = { tripId, dayId: st.dayId, step: 'choose' };
+      await this.render();
+      return;
+    }
+    if (action && action.startsWith('ai-replan-') && (await this.aiReplan.handle(action))) return;
     if (action === 'adjust-ask-ai' && data.day) {
       const tripId = this.route()[1];
       const trip = tripId ? await this.repo.getTrip(tripId) : null;
