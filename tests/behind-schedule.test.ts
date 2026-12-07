@@ -575,7 +575,7 @@ describe('behind schedule card mount', () => {
     expect(host.textContent).toContain('At risk');
     const buttons = findAll(host, 'button');
     expect(buttons).toHaveLength(1);
-    expect(buttons[0].textContent).toBe('Reflow the rest of today');
+    expect(buttons[0].textContent).toBe('Shift the rest of today');
     buttons[0].dispatch('click', {});
     expect(taps).toBe(1);
     handle.destroy();
@@ -660,7 +660,7 @@ describe('behind schedule: nothing left to reflow', () => {
     });
     expect(findAll(host, 'button')).toHaveLength(0);
     expect(host.textContent).toContain('That was the last thing on today, so the day is done.');
-    expect(host.textContent).not.toContain('Reflow the rest of today');
+    expect(host.textContent).not.toContain('Shift the rest of today');
     expect(taps).toBe(0);
   });
 });
