@@ -30,12 +30,16 @@ export function readGlanceHideTitles(): boolean {
   }
 }
 
-export function setGlanceHideTitles(hideTitles: boolean): void {
+/** Saves the choice and says whether it stuck. A device that refuses
+ *  storage keeps whatever was stored (the default, hide, when nothing
+ *  was), and the caller must show that value, not the one asked for. */
+export function setGlanceHideTitles(hideTitles: boolean): boolean {
   try {
     const store = (globalThis as { localStorage?: Storage }).localStorage;
-    if (!store) return;
+    if (!store) return false;
     store.setItem(GLANCE_SETTINGS_KEY, JSON.stringify({ hideTitles }));
+    return readGlanceHideTitles() === hideTitles;
   } catch {
-    // A device that refuses storage simply keeps the default.
+    return false;
   }
 }

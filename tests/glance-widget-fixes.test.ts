@@ -291,6 +291,23 @@ describe('title redaction behind the traveler’s setting', () => {
       expect(readGlanceHideTitles()).toBe(true);
     });
   });
+
+  it('reports a save the device refused instead of pretending it stuck', () => {
+    const real = (globalThis as { localStorage?: Storage }).localStorage;
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
+    try {
+      expect(setGlanceHideTitles(false)).toBe(false);
+      // Nothing stored means the default, which hides titles.
+      expect(readGlanceHideTitles()).toBe(true);
+    } finally {
+      (globalThis as { localStorage?: unknown }).localStorage = real;
+    }
+  });
 });
 
 describe('clearing the payload', () => {
