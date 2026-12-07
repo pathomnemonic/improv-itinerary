@@ -270,6 +270,7 @@ import { suggestPrefs, type PrefSuggestion } from '../core/learned-prefs';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { buildTripBook } from '../core/trip-book';
 import { airportsFor, type AirportCard } from '../data/airports';
+import { BrowserPhotoTextReader } from '../services/photo-text';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
 import { gazetteerCountries } from '../data/gazetteer';
 import { dayMood, isDayFinished } from '../core/day-wrap';
@@ -1779,6 +1780,30 @@ export class App {
       const kind = classifyCapture(value);
       go.textContent = kind === 'booking' ? CAPTURE_STRINGS.bookingGo : CAPTURE_STRINGS.searchGo;
       note.textContent = kind === 'booking' ? CAPTURE_STRINGS.bookingNote : CAPTURE_STRINGS.searchNote;
+    });
+    sheet.querySelector('.capture-sheet__photo-input')?.addEventListener('change', (ev) => {
+      const file = (ev.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const reader = new BrowserPhotoTextReader();
+      if (!reader.available()) {
+        note.textContent = 'This device cannot read text from a photo yet. Open the photo, use your phone\'s copy text, and paste it here.';
+        return;
+      }
+      note.textContent = 'Reading the photo...';
+      void reader.read(file).then(
+        (found) => {
+          if (!found.trim()) {
+            note.textContent = 'No text found in that photo. Try a closer, brighter shot.';
+            return;
+          }
+          text.value = found;
+          text.dispatchEvent(new Event('input'));
+          note.textContent = 'Check the words below. You will review everything before anything is added.';
+        },
+        () => {
+          note.textContent = 'That photo could not be read. Try again, or paste the text.';
+        },
+      );
     });
     sheet.querySelector('.capture-sheet__close')?.addEventListener('click', close);
     sheet.addEventListener('click', (e) => {
