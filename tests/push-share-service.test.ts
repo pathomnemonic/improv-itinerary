@@ -189,6 +189,27 @@ describe('produce', () => {
     expect(gw.outbox).toHaveLength(0);
   });
 
+  it('produce looks the user up once per event, and non self audiences skip the caller preference (by design: the server honors each recipient)', async () => {
+    class CountingGateway extends FakeGateway {
+      userLookups = 0;
+      async currentUserId(): Promise<string | null> {
+        this.userLookups++;
+        return ME;
+      }
+    }
+    const gw = new CountingGateway();
+    const svc = new PushShareService(gw);
+    const self = ownerDisruptionEvent({ tripId: TRIP_ID, sourceId: 'prop-9', kind: 'replan_ready' });
+    expect(self.audience).toBe('self');
+    await svc.produce(self);
+    expect(gw.userLookups).toBe(1);
+    // The caller turned the category off, yet an event addressed to someone else is still sent to the server:
+    // the dispatcher checks that recipient's own preference at send time.
+    await svc.setPreference(self.category, false);
+    const outcome = await svc.produce({ ...self, audience: 'members_except_self', dedupeKey: 'other-audience' });
+    expect(outcome.kind).toBe('enqueued');
+  });
+
   it('an unavailable service reports unavailable, never a send', async () => {
     const svc = new PushShareService(null);
     const outcome = await svc.produce(
