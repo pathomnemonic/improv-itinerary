@@ -4506,7 +4506,7 @@ export class App {
           holidays,
         });
         if (context.contextLine) {
-          lineEl.textContent = '· ' + context.contextLine;
+          lineEl.textContent = context.contextLine;
         }
         if (context.closureFlags.length > 0) {
           flagsEl.innerHTML = context.closureFlags
