@@ -18,9 +18,9 @@ day before anything moves. Bookings never move.
 - Plan your way: paste a confirmation, build a day by hand, or bring a plan you
   already have. Use your own AI with our prompt for the most accurate import.
 - Journey view and a map that fits the day, with the route in view.
-- A bench of ideas for when a slot opens up, ranked by weather and energy.
-- Checks with deadlines, a packing list, and a guide for money, SIM, health and
-  safety in every place you are going.
+- A bench of ideas for when a slot opens up, ranked by the day's forecast and how full the day already is.
+- Checks with deadlines, a packing list, and an offline guide for money, SIM,
+  health and safety in 25 countries, with your own AI filling in the rest.
 - Works fully offline. Your trips stay on your device unless you turn sync on.
 - A documents vault with encryption at rest and a biometric gate.
 - Share a clean view of your trip without booking references.

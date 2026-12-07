@@ -51,6 +51,7 @@ import { buildArrivalCards, scheduledArrivals, type Arrival } from '../core/arri
 import { ArrivalService } from '../services/arrival';
 import { arrivalBannerHtml, arrivalStackHtml, mountArrivalStack } from './arrival';
 import { dayLoad } from '../core/energy';
+import { benchContextForDay } from '../core/bench-context';
 import { buildStatusMessage } from '../core/status-share';
 import { decodeJsonFragment } from '../core/family-link';
 import { smsUrl, validateLocationPayload } from '../core/location-share';
@@ -7857,11 +7858,16 @@ export class App {
           const stay = stayForDay(day, tripItems);
           const homeTravel = stay ? await travelFromHere(stay) : null;
           if (seq !== this.renderSeq) return;
-          const benchCtx: BenchContext = {
-            energy: 'medium',
-            weather: 'unknown',
-            indoorsOnly: false,
-          };
+          const benchPlace = cityForDay(day, items)?.city ?? null;
+          const benchForecast =
+            benchPlace && day.date >= todayIso()
+              ? await this.forecast.forecastFor(benchPlace, day.date).catch(() => null)
+              : null;
+          if (seq !== this.renderSeq) return;
+          const benchCtx: BenchContext = benchContextForDay({
+            forecast: benchForecast,
+            load: dayLoad(visible, { pacing }),
+          });
           const ranked = rankBench(benchIdeas, currentGap.minutes, benchCtx, {
             gapStartMin: currentGap.startMin,
             protectedSpans: day.protectedGaps ?? [],

@@ -70,13 +70,13 @@ describe('relational sync: undo entries', () => {
     expect(await a.store.allByTrip('undoEntries', 'trip-1')).toHaveLength(0);
   });
 
-  it('keeps edit entries on the device until the server admits that kind', async () => {
+  it('syncs edit entries now that the server admits that kind', async () => {
     const db = new FakeDb();
     const a = device(db);
     await a.store.init();
     await a.store.put('undoEntries', entry('undo_e', 'edit'));
     await a.sync.run('u1', ['trip-1']);
-    expect(db.tables.undo_entries.size).toBe(0);
+    expect(db.tables.undo_entries.size).toBe(1);
     expect(await a.store.allByTrip('undoEntries', 'trip-1')).toHaveLength(1);
   });
 

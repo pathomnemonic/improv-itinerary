@@ -21,7 +21,6 @@ import {
   type EcbRateTable,
 } from '../core/ecb';
 import type { Repo } from './repo';
-import { proxiedUrl } from '../data/transit-live-registry';
 import { isNative } from './auth-native';
 
 export const ECB_DAILY_URL = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
@@ -30,15 +29,20 @@ export const ECB_HIST_URL =
 
 export type EcbFetcher = (url: string) => Promise<string>;
 
+/** The deployed ecb-rates edge function (same Supabase project as the other functions). */
+export const ECB_RATES_FUNCTION_URL =
+  'https://replaqmcwynrxclunkck.supabase.co/functions/v1/ecb-rates';
+
 /**
- * The ECB files send no CORS headers, so a browser cannot read them directly. Web builds go
- * through the same edge function proxy the transit feeds use (it adds the open cross-origin
- * header); the native shell has no CORS and reads the ECB itself. If the proxy refuses the
- * address (it only serves addresses on its list) the caller's cached table is used and Money
- * says the rates are not live.
+ * The ECB files send no CORS headers, so a browser cannot read them directly. Web builds ask the
+ * ecb-rates edge function (`?feed=daily` or `?feed=hist`), which answers with the ECB XML and the
+ * open cross-origin header. The transit proxy is not used: it stays transit only. The native shell
+ * has no CORS and reads the ECB itself. If the function is unreachable the caller's cached table is
+ * used and Money says the rates are not live.
  */
 export const fetchEcbText: EcbFetcher = async (url: string): Promise<string> => {
-  const target = isNative() ? url : proxiedUrl(url) ?? url;
+  const feed = url === ECB_HIST_URL ? 'hist' : 'daily';
+  const target = isNative() ? url : ECB_RATES_FUNCTION_URL + '?feed=' + feed;
   const response = await fetch(target);
   if (!response.ok) {
     throw new Error('The ECB feed answered with status ' + response.status + '.');

@@ -19,8 +19,8 @@
 //   undo entries: immutable once written (consumption deletes the row), so a
 //     row on both sides is left alone. Only the writer's own entries are
 //     pulled (created_by = me): a collaborator's undo stack is never mine to
-//     replay. Entries of kind 'edit' stay on the device until the server's kind
-//     check admits them. Pulled payloads pass the strict parser or are dropped.
+//     replay. Entries of kind 'edit' sync once the migration
+//     (supabase/migrations/2026-12-07-sync-edit-created-by.sql) admits them. Pulled payloads pass the strict parser or are dropped.
 //   field confirmations: unique per (trip, item, field). On both sides, the
 //     later confirmed_at wins and the older side is rewritten; a tie keeps the
 //     server row. A confirmation binds to a value (value column); a pulled row
@@ -32,7 +32,7 @@ import { parseUnifiedUndoEntry } from '../core/undo';
 import type { FieldConfirmation } from '../core/field-confirmations';
 import { parseFieldConfirmation } from '../core/field-confirmations';
 
-export const REMOTE_UNDO_KINDS: readonly string[] = ['reflow', 'disruption', 'branch', 'generic'] // add 'edit' once the server check admits it;
+export const REMOTE_UNDO_KINDS: readonly string[] = ['reflow', 'disruption', 'branch', 'generic', 'edit']
 
 export interface Plan<T> {
   pushLocal: T[]; // write these to the server
