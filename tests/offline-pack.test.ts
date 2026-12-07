@@ -244,3 +244,73 @@ describe('no bulk variant and no mixing', () => {
     expect(usingOfflineTiles(false)).toBe(false);
   });
 });
+
+describe('offline pack service hardening', () => {
+  const input = () => ({
+    trip,
+    days: [day],
+    items: [item('item_1', 'Metropolitan Museum of Art')],
+    documents: [],
+    chosenDocumentIds: [],
+    builtAtISO: '2026-12-02T00:00:00Z',
+    tileSource,
+  });
+  const png = new Uint8Array([137, 80, 78, 71]);
+
+  it('a rebuild that gets no tiles keeps the pack that had some', async () => {
+    const store = new MemoryStore();
+    await store.init();
+    const kv = offlinePackKvFromStore(store);
+    await new OfflinePackService(kv, async () => ({ ok: true, arrayBuffer: async () => png.buffer as ArrayBuffer })).buildAndStore(input());
+    const dead = new OfflinePackService(kv, async () => ({ ok: false, arrayBuffer: async () => new ArrayBuffer(0) }));
+    const result = await dead.buildAndStore(input());
+    expect(result.tilesStored).toBeGreaterThan(0);
+    expect((await dead.openPack(trip.id))?.tilesStored).toBeGreaterThan(0);
+  });
+
+  it('two builds for one trip share one download', async () => {
+    const store = new MemoryStore();
+    await store.init();
+    let fetches = 0;
+    const service = new OfflinePackService(offlinePackKvFromStore(store), async () => {
+      fetches += 1;
+      return { ok: true, arrayBuffer: async () => png.buffer as ArrayBuffer };
+    });
+    const [a, b] = await Promise.all([service.buildAndStore(input()), service.buildAndStore(input())]);
+    expect(a).toBe(b);
+    const tileCount = a.tiles.length;
+    expect(fetches).toBe(tileCount);
+  });
+
+  it('abort stops the download and stores nothing; a removal during the build sticks', async () => {
+    const store = new MemoryStore();
+    await store.init();
+    const controller = new AbortController();
+    const service = new OfflinePackService(offlinePackKvFromStore(store), async () => {
+      controller.abort();
+      return { ok: true, arrayBuffer: async () => png.buffer as ArrayBuffer };
+    });
+    await expect(service.buildAndStore({ ...input(), signal: controller.signal })).rejects.toThrow(/cancelled/);
+    expect(await service.openPack(trip.id)).toBeNull();
+
+    let svc2: OfflinePackService;
+    svc2 = new OfflinePackService(offlinePackKvFromStore(store), async () => {
+      await svc2.removePack(trip.id);
+      return { ok: true, arrayBuffer: async () => png.buffer as ArrayBuffer };
+    });
+    await svc2.buildAndStore(input());
+    expect(await svc2.openPack(trip.id)).toBeNull();
+  });
+
+  it('skips an oversized tile and reports bytes as stored', async () => {
+    const store = new MemoryStore();
+    await store.init();
+    const big = new Uint8Array(5 * 1024 * 1024);
+    const service = new OfflinePackService(offlinePackKvFromStore(store), async () => ({ ok: true, arrayBuffer: async () => big.buffer as ArrayBuffer }));
+    const stored = await service.buildAndStore(input());
+    expect(stored.tilesStored).toBe(0);
+    const ok = new OfflinePackService(offlinePackKvFromStore(store), async () => ({ ok: true, arrayBuffer: async () => png.buffer as ArrayBuffer }));
+    const s2 = await ok.buildAndStore(input());
+    expect(s2.storedBytes).toBe(s2.snapshotBytes + s2.storedTiles.reduce((n, t) => n + t.dataBase64.length, 0));
+  });
+});

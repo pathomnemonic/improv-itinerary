@@ -65,19 +65,27 @@ function bytesToBase64(bytes: Uint8Array): string {
   ).Buffer;
   if (buf) return buf.from(bytes).toString('base64');
   let binary = '';
-  const chunk = 0x8000;
+  const chunk = 0x2000;
   for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)));
   }
   return btoa(binary);
 }
 
 /** Stop downloading tiles at this many bytes (the provider's limit is about 50 MB). */
 export const OFFLINE_PACK_MAX_TILE_BYTES = 45 * 1024 * 1024;
+/** One tile larger than this is not a map tile worth keeping. */
+export const OFFLINE_PACK_MAX_ONE_TILE_BYTES = 4 * 1024 * 1024;
+/** A tile that has not arrived by now is abandoned. */
+export const OFFLINE_PACK_TILE_TIMEOUT_MS = 15_000;
 
 export class OfflinePackService {
   private readonly kv: OfflinePackKv;
   private readonly fetchFn: FetchTilesLike;
+  // One build per trip at a time: a second ask joins the first.
+  private readonly building = new Map<string, Promise<StoredOfflinePack>>();
+  // Bumped by removePack, so a build that finishes after a removal does not bring the pack back.
+  private readonly removals = new Map<string, number>();
 
   constructor(
     kv: OfflinePackKv,
@@ -100,7 +108,27 @@ export class OfflinePackService {
     chosenDocumentIds: readonly string[];
     builtAtISO: string;
     tileSource?: TileSource | null;
+    /** Aborting stops further downloads and stores nothing. */
+    signal?: AbortSignal;
   }): Promise<StoredOfflinePack> {
+    const running = this.building.get(input.trip.id);
+    if (running) return running;
+    const work = this.runBuild(input).finally(() => this.building.delete(input.trip.id));
+    this.building.set(input.trip.id, work);
+    return work;
+  }
+
+  private async runBuild(input: {
+    trip: Trip;
+    days: readonly Day[];
+    items: readonly Item[];
+    documents: readonly OfflinePackDocument[];
+    chosenDocumentIds: readonly string[];
+    builtAtISO: string;
+    tileSource?: TileSource | null;
+    signal?: AbortSignal;
+  }): Promise<StoredOfflinePack> {
+    const removalsAtStart = this.removals.get(input.trip.id) ?? 0;
     let source = input.tileSource;
     if (source === undefined) {
       // OpenFreeMap is the one source packs download from: its terms allow a
@@ -116,11 +144,10 @@ export class OfflinePackService {
     for (const tile of pack.tiles) {
       // OpenFreeMap's stated ceiling for an offline download is about 50 MB.
       if (tileBytes >= OFFLINE_PACK_MAX_TILE_BYTES) break;
+      if (input.signal?.aborted) throw new Error('The offline pack download was cancelled.');
       try {
-        const response = await this.fetchFn(tile.url);
-        if (!response || !response.ok) continue;
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (bytes.length === 0) continue;
+        const bytes = await this.fetchTile(tile.url);
+        if (bytes === null) continue;
         storedTiles.push({
           z: tile.z,
           x: tile.x,
@@ -136,10 +163,43 @@ export class OfflinePackService {
       ...pack,
       storedTiles,
       tilesStored: storedTiles.length,
-      storedBytes: pack.snapshotBytes + tileBytes,
+      // What is actually held: the base64 text is a third bigger than the tile bytes.
+      storedBytes: pack.snapshotBytes + storedTiles.reduce((n, t) => n + t.dataBase64.length, 0),
     };
+    if (input.signal?.aborted) throw new Error('The offline pack download was cancelled.');
+    // The pack was removed while it downloaded: leave it removed.
+    if ((this.removals.get(input.trip.id) ?? 0) !== removalsAtStart) return stored;
+    // A rebuild that got no tiles at all (offline, a blocked host) must not
+    // replace a pack that has some.
+    if (storedTiles.length === 0 && pack.tiles.length > 0) {
+      const existing = await this.openPack(input.trip.id);
+      if (existing && existing.tilesStored > 0) return existing;
+    }
     await this.kv.put(stored);
     return stored;
+  }
+
+  /** One tile's bytes, or null when it failed, timed out, was empty or oversize. */
+  private async fetchTile(url: string): Promise<Uint8Array | null> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), OFFLINE_PACK_TILE_TIMEOUT_MS);
+    });
+    try {
+      const work = (async (): Promise<Uint8Array | null> => {
+        const response = await this.fetchFn(url);
+        if (!response || !response.ok) return null;
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (bytes.length === 0 || bytes.length > OFFLINE_PACK_MAX_ONE_TILE_BYTES) return null;
+        return bytes;
+      })();
+      work.catch(() => undefined);
+      return await Promise.race([work, timeout]);
+    } catch {
+      return null;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   }
 
   /**
@@ -163,6 +223,8 @@ export class OfflinePackService {
         (r) =>
           typeof r.id === 'string' &&
           r.id.startsWith('offline-pack-') &&
+          typeof r.tripId === 'string' &&
+          typeof r.builtAtISO === 'string' &&
           Array.isArray(r.storedTiles),
       )
       .sort((a, b) => b.builtAtISO.localeCompare(a.builtAtISO));
@@ -170,6 +232,7 @@ export class OfflinePackService {
 
   /** Remove a trip's pack and its tiles from the device. */
   async removePack(tripId: string): Promise<void> {
+    this.removals.set(tripId, (this.removals.get(tripId) ?? 0) + 1);
     await this.kv.remove('offline-pack-' + tripId);
   }
 }
