@@ -148,7 +148,7 @@ export class GtfsFeedService {
     const cached = this.cache.get(source.city);
     if (cached) return cached;
     try {
-      const blob = await this.fetchBlob(source.feedUrl);
+      const blob = await this.fetchBlob(source.feedUrl, source.approxMb);
       if (blob === null) return null;
       const files = await unzipGtfs(blob);
       if (Object.keys(files).length === 0) return null;
@@ -163,7 +163,9 @@ export class GtfsFeedService {
   // One bounded fetch: the response blob, or null on any failure,
   // including a stall past the timeout (the abort is attempted; a
   // fetch that ignores the signal settles into a discarded result).
-  private async fetchBlob(url: string): Promise<Blob | null> {
+  private async fetchBlob(url: string, approxMb?: number): Promise<Blob | null> {
+    // A large extract gets time to download: 4 s per MB beyond the base allowance.
+    const allowance = Math.max(this.timeoutMs, (approxMb ?? 0) * 4000);
     const controller =
       typeof AbortController !== 'undefined' ? new AbortController() : null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -171,7 +173,7 @@ export class GtfsFeedService {
       timer = setTimeout(() => {
         controller?.abort();
         resolve(null);
-      }, this.timeoutMs);
+      }, allowance);
     });
     try {
       const work = (async (): Promise<Blob | null> => {
