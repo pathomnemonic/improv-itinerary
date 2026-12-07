@@ -48,6 +48,7 @@ import type { Branch, Check, Day, Item, Trip } from './types';
 import { sortChecks } from './checks';
 import { timedItems, visibleUnderBranch } from './derive';
 import { dateLabel, daysBetween, minutesToLabel } from './time';
+import { resolveCutoff } from './cutoff-time';
 
 export type JitKind = 'border' | 'place' | 'time';
 
@@ -330,29 +331,8 @@ interface CutoffHit {
   hasTime: boolean;
 }
 
-// The three cutoff forms, the same contract behind-schedule.ts
-// reads (its cutoffMinuteOnDay): a date only cutoff counts as the
-// end of its day; a local datetime is wall time on its printed date;
-// an absolute instant (a Z or numeric offset suffix) names a moment,
-// not wall text, so it is converted into the day's frame (the device
-// frame: this surface carries no zone of its own) and read on the
-// date it lands there. Each form is matched whole: nothing may
-// trail a complete form. Clock ranges are validated: an impossible
-// time (25:99) is not a minute of any day.
-const CUTOFF_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const CUTOFF_LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/;
-const CUTOFF_INSTANT_RE =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:?\d{2}|[+-]\d{2})$/;
-
-function validClockParts(hour: number, minute: number, second: number): boolean {
-  return hour <= 23 && minute <= 59 && second <= 59;
-}
-
-function dateKeyOf(d: Date): string {
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return d.getFullYear() + '-' + mm + '-' + dd;
-}
+// Cutoffs are read by the shared reader in cutoff-time.ts (device frame:
+// this surface carries no zone of its own).
 
 function cutoffHits(input: JitInput, todayKey: string): CutoffHit[] {
   const hits: CutoffHit[] = [];
@@ -362,33 +342,11 @@ function cutoffHits(input: JitInput, todayKey: string): CutoffHit[] {
   for (const item of items) {
     for (const cutoff of item.booking?.cutoffs ?? []) {
       const raw = (cutoff.atISO ?? '').trim();
-      let dateKey: string | null = null;
-      let minuteOfDay = 1440; // A date only cutoff counts as the end of its day.
-      let hasTime = false;
-      const instant = CUTOFF_INSTANT_RE.exec(raw);
-      const local = instant ? null : CUTOFF_LOCAL_RE.exec(raw);
-      if (instant) {
-        if (
-          !validClockParts(Number(instant[4]), Number(instant[5]), Number(instant[6] ?? 0))
-        ) {
-          continue;
-        }
-        const d = new Date(raw.replace(' ', 'T'));
-        if (!Number.isFinite(d.getTime())) continue;
-        dateKey = dateKeyOf(d);
-        minuteOfDay = d.getHours() * 60 + d.getMinutes();
-        hasTime = true;
-      } else if (local) {
-        if (!validClockParts(Number(local[4]), Number(local[5]), Number(local[6] ?? 0))) {
-          continue;
-        }
-        dateKey = local[1] + '-' + local[2] + '-' + local[3];
-        minuteOfDay = Number(local[4]) * 60 + Number(local[5]);
-        hasTime = true;
-      } else if (CUTOFF_DATE_RE.test(raw)) {
-        dateKey = raw;
-      }
-      if (dateKey === null || !isValidDateKey(dateKey)) continue;
+      const read = resolveCutoff(raw, null);
+      if (read === null || !isValidDateKey(read.dateKey)) continue;
+      const dateKey = read.dateKey;
+      const minuteOfDay = read.minuteOfDay;
+      const hasTime = read.hasTime;
       const dayOffset = daysBetween(todayKey, dateKey);
       const minutesUntil = dayOffset * 1440 + minuteOfDay - input.nowMin;
       if (minutesUntil < 0 || minutesUntil > CUTOFF_WINDOW_MIN) continue;

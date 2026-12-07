@@ -213,7 +213,10 @@ export function buildAndesFixture(): FixtureData {
         provider: 'SkyAndes',
         reference: 'TESTC3',
         address: 'El Alto Terminal 1',
-        cutoffs: [{ label: 'At the terminal by', atISO: '2027-03-21T07:40:00' }],
+        cutoffs: [
+          { label: 'At the terminal by', atISO: '2027-03-21T07:40:00' },
+          { label: 'Online check-in closes', atISO: '2027-03-20T22:00:00-04:00' },
+        ],
         carrier: 'SA',
         carrierName: 'SkyAndes',
         flightNumber: 'SA317',
