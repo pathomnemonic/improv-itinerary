@@ -1390,7 +1390,7 @@ export class App {
       );
       attachShortcuts(document, root, () => {
         const tripId = /^#\/trip\/([^/]+)/.exec(location.hash)?.[1];
-        if (tripId) this.openCapture(tripId, document.activeElement as HTMLElement);
+        if (tripId && !document.querySelector('.capture-sheet')) this.openCapture(tripId, document.activeElement as HTMLElement);
       });
     }
   }
