@@ -19,6 +19,8 @@
 import {
   emptyEnrichment,
   mergeEnrichment,
+  carryForward,
+  hasEnrichmentContent,
   osmElementUrl,
   parseOsmElement,
   parseWikidataEntity,
@@ -30,7 +32,9 @@ import {
 import { foldForMatch, type PlaceCandidate } from '../data/places';
 
 /** How long a cached record is served before one refresh fetch. */
-export const ENRICHMENT_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+// Opening hours and websites change, so a record is trusted for two weeks,
+// not three months.
+export const ENRICHMENT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 const FETCH_TIMEOUT_MS = 8000;
 
@@ -118,6 +122,9 @@ export class PlaceEnrichmentService {
       // OSM first: the catalog's own element for this place, where
       // it has one, carries hours, website, and the Wikidata link.
       let osmTags = parseOsmElement(null);
+      // A source that was asked and did not answer: its fields keep
+      // their last good value instead of being wiped by the outage.
+      let partial = false;
       if (candidate.osmRef) {
         const url = osmElementUrl(candidate.osmRef);
         if (url) {
@@ -125,6 +132,8 @@ export class PlaceEnrichmentService {
           if (json !== null) {
             answered = true;
             osmTags = parseOsmElement(json);
+          } else {
+            partial = true;
           }
         }
       }
@@ -139,6 +148,7 @@ export class PlaceEnrichmentService {
           wikidataSearchUrl(candidate.name, candidate.city),
         );
         if (searchJson !== null) answered = true;
+        else partial = true;
         const hit = searchJson !== null ? parseWikidataSearch(searchJson) : null;
         if (hit && hit.label !== undefined) {
           const label = foldForMatch(hit.label);
@@ -158,6 +168,8 @@ export class PlaceEnrichmentService {
         if (entityJson !== null) {
           answered = true;
           wikidataFacts = parseWikidataEntity(entityJson, qid);
+        } else {
+          partial = true;
         }
       }
 
@@ -165,17 +177,18 @@ export class PlaceEnrichmentService {
         return stale ?? emptyEnrichment(candidate.id, new Date(this.now()).toISOString());
       }
 
-      const record = mergeEnrichment(
+      let record = mergeEnrichment(
         candidate.id,
         new Date(this.now()).toISOString(),
         osmTags,
         wikidataFacts,
         qid,
       );
-      // A successful lookup persists even when it found nothing:
-      // the empty record is the cache's "looked, nothing offered",
-      // and it is what keeps absence cheap instead of refetched on
-      // every open. A save that fails still returns the fresh record.
+      if (partial) record = carryForward(record, stale);
+      // A lookup that found nothing is not cached: it is retried on the
+      // next visit rather than served as an absence for weeks.
+      if (!hasEnrichmentContent(record)) return record;
+      // A save that fails still returns the fresh record.
       try {
         await this.cache.save(record);
       } catch {

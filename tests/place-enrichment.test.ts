@@ -2,12 +2,15 @@
 // Wikidata parsers, the merge, and the lazy cached service.
 // Negative controls pinned here: a failed lookup leaves the place
 // with an empty record and persists nothing; a same named stranger
-// from search never enriches a place; absence is a valid cached
-// record, not an error.
+// from search never enriches a place; a lookup that finds nothing
+// is not cached, so it is retried on the next visit.
 
 import { describe, expect, it, vi } from 'vitest';
 import {
+  carryForward,
   emptyEnrichment,
+  imageUrlAtWidth,
+  wikidataSearchUrl,
   hasEnrichmentContent,
   mergeEnrichment,
   osmElementUrl,
@@ -213,16 +216,47 @@ describe('PlaceEnrichmentService', () => {
     expect(cache.store.size).toBe(0);
   });
 
-  it('caches a successful lookup that found nothing, so absence is not refetched', async () => {
+  it('does not cache a lookup that found nothing, so the next visit looks again', async () => {
     const cache = fakeCache();
     const fetchFn = vi.fn(async () => ({ ok: true, json: async () => ({ search: [] }) }));
     const service = new PlaceEnrichmentService({ cache, fetchFn });
     const record = await service.enrich(belem);
     expect(hasEnrichmentContent(record)).toBe(false);
-    expect(cache.store.get('lis-belem-tower')).toBeDefined();
+    expect(cache.store.get('lis-belem-tower')).toBeUndefined();
     const calls = fetchFn.mock.calls.length;
     await service.enrich(belem);
-    expect(fetchFn.mock.calls.length).toBe(calls);
+    expect(fetchFn.mock.calls.length).toBeGreaterThan(calls);
+  });
+
+  it('a partial outage keeps the last good fields, and credits only winning sources', () => {
+    const stale: PlaceEnrichment = {
+      ...emptyEnrichment('x', '2020-01-01T00:00:00Z'),
+      description: 'Old description.',
+      openingHours: 'Mo-Su 09:00-17:00',
+      sources: ['osm'],
+    };
+    const fresh = mergeEnrichment(
+      'x',
+      '2020-02-01T00:00:00Z',
+      parseOsmElement(null),
+      { ...parseWikidataEntity(null, ''), imagePageUrl: 'https://commons.wikimedia.org/wiki/File:A.jpg' },
+    );
+    expect(fresh.sources).toEqual(['wikidata']);
+    const kept = carryForward(fresh, stale);
+    expect(kept.openingHours).toBe('Mo-Su 09:00-17:00');
+    expect(kept.description).toBe('Old description.');
+    expect(kept.sources.sort()).toEqual(['osm', 'wikidata']);
+    // An OSM element that only links a Wikidata id displays nothing, so it earns no credit.
+    const idOnly = mergeEnrichment('y', '2020-02-01T00:00:00Z', { ...parseOsmElement(null), wikidataId: 'Q1' }, parseWikidataEntity(null, ''));
+    expect(idOnly.sources).toEqual([]);
+  });
+
+  it('encodes search terms and sizes Commons images for the display', () => {
+    const url = wikidataSearchUrl('Café & Bar #1', 'São Paulo');
+    expect(url).toContain('search=Caf%C3%A9%20%26%20Bar%20%231%20S%C3%A3o%20Paulo');
+    const img = 'https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?width=1280';
+    expect(imageUrlAtWidth(img, 320)).toBe('https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?width=320');
+    expect(imageUrlAtWidth('https://example.org/a.jpg', 320)).toBe('https://example.org/a.jpg');
   });
 
   it('refuses a search hit whose label is a different place', async () => {

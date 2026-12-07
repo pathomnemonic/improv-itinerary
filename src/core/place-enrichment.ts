@@ -128,16 +128,40 @@ export function wikidataEntityUrl(qid: string): string {
 }
 
 export function wikidataSearchUrl(name: string, city: string): string {
-  const params = new URLSearchParams({
-    action: 'wbsearchentities',
-    search: name + ' ' + city,
-    language: 'en',
-    format: 'json',
-    type: 'item',
-    limit: '1',
-    origin: '*',
-  });
-  return 'https://www.wikidata.org/w/api.php?' + params.toString();
+  const params: Array<[string, string]> = [
+    ['action', 'wbsearchentities'],
+    ['search', name + ' ' + city],
+    ['language', 'en'],
+    ['format', 'json'],
+    ['type', 'item'],
+    ['limit', '1'],
+    ['origin', '*'],
+  ];
+  // Every key and value is percent encoded on its own, so a reserved
+  // character in a place name can never end the query early.
+  return (
+    'https://www.wikidata.org/w/api.php?' +
+    params.map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&')
+  );
+}
+
+/** A Commons image URL at the width a display needs, so a small card
+ *  never downloads the 1280 pixel original. Other URLs pass through. */
+export function imageUrlAtWidth(url: string, width: number): string {
+  if (!Number.isFinite(width) || width < 1) return url;
+  const w = String(Math.min(2000, Math.max(64, Math.round(width))));
+  return url.includes('Special:FilePath/') ? url.replace(/([?&])width=\d+/, '$1width=' + w) : url;
+}
+
+/** Fields a failed source could not refresh keep their last good value. */
+export function carryForward(fresh: PlaceEnrichment, stale: PlaceEnrichment | null): PlaceEnrichment {
+  if (!stale) return fresh;
+  const out: PlaceEnrichment = { ...fresh, sources: [...fresh.sources] };
+  for (const key of ['description', 'imageUrl', 'imagePageUrl', 'openingHours', 'website', 'wikidataId', 'wikipediaUrl'] as const) {
+    if (!out[key] && stale[key]) out[key] = stale[key];
+  }
+  for (const s of stale.sources) if (!out.sources.includes(s)) out.sources.push(s);
+  return out;
 }
 
 export interface WikidataSearchHit {
@@ -273,13 +297,21 @@ export function mergeEnrichment(
   if (qid) record.wikidataId = qid;
   if (wikidata.wikipediaUrl) record.wikipediaUrl = wikidata.wikipediaUrl;
   else if (osm.wikipediaTitle) record.wikipediaUrl = wikipediaArticleUrl(osm.wikipediaTitle, osm.wikipediaLang ?? 'en');
-  if (
-    osm.description || osm.website || osm.openingHours || osm.wikidataId || osm.wikipediaTitle
-  ) {
-    record.sources.push('osm');
-  }
-  if (wikidata.description || wikidata.imageUrl || wikidata.website || wikidata.wikipediaUrl) {
-    record.sources.push('wikidata');
-  }
+  // A source is credited only for a field that actually won into the
+  // record and shows: not for an id that displays nothing, and not for
+  // a field the other source overruled.
+  const osmWon =
+    (!!osm.description && record.description === osm.description) ||
+    (!!osm.openingHours && record.openingHours === osm.openingHours) ||
+    (!!osm.website && record.website === osm.website) ||
+    (!wikidata.wikipediaUrl && !!osm.wikipediaTitle && !!record.wikipediaUrl);
+  const wikidataWon =
+    (!!wikidata.description && record.description === wikidata.description) ||
+    !!wikidata.imageUrl ||
+    !!wikidata.imagePageUrl ||
+    (!!wikidata.website && record.website === wikidata.website) ||
+    !!wikidata.wikipediaUrl;
+  if (osmWon) record.sources.push('osm');
+  if (wikidataWon) record.sources.push('wikidata');
   return record;
 }
