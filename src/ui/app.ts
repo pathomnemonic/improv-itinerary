@@ -148,7 +148,7 @@ import { avatarPickerHtml, wireAvatarPicker } from './avatar-picker';
 import { loadProfile, profileCardHtml, profileStore, profileService, profileStatusLine, setProfileAdoptedHandler } from './profile';
 import { toRemoteId } from '../services/id-map';
 import { memberLabel } from '../core/profile';
-import { mascotFigure, mascotGlyph } from './mascot';
+import { mascotGlyph } from './mascot';
 const shareFromName = (): string | null => loadProfile(profileStore()).name.trim().split(/\s+/)[0] || null;
 import {
   OWNER_COMPANION_ID,
@@ -249,6 +249,7 @@ import { needsCheckForItem, needsCheckForParsedBooking } from '../core/needs-che
 import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
+import { showMoment } from './moments';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
 import { gazetteerCountries } from '../data/gazetteer';
@@ -442,7 +443,7 @@ import { mount as mountLifeline } from './lifeline';
 import { mount as mountTrails } from './trails';
 import { mount as mountTrailExchange } from './trail-exchange-view';
 import { stampsFor, stampToCelebrate, type Stamp } from '../core/stamps';
-import { celebrateStamp, confetti, markCelebrated, mountStamps, readCelebrated } from './stamps';
+import { celebrateStamp, markCelebrated, mountStamps, readCelebrated } from './stamps';
 import { cityKey as trailCityKey } from '../core/trails';
 import { buildAlbum } from '../core/album';
 import { LICENSE_LEDGER, sizedPhotoRef } from '../data/license-ledger';
@@ -6073,33 +6074,15 @@ export class App {
 
   /** The day's last plan has ended: the walking backpacker takes a bow, once per day. Decoration only. */
   private maybeCelebrateDayDone(trip: Trip, day: Day, items: Item[], nowMin: number): void {
-    try {
-      if (this.todayPreviewTripId === trip.id || day.date !== todayIso()) return;
-      if (!isDayFinished(items.filter((i) => i.dayId === day.id), nowMin)) return;
-      const key = 'improv-itinerary.day-done';
-      const store = (globalThis as { localStorage?: Storage }).localStorage;
-      const host = document.body;
-      if (!store || store.getItem(key) === day.id || host.querySelector('.stamp-toast')) return;
-      store.setItem(key, day.id);
-      const toast = document.createElement('div');
-      toast.className = 'stamp-toast day-done';
-      toast.setAttribute('role', 'status');
-      const figure = mascotFigure('finished');
-      const text = document.createElement('p');
-      text.className = 'stamp-toast__text';
-      text.textContent = 'Day done. That was a good one.';
-      const close = document.createElement('button');
-      close.type = 'button';
-      close.className = 'stamp-toast__close btn-secondary';
-      close.textContent = 'Nice';
-      close.addEventListener('click', () => toast.remove());
-      toast.append(figure, text, close);
-      host.appendChild(toast);
-      confetti(host);
-      setTimeout(() => toast.remove(), 5000);
-    } catch {
-      // Decoration only.
-    }
+    if (this.todayPreviewTripId === trip.id || day.date !== todayIso()) return;
+    if (!isDayFinished(items.filter((i) => i.dayId === day.id), nowMin)) return;
+    showMoment({ key: 'day-done:' + day.id, text: 'Day done. That was a good one.' });
+  }
+
+  /** The first morning of the trip. */
+  private maybeCelebrateDayOne(trip: Trip, day: Day): void {
+    if (this.todayPreviewTripId === trip.id || day.date !== trip.startDate || day.date !== todayIso()) return;
+    showMoment({ key: 'day-one:' + trip.id, text: 'Day one. Let the trip begin.', pose: 'ready' });
   }
 
   /** A new city's stamp, pressed once with a puff of confetti the first time Today opens there. */
@@ -6629,7 +6612,8 @@ export class App {
       '</main>' +
       this.tabBar(trip.id, 'today');
     void this.maybeCelebrateStamp(trip);
-    void this.maybeCelebrateDayDone(trip, day, items, now);
+    this.maybeCelebrateDayDone(trip, day, items, now);
+    this.maybeCelebrateDayOne(trip, day);
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays
     // its atmospheric wash over the shell.
@@ -9534,6 +9518,9 @@ export class App {
               if (!item) return;
               await this.repo.savePackingItem({ ...item, done: !item.done });
               await this.render();
+              if (!item.done && current.length >= 3 && current.every((i) => i.id === itemId || i.done)) {
+                showMoment({ key: 'packed:' + tripId, text: 'All packed. You are ready to roll.' });
+              }
             })();
           },
           onRemove: (itemId: string) => {
@@ -13580,6 +13567,9 @@ export class App {
         check.done = !check.done;
         await this.repo.saveCheckUndoable(check, check.done ? 'To-do done' : 'To-do reopened');
         await this.render();
+        if (check.done && checks.length >= 2 && checks.every((c) => c.done)) {
+          showMoment({ key: 'todo-clear:' + check.tripId, text: 'To-do list cleared. Nothing left but fun.' });
+        }
       }
       return;
     }
