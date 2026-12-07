@@ -10,7 +10,7 @@ import { emlToText, looksLikeEml } from '../src/parse/eml';
 import { parseIcs } from '../src/parse/ics';
 import { IMPORT_BATTERY, type BatteryExpect, type BatteryFixture } from './fixtures/import-battery';
 
-const KNOWN_MISSES = new Set<string>(['air-ja', 'air-pdf-columns', 'event-ticket']);
+const KNOWN_MISSES = new Set<string>([]);
 
 function run(fixture: BatteryFixture): Array<{ kind: string; row: Record<string, unknown> }> {
   let text = fixture.text;
