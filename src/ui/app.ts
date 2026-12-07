@@ -44,6 +44,7 @@ import { tickHaptic } from '../services/haptics-capacitor';
 import { navDirection } from './nav-direction';
 import { attachReorder } from './reorder-drag';
 import { attachRetimeDrag } from './retime-drag';
+import { wireCaptureExtras } from './capture-extras';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -1784,6 +1785,7 @@ export class App {
       go.textContent = kind === 'booking' ? CAPTURE_STRINGS.bookingGo : CAPTURE_STRINGS.searchGo;
       note.textContent = kind === 'booking' ? CAPTURE_STRINGS.bookingNote : CAPTURE_STRINGS.searchNote;
     });
+    wireCaptureExtras(sheet, text, note);
     sheet.querySelector('.capture-sheet__photo-input')?.addEventListener('change', (ev) => {
       const file = (ev.target as HTMLInputElement).files?.[0];
       if (!file) return;
