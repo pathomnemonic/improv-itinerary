@@ -28,6 +28,16 @@ export interface ErrorLogEntry {
   stack?: string;
   context: string;
   appVersion: string;
+  /** How many times this same error repeated in a row (absent: once). */
+  count?: number;
+}
+
+const MESSAGE_MAX = 500;
+const CONTEXT_MAX = 200;
+const KINDS: readonly string[] = ['crash', 'error', 'rejection', 'boot'];
+
+function clip(text: string, max: number): string {
+  return text.length > max ? text.slice(0, max - 1) + '…' : text;
 }
 
 interface StorageLike {
@@ -47,7 +57,9 @@ function defaultStorage(): StorageLike | null {
 let counter = 0;
 function newEntryId(): string {
   counter += 1;
-  return 'err-' + Date.now().toString(36) + '-' + counter.toString(36);
+  // A random part keeps ids unique across reloads, where the counter restarts.
+  const rand = Math.floor(Math.random() * 36 ** 4).toString(36).padStart(4, '0');
+  return 'err-' + Date.now().toString(36) + '-' + counter.toString(36) + '-' + rand;
 }
 
 function messageOf(error: unknown): string {
@@ -64,7 +76,7 @@ function stackOf(error: unknown): string | undefined {
   if (error instanceof Error && typeof error.stack === 'string') {
     // A stack is a debugging trace, not a diary: keep the head,
     // which names the failure and the frames that matter.
-    return error.stack.slice(0, 2000);
+    return error.stack.slice(0, 4000);
   }
   return undefined;
 }
@@ -84,11 +96,19 @@ export class ErrorLog {
       const parsed = JSON.parse(raw) as { entries?: unknown };
       if (!Array.isArray(parsed.entries)) return [];
       return parsed.entries.filter(
-        (e): e is ErrorLogEntry =>
-          typeof e === 'object' &&
-          e !== null &&
-          typeof (e as ErrorLogEntry).id === 'string' &&
-          typeof (e as ErrorLogEntry).message === 'string',
+        (e): e is ErrorLogEntry => {
+          if (typeof e !== 'object' || e === null) return false;
+          const x = e as Record<string, unknown>;
+          return (
+            typeof x.id === 'string' &&
+            typeof x.message === 'string' &&
+            typeof x.atISO === 'string' &&
+            typeof x.kind === 'string' &&
+            KINDS.includes(x.kind) &&
+            typeof x.context === 'string' &&
+            typeof x.appVersion === 'string'
+          );
+        },
       );
     } catch {
       return [];
@@ -100,14 +120,23 @@ export class ErrorLog {
       id: newEntryId(),
       atISO: new Date().toISOString(),
       kind,
-      message: messageOf(error),
+      message: clip(messageOf(error), MESSAGE_MAX),
       stack: stackOf(error),
-      context,
+      context: clip(context, CONTEXT_MAX),
       appVersion: APP_VERSION,
     };
     if (this.storage) {
       try {
-        const next = [...this.entries(), entry].slice(-ERROR_LOG_CAP);
+        const existing = this.entries();
+        const last = existing[existing.length - 1];
+        // A looping error is one entry with a count, not a flood that pushes
+        // older, different errors out of the cap.
+        let next: ErrorLogEntry[];
+        if (last && last.kind === entry.kind && last.message === entry.message && last.context === entry.context) {
+          next = [...existing.slice(0, -1), { ...last, atISO: entry.atISO, count: (last.count ?? 1) + 1 }];
+        } else {
+          next = [...existing, entry].slice(-ERROR_LOG_CAP);
+        }
         this.storage.setItem(ERROR_LOG_KEY, JSON.stringify({ entries: next }));
       } catch {
         // A device that refuses storage keeps no log; recording an
@@ -169,7 +198,9 @@ export function installErrorCapture(
   } = globalThis as never,
 ): () => void {
   const onError = (event: { error?: unknown; message?: string }): void => {
-    log.record('crash', event.error ?? event.message ?? 'Unknown error', currentContext());
+    // An error event with no error object is usually a resource that failed to
+    // load, not a fatal throw; 'crash' is kept for the latter.
+    log.record(event.error !== undefined ? 'crash' : 'error', event.error ?? event.message ?? 'Unknown error', currentContext());
   };
   const onRejection = (event: { reason?: unknown }): void => {
     log.record('rejection', event.reason ?? 'Unhandled rejection', currentContext());
