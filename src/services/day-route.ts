@@ -26,11 +26,51 @@ import {
   type OsrmResponseLike,
 } from './travel-time-osrm';
 
+/** One manoeuvre of a routed leg, kept compact so a day's steps fit the device cache. */
+export interface RouteStep {
+  /** OSRM manoeuvre type: depart, turn, arrive, roundabout and so on. */
+  maneuver: string;
+  /** left, right, slight left, straight and so on, when the type has one. */
+  modifier: string | null;
+  /** Street name, empty when unnamed. */
+  name: string;
+  /** Length of the stretch that starts at this manoeuvre, metres. */
+  distanceM: number;
+  durationSec: number;
+  /** Where the manoeuvre happens. */
+  at: LatLng;
+}
+
 export interface DayRouteLeg {
   /** Routed distance for this leg, metres. */
   distanceM: number;
   /** Routed duration for this leg, seconds. */
   durationSec: number;
+  /** Turn by turn steps, when the router gave them. */
+  steps?: RouteStep[];
+}
+
+/** Steps from an OSRM leg, or undefined when none are usable. Never throws. */
+export function cleanSteps(raw: unknown): RouteStep[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: RouteStep[] = [];
+  for (const r of raw) {
+    const o = r as { maneuver?: { type?: unknown; modifier?: unknown; location?: unknown }; name?: unknown; distance?: unknown; duration?: unknown; at?: unknown; modifierText?: unknown } | null;
+    if (!o || typeof o !== 'object') continue;
+    const m = o.maneuver;
+    const loc = m?.location;
+    if (!m || typeof m.type !== 'string' || !Array.isArray(loc) || !isFiniteNumber(loc[0]) || !isFiniteNumber(loc[1])) continue;
+    if (!isFiniteNumber(o.distance) || !isFiniteNumber(o.duration)) continue;
+    out.push({
+      maneuver: m.type,
+      modifier: typeof m.modifier === 'string' ? m.modifier : null,
+      name: typeof o.name === 'string' ? o.name : '',
+      distanceM: o.distance,
+      durationSec: o.duration,
+      at: { lat: loc[1], lng: loc[0] },
+    });
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 export interface DayRoute {
@@ -147,11 +187,12 @@ export function parseDayRoute(body: unknown, stopCount: number): DayRoute | null
   if (!Array.isArray(route.legs) || route.legs.length !== stopCount - 1) return null;
   const legs: DayRouteLeg[] = [];
   for (const leg of route.legs) {
-    const l = leg as { distance?: unknown; duration?: unknown } | null;
+    const l = leg as { distance?: unknown; duration?: unknown; steps?: unknown } | null;
     if (!l || typeof l !== 'object' || !isFiniteNumber(l.distance) || !isFiniteNumber(l.duration)) {
       return null;
     }
-    legs.push({ distanceM: l.distance, durationSec: l.duration });
+    const steps = cleanSteps(l.steps);
+    legs.push({ distanceM: l.distance, durationSec: l.duration, ...(steps ? { steps } : {}) });
   }
   const totalDistanceM = isFiniteNumber(route.distance)
     ? route.distance
@@ -205,6 +246,14 @@ function routeFromCache(value: unknown, stopCount: number): DayRoute | null {
   if (geometry.length < 2) return null;
   for (const leg of cached.legs) {
     if (!leg || !isFiniteNumber(leg.distanceM) || !isFiniteNumber(leg.durationSec)) return null;
+    // A damaged step list is dropped; the leg itself still routes.
+    if (leg.steps !== undefined) {
+      const ok = (leg.steps as unknown[]).every((st) => {
+        const x = st as RouteStep | null;
+        return !!x && typeof x.maneuver === 'string' && !!x.at && isFiniteNumber(x.at.lat) && isFiniteNumber(x.at.lng) && isFiniteNumber(x.distanceM) && isFiniteNumber(x.durationSec);
+      });
+      if (!ok || !Array.isArray(leg.steps)) delete leg.steps;
+    }
   }
   if (!isFiniteNumber(cached.totalDistanceM) || !isFiniteNumber(cached.totalDurationSec)) {
     return null;
@@ -247,7 +296,7 @@ export class DayRouteService {
       this.profile +
       '/' +
       coordsKey(stops) +
-      '?overview=full&geometries=geojson&continue_straight=true'
+      '?overview=full&geometries=geojson&steps=true&continue_straight=true'
     );
   }
 
@@ -267,7 +316,7 @@ export class DayRouteService {
    *  two stops or the route cannot be computed. */
   async routeForStops(stops: readonly DayStop[]): Promise<DayRoute | null> {
     if (stops.length < 2) return null;
-    const key = this.profile + '|' + coordsKey(stops);
+    const key = this.profile + '|steps|' + coordsKey(stops);
     const cached = routeFromCache(readCache(this.storage, DAY_ROUTE_CACHE_KEY)[key], stops.length);
     if (cached) return cached;
     const pending = this.routeInflight.get(key);

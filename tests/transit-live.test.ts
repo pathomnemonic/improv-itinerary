@@ -69,7 +69,7 @@ describe('registry', () => {
 describe('LiveTransitService', () => {
   const ok = (bytes: Uint8Array) => async () => ({ ok: true, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer });
   const good = feed(NOW, trip('t1', 'Red', [stu('S1', NOW + 300, 700)]), alertEntity('Red', 'Signal problems', 3));
-  const svc = (f: Parameters<typeof LiveTransitService['prototype']['forLeg']> extends never ? never : ConstructorParameters<typeof LiveTransitService>[0], native = true) => new LiveTransitService(f, native, () => NOW * 1000);
+  const svc = (f: ConstructorParameters<typeof LiveTransitService>[0], native = true, proxy: string | null = 'https://proxy.example/transit') => new LiveTransitService(f, native, () => NOW * 1000, proxy);
 
   it('answers live with times, delay and alerts', async () => {
     const info = await svc(ok(good)).forLeg('Boston', leg, NOW);
@@ -82,7 +82,7 @@ describe('LiveTransitService', () => {
   });
   it('falls back to the timetable and says why', async () => {
     expect((await svc(ok(good)).forLeg('Atlantis', leg, NOW)).reason).toBe('no-feed');
-    expect((await svc(ok(good), false).forLeg('Boston', leg, NOW)).reason).toBe('web-blocked');
+    expect((await svc(ok(good), false, null).forLeg('Boston', leg, NOW)).reason).toBe('web-blocked');
     const down = async () => { throw new Error('offline'); };
     expect((await svc(down).forLeg('Boston', leg, NOW)).reason).toBe('offline');
     const old = feed(NOW - 3600, trip('t1', 'Red', [stu('S1', NOW + 300)]));
@@ -92,6 +92,19 @@ describe('LiveTransitService', () => {
     expect(none.reason).toBe('no-match');
     expect(liveLegLine(none, String)).toMatch(/^Timetable only/);
     expect(replanDelayMin(none)).toBe(0);
+  });
+  it('a browser reads through the proxy by exact registry address; native reads direct', async () => {
+    const seen: string[] = [];
+    const spy = async (url: string) => { seen.push(url); return ok(good)(); };
+    expect((await svc(spy, false).forLeg('Boston', leg, NOW)).status).toBe('live');
+    expect(seen.length).toBeGreaterThan(0);
+    for (const u of seen) {
+      expect(u.startsWith('https://proxy.example/transit?url=')).toBe(true);
+      expect(decodeURIComponent(u.split('?url=')[1])).toMatch(/^https:\/\/cdn\.mbta\.com\/realtime\//);
+    }
+    seen.length = 0;
+    await svc(spy, true).forLeg('Boston', leg, NOW);
+    expect(seen.every((u) => u.startsWith('https://cdn.mbta.com/'))).toBe(true);
   });
   it('does not cache a failure', async () => {
     let calls = 0;
