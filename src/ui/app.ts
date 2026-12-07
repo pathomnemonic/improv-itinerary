@@ -295,6 +295,7 @@ import {
   branchVoteSubjectId,
   mount as mountSwapDeck,
 } from './swap-deck';
+import { mount as mountBranchFork } from './branch-fork';
 import { mount as mountIdeaList } from './idea-list';
 import { mount as mountFreeTime } from './free-time';
 import {
@@ -8039,11 +8040,10 @@ export class App {
         slot.className = 'decks__branch';
         decksEl.appendChild(slot);
         this.mounts.push(
-          mountSwapDeck(slot, {
-            slotLabel: branch.label,
-            placed: deck.placed,
-            candidates: deck.candidates,
-            gapMinutes: deck.gapMinutes,
+          mountBranchFork(slot, {
+            label: branch.label,
+            options: deck.candidates,
+            chosenId: deck.placed?.id ?? null,
             tallies: branchDeckTallies(votes, branch, deck.candidates),
             onVote: (candidateId: string, choice: VoteChoice) => {
               void (async () => {
@@ -8063,7 +8063,7 @@ export class App {
                 await this.render();
               })();
             },
-            onPlace: (candidateId: string) => {
+            onChoose: (candidateId: string) => {
               void (async () => {
                 const candidate = deck.candidates.find((i) => i.id === candidateId);
                 if (!candidate) return;
