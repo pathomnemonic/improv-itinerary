@@ -269,6 +269,7 @@ import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
 import { suggestPrefs, type PrefSuggestion } from '../core/learned-prefs';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { buildTripBook } from '../core/trip-book';
+import { airportsFor, type AirportCard } from '../data/airports';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
 import { gazetteerCountries } from '../data/gazetteer';
 import { dayMood, isDayFinished } from '../core/day-wrap';
@@ -9794,6 +9795,15 @@ export class App {
       : '';
     // A trip that stays at home needs no phrases, entry forms or passport help.
     const atHome = !picked && isDomesticTrip(trip);
+    // Airport cards for the flights on this trip, arrivals first, each airport once.
+    const flightItems = (await this.repo.listTripItems(trip.id)).filter((i) => i.kind === 'booking' && i.booking?.subtype === 'flight' && i.status !== 'dropped');
+    const airportList: AirportCard[] = [];
+    for (const f of flightItems) for (const a of [...airportsFor(f.booking?.toCity), ...airportsFor(f.booking?.fromCity)]) if (!airportList.includes(a)) airportList.push(a);
+    const airportHtml = airportList.length && !picked
+      ? '<section class="essentials-airports"><h2>Your airports</h2>' +
+        airportList.map((a) => '<article class="airport-card"><h3>' + esc(a.name) + ' <span class="muted">' + esc(a.iata) + '</span></h3><ul>' + a.into.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul><p class="muted">' + esc(a.tip) + '</p></article>').join('') +
+        '<p class="muted">Written from general knowledge, with times that are only about right. Check the operator before you rely on a service.</p></section>'
+      : '';
     const uncovered = uncoveredForTrip(trip);
     const noGuideHtml = uncovered.length
       ? '<section class="essentials-noguide"><h2>No offline guide yet</h2>' +
@@ -9823,6 +9833,7 @@ export class App {
       '/packing">' +
       s.packing +
       '<span class="essentials-pack__arrow" aria-hidden="true">›</span></a></p><div id="essentials-safety-mount"></div><div id="where-am-i-mount"></div>' +
+      airportHtml +
       (atHome ? '' : beforeGoHtml) +
       (picked || atHome ? '' : noGuideHtml) +
       (atHome ? '' : '<div id="entry-cards-mount"></div><div id="survival-mount"></div>') + '</main>' +

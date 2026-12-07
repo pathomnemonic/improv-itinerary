@@ -19114,3 +19114,24 @@ body:has(.title-edit__form) .capture-fab { display: none; }
     display: none !important;
   }
 }
+
+.essentials-airports {
+  margin: var(--space-4) 0;
+}
+.airport-card {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--muted) 12%, var(--surface));
+}
+.airport-card h3 {
+  margin: 0 0 var(--space-2);
+}
+.airport-card ul {
+  margin: 0 0 var(--space-2);
+  padding-inline-start: var(--space-4);
+}
+.airport-card li {
+  padding: 0;
+  border: 0;
+}
