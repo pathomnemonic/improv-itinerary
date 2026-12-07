@@ -1286,6 +1286,16 @@ export class App {
     this.root = root;
     loadEnergyScale();
     loadHome();
+    // The walking backpacker hops when tapped. A little treat, nothing depends on it.
+    root.addEventListener?.('click', (ev) => {
+      const walker = (ev.target as Element | null)?.closest?.('.journey__walker');
+      if (!walker) return;
+      walker.classList.remove('journey__walker--hop');
+      void (walker as HTMLElement).offsetWidth;
+      walker.classList.add('journey__walker--hop');
+      const quips = ['Onward!', 'Snack break soon?', 'Best day ever, probably.', 'I packed light. Mostly.', 'Are we there yet? Kidding.', 'Nice shoes, by the way.'];
+      flashNotice(quips[Math.floor(Math.random() * quips.length)] as string);
+    });
     setProfileAdoptedHandler((p) => void this.applyAdoptedProfile(p));
     this.repo = repo;
     this.parser = parser;
