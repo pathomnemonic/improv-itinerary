@@ -18953,3 +18953,61 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   display: flex;
   align-items: center;
 }
+
+/* Drag a stop in time (mouse and trackpad only; touch and keyboard use the stop editor). */
+.plan-row {
+  position: relative;
+}
+.plan-row__grip {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .plan-row__grip {
+    display: block;
+    position: absolute;
+    inset-block: var(--space-2);
+    inset-inline-start: calc(var(--space-3) * -1);
+    inline-size: var(--space-3);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-chip);
+    background: transparent;
+    cursor: grab;
+    opacity: 0;
+    touch-action: none;
+    transition: opacity var(--motion-quick, 120ms);
+  }
+  .plan-row__grip::before {
+    content: '';
+    position: absolute;
+    inset-block: 25%;
+    inset-inline: 35%;
+    border-radius: var(--radius-chip);
+    background: var(--muted);
+  }
+  .plan-row:hover .plan-row__grip,
+  .plan-row__grip:active {
+    opacity: 0.7;
+  }
+}
+.retime--dragging {
+  z-index: 5;
+  opacity: 0.92;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
+  cursor: grabbing;
+}
+.retime-tip {
+  position: fixed;
+  z-index: 1200;
+  max-inline-size: 18rem;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--type-caption);
+  pointer-events: none;
+}
+.retime-tip--no {
+  background: var(--amber-dark, var(--ink));
+}

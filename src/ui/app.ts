@@ -42,6 +42,7 @@ import { attachScrollBar } from './scroll-bar';
 import { tickHaptic } from '../services/haptics-capacitor';
 import { navDirection } from './nav-direction';
 import { attachReorder } from './reorder-drag';
+import { attachRetimeDrag } from './retime-drag';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { locationCardHtml, locationEnabled, setLocationEnabled } from './location-settings';
@@ -1334,6 +1335,22 @@ export class App {
     }
     if (typeof root.addEventListener === 'function') attachDaySwipe(root);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') attachScrollBar(window, root, '.plan-bar');
+    if (typeof root.addEventListener === 'function') {
+      attachRetimeDrag(root, {
+        itemsFor: (id) => {
+          const it = this.planAllItems.find((i) => i.id === id);
+          return it ? this.planAllItems.filter((i) => i.dayId === it.dayId) : [];
+        },
+        onCommit: (id, startMin, endMin) => {
+          const it = this.planAllItems.find((i) => i.id === id);
+          if (!it) return;
+          void (async () => {
+            await this.repo.saveItemUndoable({ ...it, startMin, endMin }, 'Stop moved');
+            await this.render();
+          })();
+        },
+      });
+    }
     if (typeof root.addEventListener === 'function') {
       attachReorder(root, '.cut-order > li', '.cut-order__handle', {
         onMove: (row, steps) => {
@@ -5701,7 +5718,11 @@ export class App {
         (item.status === 'done' ? ' done' : item.status === 'dropped' ? ' dropped' : '') +
         '" id="item-' +
         item.id +
-        '"><details class="plan-row__details" data-item="' +
+        '">' +
+        (item.kind !== 'booking' && item.startMin !== null && item.status === 'planned'
+          ? '<button type="button" class="plan-row__grip" tabindex="-1" aria-hidden="true" title="Drag to change the time. Keyboard and touch: use Edit on the stop."></button>'
+          : '') +
+        '<details class="plan-row__details" data-item="' +
         item.id +
         '"' +
         (isOpen ? ' open' : '') +
