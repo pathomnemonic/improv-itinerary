@@ -8492,6 +8492,8 @@ export class App {
     // cards can never disagree about what is saved for offline.
     const dayIndex = days.findIndex((d) => d.id === day.id);
     const nextDay = dayIndex >= 0 ? days[dayIndex + 1] : undefined;
+    // Overnight prep: from the evening on, warm tomorrow's walking legs so the step guide works offline.
+    if (nextDay && now >= 19 * 60 && day.date === todayIso()) void this.prefetchDayLegs(nextDay, await this.repo.listTripItems(tripId));
     let nextPack: ReturnType<typeof buildTomorrowPack> | null = null;
     let nextBundle: Awaited<ReturnType<typeof prepareTomorrowBundle>> | null = null;
     // Tomorrow's items and branches, kept beside the pack: the evening

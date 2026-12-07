@@ -364,3 +364,15 @@ describe('calendar export', () => {
     expect(ics.endsWith('\r\n')).toBe(true);
   });
 });
+
+describe('leave-by alarm', () => {
+  it('a timed stop carries a Time to leave alarm before its start', () => {
+    const ics = unfold(build({ items: [makeItem({ id: 'itm_lb', title: 'Castle', startMin: 600, endMin: 660 })] }));
+    expect(ics).toContain('Time to leave for Castle');
+    expect(ics).toMatch(/TRIGGER:-PT\d+M/);
+  });
+  it('an untimed stop has none', () => {
+    const ics = unfold(build({ items: [makeItem({ id: 'itm_un', title: 'Loose' })] }));
+    expect(ics).not.toContain('Time to leave for');
+  });
+});
