@@ -5091,6 +5091,50 @@ function parseHire(text: string, reference: string): ParsedTransport | null {
   };
 }
 
+// Free flow ferry and coach bookings, the same shape as the rail reader: one
+// station pair line ("Ferry Piraeus to Naxos", "Berlin ZOB to Prague ÚAN") and
+// one date and time range line, nothing labelled. Read only when the text says
+// ferry, or bus/coach, and exactly one pair line and one range line exist. The
+// mode word on the pair line ("Ferry ") is not part of the place name.
+function parseFreeFlowTransport(text: string, reference: string): ParsedTransport | null {
+  const mode: 'ferry' | 'coach' | null = /\bferr(?:y|ies)\b/i.test(text)
+    ? 'ferry'
+    : /\b(?:bus|coach|flixbus|e-?ticket)\b/i.test(text) && /\b(?:bus|flixbus|zob|coach)\b/i.test(text)
+      ? 'coach'
+      : null;
+  if (mode === null) return null;
+  if (/\bflights?\b|\bairports?\b|\btrains?\b/i.test(text)) return null;
+  const lines = text.split(/\r?\n/);
+  const pairs = lines.map((l) => l.match(STATION_PAIR_RE)).filter((m): m is RegExpMatchArray => m !== null);
+  if (pairs.length !== 1) return null;
+  const strip = (v: string): string => v.replace(/^\s*(?:ferry|bus|coach)\s+/i, '');
+  const fromName = cleanStation(strip(pairs[0][1]));
+  const toName = cleanStation(pairs[0][2]);
+  if (!fromName || !toName || fromName.toLowerCase() === toName.toLowerCase()) return null;
+  const rangeLines = lines.filter((l) => findTimes(l).length === 2 && findStayDateTokens(l).length === 1);
+  if (rangeLines.length !== 1) return null;
+  const [departMin, arriveMin] = findTimes(rangeLines[0]);
+  const dateIso = trainDateIso(findStayDateTokens(rangeLines[0])[0], text);
+  if (!dateIso) return null;
+  const arriveDateIso = arriveMin < departMin ? addDays(dateIso, 1) : dateIso;
+  return {
+    kind: 'transport',
+    mode,
+    provider: firstTextLine(text),
+    serviceNumber: '',
+    label: '',
+    fromName,
+    toName,
+    dateIso,
+    departMin,
+    arriveMin,
+    arriveDateIso,
+    reference,
+    departureUtc: transportInstantUtc(fromName, dateIso, departMin),
+    arrivalUtc: transportInstantUtc(toName, arriveDateIso, arriveMin),
+  };
+}
+
 export function parseTransports(text: string, reference: string): ParsedTransport[] {
   const out: ParsedTransport[] = [];
   out.push(...parseFerryLegs(text, reference));
@@ -5099,6 +5143,11 @@ export function parseTransports(text: string, reference: string): ParsedTranspor
   out.push(...parseTaxiLegs(text, reference));
   const hire = parseHire(text, reference);
   if (hire) out.push(hire);
+  // The labelled shapes come first; the free flow reader runs only when none read anything.
+  if (out.length === 0) {
+    const free = parseFreeFlowTransport(text, reference);
+    if (free) out.push(free);
+  }
   // Two shapes can read the same leg (the headerless ferry block
   // is also a labeled Route line): the first reading wins, and a
   // leg is never stored twice.
