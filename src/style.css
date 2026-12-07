@@ -18683,3 +18683,105 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 :root:is([data-theme='sand'], [data-theme='sunny']) .map-digest__card {
   box-shadow: var(--shadow-card);
 }
+
+/* --- Passport stamps and a little confetti (Dec 7): the app's playful layer -------------------
+   Decoration around plain facts: every stamp also prints its city and dates in words. */
+.stamps__page {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-4);
+}
+.stamp {
+  --stamp-ink: hsl(var(--stamp-hue) 72% 62%);
+  display: grid;
+  place-content: center;
+  gap: var(--space-1);
+  min-height: 6.5rem;
+  padding: var(--space-3);
+  text-align: center;
+  color: var(--stamp-ink);
+  border: 4px double currentColor;
+  border-radius: var(--radius-control);
+  transform: rotate(var(--stamp-tilt, 0deg));
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+:root:is([data-theme='sand'], [data-theme='sunny']) .stamp { --stamp-ink: hsl(var(--stamp-hue) 75% 34%); }
+.stamp--round { border-radius: 50%; aspect-ratio: 1; min-height: 0; }
+.stamp--oval { border-radius: 50% / 42%; }
+.stamp--ticket { border-style: dotted; border-radius: var(--radius-chip); }
+.stamp__city { font-size: var(--type-body); line-height: 1.15; }
+.stamp__dates { font-size: var(--type-label); letter-spacing: 0.04em; font-weight: 700; }
+.stamp.is-next, .stamp.is-ahead { opacity: 0.55; filter: grayscale(0.6); border-style: dotted; }
+.stamp.is-current { box-shadow: 0 0 0 4px rgb(255 200 61 / 0.35); }
+@keyframes stamp-press {
+  0% { transform: rotate(var(--stamp-tilt, 0deg)) scale(1.7); opacity: 0; }
+  60% { transform: rotate(var(--stamp-tilt, 0deg)) scale(0.94); opacity: 1; }
+  100% { transform: rotate(var(--stamp-tilt, 0deg)) scale(1); }
+}
+.stamp-toast .stamp { animation: stamp-press 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.stamp-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--space-6) * 3);
+  transform: translateX(-50%);
+  z-index: 30;
+  width: min(86vw, 20rem);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-lift, 0 10px 26px rgb(0 0 0 / 0.3));
+}
+.stamp-toast .stamps__page { grid-template-columns: 1fr; width: 9rem; margin: 0; }
+.stamp-toast__text { margin: 0; font-weight: 800; font-size: var(--type-title); }
+.stamp-toast__close { min-height: 44px; }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 31; }
+.confetti__piece {
+  position: absolute;
+  top: -12px;
+  left: calc(var(--x) * 1%);
+  width: 8px;
+  height: 14px;
+  border-radius: var(--radius-chip);
+  animation: confetti-fall 1800ms cubic-bezier(0.25, 0.6, 0.4, 1) var(--delay) both;
+}
+@keyframes confetti-fall {
+  to { transform: translate(calc(var(--drift) * 1px), 105vh) rotate(calc(var(--spin) * 1deg)); opacity: 0.9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp-toast .stamp, .confetti__piece { animation: none; }
+}
+
+/* Trip launcher tiles: a coloured icon above the word, tone and soft shadow, no outline. */
+.hub-tile {
+  flex-direction: column;
+  gap: var(--space-2);
+  border-color: transparent;
+  box-shadow: var(--shadow-card, 0 4px 12px rgb(0 0 0 / 0.16));
+}
+.hub-tile__ico {
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  box-sizing: content-box;
+  padding: var(--space-1);
+  border-radius: 50%;
+  color: hsl(var(--hue) 70% 30%);
+  background: hsl(var(--hue) 85% 90%);
+}
+.hub-tile__ico svg { inline-size: var(--space-5); block-size: var(--space-5); }
+:root:not([data-theme='sand']):not([data-theme='sunny']) .hub-tile__ico {
+  color: hsl(var(--hue) 85% 82%);
+  background: hsl(var(--hue) 45% 26%);
+}
+.hub-tile:hover, .hub-tile:focus-visible, .hub-tile[aria-expanded='true'] { box-shadow: 0 0 0 2px var(--amber-bright, var(--amber)), var(--shadow-card, 0 4px 12px rgb(0 0 0 / 0.16)); }

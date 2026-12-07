@@ -74,7 +74,7 @@ import { copyText, importHubHtml, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
 import { timeOfDayBand } from './today-tint';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
 import { emptyStateHtml, mountOfflineChip, paintFirstSkeleton } from './states';
 import { mountTripTint } from './trip-tint-mount';
 import {
@@ -434,6 +434,8 @@ import { buildLifeline } from '../core/lifeline';
 import { mount as mountLifeline } from './lifeline';
 import { mount as mountTrails } from './trails';
 import { mount as mountTrailExchange } from './trail-exchange-view';
+import { stampsFor, stampToCelebrate, type Stamp } from '../core/stamps';
+import { celebrateStamp, markCelebrated, mountStamps, readCelebrated } from './stamps';
 import { cityKey as trailCityKey } from '../core/trails';
 import { buildAlbum } from '../core/album';
 import { LICENSE_LEDGER, sizedPhotoRef } from '../data/license-ledger';
@@ -3621,24 +3623,28 @@ export class App {
   // rest open their section under the grid.
   private tripTiles(tripId: string): string {
     const id = esc(tripId);
-    const link = (href: string, label: string): string =>
-      '<a class="hub-tile" href="' + href + '">' + label + '</a>';
-    const open = (sec: string, label: string): string =>
-      '<button type="button" class="hub-tile" data-hub-open="' + sec + '" aria-expanded="false">' + label + '</button>';
+    // Each tile carries a small coloured icon: the Trip tab is a launcher, so it should be quick to
+    // scan by shape and colour as well as by word. The words stay, so nothing depends on colour.
+    const face = (ico: IconName, hue: number, label: string): string =>
+      '<span class="hub-tile__ico" style="--hue:' + hue + '">' + icon(ico) + '</span><span class="hub-tile__label">' + label + '</span>';
+    const link = (href: string, ico: IconName, hue: number, label: string): string =>
+      '<a class="hub-tile" href="' + href + '">' + face(ico, hue, label) + '</a>';
+    const open = (sec: string, ico: IconName, hue: number, label: string): string =>
+      '<button type="button" class="hub-tile" data-hub-open="' + sec + '" aria-expanded="false">' + face(ico, hue, label) + '</button>';
     return (
       '<nav class="hub-tiles" aria-label="Trip">' +
-      link('#/trip/' + id + '/checks', 'To do') +
-      '<button type="button" class="hub-tile" data-action="capture-open" data-trip="' + id + '">Add or ask</button>' +
-      link('#/trip/' + id + '/import', 'Add to trip') +
-      link('#/trip/' + id + '/wrapped', 'Trip story') +
-      open('photos', 'Photos') +
-      open('people', 'People') +
-      open('safety', 'Safety') +
-      open('calendar', 'Calendar') +
-      open('share', 'Share') +
-      open('memories', 'Memories') +
-      open('manage', 'Manage') +
-      link('#/settings', 'Settings') +
+      link('#/trip/' + id + '/checks', 'check', 145, 'To do') +
+      '<button type="button" class="hub-tile" data-action="capture-open" data-trip="' + id + '">' + face('ask', 265, 'Add or ask') + '</button>' +
+      link('#/trip/' + id + '/import', 'plus', 18, 'Add to trip') +
+      link('#/trip/' + id + '/wrapped', 'story', 330, 'Trip story') +
+      open('photos', 'camera', 195, 'Photos') +
+      open('people', 'people', 40, 'People') +
+      open('safety', 'essentials', 8, 'Safety') +
+      open('calendar', 'calendar', 215, 'Calendar') +
+      open('share', 'share', 285, 'Share') +
+      open('memories', 'heart', 345, 'Memories') +
+      open('manage', 'sliders', 165, 'Manage') +
+      link('#/settings', 'settings', 230, 'Settings') +
       '</nav>'
     );
   }
@@ -4797,6 +4803,7 @@ export class App {
       ': people, lists, memories and settings.</p></header><main class="trip-hub">' +
       this.safeStatus() +
       this.tripTiles(trip.id) +
+      '<div id="hub-stamps"></div>' +
       '<div class="hub-sec" data-sec="photos" hidden>' + photosCardHtml + galleryCardHtml + '</div>' +
       '<div class="hub-sec" data-sec="people" hidden>' + companionsHtml + votesHtml + '<div id="hub-collab"></div></div>' +
       '<div class="hub-sec" data-sec="safety" hidden>' + safetyHtml + '</div>' +
@@ -4863,6 +4870,7 @@ export class App {
       this.mounts.push({ destroy: dispose } as unknown as (typeof this.mounts)[number]);
     }
     void this.mountCollabMembers(trip);
+    void this.mountStampPage(trip);
     const voteAsEl = this.root.querySelector('#vote-as') as HTMLSelectElement | null;
     voteAsEl?.addEventListener('change', () => {
       this.voteAsCompanionId = voteAsEl.value;
@@ -5979,6 +5987,40 @@ export class App {
   /** Collaboration on the trip hub (parity build step 1): the
    *  members list with roles, and the owner's invite link tools,
    *  mounted into the #hub-collab slot. Members only, as above. */
+  /** The route's stamps for a trip, or none when the route is not known yet. */
+  private async stampsForTrip(trip: Trip): Promise<Stamp[]> {
+    const days = await this.repo.listDays(trip.id);
+    const items = await this.allTripItems(trip.id);
+    const trail = buildGhostTrail(trip, days, items, { includePrivate: true });
+    const dates = days.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date)).map((d) => d.date).sort();
+    if (trail.stops.length === 0 || dates.length === 0) return [];
+    return stampsFor(trail, dates[0], todayIso());
+  }
+
+  private async mountStampPage(trip: Trip): Promise<void> {
+    const el = this.root.querySelector('#hub-stamps') as HTMLElement | null;
+    if (!el) return;
+    try {
+      mountStamps(el, await this.stampsForTrip(trip));
+    } catch {
+      // A stamp page that cannot be built is simply absent; nothing depends on it.
+    }
+  }
+
+  /** A new city's stamp, pressed once with a puff of confetti the first time Today opens there. */
+  private async maybeCelebrateStamp(trip: Trip): Promise<void> {
+    try {
+      if (this.todayPreviewTripId === trip.id) return;
+      const s = stampToCelebrate(await this.stampsForTrip(trip), readCelebrated(trip.id));
+      if (!s) return;
+      markCelebrated(trip.id, s.city);
+      const host = this.root.querySelector('main') as HTMLElement | null;
+      if (host) celebrateStamp(host, s);
+    } catch {
+      // Decoration only.
+    }
+  }
+
   private async mountCollabMembers(trip: Trip): Promise<void> {
     const collab = this.collab;
     if (!collab) return;
@@ -6489,6 +6531,7 @@ export class App {
         : '') +
       '</main>' +
       this.tabBar(trip.id, 'today');
+    void this.maybeCelebrateStamp(trip);
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays
     // its atmospheric wash over the shell.
