@@ -440,9 +440,10 @@ export class PushShareService {
   }
 
   /** Effective state of one category for the signed in user. */
-  async preferenceEnabled(category: PushCategory): Promise<boolean> {
+  async preferenceEnabled(category: PushCategory, knownUserId?: string): Promise<boolean> {
     if (!this.gateway) return pushCategoryDefault(category);
-    const userId = await this.userId();
+    // A caller that already holds the user id passes it, saving a round trip.
+    const userId = knownUserId ?? (await this.userId());
     if (!userId) return pushCategoryDefault(category);
     const stored = await this.gateway.getPreference(userId, category);
     return stored ?? pushCategoryDefault(category);
@@ -528,7 +529,7 @@ export class PushShareService {
     const userId = await this.userId();
     if (!userId) return { kind: 'unavailable' };
     if (draft.audience === 'self') {
-      const enabled = await this.preferenceEnabled(draft.category);
+      const enabled = await this.preferenceEnabled(draft.category, userId);
       if (!enabled) return { kind: 'suppressed' };
     }
     // The server knows a trip by its envelope uuid, not the local id.
