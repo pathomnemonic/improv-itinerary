@@ -42,7 +42,12 @@ if [ -f "$DENY" ]; then H=$(printf '%s' "$SRC" | grep -F -f "$DENY" || true); if
 #   (ravisubra.venkat on outlook.com, leh.hotel.padma on gmail.com,
 #   dagny.sigurdardottir on televis.is, indigo.itinerary on goindigo.in).
 # Any other address, on any domain, still fails this tier.
-EMAIL_ALLOW="example\.com\$|example\.invalid\$|example\.test\$|\.example\$|@daybench|orion@|noreply|patho\.mnemonic1@gmail\.com\$|trips@improvitinerary\.app\$|ravisubra\.venkat@outlook\.com\$|leh\.hotel\.padma@gmail\.com\$|dagny\.sigurdardottir@televis\.is\$|indigo\.itinerary@goindigo\.in\$|@(nordhavnair|ssl-fict|gjaargardur-trollanes|atlanticair|hotelvagar|samferda)\.fo\$|@(scoresby-heli|illoqarfiup-lodge|greenlandcopter|ittoqqortoormiit|scoresbysund-outfitters)\.gl\$|@(steppewings|ustyurt-nomad|temirzholy-rail)\.kz\$|@(aral-expeditions|jipekjoli-nukus)\.uz\$|@(agattislandresort\.lk|zanskar-homestay)\.in\$"
+# - tests/trail-exchange.test.ts (2026-12-06, landing pass 6): the share
+#   safety test feeds serializeTrail a note carrying the placeholder
+#   address a@b.co and a 555 phone number and asserts it throws. Both are
+#   plainly fictional placeholders, classified here with the session's
+#   agreement recorded in docs/launch-readiness.md.
+EMAIL_ALLOW="a@b\.co\$|example\.com\$|example\.invalid\$|example\.test\$|\.example\$|@daybench|orion@|noreply|patho\.mnemonic1@gmail\.com\$|trips@improvitinerary\.app\$|ravisubra\.venkat@outlook\.com\$|leh\.hotel\.padma@gmail\.com\$|dagny\.sigurdardottir@televis\.is\$|indigo\.itinerary@goindigo\.in\$|@(nordhavnair|ssl-fict|gjaargardur-trollanes|atlanticair|hotelvagar|samferda)\.fo\$|@(scoresby-heli|illoqarfiup-lodge|greenlandcopter|ittoqqortoormiit|scoresbysund-outfitters)\.gl\$|@(steppewings|ustyurt-nomad|temirzholy-rail)\.kz\$|@(aral-expeditions|jipekjoli-nukus)\.uz\$|@(agattislandresort\.lk|zanskar-homestay)\.in\$"
 H=$(printf '%s' "$SRC" | grep -o -E "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" | sort -u | grep -v -E "$EMAIL_ALLOW" || true); if [ -n "$H" ]; then printf '%s\n' "$H" | head -20; echo "EMAIL HITS ABOVE"; FAIL=1; fi
 H=$(printf '%s' "$SRC" | grep -E "\b[0-9]{3}-[0-9]{3}-[0-9]{4}\b|\+1 \([0-9]{3}\) [0-9]{3}-[0-9]{4}" | grep -v "555-" || true); if [ -n "$H" ]; then printf '%s\n' "$H" | head -10; echo "PHONE HITS ABOVE"; FAIL=1; fi
 H=$(printf '%s' "$SRC" | grep -E "reference: '[A-Z0-9]{5,}'|Booking reference: [A-Z0-9]{5,}|Passenger: " || true); if [ -n "$H" ]; then printf '%s\n' "$H" | head -10; echo "REFERENCE SHAPED STRINGS ABOVE: review tier only, confirm each one is fictional"; fi
