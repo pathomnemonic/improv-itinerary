@@ -11,6 +11,8 @@ export interface GtfsFeedSource {
   agency: string;
   feedUrl: string;
   licenseNote: string;
+  /** Approximate zip size in MB, for feeds large enough to need a longer download allowance. */
+  approxMb?: number;
 }
 
 export const GTFS_FEEDS: GtfsFeedSource[] = [
@@ -37,6 +39,26 @@ export const GTFS_FEEDS: GtfsFeedSource[] = [
     feedUrl: 'https://www.transitchicago.com/downloads/sch_data/google_transit.zip',
     licenseNote:
       'Published openly by the CTA for reuse; no key or registration required.',
+  },
+  {
+    city: 'Amsterdam',
+    country: 'Netherlands',
+    agency: 'GVB',
+    feedUrl:
+      'https://replaqmcwynrxclunkck.supabase.co/storage/v1/object/public/transit-feeds/gtfs-amsterdam.zip',
+    licenseNote:
+      'GVB services only, from an open national timetable extract the project hosts and re-uploads roughly weekly; timetables can lag the live service by days.',
+    approxMb: 17,
+  },
+  {
+    city: 'Oslo',
+    country: 'Norway',
+    agency: 'Ruter',
+    feedUrl:
+      'https://replaqmcwynrxclunkck.supabase.co/storage/v1/object/public/transit-feeds/gtfs-oslo.zip',
+    licenseNote:
+      'Ruter regional timetable extract the project hosts and re-uploads roughly weekly; timetables can lag the live service by days.',
+    approxMb: 42,
   },
 ];
 

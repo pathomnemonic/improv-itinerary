@@ -290,3 +290,10 @@ test('service: a registered city parses and caches, an unknown city is null', as
   assert.equal(await service.feedForCity('Lisbon'), null);
   assert.equal(fetches, 1);
 });
+
+test('registry: Amsterdam (GVB) and Oslo (Ruter) resolve; Helsinki stays unlisted', () => {
+  assert.equal(gtfsFeedForCity('Amsterdam')?.agency, 'GVB');
+  assert.equal(gtfsFeedForCity('oslo')?.agency, 'Ruter');
+  assert.equal(gtfsFeedForCity('Helsinki'), null);
+  assert.ok((gtfsFeedForCity('Oslo')?.approxMb ?? 0) >= 40);
+});
