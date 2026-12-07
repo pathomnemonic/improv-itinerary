@@ -45,6 +45,8 @@ The app is built phone first, but it must work well on tablets and computers too
 
 **Built Dec 7 (browser checked at phone width).** Time scaled Journey sizing, the map strip with card rail, the branch fork on day surfaces, and the Ghost Trails exchange (share a route with per stop notes as text, load a friend's route as a display only ghost overlay; `src/core/trail-exchange.ts`, `src/ui/trail-exchange-view.ts`).
 
+**Built Dec 7, later (browser checked).** Shared gazetteer (`src/data/gazetteer.ts`) so city, airport and country spellings resolve the same in Essentials, phrases, Learn, readiness and Wrapped; phrase packs for 22 countries and a plain "English is widely used" note for English-first ones; an Essentials card naming destinations with no offline guide (`uncoveredForTrip`); time aware greeting on Today (`core/greeting.ts`); city by city offline readiness on the Trip tab (`core/city-readiness.ts`); Itinerary opens on today for a trip under way; a day finished moment (`core/day-wrap.ts`, mascot plus confetti, once per day); a 21 day, five city fictional sample for the harness (`data/fixture-long-trip.ts`, seeded by `tools/seed/seed.ts`, not in the first run samples).
+
 **Not built (spec only).** photographing a paper itinerary; per airport content cards; dragging a stop with live travel time; share page with live items; in app ticket wallet stack; infographic edition; group trip polish beyond the above; bank connection. Native paths (biometric gate, Google and Apple sign in, watch app) are written but cannot be verified without a device build.
 
 **Decisions that are the owner's, not yours.** The settled theme default; whether a post trip phase is a mode or a linked second trip; pricing and Pro boundaries; legal text.

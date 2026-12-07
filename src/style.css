@@ -18730,7 +18730,7 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   left: 50%;
   bottom: calc(var(--space-6) * 3);
   transform: translateX(-50%);
-  z-index: 30;
+  z-index: 1000;
   width: min(86vw, 20rem);
   display: grid;
   justify-items: center;
@@ -18798,3 +18798,5 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .city-ready__chip{padding:var(--space-1) var(--space-2);border-radius:var(--radius-chip);background:var(--surface-sunken,var(--surface));font-size:var(--type-caption);color:var(--ink-soft,var(--ink))}
 .city-ready__chip--on{background:var(--accent-soft,var(--surface-sunken,var(--surface)));color:var(--ink);font-weight:600}
 .city-ready__next{margin:var(--space-2) 0}
+
+.day-done .mascot, .day-done svg { width: 7rem; height: auto; }
