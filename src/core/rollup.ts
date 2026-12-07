@@ -1,4 +1,5 @@
     import type { Branch, Check, Day, Item, ItemEvent, Trip } from './types';
+    import { categoryForItem } from './budget';
     import { dayTimesLabel, deriveDayTimes, visibleUnderBranch } from './derive';
     
     // Money and memory rollups for Improv Itinerary. Every function here is pure: it
@@ -59,9 +60,8 @@
       };
     }
     
-    // The Item model carries no cost category field. kind and booking.subtype
-    // describe what an item is, not how its money is classified, so every
-    // priced item lands in one bucket until a category field exists.
+    // Kept for callers that still name the old single bucket; costByCategory now
+    // groups by the budget's categories.
     export const UNCATEGORIZED = 'uncategorized';
     
     export interface CategoryCost {
@@ -138,12 +138,22 @@
         }));
     }
     
-    // Per category split. With no category field on the model this returns a
-    // single UNCATEGORIZED bucket, or an empty list when nothing is priced.
+    // Per category split, by the same classification the budget uses
+    // (categoryForItem: lodging, transport, activities, other). Categories
+    // come out in a fixed order and only when something priced is in them.
     export function costByCategory(items: Item[], options: CostOptions = {}): CategoryCost[] {
-      const rollup = sumByCurrency(items, options);
-      if (rollup.totals.length === 0) return [];
-      return [{ category: UNCATEGORIZED, totals: rollup.totals }];
+      const order: string[] = ['lodging', 'transport', 'activities', 'other'];
+      const groups = new Map<string, Item[]>();
+      for (const item of items) {
+        const c = categoryForItem(item);
+        groups.set(c, [...(groups.get(c) ?? []), item]);
+      }
+      const out: CategoryCost[] = [];
+      for (const category of order) {
+        const rollup = sumByCurrency(groups.get(category) ?? [], options);
+        if (rollup.totals.length > 0) out.push({ category, totals: rollup.totals });
+      }
+      return out;
     }
     
     export interface EventCounts {

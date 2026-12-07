@@ -201,3 +201,17 @@ describe('adding something found on the way', () => {
     expect(p.items.find((i) => i.id === train.id)?.startMin).toBe(1000);
   });
 });
+
+describe('closed stops are skipped first, whatever the situation', () => {
+  it('proposes skipping a stop that is shut today even when nothing forces a drop', () => {
+    const day = { id: 'd1', tripId: 't1', date: '2027-05-17', cutOrder: [] } as never; // a Monday
+    const base = { dayId: 'd1', tripId: 't1', status: 'planned', sortOrder: 1, endMin: null, booking: null, kind: 'anchor', durationMin: 60 } as const;
+    const items = [
+      { ...base, id: 'museum', title: 'Museum', startMin: 900, notes: 'Closed Mondays', sortOrder: 1 },
+      { ...base, id: 'cafe', title: 'Cafe', startMin: 1000, notes: '', sortOrder: 2 },
+    ] as never;
+    const p = proposeAdjustment({ day, items, nowMin: 480, situation: { type: 'late', minutes: 5 } } as never);
+    expect(p.skips.map((s: { itemId: string }) => s.itemId)).toEqual(['museum']);
+    expect(p.skips[0].why).toContain('Likely closed');
+  });
+});

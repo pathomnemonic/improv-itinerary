@@ -115,9 +115,25 @@ function dropLines(result: ReflowResult): string[] {
   return result.drops.map((d) => d.title + " drops off today's plan.");
 }
 
+/** Bookings never move; the ones that carry cutoffs are named with them so the delay's reach is visible. */
+function flaggedBookingLines(result: ReflowResult): string[] {
+  return result.flaggedBookings
+    .filter((b) => b.cutoffs.length > 0)
+    .map(
+      (b) =>
+        b.title +
+        ' does not move' +
+        (b.startMin === null ? '' : ' (' + minutesToLabel(b.startMin) + ')') +
+        '. Its cutoffs: ' +
+        b.cutoffs.map((c) => c.label + ' ' + c.atISO.replace('T', ' ').replace(/:00(\.\d+)?Z?$/, '')).join(', ') +
+        '.',
+    );
+}
+
 function consequenceLines(result: ReflowResult): string[] {
   return [
     ...shiftLines(result),
+    ...flaggedBookingLines(result),
     // Squeeze messages are already plain language with names and times.
     ...result.squeezes.map((s) => s.message),
     ...dropLines(result),
