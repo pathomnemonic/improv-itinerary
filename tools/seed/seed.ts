@@ -20,6 +20,15 @@ async function seed(): Promise<void> {
   const repo = new Repo(store);
   await importFixture(repo, buildSampleLisbonPorto());
   await importFixture(repo, buildSampleKyotoOsaka());
+  // Two stops with positions on the Lisbon sample's first day, so the map and
+  // the step by step guide have something to route between (fictional trip).
+  for (const [id, lat, lng] of [
+    ['item-day-lisporto-2027-05-14-20', 38.7139, -9.1394],
+    ['item-day-lisporto-2027-05-14-40', 38.7110, -9.1306],
+  ] as const) {
+    const it = (await repo.listItems('day-lisporto-2027-05-14')).find((x) => x.id === id);
+    if (it) await repo.saveItem({ ...it, coords: { lat, lng } });
+  }
 
   // Empty trip for the empty states pass: a trip record with two days
   // and nothing else, written through the app's own Repo.

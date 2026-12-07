@@ -1366,6 +1366,8 @@ export interface ExpansionOptions {
   onDrop?: (item: Item) => void;
   nextAction?: boolean;
   directionsUrl?: string | null;
+  /** The in app step by step walking guide for this stop, when it has a place. */
+  navigateHref?: string | null;
   /** Attaches a photo the traveler picked to this item. */
   onAttachPhoto?: (item: Item, file: File) => void;
   /** Opens the open licence photo finder for this item. */
@@ -2143,6 +2145,13 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
         directions.href = dirUrl;
         directions.textContent = S.directions;
         body.appendChild(directions);
+      }
+      if (state.navigateHref && /^#\/trip\/[^/]+\/go\/[^/]+$/.test(state.navigateHref)) {
+        const guide = document.createElement('a');
+        guide.className = 'expansion__guide btn-secondary';
+        guide.href = state.navigateHref;
+        guide.textContent = 'Step by step, works offline';
+        body.appendChild(guide);
       }
     }
     // This went wrong landing: the whole Plan B block follows the
