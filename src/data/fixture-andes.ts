@@ -21,7 +21,10 @@ const CREATED = '2026-11-28T00:00:00.000Z';
 const AUTHOR = 'maya';
 const TRIP_ID = 'trip-andes';
 
+// Rebuilt from scratch by every buildAndesFixture call, so two builds
+// never share ordering or id state.
 const orderByDay = new Map<string, number>();
+let checkSeq = 0;
 function nextOrder(dayId: string): number {
   const next = (orderByDay.get(dayId) ?? 0) + 10;
   orderByDay.set(dayId, next);
@@ -60,7 +63,7 @@ function makeItem(dayId: string, patch: ItemPatch): Item {
 
 function makeCheck(patch: Partial<Check>): Check {
   return {
-    id: patch.id ?? 'check-' + Math.random().toString(36).slice(2, 8),
+    id: patch.id ?? 'check-andes-' + String(++checkSeq),
     tripId: TRIP_ID,
     dayId: patch.dayId ?? null,
     itemId: patch.itemId ?? null,
@@ -74,6 +77,7 @@ function makeCheck(patch: Partial<Check>): Check {
 
 export function buildAndesFixture(): FixtureData {
   orderByDay.clear();
+  checkSeq = 0;
   const trip: Trip = {
     id: TRIP_ID,
     fixture: true,
@@ -189,7 +193,7 @@ export function buildAndesFixture(): FixtureData {
     }),
     makeItem(mar12.id, {
       kind: 'bench',
-      title: 'the night market night market',
+      title: 'the night market',
       durationMin: 105,
       conditions: { note: 'Food tour alternative, and the fallback if the tour is cancelled on the day. Current location to confirm first.' },
     }),
@@ -225,8 +229,8 @@ export function buildAndesFixture(): FixtureData {
         fromCity: 'La Paz',
         toCity: 'Sucre',
         terminal: '1',
-        departureUtc: '2027-03-21T02:40:00.000Z',
-        arrivalUtc: '2027-03-21T04:50:00.000Z',
+        departureUtc: '2027-03-21T13:40:00.000Z',
+        arrivalUtc: '2027-03-21T15:50:00.000Z',
       },
     }),
     makeItem(mar21.id, { title: 'Wake, packed and checked out the night before', startMin: 345 }),
@@ -406,7 +410,7 @@ export function buildAndesFixture(): FixtureData {
       title: 'Northgate interview by video',
       startMin: 1260,
       endMin: 1530,
-      notes: '9:00 PM to 1:30 AM Sucre time, 9:00 AM to 1:30 PM Eastern. Before bed, set a backup alarm for the departure wake.',
+      notes: '9:00 PM to 1:30 AM Sucre time, 9:00 PM to 1:30 AM Eastern. Before bed, set a backup alarm for the departure wake.',
     }),
     makeItem(mar26.id, {
       kind: 'bench',
