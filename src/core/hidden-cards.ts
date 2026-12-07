@@ -44,3 +44,49 @@ export function showCard(id: string): void {
 export function showAllCards(): void {
   save([]);
 }
+
+// The order the optional Today cards appear in. Device local; an empty list means the built in order.
+const ORDER_KEY = 'improv-itinerary.card-order';
+
+/** Every optional card id, the traveler's order first, any card they never placed after it in the built in order. */
+export function cardOrder(): string[] {
+  let saved: string[] = [];
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(ORDER_KEY) ?? '[]');
+    if (Array.isArray(v)) saved = v.filter((x): x is string => typeof x === 'string' && x in HIDEABLE);
+  } catch {
+    saved = [];
+  }
+  const seen = new Set(saved);
+  return [...saved, ...Object.keys(HIDEABLE).filter((id) => !seen.has(id))];
+}
+
+export function hasCustomOrder(): boolean {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(ORDER_KEY) ?? '[]');
+    return Array.isArray(v) && v.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function moveCard(id: string, dir: -1 | 1): void {
+  const list = cardOrder();
+  const at = list.indexOf(id);
+  const to = at + dir;
+  if (at < 0 || to < 0 || to >= list.length) return;
+  [list[at], list[to]] = [list[to], list[at]];
+  try {
+    globalThis.localStorage?.setItem(ORDER_KEY, JSON.stringify(list));
+  } catch {
+    // Kept for this session only.
+  }
+}
+
+export function resetCardOrder(): void {
+  try {
+    globalThis.localStorage?.removeItem(ORDER_KEY);
+  } catch {
+    // Nothing stored.
+  }
+}
