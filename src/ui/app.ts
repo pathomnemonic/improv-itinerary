@@ -41,6 +41,7 @@ import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
+import { attachStopLadder } from './stop-ladder';
 import { attachDayCollapse, dayCollapseButtonHtml, isDayCollapsed } from './day-collapse';
 import { attachScrollBar } from './scroll-bar';
 import { playHaptic, tickHaptic } from '../services/haptics-capacitor';
@@ -1360,6 +1361,7 @@ export class App {
     }
     if (typeof root.addEventListener === 'function') attachDaySwipe(root);
     if (typeof root.addEventListener === 'function') attachDayCollapse(root);
+    if (typeof root.addEventListener === 'function') attachStopLadder(root);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') attachScrollBar(window, root, '.plan-bar');
     if (typeof root.addEventListener === 'function') attachShakeUndo(root);
     if (typeof root.addEventListener === 'function') attachCardMute(root, () => void this.render());
