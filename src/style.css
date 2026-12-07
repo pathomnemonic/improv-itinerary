@@ -18499,6 +18499,9 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .day-view--map-on .day-map__summary { display: none; }
 /* MapLibre attribution: legal text stays, its controls get a 44px hit area. */
 .day-map .maplibregl-ctrl-attrib-button { min-width: var(--tap-min); min-height: var(--tap-min); }
+/* The 44px hit area must not tile the library's 29px icon (it drew a second and third "i") or let the text run under it. */
+.day-map .maplibregl-ctrl-attrib-button { background-repeat: no-repeat; background-position: center; }
+.day-map .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner { margin-inline-start: calc(var(--tap-min) - 28px); }
 .day-map .maplibregl-ctrl-attrib a { position: relative; }
 .day-map .maplibregl-ctrl-attrib a::after { content: ''; position: absolute; inset: -14px -6px; }
 

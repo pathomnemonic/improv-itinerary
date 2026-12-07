@@ -29,3 +29,32 @@ describe('hidden cards', () => {
     expect(hiddenCards()).toEqual([]);
   });
 });
+
+import { cardOrder, hasCustomOrder, moveCard, resetCardOrder } from '../src/core/hidden-cards';
+describe('card order', () => {
+  it('starts in the built in order and swaps neighbours', () => {
+    expect(hasCustomOrder()).toBe(false);
+    const first = cardOrder();
+    moveCard(first[1], -1);
+    const next = cardOrder();
+    expect(next[0]).toBe(first[1]);
+    expect(next[1]).toBe(first[0]);
+    expect(hasCustomOrder()).toBe(true);
+  });
+  it('ignores moves past the ends and unknown cards, and resets', () => {
+    const first = cardOrder();
+    moveCard(first[0], -1);
+    moveCard('today-journey', 1);
+    expect(hasCustomOrder()).toBe(false);
+    moveCard(first[0], 1);
+    resetCardOrder();
+    expect(cardOrder()).toEqual(first);
+  });
+  it('keeps a card the traveler never placed, after the ones they did', () => {
+    store['improv-itinerary.card-order'] = JSON.stringify(['today-pack', 'gone-card']);
+    const o = cardOrder();
+    expect(o[0]).toBe('today-pack');
+    expect(o).toHaveLength(Object.keys(o).length);
+    expect(o).not.toContain('gone-card');
+  });
+});
