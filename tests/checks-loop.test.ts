@@ -320,7 +320,7 @@ describe('today checks surface', () => {
     handle.destroy();
   });
 
-  it('action system: Keep it and Done are primary, Cancel now is secondary', () => {
+  it('action system: Keep it, Done and Cancel now are all secondary (clutter budget: Today has one primary)', () => {
     const item = bookingItem();
     const decision = cancelCheckFor(item);
     const dueNow = check({ dayId: 'day_1', deadline: '2027-04-01', title: 'Charge the camera' });
@@ -338,14 +338,14 @@ describe('today checks surface', () => {
       onCancelBooking: () => {},
     });
     const keep = findAll(container, 'button').find((b) => b.textContent === 'Keep it');
-    expect(keep?.className).toContain('btn-primary');
-    expect(keep?.className).not.toContain('btn-secondary');
+    expect(keep?.className).toContain('btn-secondary');
+    expect(keep?.className).not.toContain('btn-primary');
     const cancel = findAll(container, 'button').find((b) => b.textContent === 'Cancel now');
     expect(cancel?.className).toContain('btn-secondary');
     expect(cancel?.className).not.toContain('btn-primary');
     const done = findAll(container, 'button').find((b) => b.textContent === 'Done');
-    expect(done?.className).toContain('btn-primary');
-    expect(done?.className).not.toContain('btn-secondary');
+    expect(done?.className).toContain('btn-secondary');
+    expect(done?.className).not.toContain('btn-primary');
     handle.destroy();
   });
 

@@ -1,0 +1,19 @@
+{
+  "note": "Measured by tools/clutter-check.cjs at 390px on the sample trip. Ceilings only go down. Raise one only with a written reason in docs/launch-readiness.md.",
+  "today": {
+    "cards": 4,
+    "primaries": 3
+  },
+  "itinerary": {
+    "cards": 4,
+    "primaries": 1
+  },
+  "wallet": {
+    "cards": 1,
+    "primaries": 1
+  },
+  "explore": {
+    "cards": 1,
+    "primaries": 1
+  }
+}
