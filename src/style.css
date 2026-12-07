@@ -15703,7 +15703,7 @@ main[data-day-map-sheet='on'] {
   z-index: 35;
   overflow-y: auto;
   box-sizing: border-box;
-  padding: 0 var(--space-4) calc(var(--sheet-y, 0px) + var(--tab-bar-reserve) + var(--space-4));
+  padding: 0 var(--space-4) calc(var(--sheet-y, 25vh) + var(--tab-bar-reserve) + var(--space-4));
   /* top, not transform: a transformed parent would carry the fixed map
      pane along with it. */
   transition: top var(--motion-base) var(--spring);
@@ -16688,6 +16688,20 @@ main[data-day-map-sheet='on'] .day-view__content {
 @media (min-width: 1500px) {
   .plan-days {
     grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  }
+}
+
+/* Tablet band (768 to 999): the sheet is still a sheet, but the left rail
+   owns the first --rail-w pixels, so the sheet and its paper start after it
+   instead of sliding under it. #app > main would otherwise win on width. */
+@media (min-width: 768px) and (max-width: 999px) {
+  #app > main[data-day-map-sheet='on'],
+  #app > main[data-day-map-sheet='on']::before {
+    left: var(--rail-w);
+    right: 0;
+    max-width: 640px;
+    margin-left: auto;
+    margin-right: auto;
   }
 }
 
