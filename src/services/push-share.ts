@@ -121,15 +121,14 @@ interface RpcResult {
 }
 
 /**
- * The chainable shape the customization tables need (two filter
- * columns, upserts, deletes), kept separate from PostgrestLike
- * because that type was shaped for the three filter preference read.
+ * The one client shape every gateway read and write goes through: a chain of equality filters,
+ * upserts, deletes and rpc calls. Any filter depth (the preference read uses three) fits it.
  */
 interface FilterChain extends PromiseLike<RpcResult> {
   eq(col: string, val: string): FilterChain;
 }
 
-interface CustomizationLike {
+interface PostgrestLike {
   from(table: string): {
     select(cols: string): FilterChain;
     upsert(
@@ -137,22 +136,6 @@ interface CustomizationLike {
       options?: Record<string, unknown>,
     ): PromiseLike<RpcResult>;
     delete(): FilterChain;
-  };
-}
-
-interface PostgrestLike {
-  from(table: string): {
-    select(cols: string): {
-      eq(col: string, val: string): {
-        eq(col: string, val: string): {
-          eq(col: string, val: string): PromiseLike<{ data: unknown; error: { message: string } | null }>;
-        };
-      };
-    };
-    upsert(
-      row: Record<string, unknown>,
-      options?: Record<string, unknown>,
-    ): PromiseLike<{ error: { message: string } | null }>;
   };
   rpc(fn: string, args: Record<string, unknown>): PromiseLike<RpcResult>;
 }
@@ -202,12 +185,8 @@ export class SupabasePushShareGateway implements PushShareGateway {
     if (error) throw new Error('preference write failed: ' + error.message);
   }
 
-  private custom(): CustomizationLike {
-    return this.pub() as unknown as CustomizationLike;
-  }
-
   async getDeliverySettings(userId: string): Promise<DeliverySettings | null> {
-    const { data, error } = await this.custom()
+    const { data, error } = await this.pub()
       .from('notification_delivery_settings')
       .select('quiet_hours_enabled, quiet_start, quiet_end, timezone, digest_time')
       .eq('user_id', userId)
@@ -226,7 +205,7 @@ export class SupabasePushShareGateway implements PushShareGateway {
   }
 
   async setDeliverySettings(userId: string, settings: DeliverySettings): Promise<void> {
-    const { error } = await this.custom()
+    const { error } = await this.pub()
       .from('notification_delivery_settings')
       .upsert(
         {
@@ -245,7 +224,7 @@ export class SupabasePushShareGateway implements PushShareGateway {
   }
 
   async getDeliveryMode(userId: string, category: PushCategory): Promise<DeliveryMode | null> {
-    const { data, error } = await this.custom()
+    const { data, error } = await this.pub()
       .from('notification_preferences')
       .select('delivery_mode')
       .eq('user_id', userId)
@@ -263,7 +242,7 @@ export class SupabasePushShareGateway implements PushShareGateway {
     mode: DeliveryMode,
     enabled: boolean,
   ): Promise<void> {
-    const { error } = await this.custom()
+    const { error } = await this.pub()
       .from('notification_preferences')
       .upsert(
         {
@@ -280,7 +259,7 @@ export class SupabasePushShareGateway implements PushShareGateway {
   }
 
   async listTripMutes(userId: string): Promise<TripMute[]> {
-    const { data, error } = await this.custom()
+    const { data, error } = await this.pub()
       .from('notification_trip_mutes')
       .select('trip_id, category')
       .eq('user_id', userId)
@@ -300,7 +279,7 @@ export class SupabasePushShareGateway implements PushShareGateway {
     muted: boolean,
   ): Promise<void> {
     if (muted) {
-      const { error } = await this.custom()
+      const { error } = await this.pub()
         .from('notification_trip_mutes')
         .upsert(
           { user_id: userId, app_id: 'improv', trip_id: tripId, category },
@@ -308,7 +287,7 @@ export class SupabasePushShareGateway implements PushShareGateway {
         );
       if (error) throw new Error('trip mute write failed: ' + error.message);
     } else {
-      const { error } = await this.custom()
+      const { error } = await this.pub()
         .from('notification_trip_mutes')
         .delete()
         .eq('user_id', userId)
