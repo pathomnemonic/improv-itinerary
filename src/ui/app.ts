@@ -251,6 +251,10 @@ import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
 import { getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
+import { lintDay } from '../core/plan-lint';
+import { dateGuard } from '../core/date-guard';
+import { headsUpCard } from './heads-up';
+import { whatIfCard } from './what-if-card';
 import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
@@ -6098,6 +6102,27 @@ export class App {
     else main.prepend(card);
   }
 
+  /** The plan linter's findings for today, as one quiet card. Decoration: never blocks the day. */
+  private async mountHeadsUp(trip: Trip, day: Day, items: Item[]): Promise<void> {
+    try {
+      const host = this.root.querySelector('#today-heads-up') as HTMLElement | null;
+      if (!host) return;
+      const days = await this.repo.listDays(trip.id);
+      const prevDay = days.filter((d) => d.date < day.date).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+      const previousDayItems = prevDay ? items.filter((i) => i.dayId === prevDay.id) : [];
+      const dayItems = items.filter((i) => i.dayId === day.id);
+      // Date guard findings belong to the day a flight is on; the rest of the trip's flights stay quiet here.
+      const dayIds = new Set(dayItems.map((i) => i.id));
+      const guard = dateGuard(items).filter((f) => f.itemIds.some((id) => dayIds.has(id)));
+      const card = headsUpCard([...lintDay(day, dayItems, { todayISO: todayIso(), previousDayItems }), ...guard].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1)));
+      const ask = whatIfCard(dayItems);
+      const kids = [card, ask].filter((x): x is HTMLElement => x !== null);
+      if (kids.length) host.replaceChildren(...kids);
+    } catch {
+      // Decoration only.
+    }
+  }
+
   /** One in-page card for the state of Today: the day's wrap, a new stamp, or day one. Never a pop-up. */
   private async mountTodayMoment(trip: Trip, day: Day, items: Item[], nowMin: number): Promise<void> {
     try {
@@ -6622,6 +6647,7 @@ export class App {
         ? '<p class="warn">' + esc(this.lateMessage) + '</p>'
         : '') +
       '<div id="today-collab"></div>' +
+      '<div id="today-heads-up"></div>' +
       '<div id="today-checks"></div>' +
       // Recap, tomorrow's pack and tonight sit behind one fold: they
       // matter later in the day, and open by default only from the
@@ -6646,6 +6672,7 @@ export class App {
       '</main>' +
       this.tabBar(trip.id, 'today');
     void this.mountTodayMoment(trip, day, items, now);
+    void this.mountHeadsUp(trip, day, items);
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays
     // its atmospheric wash over the shell.

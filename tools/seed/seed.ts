@@ -70,6 +70,19 @@ async function seed(): Promise<void> {
     for (let n = 0; n < statuses.length; n++) await repo.saveItem(mk(day, n, statuses[n] as 'planned' | 'dropped'));
   }
 
+  // Plan linter proof (a Monday): an overlap, a stop that says it is closed, and a hop too far for its gap.
+  await repo.saveTrip({ id: 'trip-lint-proof', title: 'Lint proof (sample)', startDate: '2027-09-13', endDate: '2027-09-13', destinations: ['Lisbon'], createdBy: 'sample-seed', createdAtISO: '2027-04-01T00:00:00.000Z' });
+  await repo.saveDay({ id: 'day-lint-1', tripId: 'trip-lint-proof', date: '2027-09-13', title: 'Lisbon', note: '' });
+  const lint = (n: number, title: string, startMin: number, endMin: number, extra: Record<string, unknown> = {}) => ({
+    id: 'item-lint-' + n, tripId: 'trip-lint-proof', dayId: 'day-lint-1', kind: 'anchor' as const, title, notes: '', startMin, endMin, durationMin: endMin - startMin,
+    leaveByBufferMin: null, conditions: null, booking: null, branchId: null, branchOptionId: null, status: 'planned' as const, sortOrder: n * 10, costAmount: null, costCurrency: null,
+    createdBy: 'sample-seed', visibility: 'private' as const, createdAtISO: '2027-04-01T00:00:00.000Z', ...extra,
+  });
+  await repo.saveItem(lint(1, 'Morning tram ride', 540, 630));
+  await repo.saveItem(lint(2, 'Market walk', 610, 680));
+  await repo.saveItem(lint(3, 'Maritime museum', 720, 780, { notes: 'Closed Mondays', coords: { lat: 38.6979, lng: -9.2062 } }));
+  await repo.saveItem(lint(4, 'Castle viewpoint', 790, 850, { coords: { lat: 38.7139, lng: -9.1334 } }));
+
   // Zero day trip: for the album/wrapped states that need no days at all.
   await repo.saveTrip({
     id: 'trip-noday-proof',
