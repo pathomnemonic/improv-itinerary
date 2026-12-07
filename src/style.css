@@ -19150,3 +19150,9 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .scrub__input{inline-size:100%;min-block-size:44px;cursor:grab}
 .scrub__input:active{cursor:grabbing}
 .scrub__label{margin:0;font-size:var(--type-body);color:var(--ink)}
+
+.stop-peek{position:fixed;z-index:60;min-inline-size:12rem;padding:var(--space-2);border-radius:var(--radius-card);background:var(--surface,#fff);box-shadow:0 12px 32px rgb(0 0 0 / .22);display:flex;flex-direction:column;gap:var(--space-1)}
+.stop-peek__title{margin:0;padding:var(--space-1) var(--space-3);font-size:var(--type-small,0.875rem);font-weight:600;color:var(--ink);opacity:.7}
+.stop-peek__action{display:block;inline-size:100%;min-block-size:44px;padding:0 var(--space-3);border:0;border-radius:var(--radius-control,12px);background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink);font:inherit;text-align:start}
+.stop-peek__action--hot,.stop-peek__action:hover,.stop-peek__action:focus-visible{background:color-mix(in srgb,var(--ink) 16%,transparent)}
+.stop-peek__action--quiet{opacity:.75}
