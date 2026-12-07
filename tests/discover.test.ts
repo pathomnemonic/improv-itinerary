@@ -274,7 +274,7 @@ describe('pickedCandidatesInTrip and similarPlaces', () => {
 describe('similarPlaces without shared tags', () => {
   it('a place with no tags still gets a same kind row and appears in others', () => {
     const base = candidatesForCity('Lisbon')[0];
-    const untagged = { ...base, id: 'lis-untagged', name: 'Untagged place', tags: [] as string[] };
+    const untagged = { ...base, id: 'lis-untagged', name: 'Untagged place', tags: [] };
     const row = similarPlaces(untagged, 3);
     expect(row.length).toBeGreaterThan(0);
     expect(row.every((c) => c.id !== untagged.id)).toBe(true);
