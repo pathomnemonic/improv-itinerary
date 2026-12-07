@@ -206,7 +206,7 @@ export interface BehindScheduleAssessment {
    *  marked done), but there is nothing left to reflow: surfaces
    *  must not offer one (phase 1 capture: at 22:45, with the Next
    *  card reading nothing scheduled next, the card still offered
-   *  "Reflow the rest of today" for a dinner that ended at 22:30). */
+   *  "Shift the rest of today" for a dinner that ended at 22:30). */
   reflowable: boolean;
   /** The whole assessment in traveler words, delay first. Empty
    *  when not behind. */

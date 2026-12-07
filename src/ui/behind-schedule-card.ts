@@ -20,7 +20,7 @@ import type { Branch, Day, Item } from '../core/types';
 
 export const BEHIND_SCHEDULE_STRINGS = {
   heading: 'Behind schedule',
-  reflowLabel: 'Reflow the rest of today',
+  reflowLabel: 'Shift the rest of today',
   dayDone: 'That was the last thing on today, so the day is done.',
   atRiskHeading: 'At risk',
   noLongerFitHeading: 'No longer fits',
