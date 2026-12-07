@@ -16,6 +16,7 @@
 //   least one px value off the 4pt grid (0, 4, 8, 12, 16, 20, 24;
 //   1, 1.5 and 2 allowed for hairlines and optical nudges). 465
 //   today of 808 declarations that carry px at all.
+// Dec 7, 2026: the font count fell from 132 to 10 (the 10 left are glyph and icon sizes: 7.5, 9, 5.5, 44, 56 px and 1.25em).
 // Re-baselined Dec 4, 2026 at the landing of the branch UI pass
 // (caps 54 and 449 were measured on the Dec 4 main stylesheet; the
 // pass that landed the same day added off ladder and off grid
@@ -58,8 +59,8 @@ function spacingOffGrid(): number {
 }
 
 describe('design ratchet: literal values only shrink (fix list item 3)', () => {
-  it('font-size declarations naming no token stay at or under 132', () => {
-    expect(fontSizeNonToken()).toBeLessThanOrEqual(132);
+  it('font-size declarations naming no token stay at or under 10', () => {
+    expect(fontSizeNonToken()).toBeLessThanOrEqual(10);
   });
 
   it('border-radius declarations off the ladder stay at or under 60', () => {
