@@ -114,10 +114,24 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
    *  does not cover it. A day's derived city is often not a catalog
    *  city at all: cityForDay falls back to the day's own title when
    *  no booking on the day yields a place. */
+  const catalogCityCache = new Map<string, string | null>();
   function catalogCity(name: string | null | undefined): string | null {
     if (!name) return null;
+    if (catalogCityCache.has(name)) return catalogCityCache.get(name) ?? null;
     const found = discoverCitiesForTrip([name]);
-    return found.length > 0 ? found[0] : null;
+    const result = found.length > 0 ? found[0] : null;
+    catalogCityCache.set(name, result);
+    return result;
+  }
+
+  // A day's derived city, computed once per render pass (the cache is
+  // cleared when a render starts), not once per day per prior day.
+  const dayCityCache = new Map<string, string | null>();
+  function derivedCatalogCity(day: Day): string | null {
+    if (dayCityCache.has(day.id)) return dayCityCache.get(day.id) ?? null;
+    const result = catalogCity(cityForDay(day, state.items)?.city);
+    dayCityCache.set(day.id, result);
+    return result;
   }
 
   /** The place a day belongs to on this screen: the day's own
@@ -128,11 +142,11 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
    *  the recommendations gate all read the day through this, so
    *  changing the day always changes the screen. */
   function resolvedCityForDay(day: Day, cities: readonly string[]): string | null {
-    const own = catalogCity(cityForDay(day, state.items)?.city);
+    const own = derivedCatalogCity(day);
     if (own) return own;
     const index = state.days.findIndex((d) => d.id === day.id);
     for (let i = index - 1; i >= 0; i--) {
-      const prior = catalogCity(cityForDay(state.days[i], state.items)?.city);
+      const prior = derivedCatalogCity(state.days[i]);
       if (prior) return prior;
     }
     return cities[0] ?? null;
@@ -236,6 +250,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
   }
 
   function renderInner(): void {
+    dayCityCache.clear();
     root.replaceChildren();
 
     const cities = discoverCitiesForTrip(state.trip.destinations);
