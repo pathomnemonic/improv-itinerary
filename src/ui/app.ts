@@ -448,6 +448,10 @@ import { NagerHolidayProvider } from '../services/holidays';
 import { transitLegBetween } from '../core/gtfs';
 import { gtfsFeedForCity } from '../data/gtfs-registry';
 import { GtfsFeedService } from '../services/gtfs-feed';
+import { liveCardHtml, stepsHtml } from './navigate';
+import { follow, offRouteVerdict } from '../core/navigation';
+import type { RouteStep } from '../services/day-route';
+import { OSRM_DEFAULT_BASE_URL } from '../services/travel-time-osrm';
 import { leafletAdapterFactory, mountDayMap, type DayMapHandle } from './day-map';
 import { adjustDayHandoff, tripCheckHandoff } from '../parse/ai-handoff';
 import { LiveTransitService, liveLegLine, replanDelayMin } from '../services/transit-live';
@@ -598,6 +602,10 @@ const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   other: 'Other',
 };
 const DEFAULT_LEAVE_BUFFER = 30;
+
+function renderSeqStale(at: number, now: number): boolean {
+  return at !== now;
+}
 
 function esc(text: string): string {
   return text
@@ -1112,6 +1120,10 @@ export class App {
   // The day route service (parity build step 2): OSRM routed lines
   // and tables for the day map, cached on device by stop sequence.
   private dayRoute: DayRouteService = createDefaultDayRouteService();
+  // Walking routes for the step by step guide: the same free router, its foot profile.
+  private walkRoute: DayRouteService = new DayRouteService((url, init) => fetch(url, init), {
+    baseUrl: OSRM_DEFAULT_BASE_URL.replace(/routed-car$/, 'routed-foot'),
+  });
   // Walking routes for Adjust my day. The public foot routing server answers
   // on the "driving" path segment; the profile is chosen by the host.
   private footRoute: DayRouteService = new DayRouteService((url, init) => fetch(url, init), {
@@ -1518,6 +1530,8 @@ export class App {
       } catch {
         this.root.innerHTML = locationErrorHtml();
       }
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'go' && parts[3]) {
+      await this.renderNavigate(parts[1], parts[3]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'arrive') {
       const trip = await this.repo.getTrip(parts[1]);
       if (!trip) {
@@ -7152,6 +7166,7 @@ export class App {
         directionsUrl: placeQueryFor(item)
           ? this.locate.directionsUrl(placeQueryFor(item) as string)
           : null,
+        navigateHref: '#/trip/' + item.tripId + '/go/' + item.id,
         placeHours: detailPlaceHours,
         onConfirmField: (it, field) => {
           confirmHolder.confirm?.(it, field);
@@ -13603,6 +13618,105 @@ export class App {
     item.status = status;
     await this.repo.saveItemUndoable(item, status === 'done' ? 'Item done' : 'Item dropped');
     await this.repo.logEvent(item.tripId, item.id, status, 'From the day card');
+  }
+
+  // Step by step walking guide to one stop. The leg comes from the device's
+  // route cache when the network is gone; following reads the position every
+  // few seconds only while the traveler has tapped Follow me.
+  private async renderNavigate(tripId: string, itemId: string): Promise<void> {
+    const seq = this.renderSeq;
+    const item = await this.findItem(itemId);
+    const trip = await this.repo.getTrip(tripId);
+    if (!item || !trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const day = days.find((d) => d.id === item.dayId);
+    const dayItems = await this.repo.listItems(item.dayId);
+    const city = day ? cityForDay(day, dayItems)?.city ?? null : null;
+    const stops = buildDayStops(dayItems, (it) => catalogCoordsForItem(it, city));
+    const idx = stops.findIndex((x) => x.item.id === itemId);
+    const back = '#/trip/' + tripId + '/today';
+    const head = '<header><a href="' + back + '">Back</a><h1>To ' + esc(item.title) + '</h1></header>';
+    if (idx < 0) {
+      this.root.innerHTML = head + '<main><p class="muted">This stop has no place on the map yet, so there is no route to draw. Add its address, or use Directions.</p></main>';
+      return;
+    }
+    let from = idx > 0 ? stops[idx - 1] : null;
+    let fixNow: { lat: number; lng: number; accuracyM?: number } | null = null;
+    if (!from) {
+      fixNow = await this.measuredPosition(false);
+      if (fixNow) from = { ...stops[idx], item: stops[idx].item, coords: { lat: fixNow.lat, lng: fixNow.lng } };
+    }
+    if (renderSeqStale(seq, this.renderSeq)) return;
+    const route = from ? await this.walkRoute.routeForStops([from, stops[idx]]) : null;
+    if (renderSeqStale(seq, this.renderSeq)) return;
+    const steps: RouteStep[] = route?.legs[0]?.steps ?? [];
+    if (!route || steps.length === 0) {
+      this.root.innerHTML = head + '<main class="nav-page"><p class="muted">' + (from ? 'No saved route for this walk and no connection to get one. Open this page once with a connection and it will work offline after that. You can still use Directions.' : 'Turn on location (Follow me needs it) or plan a stop before this one so there is a start point.') + '</p></main>';
+      return;
+    }
+    const line = route.geometry;
+    const total = route.legs[0].distanceM;
+    let state: ReturnType<typeof follow> = null;
+    let off: number[] = [];
+    let accuracy: number | undefined;
+    let offRoute = false;
+    let following = false;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    this.root.innerHTML =
+      head +
+      '<main class="nav-page"><section class="card nav-card" id="nav-card" aria-live="polite"></section>' +
+      '<p><button type="button" class="btn-primary" id="nav-follow">Follow me</button></p>' +
+      '<h2>All steps</h2><div id="nav-steps"></div>' +
+      '<p class="muted">Saved on this device, so the steps work with no signal. The position comes from your phone. Route data © OpenStreetMap contributors.</p></main>';
+    const card = this.root.querySelector<HTMLElement>('#nav-card') as HTMLElement;
+    const list = this.root.querySelector<HTMLElement>('#nav-steps') as HTMLElement;
+    const draw = (): void => {
+      card.innerHTML = liveCardHtml({ steps, state, accuracyM: accuracy, offRoute, following }, total);
+      list.innerHTML = stepsHtml(steps, following && state && !state.arrived ? state.stepIndex : null);
+      card.querySelector('[data-nav-reroute]')?.addEventListener('click', () => void reroute());
+    };
+    const reroute = async (): Promise<void> => {
+      const fix = await this.measuredPosition(false);
+      if (!fix) return;
+      const fresh = await this.walkRoute.routeForStops([{ ...stops[idx], coords: { lat: fix.lat, lng: fix.lng } }, stops[idx]]);
+      if (!fresh || !fresh.legs[0]?.steps?.length) {
+        flashNotice('Could not get a new route. Check your connection.');
+        return;
+      }
+      steps.splice(0, steps.length, ...(fresh.legs[0].steps as RouteStep[]));
+      line.splice(0, line.length, ...fresh.geometry);
+      off = [];
+      offRoute = false;
+      draw();
+    };
+    const tick = async (): Promise<void> => {
+      const fix = await this.measuredPosition(false);
+      if (!fix) return;
+      accuracy = fix.accuracyM;
+      state = follow({ lat: fix.lat, lng: fix.lng }, line, steps);
+      if (state) {
+        off = [...off, state.offRouteM].slice(-3);
+        offRoute = !state.arrived && offRouteVerdict(off, accuracy);
+        if (state.arrived && timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+      }
+      draw();
+    };
+    this.root.querySelector('#nav-follow')?.addEventListener('click', () => {
+      if (timer) return;
+      following = true;
+      void tick();
+      timer = setInterval(() => void tick(), 5000);
+      const btn = this.root.querySelector<HTMLElement>('#nav-follow');
+      if (btn) btn.hidden = true;
+    });
+    this.mounts.push({ destroy: () => { if (timer) clearInterval(timer); timer = null; } });
+    draw();
   }
 
   // Desktop planner: on a wide screen the Itinerary is a list of days with a

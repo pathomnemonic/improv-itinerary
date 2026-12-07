@@ -18436,3 +18436,12 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   line-height: var(--tap-min);
   font-size: var(--type-callout);
 }
+
+/* Step by step walking guide */
+.nav-page { display: grid; gap: var(--space-4); }
+.nav-card__dist { margin: 0; font-size: var(--type-display); font-weight: 700; font-variant-numeric: tabular-nums; }
+.nav-card__next { margin: 0; font-size: var(--type-screen); font-weight: 600; }
+.nav-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.nav-steps__row { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-control); }
+.nav-steps__row.is-current { background: var(--surface); font-weight: 600; outline: 2px solid var(--hairline-strong); }
+.nav-steps__dist { white-space: nowrap; }
