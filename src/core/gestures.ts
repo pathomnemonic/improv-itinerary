@@ -18,6 +18,7 @@ export const GESTURES: readonly GestureInfo[] = [
   { id: 'pull', where: 'The top of Today', touch: 'Pull down', mouse: 'The Adjust my day button', keyboard: 'The Adjust my day button', hint: 'Pull down to adjust your day.' },
   { id: 'zoom', where: 'The Itinerary', touch: 'Pinch in for the overview, spread for detail', mouse: 'Hold Ctrl and scroll', keyboard: 'Open or close stops with Enter', hint: 'Pinch to zoom the day.' },
   { id: 'daydrop', where: 'A stop on the Itinerary', touch: 'Press and hold, then Move to another day', mouse: 'Drag the stop onto a day at the top', keyboard: 'Menu key, then Move to another day', hint: 'Drag a stop onto a day to move it there.' },
+  { id: 'mute', where: 'An optional card on Today', touch: 'Press and hold to hide it', mouse: 'Right-click to hide it', keyboard: 'Settings, Things you have hidden', hint: 'Press and hold a card to hide it.' },
   { id: 'retime', where: 'A stop on a wide screen', touch: 'Edit the stop', mouse: 'Drag the grip on the stop', keyboard: 'Edit the stop', hint: 'Drag a stop to change its time.' },
   { id: 'hold', where: 'Erasing everything', touch: 'Press and hold the button', mouse: 'Press and hold the button', keyboard: 'Enter', hint: 'Press and hold to confirm.' },
   { id: 'shake', where: 'After a change', touch: 'Shake the phone to undo', mouse: 'Undo button', keyboard: 'Undo button', hint: 'Shake to undo the last change.' },

@@ -57,6 +57,7 @@ import { applyDisplayPrefs } from './display-prefs';
 import { attachPullDown } from './pull-down';
 import { attachPinchZoom } from './pinch-zoom';
 import { attachDayDrop } from './day-drop';
+import { applyHiddenCards, attachCardMute, hiddenCardsHtml, wireHiddenCards } from './card-mute';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -1357,6 +1358,7 @@ export class App {
     if (typeof root.addEventListener === 'function') attachDaySwipe(root);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') attachScrollBar(window, root, '.plan-bar');
     if (typeof root.addEventListener === 'function') attachShakeUndo(root);
+    if (typeof root.addEventListener === 'function') attachCardMute(root, () => void this.render());
     if (typeof root.addEventListener === 'function') attachPinchZoom(root);
     if (typeof root.addEventListener === 'function') attachPullDown(root, '[data-action="adjust-open"]');
     if (typeof root.addEventListener === 'function') attachStopPeek(root, (id) => this.planAllItems.find((i) => i.id === id), {
@@ -2724,6 +2726,7 @@ export class App {
       body +
       '</section>' +
       tuningSettingsHtml(tuneSuggestions) +
+      hiddenCardsHtml() +
       gestureHelpHtml() +
       '<section class="card settings-card settings-card--home"><h2>Where is home?</h2>' +
       '<p class="muted">Trips that stay in your home country skip phrase packs, entry forms and passport reminders. Stored on this device only.</p>' +
@@ -2811,6 +2814,7 @@ export class App {
     });
     wireTuningSettings(this.root, () => void this.renderSettings(), tuneSuggestions);
     wireGestureHelp(this.root);
+    wireHiddenCards(this.root, () => void this.renderSettings());
     this.root.querySelector('#home-country')?.addEventListener('change', (ev) => {
       const v = (ev.target as HTMLSelectElement).value;
       saveHome(v === '' ? null : v);
@@ -6828,6 +6832,7 @@ export class App {
         : '') +
       '</main>' +
       this.tabBar(trip.id, 'today');
+    applyHiddenCards(this.root);
     void this.mountTodayMoment(trip, day, items, now);
     void this.mountHeadsUp(trip, day, items, now);
     {
