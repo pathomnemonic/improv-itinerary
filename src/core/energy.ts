@@ -19,6 +19,8 @@ export interface LoadFactor {
 
 export interface DayLoad {
   score: number;
+  /** The estimate before the traveler's calibration. */
+  rawScore: number;
   budget: number;
   /** score divided by budget. */
   ratio: number;
@@ -28,6 +30,23 @@ export interface DayLoad {
   factors: LoadFactor[];
   /** Stops that count toward the load. */
   stops: number;
+}
+
+// The traveler's own calibration: every score is multiplied by this. 1 is the app's estimate.
+// Module level so every surface (Today, Adjust my day, swaps) agrees without threading it through.
+let energyScale = 1;
+export const ENERGY_SCALE_MIN = 0.2;
+export const ENERGY_SCALE_MAX = 5;
+export function getEnergyScale(): number {
+  return energyScale;
+}
+export function setEnergyScale(n: number): void {
+  energyScale = Number.isFinite(n) && n > 0 ? Math.min(ENERGY_SCALE_MAX, Math.max(ENERGY_SCALE_MIN, n)) : 1;
+}
+/** The scale that would make `rawScore` read as `felt`, or null when the day has no score to scale. */
+export function scaleFor(rawScore: number, felt: number): number | null {
+  if (!(rawScore > 0) || !Number.isFinite(felt) || felt < 0) return null;
+  return Math.min(ENERGY_SCALE_MAX, Math.max(ENERGY_SCALE_MIN, felt / rawScore));
 }
 
 export const LOAD_BUDGET: Record<Pacing, number> = { plenty: 85, balanced: 100, tight: 115 };
@@ -134,10 +153,12 @@ export function dayLoad(items: readonly Item[], opts: LoadOptions = {}): DayLoad
   const many = Math.max(0, acts.length - 6);
   if (many > 0) factors.push({ kind: 'many', points: many * 2, text: acts.length + ' stops in one day.' });
 
-  const score = factors.reduce((n, f) => n + f.points, 0);
+  const rawScore = factors.reduce((n, f) => n + f.points, 0);
+  const score = Math.round(rawScore * energyScale);
   const ratio = score / budget;
   return {
     score,
+    rawScore,
     budget,
     ratio,
     level: levelFor(ratio),
