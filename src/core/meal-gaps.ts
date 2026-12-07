@@ -17,7 +17,7 @@ export interface MealFinding {
 
 const NEED_MIN = 40;
 const WINDOW_MIN = 120;
-const FOOD = /\b(lunch|dinner|brunch|breakfast|restaurant|cafe|café|bistro|tapas|trattoria|izakaya|ramen|sushi|food|eat|meal|market|bakery|pasteis|pastéis|supper|tasting|pizza|diner|bar|pub)\b/i;
+export const FOOD = /\b(lunch|dinner|brunch|breakfast|restaurant|cafe|café|bistro|tapas|trattoria|izakaya|ramen|sushi|food|eat|meal|market|bakery|pasteis|pastéis|supper|tasting|pizza|diner|bar|pub)\b/i;
 
 function placed(i: Item): boolean {
   return i.status === 'planned' && i.startMin !== null && !(i.kind === 'booking' && (i.booking?.subtype === 'hotel' || i.booking?.subtype === 'flight'));
