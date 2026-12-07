@@ -18948,3 +18948,8 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .day-map__summary {
   color: var(--ink);
 }
+.what-if > summary {
+  min-block-size: var(--tap-min, 2.75rem);
+  display: flex;
+  align-items: center;
+}
