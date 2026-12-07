@@ -62,7 +62,7 @@ export function buildTripBook(trip: Trip, days: readonly Day[], items: readonly 
     title: trip.title,
     startDate: trip.startDate,
     endDate: trip.endDate,
-    cities: postcards.map((p) => p.city),
+    cities: trip.destinations.length ? [...trip.destinations] : postcards.map((p) => p.city),
     dayCount: sortedDays.length,
     stopCount: pages.reduce((n, p) => n + p.stops.filter((s) => s.fate !== 'skipped').length, 0),
     pages,
