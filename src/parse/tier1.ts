@@ -260,7 +260,7 @@ export function extractReference(text: string): string | null {
 }
 
 const REFERENCE_RE =
-  /(?:buchungscode|buchungsnummer|buchungsreferenz|réf[ée]rence de r[ée]servation|num[ée]ro de r[ée]servation|codice (?:di )?prenotazione|c[óo]digo de reserva|booking reference|booking number|booking ref|record locator|reservation code|confirmation code|booking code|booking id|voucher code|itinerary number|dispatch reference|transport order|service order|rail locator|booking acknowledgement|field visit id|hire docket|bíleggingarnr|bókingarnummar|bókunarnúmer|PNR|reserva|voucher|locator|reference|\bref|confirmation|booking|reservation(?:\s+(?:number|no\.?|#))?)(?:[:#. \t]*|:[ \t]*\r?\n[ \t]*)(?:<[^>]{1,40}>)?([A-Z0-9][A-Z0-9./-]{4,})(?![A-Za-z0-9])/gi;
+  /(?:buchungscode|buchungsnummer|auftragsnummer|bestellnummer|reserveringsnummer|boekingsnummer|boekingscode|buchungsreferenz|réf[ée]rence de r[ée]servation|num[ée]ro de r[ée]servation|codice (?:di )?prenotazione|c[óo]digo de reserva|booking reference|booking number|booking ref|record locator|reservation code|confirmation code|booking code|booking id|voucher code|itinerary number|dispatch reference|transport order|service order|rail locator|booking acknowledgement|field visit id|hire docket|bíleggingarnr|bókingarnummar|bókunarnúmer|PNR|reserva|voucher|locator|reference|\bref|confirmation|booking|reservation(?:\s+(?:number|no\.?|#))?)(?:[:#. \t]*|:[ \t]*\r?\n[ \t]*)(?:<[^>]{1,40}>)?([A-Z0-9][A-Z0-9./-]{4,})(?![A-Za-z0-9])/gi;
 
 interface ReferenceMatch {
   value: string;
@@ -3518,7 +3518,7 @@ function parseTableStays(text: string, reference: string): ParsedStay[] {
 // ---------------------------------------------------------------------------
 
 const STAY_MONTH_RE =
-  '(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Mai|Maj|Mei|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Des(?:ember)?|Dez(?:ember)?|Mär(?:z)?|Set(?:embro)?|Out(?:ubro)?|Fev(?:ereiro)?|Abr(?:il)?|Ago(?:sto)?|Ene(?:ro)?|Dic(?:iembre)?|Fév(?:rier)?|Avr(?:il)?|Aoû(?:t)?|Déc(?:embre)?|Gen(?:naio)?|Mag(?:gio)?|Giu(?:gno)?|Lug(?:lio)?|Ott(?:obre)?)\\.?(?![a-z])';
+  '(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Mai|Maj|Mei|Jun(?:e|i|ho)?|Ju(?:ly|li|lho)|Juin|Juil(?:let)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Des(?:ember)?|Dez(?:ember)?|Mär(?:z)?|Set(?:embro)?|Out(?:ubro)?|Fev(?:ereiro)?|Abr(?:il)?|Ago(?:sto)?|Ene(?:ro)?|Dic(?:iembre)?|Fév(?:rier)?|Avr(?:il)?|Aoû(?:t)?|Déc(?:embre)?|Gen(?:naio)?|Mag(?:gio)?|Giu(?:gno)?|Lug(?:lio)?|Ott(?:obre)?)\\.?(?![a-z])';
 
 const STAY_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -3551,6 +3551,10 @@ interface StayDates {
 }
 
 function stayMonthIndex(name: string): number {
+  const lower = name.toLowerCase();
+  // French juin and juillet share their first three letters.
+  if (lower.startsWith('juil')) return 7;
+  if (lower.startsWith('juin')) return 6;
   const key = name.slice(0, 3).toLowerCase();
   return STAY_MONTHS_NON_ENGLISH[key] ?? (STAY_MONTHS.indexOf(key) + 1);
 }
@@ -4133,15 +4137,55 @@ function trainReference(text: string): string {
   return extractReference(text) ?? '';
 }
 
+// Free flow rail bookings print no Departure/Arrival labels: one line names
+// the two stations ("London St Pancras to Paris Gare du Nord", "ICE 1234
+// Berlin Hbf → München Hbf") and one line carries the date and a time range
+// or a departure and arrival pair. Read only when exactly one station line and
+// exactly one such time line exist, so a miss is preferred to a guess.
+const STATION_PAIR_RE =
+  /^\s*(?:[A-Z]{1,4}\s?\d{1,5}\s+)?([^\d:→>]{3,60}?)\s+(?:to|→|->|–|nach|naar|à|a)\s+([^\d:→>]{3,60}?)\s*$/i;
+const RAIL_WORD_RE =
+  /\btrains?\b|\brail(?:ways?)?\b|\btrein\b|\bzug\b|\bbahn\b|\bfahrkarte\b|\bICE\s?\d|\bTGV\b|\bcoach\s+\d+\s+seat\b|\bwagen\s+\d+\s+platz\b|\b(?:Hbf|Centraal|Gare)\b/i;
+
+function parseTrainFreeFlow(text: string, lines: string[], operator: string): ParsedTrain | null {
+  if (!operator && !RAIL_WORD_RE.test(text)) return null;
+  const pairs = lines.map((l) => l.match(STATION_PAIR_RE)).filter((m): m is RegExpMatchArray => m !== null);
+  if (pairs.length !== 1) return null;
+  const fromStation = cleanStation(pairs[0][1]);
+  const toStation = cleanStation(pairs[0][2]);
+  if (!fromStation || !toStation || fromStation.toLowerCase() === toStation.toLowerCase()) return null;
+  const timeLines = lines.filter((l) => findTimes(l).length === 2 && findStayDateTokens(l).length === 1);
+  if (timeLines.length !== 1) return null;
+  const [dep, arr] = findTimes(timeLines[0]);
+  const token = findStayDateTokens(timeLines[0])[0];
+  const dateIso = trainDateIso(token, text);
+  if (!dateIso) return null;
+  const arriveDateIso = arr < dep ? addDays(dateIso, 1) : dateIso;
+  return {
+    kind: 'train',
+    operator: operator || 'Train',
+    trainNumber: '',
+    fromStation,
+    toStation,
+    dateIso,
+    departMin: dep,
+    arriveMin: arr,
+    arriveDateIso,
+    coach: singleValue(text, /\b(?:coach|car(?:riage)?|wagen)\s*(?:no\.?|number)?\s*[:#]?\s*([A-Z]?\d{1,3}[A-Z]?)\b/gi),
+    seat: singleValue(text, /\b(?:seats?|platz)\s*(?:no\.?|number)?\s*[:#]?\s*(\d{1,3}[A-Z]?)\b/gi),
+    reference: trainReference(text),
+  };
+}
+
 export function parseTrain(text: string): ParsedTrain | null {
   if (/\bflights?\b|\bairports?\b|\bairlines?\b/i.test(text)) return null;
   const operator = TRAIN_OPERATORS.find(([re]) => re.test(text))?.[1] ?? '';
-  if (!operator && !/\btrains?\b|\brail(?:ways?)?\b/i.test(text)) return null;
+  if (!operator && !RAIL_WORD_RE.test(text)) return null;
 
   const lines = text.split(/\r?\n/);
   const dep = trainLeg(lines, DEPART_LINE);
   const arr = trainLeg(lines, ARRIVE_LINE);
-  if (!dep || !arr) return null;
+  if (!dep || !arr) return parseTrainFreeFlow(text, lines, operator);
 
   const fromStation = dep.station || singleLabelled(lines, FROM_LINE);
   const toStation = arr.station || singleLabelled(lines, TO_LINE);
@@ -6310,6 +6354,8 @@ function normalizeStayLabels(text: string): string {
     // "à 09h20" (French clock): only after a word that introduces a time, so a
     // duration like "5h30" is never turned into a clock time.
     .replace(/((?:^|[\s,])(?:à|a|um|dès|vers)[ \t]+)([01]?\d|2[0-3])h([0-5]\d)\b/gi, '$1$2:$3')
+    // "vertrek 08:12, aankomst 08:55" (Dutch) reads as a time range.
+    .replace(/\b(?:vertrek|abfahrt)[ \t]+(\d{1,2}:\d{2})[ \t]*,?[ \t]*(?:aankomst|ankunft)[ \t]+(\d{1,2}:\d{2})/gi, '$1 - $2')
     // "à 09:20, arrivée à 11:00" and "um 09:20, Ankunft um 11:00" read as a time range.
     .replace(/(?:^|[\s,])(?:à|a|um)[ \t]+(\d{1,2}:\d{2})[ \t]*,?[ \t]*(?:arriv[ée]e|ankunft)[ \t]+(?:à|a|um)[ \t]+(\d{1,2}:\d{2})/gim, ' $1 - $2');
 }
