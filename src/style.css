@@ -18828,3 +18828,6 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .award__title{font-size:var(--type-label)}
 .award__detail{font-size:var(--type-small);color:var(--ink-soft,var(--ink))}
 @media (prefers-reduced-motion:reduce){.postcard{transform:none}}
+
+.free-time__surprise{font-weight:800}
+.free-time__title--rolling{opacity:0.6;filter:blur(0.5px)}
