@@ -22,6 +22,9 @@ export interface Prefs {
   wakeMin: number;
   /** Minutes after midnight the traveler usually winds down; later finishes cost extra energy. */
   windDownMin: number;
+  /** When lunch and dinner usually start, in minutes after midnight. Each is a window of about two hours. */
+  lunchMin: number;
+  dinnerMin: number;
   /** Per factor multiplier on energy points, 0 (ignore it) to 3 (it hits me hard). 1 is the estimate. */
   energyWeights: Record<EnergyFactorKey, number>;
   showEnergy: boolean;
@@ -36,6 +39,8 @@ export const DEFAULT_PREFS: Prefs = {
   celebrations: 'full',
   wakeMin: 8 * 60,
   windDownMin: 22 * 60,
+  lunchMin: 12 * 60 + 30,
+  dinnerMin: 19 * 60,
   energyWeights: { walking: 1, early: 1, backToBack: 1, long: 1, highEnergy: 1, many: 1 },
   showEnergy: true,
   showGreeting: true,
@@ -70,6 +75,8 @@ export function normalizePrefs(raw: unknown): Prefs {
     celebrations: oneOf(r.celebrations, ['full', 'quiet', 'off'], d.celebrations),
     wakeMin: clamp(r.wakeMin, 4 * 60, 12 * 60, d.wakeMin),
     windDownMin: clamp(r.windDownMin, 18 * 60, 26 * 60, d.windDownMin),
+    lunchMin: clamp(r.lunchMin, 10 * 60, 16 * 60, d.lunchMin),
+    dinnerMin: clamp(r.dinnerMin, 17 * 60, 22 * 60, d.dinnerMin),
     energyWeights: {
       walking: clamp(w.walking, 0, 3, 1),
       early: clamp(w.early, 0, 3, 1),
