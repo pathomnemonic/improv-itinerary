@@ -12683,6 +12683,9 @@ a.btn-secondary:not(.button) {
   z-index: 2;
 }
 
+/* The mode word on its cream pill keeps dark ink in every palette (contrast pass, Dec 7). */
+.journey--ts .journey__stop.journey__stop--transfer .journey__transfer-mode.journey__transfer-mode { color: var(--cream-ink) !important; }
+
 /* The connector's own words sit on the day's dark ground, not on
    a card (landing fix, set L check): the stop title's card ink
    (#26313a under this theme) all but vanished against the ground,
@@ -17236,6 +17239,9 @@ a.readiness-summary .readiness-meter {
   max-width: calc(100% - var(--space-6));
   font-size: var(--type-micro);
   color: #fff4e2;
+  background: rgba(16, 24, 26, 0.72);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-control);
   overflow-wrap: anywhere;
 }
 
@@ -18459,10 +18465,49 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 
 /* Contrast evidence pass (Dec 7): fixes for leads the design audit measured across the five palettes. */
 /* The time pill keeps its cream ink inside the expansion rule that colours every span. */
-.today-shell .journey--ts .journey__pill { color: var(--pill-ink); }
+.today-shell .journey--ts .journey__stop .journey__pill.journey__pill { color: var(--pill-ink) !important; }
 /* The day travel line sits under the map, covered by the sheet while the map is on. */
 .day-view--map-on .day-map__summary { display: none; }
 /* MapLibre attribution: legal text stays, its controls get a 44px hit area. */
 .day-map .maplibregl-ctrl-attrib-button { min-width: var(--tap-min); min-height: var(--tap-min); }
 .day-map .maplibregl-ctrl-attrib a { position: relative; }
 .day-map .maplibregl-ctrl-attrib a::after { content: ''; position: absolute; inset: -14px -6px; }
+
+/* Map time strip and card rail (ui/map-rail.ts): the sheet's peek. */
+.map-rail { padding: 0 var(--space-4) var(--space-3); }
+.map-rail[hidden] { display: none; }
+.map-rail__strip { position: relative; height: var(--space-2); margin: 0 var(--space-5) var(--space-3); border-radius: 999px; background: var(--hairline); }
+.map-rail__strip[hidden] { display: none; }
+.map-rail__seg { position: absolute; top: 0; bottom: 0; min-width: 6px; min-height: 0; height: auto; padding: 0; box-shadow: none; border: 0; border-radius: 999px; background: var(--muted); opacity: .75; cursor: pointer; }
+.map-rail__seg::after { content: ''; position: absolute; inset: -18px 0; }
+.map-rail__seg.is-fixed { background: var(--ink-soft); }
+.map-rail__seg.is-selected { background: var(--amber-bright); opacity: 1; outline: 2px solid var(--amber-bright); outline-offset: 1px; }
+.map-rail__wrap { position: relative; display: flex; align-items: center; gap: var(--space-2); }
+.map-rail__cards { flex: 1; display: flex; gap: var(--space-3); margin: 0; padding: var(--space-1) 0 var(--space-2); list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.map-rail__cards::-webkit-scrollbar { display: none; }
+.map-rail__item { flex: 0 0 min(74%, 16rem); scroll-snap-align: center; }
+.map-rail__card { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); align-items: center; width: 100%; min-height: var(--tap-min); padding: var(--space-3); text-align: start; color: var(--ink); background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-card); cursor: pointer; }
+.map-rail__card:hover { border-color: var(--hairline-strong); }
+.map-rail__card:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+.map-rail__card.is-selected { border-color: var(--amber-bright); box-shadow: 0 0 0 2px var(--amber-bright); }
+.map-rail__num { grid-row: 1 / span 2; display: grid; place-items: center; inline-size: var(--space-6); block-size: var(--space-6); border-radius: 50%; background: var(--pill-bg); color: var(--pill-ink); font-weight: 800; font-size: var(--type-label); }
+.map-rail__card.is-fixed .map-rail__num { background: var(--ink-soft); color: var(--surface); }
+.map-rail__title { font-weight: 700; font-size: var(--type-body); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-rail__when { font-size: var(--type-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
+.map-rail__leg { grid-column: 2; font-size: var(--type-caption); color: var(--muted); }
+.map-rail__nav { display: none; flex: none; inline-size: var(--tap-min); block-size: var(--tap-min); border-radius: 50%; border: 1px solid var(--hairline-strong); background: var(--surface); color: var(--ink); font-size: var(--type-title); cursor: pointer; }
+.map-rail__nav:disabled { opacity: .35; cursor: default; }
+@media (hover: hover) and (pointer: fine) { .map-rail__nav { display: grid; place-items: center; } }
+@media (prefers-reduced-motion: reduce) { .map-rail__cards { scroll-behavior: auto; } }
+
+/* The fork (ui/branch-fork.ts): a day's options side by side, never stacked. */
+.fork { margin: var(--space-4) 0; }
+.fork__title { margin: 0 0 var(--space-3); font-size: var(--type-subheading); }
+.fork__options { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.fork__option { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-4); background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
+.fork__option.is-chosen { border-color: var(--amber-bright); box-shadow: 0 0 0 2px var(--amber-bright); }
+.fork__name { margin: 0; font-weight: 700; font-size: var(--type-body); color: var(--ink); overflow-wrap: anywhere; }
+.fork__meta, .fork__votes { margin: 0; font-size: var(--type-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
+.fork__badge { margin: 0; font-size: var(--type-label); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--amber-text); }
+.fork__choose, .fork__vote { min-height: var(--tap-min); }
+.fork__choose:hover, .fork__vote:hover { border-color: var(--hairline-strong); }

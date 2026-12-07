@@ -78,6 +78,7 @@ import {
 import { fixedBadgeElement } from './fixed-badge';
 import { registerDayHead } from './day-head';
 import { defaultDayMapAdapterFactory } from './day-map-maplibre';
+import { buildRailModel, mountMapRail } from './map-rail';
 import { buildDayMapModel, mountDayMap, type DayMapHandle, type DayMapLive } from './day-map';
 import { renderChangeReview } from './change-review';
 import { emptyArt } from './states';
@@ -1271,6 +1272,7 @@ export function mountDayView(
     if (!state.map) return;
     const stops = stopsForState();
     const key = stopsKey(stops);
+    renderRail();
     if (!mapHandle) {
       mapRoute = null;
       mapStopsKey = key;
@@ -1297,6 +1299,7 @@ export function mountDayView(
         mapRoute = route;
         mapHandle.update(mapOptionsFor(stopsForState(), route));
         if (chromeInSheet) renderDigest();
+        renderRail();
       })
       .catch(() => undefined);
   }
@@ -1343,6 +1346,7 @@ export function mountDayView(
     selectedItemId = item.id;
     if (mapHandle) mapHandle.setSelected(item.id);
     if (chromeInSheet) renderDigest();
+    renderRail();
     state.onSelect?.(item);
   }
 
@@ -1360,6 +1364,17 @@ export function mountDayView(
   let sheetEl: HTMLElement | null = null;
   let chromeInSheet = false;
   let lastVisible = 0;
+  // The time strip and card rail at the top of the sheet (ui/map-rail.ts): the page sheet's peek.
+  const rail = mountMapRail((id) => {
+    const stop = stopsForState().find((st) => st.item.id === id);
+    if (stop) select(stop.item);
+  });
+  function renderRail(): void {
+    if (!state.map) return;
+    const stops = stopsForState();
+    const model = buildDayMapModel(stops, mapRoute, selectedItemId);
+    rail.update(buildRailModel(stops, model.legs.map((l) => l?.label ?? null), selectedItemId));
+  }
 
   // The sheet's digest: what the map day needs at each snap, so the
   // information compresses instead of being clipped. Peek shows the
@@ -1463,6 +1478,8 @@ export function mountDayView(
         renderDigest();
       } else if (sheetEl) {
         sheetEl.insertBefore(sheetHandle, sheetEl.firstChild);
+        sheetHandle.after(rail.element);
+        renderRail();
       }
     } else {
       releaseSheet();
@@ -1485,6 +1502,7 @@ export function mountDayView(
       delete sheetEl.dataset.dayMapSheet;
       sheetEl.classList.remove('sheet--dragging');
       sheetHandle.remove();
+      rail.element.remove();
       sheetEl = null;
     }
   }
