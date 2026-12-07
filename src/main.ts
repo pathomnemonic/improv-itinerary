@@ -22,6 +22,7 @@ import { PinFallbackGate, PinStore } from './services/vault-pin';
 import { promptPin } from './ui/pin-pad';
 import { createSupabaseClient } from './services/supabase-client';
 import { createAuthService } from './services/auth';
+import { initProfileService } from './ui/profile';
 import {
   LocalStorageSyncState,
   SupabaseStore,
@@ -107,6 +108,7 @@ async function boot(): Promise<void> {
   // every render from the same setting.
   syncStore.setSyncPaused(isKeepItSimpleEnabled());
   await account.init();
+  initProfileService(client, () => account.currentUser()?.id ?? null);
 
   // Collaboration foundation (parity build step 1): membership,
   // comments, presence, and invite links over the same client and

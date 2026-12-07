@@ -144,6 +144,8 @@ export interface MembersSectionInput {
   members: readonly TripMemberInfo[];
   /** Display labels by user id, where the host knows them. */
   memberLabels?: ReadonlyMap<string, string>;
+  /** Each member's traveler look (avatar id, skin id), where their profile shares it. */
+  memberLooks?: ReadonlyMap<string, { avatar: string; skin: string }>;
   myRole: TripRole | null;
   inviteLinks: readonly TripInviteLink[];
 }
@@ -162,8 +164,11 @@ export function membersHtml(input: MembersSectionInput): string {
     for (const member of input.members) {
       const label =
         input.memberLabels?.get(member.userId) ?? 'A trip member';
+      const look = input.memberLooks?.get(member.userId);
       html +=
-        '<li class="collab-members__item"><span class="collab-members__name">' +
+        '<li class="collab-members__item">' +
+        (look && look.avatar ? '<span class="collab-members__face" data-avatar-art="' + esc(look.avatar) + '" data-skin="' + esc(look.skin) + '" aria-hidden="true"></span>' : '') +
+        '<span class="collab-members__name">' +
         esc(label) +
         '</span> <span class="collab-members__role">' +
         esc(member.role) +

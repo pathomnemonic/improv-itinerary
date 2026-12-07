@@ -141,7 +141,10 @@ import { mountFamilyBuilder } from './family-builder';
 import { decodeFamilyPayload } from '../core/family-link';
 import { avatarChosen, readLook, saveLook } from './avatar';
 import { avatarPickerHtml, wireAvatarPicker } from './avatar-picker';
-import { loadProfile, saveProfile, profileCardHtml, profileStore } from './profile';
+import { loadProfile, profileCardHtml, profileStore, profileService, profileStatusLine, setProfileAdoptedHandler } from './profile';
+import { toRemoteId } from '../services/id-map';
+import { memberLabel } from '../core/profile';
+import { mascotGlyph } from './mascot';
 const shareFromName = (): string | null => loadProfile(profileStore()).name.trim().split(/\s+/)[0] || null;
 import {
   OWNER_COMPANION_ID,
@@ -1264,6 +1267,7 @@ export class App {
     recovery: SqliteRecoveryInfo | null = null,
   ) {
     this.root = root;
+    setProfileAdoptedHandler((p) => void this.applyAdoptedProfile(p));
     this.repo = repo;
     this.parser = parser;
     this.locate = locate;
@@ -1407,6 +1411,9 @@ export class App {
       }
     });
     void this.render();
+    void this.syncProfile();
+    window.addEventListener('online', () => void this.syncProfile());
+    this.account?.onAuthStateChange(() => void this.syncProfile());
     // Push taps and universal links land on in app routes: a day
     // snapshot link (/d/<token>) opens the read only snapshot view, a
     // push data route (/trip/<id>) opens the trip. Native only; the
@@ -2269,6 +2276,7 @@ export class App {
       const cur = this.root.querySelector<HTMLInputElement>('input[name="avatar"]:checked')?.value;
       const skin = this.root.querySelector<HTMLInputElement>('input[name="skin"]:checked')?.value;
       saveLook({ avatar: (cur ?? look.avatar) as typeof look.avatar, skin: skin ?? look.skin });
+      void profileService().update({ avatar: cur ?? look.avatar, skin: skin ?? look.skin });
       location.hash = '#/';
     });
   }
@@ -2511,8 +2519,8 @@ export class App {
       s.appName +
       '</a><h1>Settings</h1></header><main class="settings-page">' +
       this.safeRecoveryNoticeHtml() +
-      profileCardHtml(loadProfile(profileStore()), (await this.repo.getFxSettings()).homeCurrency) +
-      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day on the journey view. Stored on this device only.</p>' + avatarPickerHtml(readLook()) + '</section>' +
+      profileCardHtml(loadProfile(profileStore()), (await this.repo.getFxSettings()).homeCurrency, profileService().status()) +
+      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day on the journey view. Part of your profile: it follows your account, and people on your shared trips see it next to your name.</p>' + avatarPickerHtml(readLook()) + '</section>' +
       '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
       '<p class="muted">Pick the colors that read best where you are. Stored on this device only.</p>' +
       '<div class="theme-options" role="radiogroup" aria-label="Color scheme">' +
@@ -2616,6 +2624,7 @@ export class App {
         const value = (el as HTMLInputElement).value;
         if (value === 'plenty' || value === 'balanced' || value === 'tight') {
           setPacing(value);
+          void profileService().update({ pacing: value });
         }
       });
     });
@@ -2629,7 +2638,7 @@ export class App {
       this.republishGlance();
     });
     this.wireProfileSettings();
-    wireAvatarPicker(this.root, readLook());
+    wireAvatarPicker(this.root, readLook(), (l) => void profileService().update({ avatar: l.avatar, skin: l.skin }));
     wireBundledModelSettings(this.root, getBundledModelManager());
     await this.wireCalendarSyncSettings();
     await this.wirePushShareSettings();
@@ -4640,6 +4649,7 @@ export class App {
       ? await this.account.listTripMembers(tripId).catch(() => [])
       : [];
     const myUserId = this.account?.currentUser()?.id ?? null;
+    const safetyFaces = await profileService().faces(toRemoteId(tripId));
     const buddyOptions = safetyMembers
       .filter((m) => m.userId !== myUserId)
       .map(
@@ -4649,9 +4659,9 @@ export class App {
           '"' +
           (safetyState.config.buddyUserId === m.userId ? ' selected' : '') +
           '>' +
-          esc(m.role) +
+          esc(memberLabel(safetyFaces.get(m.userId), m.userId, null)) +
           ' · ' +
-          esc(m.userId.slice(0, 8)) +
+          esc(m.role) +
           '</option>',
       )
       .join('');
@@ -4931,17 +4941,49 @@ export class App {
     const name = this.root.querySelector('#profile-name') as HTMLInputElement | null;
     const passport = this.root.querySelector('#profile-passport') as HTMLInputElement | null;
     const cur = this.root.querySelector('#profile-currency') as HTMLInputElement | null;
-    const save = (): void => {
-      saveProfile(profileStore(), { name: name?.value.trim() ?? '', passport: passport?.value.trim() ?? '' });
+    const status = this.root.querySelector('#profile-status');
+    const say = (st: ReturnType<typeof profileService>['status'] extends () => infer R ? R : never): void => {
+      if (status) status.textContent = profileStatusLine(st) + ' Your passport pre-fills the trip brief you send to your AI. Your name and traveler show to people on trips you share.';
     };
-    name?.addEventListener('change', save);
-    passport?.addEventListener('change', save);
+    const save = async (): Promise<void> => {
+      say(await profileService().update({ name: name?.value.trim() ?? '', passport: passport?.value.trim() ?? '' }));
+    };
+    name?.addEventListener('change', () => void save());
+    passport?.addEventListener('change', () => void save());
     cur?.addEventListener('change', async () => {
       const code = cur.value.trim().toUpperCase();
       if (code !== '' && !/^[A-Z]{3}$/.test(code)) return;
       const fx = await this.repo.getFxSettings();
       await this.repo.saveFxSettings({ ...fx, homeCurrency: code === '' ? null : code });
+      say(await profileService().update({ homeCurrency: code }));
     });
+  }
+
+  /** The account copy replaced the device copy: the device caches that read it follow. */
+  private async applyAdoptedProfile(p: import('../core/profile').AccountProfile): Promise<void> {
+    if (p.avatar && p.skin) saveLook({ avatar: p.avatar as ReturnType<typeof readLook>['avatar'], skin: p.skin });
+    setPacing(p.pacing);
+    if (p.homeCurrency) {
+      const fx = await this.repo.getFxSettings();
+      if (fx.homeCurrency !== p.homeCurrency) await this.repo.saveFxSettings({ ...fx, homeCurrency: p.homeCurrency });
+    }
+  }
+
+  /** Reconcile the profile with the account: at start, on sign in, and when the network returns. */
+  private async syncProfile(): Promise<void> {
+    const svc = profileService();
+    // Device settings made before profiles lived on the account seed it once.
+    const mine = svc.get();
+    const look = readLook();
+    const seed: Partial<import('../core/profile').AccountProfile> = {};
+    if (mine.avatar === '' && look.chosen) Object.assign(seed, { avatar: look.avatar, skin: look.skin });
+    if (mine.pacing === 'balanced' && readPacing() !== 'balanced' && mine.updatedAt === '') seed.pacing = readPacing();
+    const fx = await this.repo.getFxSettings();
+    if (mine.homeCurrency === '' && fx.homeCurrency) seed.homeCurrency = fx.homeCurrency;
+    if (Object.keys(seed).length > 0) await svc.update(seed);
+    const before = JSON.stringify(svc.get());
+    await svc.sync();
+    if (JSON.stringify(svc.get()) !== before && /^settings/.test(this.route()[0] ?? '')) void this.render();
   }
 
   private companionName(companions: Companion[], companionId: string): string {
@@ -5888,16 +5930,17 @@ export class App {
         role === 'owner' ? collab.listInviteLinks(trip.id) : Promise.resolve([]),
       ]);
       if (!el.isConnected) return;
+      const faces = await profileService().faces(toRemoteId(trip.id));
       const labels = new Map<string, string>(
-        members.map((m) => [
-          m.userId,
-          user && m.userId === user.id ? 'You' : 'A trip member',
-        ]),
+        members.map((m) => [m.userId, memberLabel(faces.get(m.userId), m.userId, user?.id ?? null)]),
       );
       el.innerHTML =
         '<section class="card collab-card">' +
-        membersHtml({ members, memberLabels: labels, myRole: role, inviteLinks }) +
+        membersHtml({ members, memberLabels: labels, memberLooks: new Map([...faces].map(([k, f]) => [k, { avatar: f.avatar, skin: f.skin }])), myRole: role, inviteLinks }) +
         '</section>';
+      el.querySelectorAll<HTMLElement>('.collab-members__face').forEach((f) => {
+        f.replaceChildren(mascotGlyph('ready', { avatar: f.dataset.avatarArt as never, skin: f.dataset.skin ?? 'warm' }));
+      });
       const form = el.querySelector('[data-collab-invite-form]');
       form?.addEventListener('submit', (ev) => {
         ev.preventDefault();

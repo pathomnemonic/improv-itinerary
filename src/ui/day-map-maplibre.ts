@@ -111,24 +111,20 @@ export const maplibreAdapterFactory: DayMapAdapterFactory = async (canvas, model
           'line-opacity': ['match', ['get', 'state'], 'done', 0.4, 1],
         },
       });
-      map.addLayer({
-        id: 'route-line',
-        type: 'line',
-        source: 'route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': [
-            'match',
-            ['get', 'state'],
-            'done', cssVar('--map-route-done', '#8a8a8a'),
-            'next', cssVar('--map-route-ahead', cssVar('--map-route', '#a34d28')),
-            'now', cssVar('--map-route-now', cssVar('--map-route', '#a34d28')),
-            cssVar('--map-route', '#a34d28'),
-          ],
-          'line-width': ['match', ['get', 'state'], 'now', 6, 4.5],
-          'line-dasharray': ['case', ['==', ['get', 'straight'], 1], ['literal', [0.5, 2]], ['==', ['get', 'state'], 'done'], ['literal', [0.3, 2]], ['literal', [1, 0]]],
-        },
-      });
+      const lineColor = [
+        'match',
+        ['get', 'state'],
+        'done', cssVar('--map-route-done', '#8a8a8a'),
+        'next', cssVar('--map-route-ahead', cssVar('--map-route', '#a34d28')),
+        'now', cssVar('--map-route-now', cssVar('--map-route', '#a34d28')),
+        cssVar('--map-route', '#a34d28'),
+      ] as never;
+      const width = ['match', ['get', 'state'], 'now', 6, 4.5] as never;
+      const layout = { 'line-cap': 'round', 'line-join': 'round' } as never;
+      // line-dasharray cannot be data driven, so each look is its own layer.
+      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout, filter: ['all', ['!=', ['get', 'straight'], 1], ['!=', ['get', 'state'], 'done']], paint: { 'line-color': lineColor, 'line-width': width } });
+      map.addLayer({ id: 'route-line-done', type: 'line', source: 'route', layout, filter: ['all', ['!=', ['get', 'straight'], 1], ['==', ['get', 'state'], 'done']], paint: { 'line-color': lineColor, 'line-width': width, 'line-dasharray': [0.3, 2] } });
+      map.addLayer({ id: 'route-line-straight', type: 'line', source: 'route', layout, filter: ['==', ['get', 'straight'], 1], paint: { 'line-color': lineColor, 'line-width': width, 'line-dasharray': [0.5, 2] } });
       map.addLayer({
         id: 'you-halo',
         type: 'circle',
@@ -192,7 +188,7 @@ export const maplibreAdapterFactory: DayMapAdapterFactory = async (canvas, model
       pending = null;
     });
     // A map that never gets a style or tiles (no signal, no pack) must not hang the page.
-    map.on('error', () => undefined);
+    map.on('error', (e) => console.debug('[map]', (e as { error?: Error }).error?.message));
     const onNet = (): void => map.triggerRepaint();
     window.addEventListener('online', onNet);
     window.addEventListener('offline', onNet);

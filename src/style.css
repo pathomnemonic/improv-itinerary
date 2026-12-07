@@ -18452,3 +18452,6 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .day-map .maplibregl-map { font: inherit; }
 .day-map .maplibregl-ctrl-attrib { font-size: var(--type-caption, 0.75rem); }
 .day-map .maplibregl-ctrl-group button { min-width: var(--tap-min); min-height: var(--tap-min); }
+
+.collab-members__face { display: inline-block; inline-size: var(--space-6); block-size: var(--space-6); vertical-align: middle; margin-inline-end: var(--space-2); }
+.collab-members__face svg { inline-size: 100%; block-size: 100%; }
