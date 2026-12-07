@@ -19192,3 +19192,7 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .plan-days[data-zoom='overview'] .plan-row__summary{min-block-size:44px}
 
 .plan-day-rail__day--drop{background:color-mix(in srgb,var(--ink) 18%,transparent)}
+
+.is-hidden-card{display:none}
+.card-mute{position:fixed;inset-inline:var(--space-4);inset-block-end:calc(var(--space-6) + 56px);z-index:70;padding:var(--space-4);border-radius:var(--radius-card);background:var(--surface,#fff);color:var(--ink);box-shadow:0 12px 32px rgb(0 0 0 / .22);display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.card-mute p{margin:0;flex:1 1 100%}
