@@ -144,6 +144,46 @@ function base64ToBytes(base64: string): ArrayBuffer {
   return view.buffer;
 }
 
+/** Pull every complete, document shaped object out of damaged index text by
+ *  scanning top level objects of the array and parsing each on its own. */
+export function salvageIndexEntries(text: string): VaultDocument[] {
+  const out: VaultDocument[] = [];
+  const seen = new Set<string>();
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (c === '\\') escaped = true;
+      else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '"') inString = true;
+    else if (c === '{') {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (c === '}' && depth > 0) {
+      depth--;
+      if (depth === 0 && start >= 0) {
+        try {
+          const entry: unknown = JSON.parse(text.slice(start, i + 1));
+          if (isDocumentShaped(entry) && !seen.has(entry.id)) {
+            seen.add(entry.id);
+            out.push(entry);
+          }
+        } catch {
+          // A broken entry is skipped; the quarantine copy keeps it.
+        }
+        start = -1;
+      }
+    }
+  }
+  return out;
+}
+
 export class NativeFilesystemVaultEngine implements VaultEngine {
   private readonly fs: VaultFilesystem;
   // Serializes index read modify write cycles inside this instance, so
@@ -360,7 +400,11 @@ export class NativeFilesystemVaultEngine implements VaultEngine {
       byteLength: text.length,
       quarantinePath: null,
     };
-    return [];
+    // Reconcile: the damage is usually a cut off tail or one bad entry, and
+    // every complete entry before it still names a blob that survives. Keep
+    // those, so the next put does not hide every earlier document. The raw
+    // text is still quarantined whole before the index is rewritten.
+    return salvageIndexEntries(text);
   }
 
   private async writeIndex(docs: VaultDocument[]): Promise<void> {
