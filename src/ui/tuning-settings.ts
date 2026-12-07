@@ -7,7 +7,9 @@ import {
   getPrefs,
   resetPrefs,
   setPrefs,
+  INTEREST_KEYS,
   type Celebrations,
+  type InterestKey,
   type DistanceUnit,
   type TempUnit,
   type TimeFormat,
@@ -51,6 +53,16 @@ function suggestionsHtml(list: readonly PrefSuggestion[]): string {
   );
 }
 
+const INTEREST_LABEL: Record<InterestKey, string> = { food: 'Food and markets', culture: 'Museums and history', outdoors: 'Parks and views', nightlife: 'Bars and nightlife', shopping: 'Shopping', quiet: 'Quiet and restful' };
+
+function interestsHtml(w: Record<InterestKey, number>): string {
+  return (
+    '<fieldset class="tune__interests"><legend>What I like to see first</legend><p class="muted tune__help">Changes which ideas come first when you have free time. Nothing is ever hidden.</p>' +
+    INTEREST_KEYS.map((k) => select('tune-int-' + k, INTEREST_LABEL[k], String(w[k]), [['0', 'Less'], ['1', 'Normal'], ['2', 'More']])).join('') +
+    '</fieldset>'
+  );
+}
+
 export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []): string {
   const p = getPrefs();
   return (
@@ -66,6 +78,7 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     select('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), timeOptions(17 * 60, 21 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
     select('tune-wind', 'I usually wind down by', String(p.windDownMin), timeOptions(19 * 60, 25 * 60, 30), 'Finishing later than this costs extra Energy.') +
     select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full: cards and confetti'], ['quiet', 'Quiet: cards only'], ['off', 'Off']], 'The backpacker and the end of day card.') +
+    interestsHtml(p.interestWeights) +
     toggle('tune-greeting', 'Show the greeting on Today', p.showGreeting) +
     toggle('tune-energy', 'Show Energy on Today', p.showEnergy, 'You can still open it from Adjust my day.') +
     '<p><button type="button" class="btn-tertiary" id="tune-reset">Put everything back</button></p>' +
@@ -94,6 +107,7 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
   on('tune-pace', (e) => setPrefs({ walkPace: e.value as WalkPace }));
   on('tune-wake', (e) => setPrefs({ wakeMin: Number(e.value) }));
   on('tune-wind', (e) => setPrefs({ windDownMin: Number(e.value) }));
+  for (const k of INTEREST_KEYS) on('tune-int-' + k, (e) => setPrefs({ interestWeights: { [k]: Number(e.value) } as never }));
   on('tune-lunch', (e) => setPrefs({ lunchMin: Number(e.value) }));
   on('tune-dinner', (e) => setPrefs({ dinnerMin: Number(e.value) }));
   on('tune-celebrate', (e) => setPrefs({ celebrations: e.value as Celebrations }));
