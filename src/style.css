@@ -19230,3 +19230,29 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 }
 .day-collapse:hover, .day-collapse:focus-visible { background: var(--hairline); }
 .day--collapsed > :not(.title-edit):not(.day__hero) { display: none; }
+
+/* Micro-interactions (Dec 7): the tab links and chips answer a press like
+   every button does.
+   Transform and opacity only; reduced motion turns all of it off. */
+.tab-bar__link,
+.adjust-chip,
+.today-checks__item,
+.idea-list__row {
+  transition: transform var(--press-dur, 120ms) var(--spring, ease), background-color var(--press-dur, 120ms) ease;
+}
+.tab-bar__link:active,
+.adjust-chip:active {
+  transform: scale(0.94);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-bar__link,
+  .adjust-chip,
+  .today-checks__item,
+  .idea-list__row {
+    transition: none;
+  }
+  .tab-bar__link:active,
+  .adjust-chip:active {
+    transform: none;
+  }
+}
