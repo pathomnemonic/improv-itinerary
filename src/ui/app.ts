@@ -9091,7 +9091,7 @@ export class App {
       '<header><a href="#/trip/' + esc(trip.id) + '/trip">Back to Trip</a><h1>Add to this trip</h1></header>' +
       '<main><p class="muted">Bring in more of the trip from your AI: a second source, a missing part, or a booking you made later. Everything already on this trip is kept; the import only adds.</p>' +
       importHubHtml({ addToTrip: true }) +
-      '<section class="card"><h2>Have your AI check this trip</h2><p class="muted">Copies your plan as plain text, without booking numbers or prices, for your own AI to review: overlaps, closed days, heavy days, deadlines. It only advises; you change things yourself.</p>' +
+      '<section class="card" data-step1-only><h2>Have your AI check this trip</h2><p class="muted">Copies your plan as plain text, without booking numbers or prices, for your own AI to review: overlaps, closed days, heavy days, deadlines. It only advises; you change things yourself.</p>' +
       '<button type="button" class="btn-secondary" data-action="trip-check-ai" data-trip="' + esc(trip.id) + '">Copy: check my plan</button></section>' +
       '</main>';
     wireImportHub(this.root, {
