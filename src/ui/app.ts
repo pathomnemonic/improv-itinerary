@@ -86,7 +86,7 @@ import { flashNotice, locationErrorHtml, locationViewHtml, openShareSheet, readS
 import { buildShareContext, momentFor, walkEtaMin } from './location-share-context';
 import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
 import { askTrip } from '../core/ask';
-import { choresIn } from '../core/chores';
+import { checkFromChore, choresIn } from '../core/chores';
 import { dedupeChecks } from '../core/check-dedupe';
 import { linkifySegments } from './expansion';
 import { startTour, closeTour } from './sample-tour';
@@ -12722,18 +12722,7 @@ export class App {
       for (const item of moved) {
         const day = days.find((d) => d.id === item.dayId);
         if (!day) continue;
-        await this.repo.saveCheck({
-          id: newId('check'),
-          tripId,
-          dayId: day.id,
-          itemId: null,
-          title: item.title,
-          ...(item.notes ? { notes: item.notes } : {}),
-          deadline: day.date,
-          done: false,
-          createdBy: AUTHOR,
-          createdAtISO: new Date().toISOString(),
-        });
+        await this.repo.saveCheck(checkFromChore(item, day, { id: newId('check'), createdBy: AUTHOR, atISO: new Date().toISOString() }));
         await this.repo.removeItem(item.id);
       }
       showUndoBar({

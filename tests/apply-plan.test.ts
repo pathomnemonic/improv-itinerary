@@ -94,3 +94,26 @@ describe('the handbook round trip', () => {
     expect(checks.some((c) => c.title.startsWith('Online check in') && c.dayId === day.id)).toBe(true);
   });
 });
+
+describe('prep lines in an import go to Checks (S-372)', () => {
+  it('moves an untimed chore entry to the checklist and keeps real stops', async () => {
+    const json = JSON.stringify({
+      trip: { title: 'Chore test', startDate: '2027-05-14', endDate: '2027-05-15', destinations: ['Lisbon'] },
+      days: [
+        { date: '2027-05-14', title: 'Prep', items: [{ title: 'Final pack to the cabin limit', notes: 'Weigh the bag' }, { title: 'Walk the Alfama streets', time: '10:00' }] },
+        { date: '2027-05-15', title: 'Out', items: [] },
+      ],
+    });
+    const r = parseItineraryJson(json);
+    if (!r.ok) throw new Error('parse failed');
+    const res = await applyImportPlan(repo, r.plan, 'tester');
+    const checks = await repo.listChecks(res.trip.id);
+    expect(checks.map((c) => c.title)).toContain('Final pack to the cabin limit');
+    const moved = checks.find((c) => c.title.startsWith('Final pack'))!;
+    expect(moved.notes).toBe('Weigh the bag');
+    expect(moved.deadline).toBe('2027-05-14');
+    const items = (await Promise.all((await repo.listDays(res.trip.id)).map((d) => repo.listItems(d.id)))).flat();
+    expect(items.some((i) => i.title.startsWith('Final pack'))).toBe(false);
+    expect(items.some((i) => i.title.startsWith('Walk the Alfama'))).toBe(true);
+  });
+});
