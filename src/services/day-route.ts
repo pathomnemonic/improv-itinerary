@@ -94,6 +94,7 @@ export const DAY_ROUTE_CACHE_KEY = 'improv-itinerary.day-route.v1';
 export const DAY_TABLE_CACHE_KEY = 'improv-itinerary.day-table.v1';
 const CACHE_MAX_ENTRIES = 24;
 const DEFAULT_TIMEOUT_MS = 8000;
+const NEGATIVE_CACHE_MS = 60_000;
 
 /** One coordinate as the key (and the OSRM path) prints it. A
  *  value a hair below zero rounds to "-0.000000" while zero itself
@@ -157,6 +158,21 @@ function writeCache(
   }
 }
 
+/** Move one cache entry to the newest position (the cache evicts oldest first). */
+function touchCache(storage: DayRouteOptions['storage'], key: string, entryKey: string): void {
+  if (!storage) return;
+  try {
+    const cache = readCache(storage, key);
+    if (!(entryKey in cache)) return;
+    const value = cache[entryKey];
+    delete cache[entryKey];
+    cache[entryKey] = value;
+    storage.setItem(key, JSON.stringify(cache));
+  } catch {
+    // Best effort, like every cache write here.
+  }
+}
+
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }
@@ -182,6 +198,8 @@ export function parseDayRoute(body: unknown, stopCount: number): DayRoute | null
     if (!Array.isArray(pair) || !isFiniteNumber(pair[0]) || !isFiniteNumber(pair[1])) {
       return null;
     }
+    // GeoJSON order is lng, lat; anything off the globe is a bad response.
+    if (Math.abs(pair[1]) > 90 || Math.abs(pair[0]) > 180) return null;
     geometry.push({ lat: pair[1], lng: pair[0] });
   }
   if (!Array.isArray(route.legs) || route.legs.length !== stopCount - 1) return null;
@@ -191,6 +209,8 @@ export function parseDayRoute(body: unknown, stopCount: number): DayRoute | null
     if (!l || typeof l !== 'object' || !isFiniteNumber(l.distance) || !isFiniteNumber(l.duration)) {
       return null;
     }
+    // A negative distance or time is a bad response, not a route.
+    if (l.distance < 0 || l.duration < 0) return null;
     const steps = cleanSteps(l.steps);
     legs.push({ distanceM: l.distance, durationSec: l.duration, ...(steps ? { steps } : {}) });
   }
@@ -218,7 +238,7 @@ export function parseDayTable(body: unknown, stopCount: number): number[][] | nu
     if (!Array.isArray(row) || row.length !== stopCount) return null;
     const out: number[] = [];
     for (const cell of row) {
-      if (!isFiniteNumber(cell)) return null;
+      if (!isFiniteNumber(cell) || cell < 0) return null;
       out.push(cell);
     }
     matrix.push(out);
@@ -274,6 +294,16 @@ export class DayRouteService {
   private readonly storage: DayRouteOptions['storage'];
   private readonly routeInflight = new Map<string, Promise<DayRoute | null>>();
   private readonly tableInflight = new Map<string, Promise<number[][] | null>>();
+  // An unroutable pair (or a failed fetch) is not asked again for a minute.
+  private readonly failedAt = new Map<string, number>();
+
+  private recentlyFailed(key: string): boolean {
+    const at = this.failedAt.get(key);
+    if (at === undefined) return false;
+    if (Date.now() - at < NEGATIVE_CACHE_MS) return true;
+    this.failedAt.delete(key);
+    return false;
+  }
 
   constructor(fetchFn: OsrmFetch, options: DayRouteOptions = {}) {
     if (typeof fetchFn !== 'function') {
@@ -316,9 +346,14 @@ export class DayRouteService {
    *  two stops or the route cannot be computed. */
   async routeForStops(stops: readonly DayStop[]): Promise<DayRoute | null> {
     if (stops.length < 2) return null;
-    const key = this.profile + '|steps|' + coordsKey(stops);
+    const key = this.baseUrl + '|' + this.profile + '|steps|' + coordsKey(stops);
     const cached = routeFromCache(readCache(this.storage, DAY_ROUTE_CACHE_KEY)[key], stops.length);
-    if (cached) return cached;
+    if (cached) {
+      // A route read just now is the last to be evicted.
+      touchCache(this.storage, DAY_ROUTE_CACHE_KEY, key);
+      return cached;
+    }
+    if (this.recentlyFailed(key)) return null;
     const pending = this.routeInflight.get(key);
     if (pending) return pending;
     const work = this.fetchJson(this.routeUrl(stops)).then((body) => {
@@ -331,13 +366,16 @@ export class DayRouteService {
           totalDurationSec: route.totalDurationSec,
         };
         writeCache(this.storage, DAY_ROUTE_CACHE_KEY, key, stored);
+      } else {
+        this.failedAt.set(key, Date.now());
       }
       return route;
     });
     this.routeInflight.set(key, work);
-    void work.then(() => {
+    const clear = (): void => {
       if (this.routeInflight.get(key) === work) this.routeInflight.delete(key);
-    });
+    };
+    work.then(clear, clear);
     return work;
   }
 
@@ -347,24 +385,30 @@ export class DayRouteService {
    *  fails, so the optimization falls back as a whole. */
   async tableForStops(stops: readonly DayStop[]): Promise<number[][] | null> {
     if (stops.length < 2) return null;
-    const key = this.profile + '|' + coordsKey(stops);
+    const key = this.baseUrl + '|' + this.profile + '|' + coordsKey(stops);
     const cache = readCache(this.storage, DAY_TABLE_CACHE_KEY);
     const cachedValue = cache[key];
     if (Array.isArray(cachedValue)) {
       const parsed = parseDayTable({ code: 'Ok', durations: cachedValue }, stops.length);
-      if (parsed) return parsed;
+      if (parsed) {
+        touchCache(this.storage, DAY_TABLE_CACHE_KEY, key);
+        return parsed;
+      }
     }
+    if (this.recentlyFailed(key)) return null;
     const pending = this.tableInflight.get(key);
     if (pending) return pending;
     const work = this.fetchJson(this.tableUrl(stops)).then((body) => {
       const matrix = body === null ? null : parseDayTable(body, stops.length);
       if (matrix) writeCache(this.storage, DAY_TABLE_CACHE_KEY, key, matrix);
+      else this.failedAt.set(key, Date.now());
       return matrix;
     });
     this.tableInflight.set(key, work);
-    void work.then(() => {
+    const clear = (): void => {
       if (this.tableInflight.get(key) === work) this.tableInflight.delete(key);
-    });
+    };
+    work.then(clear, clear);
     return work;
   }
 
