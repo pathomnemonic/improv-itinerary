@@ -87,6 +87,7 @@ import { buildShareContext, momentFor, walkEtaMin } from './location-share-conte
 import { applyCalm, calmPickerHtml, isCalmChoice, readCalm, setCalm } from './calm-mode';
 import { askTrip } from '../core/ask';
 import { checkFromChore, choresIn } from '../core/chores';
+import { checkToItem, itemCanBecomeCheck, itemToCheck } from '../core/transition-items';
 import { dedupeChecks } from '../core/check-dedupe';
 import { linkifySegments } from './expansion';
 import { startTour, closeTour } from './sample-tour';
@@ -5821,6 +5822,9 @@ export class App {
             this.howItCountsHtml(item, day.date) +
             (canDemote(item)
               ? '<button class="btn-secondary" data-action="item-demote" data-item="' + item.id + '">' + s.demote + '</button>'
+              : '') +
+            (itemCanBecomeCheck(item)
+              ? '<button class="btn-secondary" data-action="item-to-check" data-item="' + item.id + '">Move to checklist</button>'
               : '') +
             dropButton +
             (item.kind === 'booking' ? '<span class="plan-row__remove-note">' + s.removeBookingNote + '</span>' : '') +
@@ -11745,6 +11749,7 @@ export class App {
       '">' +
       (!checkIsOpen(c) ? 'Reopen' : 'Done') +
       '</button>' +
+      (checkIsOpen(c) && c.dayId ? '<button class="btn-tertiary checks-row__plan" data-action="check-to-plan" data-check="' + c.id + '">Put on the plan</button>' : '') +
       (checkIsOpen(c) ? '<button class="btn-tertiary checks-row__close" data-action="check-close" data-check="' + c.id + '">Does not apply</button>' : '') +
       (checkIsOpen(c) && members.length > 1
         ? '<label class="checks-row__assign muted">For <select data-check-assign="' + esc(c.id) + '" aria-label="Who is this for?"><option value="">Anyone</option>' +
@@ -13950,6 +13955,46 @@ export class App {
         await this.repo.saveItemUndoable(item, 'Promoted from the bench');
         await this.repo.logEvent(item.tripId, item.id, 'promoted', 'Promoted from the bench');
         this.promoteItemId = null;
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'item-to-check' && data.item) {
+      const item = await this.findItem(data.item);
+      const day = item?.dayId ? (await this.repo.listDays(item.tripId)).find((d) => d.id === item.dayId) : undefined;
+      const check = item && day ? itemToCheck(item, day, { id: newId('check'), createdBy: AUTHOR, atISO: new Date().toISOString() }) : null;
+      if (item && check) {
+        const original = { ...item };
+        await this.repo.saveCheck(check);
+        await this.repo.removeItem(item.id);
+        this.planOverflowId = null;
+        showUndoBar({
+          message: 'Moved to your checklist.',
+          onUndo: async () => {
+            await this.repo.saveItem(original);
+            await this.repo.removeCheck(check.id);
+            await this.render();
+          },
+        });
+        await this.render();
+      }
+      return;
+    }
+    if (action === 'check-to-plan' && data.check) {
+      const check = (await this.repo.listChecks(this.route()[1] ?? '')).find((c) => c.id === data.check);
+      const day = check?.dayId ? (await this.repo.listDays(check.tripId)).find((d) => d.id === check.dayId) : undefined;
+      if (check && day) {
+        const item = checkToItem(check, day, { id: newId('item'), createdBy: AUTHOR, atISO: new Date().toISOString() });
+        await this.repo.saveItem(item);
+        await this.repo.removeCheck(check.id);
+        showUndoBar({
+          message: 'Put on the plan.',
+          onUndo: async () => {
+            await this.repo.removeItem(item.id);
+            await this.repo.saveCheck(check);
+            await this.render();
+          },
+        });
         await this.render();
       }
       return;
