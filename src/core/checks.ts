@@ -180,8 +180,13 @@ function compareKeys(a: string | null, b: string | null): number {
   if (b === null) return -1;
   return a < b ? -1 : 1;
 }
+/** Open means not done and not closed as skipped, cancelled or not applicable. */
+export function checkIsOpen(check: Check): boolean {
+  if (check.done === true) return false;
+  return check.status === undefined || check.status === 'open';
+}
 function isOpen(check: Check): boolean {
-  return check.done !== true;
+  return checkIsOpen(check);
 }
 
 // ---------------------------------------------------------------------------

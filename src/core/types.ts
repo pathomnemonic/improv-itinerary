@@ -298,6 +298,15 @@ export interface Branch {
   origin?: 'picks';
 }
 
+/**
+ * How a check was closed or whether it is still open (a deliberate model
+ * change, Dec 7, 2026). `done` stays the completion truth, so every record
+ * written before this field reads exactly as before. A status other than
+ * 'open' or 'done' means the check was closed WITHOUT being done: it no
+ * longer counts or shows as open. See core/checks.ts checkIsOpen.
+ */
+export type CheckStatus = 'open' | 'done' | 'skipped' | 'cancelled' | 'not-applicable';
+
 export interface Check {
   id: string;
   tripId: string;
@@ -308,6 +317,14 @@ export interface Check {
   notes?: string;
   deadline: string; // ISO date
   done: boolean;
+  // Closed without being done (skipped, cancelled, not applicable). Absent
+  // reads as open when done is false, done when done is true.
+  status?: CheckStatus;
+  // Who this check is for, and who finished it and when (shared trips).
+  // Plain strings like createdBy; absent means not assigned or unrecorded.
+  assignee?: string;
+  completedBy?: string;
+  completedAtISO?: string;
   createdBy: string;
   createdAtISO: string;
   // Set by the readiness generator: this check was derived from the

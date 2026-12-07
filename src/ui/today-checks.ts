@@ -3,6 +3,7 @@
 // Framework free. All check text is written with textContent, never
 // innerHTML, because titles are user content on shared trips.
 
+import { checkIsOpen } from '../core/checks';
 import type { Check, Day, Item } from '../core/types';
 import {
   cancellationDecisions,
@@ -352,7 +353,7 @@ export function mount(container: HTMLElement, options: TodayChecksOptions): Toda
       );
     }
     if (split === null) {
-      const all = visible(effective.filter((c) => c.done !== true));
+      const all = visible(effective.filter((c) => checkIsOpen(c)));
       if (all.length > 0) {
         body.appendChild(renderGroup(S.todayHeading, all, { showDue: () => false }));
       }

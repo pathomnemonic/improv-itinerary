@@ -41,6 +41,7 @@
 // smoothed over, and there is no buddy phone line: no emergency
 // contacts store exists in the app, so none is listed.
 
+import { checkIsOpen } from './checks';
 import type { CountryEssentials } from '../data/essentials-content';
 import type { CountryPhrases } from '../data/phrases';
 import { stayPresenceForDay } from './stay-days';
@@ -366,7 +367,7 @@ export function buildOfflineContract(input: OfflineContractInput): OfflineContra
   // Open checks due tomorrow live in the local store too.
   if (!tripEnds && tomorrow && input.checks) {
     for (const check of input.checks) {
-      if (check.tripId !== input.trip.id || check.done) continue;
+      if (check.tripId !== input.trip.id || !checkIsOpen(check)) continue;
       if (check.deadline.slice(0, 10) === tomorrow.date) {
         onDevice.push('Check due tomorrow: ' + (check.title.trim() || 'Untitled check'));
       }

@@ -1,4 +1,5 @@
 import { mountScrubber } from './scrubber';
+import { checkIsOpen } from '../core/checks';
 import { wireInviteCodes } from './invite-qr';
 import { mountPlanDetail } from './plan-detail';
 import type { Repo } from '../services/repo';
@@ -11711,7 +11712,7 @@ export class App {
     const fmt = (key: string): string => dateLabel(key);
     const row = (c: Check): string =>
       '<li class="today-checks__item checks-row' +
-      (c.done ? ' checks-row--done done' : '') +
+      (!checkIsOpen(c) ? ' checks-row--done done' : '') +
       '"><span class="today-checks__title checks-row__title">' +
       esc(c.title) +
       '</span>' +
@@ -11719,20 +11720,22 @@ export class App {
         ? '<details class="checks-row__notes"><summary>Details</summary><p>' + linkifyHtml(c.notes) + '</p></details>'
         : '') +
       '<span class="today-checks__meta checks-row__meta">' +
-      (c.done ? 'Done' : s.checkDeadline + ' ' + fmt(c.deadline)) +
+      (c.done ? 'Done' : c.status === 'skipped' ? 'Skipped' : c.status === 'cancelled' ? 'Cancelled' : c.status === 'not-applicable' ? 'Does not apply' : s.checkDeadline + ' ' + fmt(c.deadline)) +
       (c.dayId ? ' · ' + dayLabel(c.dayId) : '') +
       '</span><button class="today-checks__complete checks-row__toggle' +
-      (c.done ? ' btn-secondary' : '') +
+      (!checkIsOpen(c) ? ' btn-secondary' : '') +
       '" data-action="check-toggle" data-check="' +
       c.id +
       '">' +
-      (c.done ? 'Reopen' : 'Done') +
-      '</button></li>';
+      (!checkIsOpen(c) ? 'Reopen' : 'Done') +
+      '</button>' +
+      (checkIsOpen(c) ? '<button class="btn-tertiary checks-row__close" data-action="check-close" data-check="' + c.id + '">Does not apply</button>' : '') +
+      '</li>';
     const byDeadline = (x: Check, y: Check): number => x.deadline.localeCompare(y.deadline);
-    const open = checks.filter((c) => !c.done).sort(byDeadline);
+    const open = checks.filter((c) => checkIsOpen(c)).sort(byDeadline);
     const overdue = open.filter((c) => c.deadline < today);
     const coming = open.filter((c) => c.deadline >= today);
-    const finished = checks.filter((c) => c.done).sort(byDeadline);
+    const finished = checks.filter((c) => !checkIsOpen(c)).sort(byDeadline);
     const group = (title: string, list: Check[], mod = ''): string =>
       list.length
         ? '<div class="today-checks__group' + (mod ? ' today-checks__group--' + mod : '') + '"><h3>' +
@@ -13928,12 +13931,31 @@ export class App {
       }
       return;
     }
+    if (action === 'check-close' && data.check) {
+      const check = (await this.repo.listChecks(this.route()[1] ?? '')).find((c) => c.id === data.check);
+      if (check && checkIsOpen(check)) {
+        check.status = 'not-applicable';
+        await this.repo.saveCheckUndoable(check, 'To-do marked as not applying');
+        await this.render();
+      }
+      return;
+    }
     if (action === 'check-toggle' && data.check) {
       const checks = await this.repo.listChecks(this.route()[1] ?? '');
       const check = checks.find((c) => c.id === data.check);
       if (check) {
-        check.done = !check.done;
-        await this.repo.saveCheckUndoable(check, check.done ? 'To-do done' : 'To-do reopened');
+        const wasOpen = checkIsOpen(check);
+        check.done = wasOpen;
+        // Reopening clears every way a check can be closed; finishing records who and when.
+        delete check.status;
+        if (wasOpen) {
+          check.completedBy = AUTHOR;
+          check.completedAtISO = new Date().toISOString();
+        } else {
+          delete check.completedBy;
+          delete check.completedAtISO;
+        }
+        await this.repo.saveCheckUndoable(check, wasOpen ? 'To-do done' : 'To-do reopened');
         await this.render();
 
       }
