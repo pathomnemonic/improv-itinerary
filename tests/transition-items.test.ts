@@ -46,3 +46,19 @@ describe('transition items', () => {
     expect(r.item).toMatchObject({ startMin: 900, endMin: 930, title: 'Do: Buy the tram card' });
   });
 });
+
+import { firstFreeSlot } from '../src/core/transition-items';
+describe('firstFreeSlot', () => {
+  it('takes the morning of an empty day', () => {
+    expect(firstFreeSlot([], 60)).toEqual({ startMin: 540, durationMin: 60 });
+  });
+  it('skips past a busy block and fits a gap', () => {
+    const busy = [{ startMin: 540, endMin: 700, status: 'planned' as const }, { startMin: 800, endMin: 900, status: 'planned' as const }];
+    expect(firstFreeSlot(busy, 60).startMin).toBe(700);
+    expect(firstFreeSlot(busy, 120).startMin).toBe(900);
+  });
+  it('ignores dropped stops and falls back to 17:00 on a full day', () => {
+    expect(firstFreeSlot([{ startMin: 540, endMin: 600, status: 'dropped' as const }], 60).startMin).toBe(540);
+    expect(firstFreeSlot([{ startMin: 540, endMin: 1300, status: 'planned' as const }], 60).startMin).toBe(1020);
+  });
+});

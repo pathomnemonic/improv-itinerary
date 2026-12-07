@@ -87,3 +87,17 @@ export function reserveTimeForCheck(
   };
   return { check: { ...check, reservedItemId: item.id }, item };
 }
+
+/** The first free window of this length between 09:00 and 21:00 among a day's timed stops; 17:00 when the day is full. */
+export function firstFreeSlot(items: readonly Pick<Item, 'startMin' | 'endMin' | 'status'>[], durationMin: number): { startMin: number; durationMin: number } {
+  const busy = items
+    .filter((i) => i.status !== 'dropped' && i.startMin !== null)
+    .map((i) => ({ s: i.startMin as number, e: i.endMin ?? (i.startMin as number) + 30 }))
+    .sort((a, b) => a.s - b.s);
+  let at = 9 * 60;
+  for (const b of busy) {
+    if (b.s - at >= durationMin) break;
+    if (b.e > at) at = b.e;
+  }
+  return at + durationMin <= 21 * 60 ? { startMin: at, durationMin } : { startMin: 17 * 60, durationMin };
+}
