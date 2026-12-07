@@ -14,6 +14,7 @@ import {
   type WalkPace,
 } from '../core/prefs';
 import { minutesToLabel } from '../core/time';
+import type { PrefSuggestion } from '../core/learned-prefs';
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -41,11 +42,21 @@ function timeOptions(from: number, to: number, step: number): (readonly [string,
   return out;
 }
 
-export function tuningSettingsHtml(): string {
+function suggestionsHtml(list: readonly PrefSuggestion[]): string {
+  if (!list.length) return '';
+  return (
+    '<div class="tune__suggest"><h3>From your trips</h3><p class="muted">Based on how you plan. Nothing changes unless you tap.</p><ul class="plain">' +
+    list.map((s, i) => '<li><span>' + esc(s.text) + '</span> <button type="button" class="btn-secondary" data-tune-suggest="' + i + '">Use this</button></li>').join('') +
+    '</ul></div>'
+  );
+}
+
+export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []): string {
   const p = getPrefs();
   return (
     '<section class="card settings-card settings-card--tune"><h2>Make it yours</h2>' +
     '<p class="muted">The app starts with its own estimates. Change any of these and it follows you. Stored on this device only.</p>' +
+    suggestionsHtml(suggestions) +
     select('tune-time', 'Clock', p.timeFormat, [['12', '12 hour (1:30 PM)'], ['24', '24 hour (13:30)']]) +
     select('tune-distance', 'Distance', p.distanceUnit, [['km', 'Kilometres'], ['mi', 'Miles']]) +
     select('tune-temp', 'Temperature', p.tempUnit, [['c', 'Celsius'], ['f', 'Fahrenheit']]) +
@@ -62,7 +73,14 @@ export function tuningSettingsHtml(): string {
   );
 }
 
-export function wireTuningSettings(root: ParentNode, onChange: () => void): void {
+export function wireTuningSettings(root: ParentNode, onChange: () => void, suggestions: readonly PrefSuggestion[] = []): void {
+  root.querySelectorAll<HTMLElement>('[data-tune-suggest]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const s = suggestions[Number(b.dataset.tuneSuggest)];
+      if (s) setPrefs(s.patch);
+      onChange();
+    }),
+  );
   const on = (id: string, fn: (el: HTMLInputElement | HTMLSelectElement) => void): void => {
     const el = root.querySelector('#' + id) as HTMLInputElement | HTMLSelectElement | null;
     el?.addEventListener('change', () => {

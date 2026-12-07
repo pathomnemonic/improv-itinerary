@@ -266,6 +266,7 @@ import { passportCard } from './passport-card';
 import { packingAdviceCard } from './packing-advice';
 import { packingAdvice } from '../core/packing-advice';
 import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
+import { suggestPrefs, type PrefSuggestion } from '../core/learned-prefs';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
 import { gazetteerCountries } from '../data/gazetteer';
@@ -2538,7 +2539,18 @@ export class App {
     }
   }
 
+  private async learnedSuggestions(): Promise<PrefSuggestion[]> {
+    try {
+      const all: Item[] = [];
+      for (const t of await this.repo.listTrips()) all.push(...(await this.repo.listTripItems(t.id)));
+      return suggestPrefs(all, getPrefs());
+    } catch {
+      return [];
+    }
+  }
+
   private async renderSettings(): Promise<void> {
+    const tuneSuggestions = await this.learnedSuggestions();
     const account = this.account;
     let body: string;
     if (!account) {
@@ -2643,7 +2655,7 @@ export class App {
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
-      tuningSettingsHtml() +
+      tuningSettingsHtml(tuneSuggestions) +
       '<section class="card settings-card settings-card--home"><h2>Where is home?</h2>' +
       '<p class="muted">Trips that stay in your home country skip phrase packs, entry forms and passport reminders. Stored on this device only.</p>' +
       '<select id="home-country" aria-label="Home country"><option value="">Not set</option>' +
@@ -2728,7 +2740,7 @@ export class App {
         }
       });
     });
-    wireTuningSettings(this.root, () => void this.renderSettings());
+    wireTuningSettings(this.root, () => void this.renderSettings(), tuneSuggestions);
     this.root.querySelector('#home-country')?.addEventListener('change', (ev) => {
       const v = (ev.target as HTMLSelectElement).value;
       saveHome(v === '' ? null : v);

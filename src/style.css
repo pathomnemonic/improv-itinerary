@@ -19011,3 +19011,22 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .retime-tip--no {
   background: var(--amber-dark, var(--ink));
 }
+
+.tune__suggest {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+}
+.tune__suggest h3 {
+  margin: 0 0 var(--space-1);
+}
+.tune__suggest li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border: 0;
+}
