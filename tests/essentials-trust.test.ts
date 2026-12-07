@@ -4,6 +4,7 @@ import {
   ESSENTIALS_CONTENT,
   ESSENTIALS_CONTENT_SOURCE_NOTE,
   essentialsForTrip,
+  essentialsSourceNote,
 } from '../src/data/essentials-content';
 import { US_EMBASSIES } from '../src/data/embassies';
 import { buildSampleLisbonPorto } from '../src/data/fixture-samples';
@@ -71,7 +72,10 @@ describe('provenance: embassy phones', () => {
 describe('provenance: essentials content', () => {
   it('every entry states its provenance in plain words, never as a verification', () => {
     for (const content of Object.values(ESSENTIALS_CONTENT)) {
-      expect(content.sourceNote, content.country).toBe(ESSENTIALS_CONTENT_SOURCE_NOTE);
+      expect(content.sourceNote, content.country).toBe(essentialsSourceNote(content.country));
+      expect(content.sourceNote, content.country).toContain(content.country + ': written for this app on 28 November 2026');
+      expect(content.sourceNote, content.country).toContain('UK foreign travel advice for ' + content.country);
+      expect(content.sourceNote, content.country).toContain('not when it was verified');
       expect(content.sourceNote, content.country).toContain('general travel guidance');
       expect(content.sourceNote, content.country).not.toContain('docs/');
       expect(content.sourceNote, content.country).toContain('not as a verification');
