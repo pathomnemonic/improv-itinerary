@@ -104,10 +104,13 @@ describe('ReplanService', () => {
 });
 
 describe('handoff and clipboard return', () => {
-  it('the handoff prompt is the stripped one and ships no unverified link', () => {
+  it('the handoff prompt is the stripped one and ships only verified prefill links', () => {
     const h = buildHandoff(req());
     expect(h.prompt).toMatch(/replan one day/);
-    expect(h.links).toEqual([]);
+    expect(h.links.map((l) => l.provider)).toEqual(['ChatGPT', 'Claude']);
+    expect(h.links[0].url).toBe('https://chatgpt.com/?q=' + encodeURIComponent(h.prompt));
+    expect(h.links[1].url).toBe('https://claude.ai/new?q=' + encodeURIComponent(h.prompt));
+    expect(h.links.some((l) => /gemini/i.test(l.provider + l.url))).toBe(false);
   });
   it('a valid pasted answer maps back to item ids; an invalid one is ignored', () => {
     const answer = '```json\n' + JSON.stringify({ blocks: [{ ref: 'b1', startMin: 900, endMin: 1000 }, { ref: 'b2', startMin: 765, endMin: 825 }], dropped: ['b3'] }) + '\n```';
