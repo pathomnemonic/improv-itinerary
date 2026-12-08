@@ -27,7 +27,7 @@ import {
   SYNCED_COLLECTIONS,
   syncJournalId,
 } from './supabase-store';
-import type { AuthService, AuthListener, AuthUser } from './auth';
+import type { AccountDeletionOutcome, AuthService, AuthListener, AuthUser } from './auth';
 import { LocalProService, type ProService, type ProState } from './pro';
 import type { ShareLink } from '../core/types';
 
@@ -305,9 +305,9 @@ export class AccountSyncController {
   }
 
   /** Delete this app's server side data for the signed in user. */
-  async deleteMyAppData(): Promise<void> {
+  async deleteMyAppData(): Promise<AccountDeletionOutcome> {
     if (!this.auth.deleteMyAppData) throw new Error('Account deletion is not available in this build');
-    await this.auth.deleteMyAppData();
+    return this.auth.deleteMyAppData();
   }
 
   async syncNow(): Promise<void> {

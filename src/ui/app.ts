@@ -2904,7 +2904,7 @@ export class App {
       canDeleteServerData: !!account && account.canDeleteMyAppData(),
       deleteServerData: async () => {
         if (!account) throw new Error('No account');
-        await account.deleteMyAppData();
+        return account.deleteMyAppData();
       },
     });
     if (!account) return;
