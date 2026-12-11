@@ -291,3 +291,8 @@ Conditions before sign off:
 2. Deletion device pass on a physical iPhone: deleted with Apple revoke, kept for another app, kept because Apple revoke was not possible.
 
 Not blocking: replan helper default (the owner's call), store privacy wording (the helper is not active yet), Play closed test testers, TestFlight phone number.
+
+### Dec 11 rulings (the owner)
+- The replan helper stays on by default for everyone (`cloudReplan: true`, unchanged). The privacy text still says it is not active yet until the server keys are live.
+- Pro is a separate choice people can make later and is not sold in this build. The Pro section in Settings is hidden completely (no lock, no Pro copy, no sign in nudge) until a Pro purchase is confirmed for that person (`pro.active`). Condition 1 is therefore met by resubmitting with Pro unsold; the in app purchase flow stays a later, native piece.
+- Remaining before sign off: the deletion device pass (condition 2).

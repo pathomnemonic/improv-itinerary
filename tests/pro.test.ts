@@ -10,7 +10,7 @@ import {
 } from '../src/services/pro';
 import { AccountSyncController } from '../src/services/account-sync';
 import { TieredParseService, type ParseFunctionTransport } from '../src/services/parse';
-import { cloudParseSectionHtml } from '../src/ui/pro-settings';
+import { cloudParseCardHtml, cloudParseSectionHtml } from '../src/ui/pro-settings';
 
 // ---------------------------------------------------------------------
 // The Pro read: get_my_pro is the only question a client may ask.
@@ -231,33 +231,17 @@ describe('cloudParseSectionHtml', () => {
     expect(html).toContain('not switched on in this build yet');
   });
 
-  it('presents the lock to a signed in traveler without Pro', () => {
-    const html = cloudParseSectionHtml({
-      active: false,
-      signedIn: true,
-      until: null,
-      plan: null,
-      source: null,
-    });
-    expect(html).toContain('class="pro-lock"');
-    expect(html).toContain('does not have Pro');
-    expect(html).toContain('not switched on in this build yet');
+  it('hides the section completely until Pro is confirmed', () => {
+    const none = { active: false, signedIn: true, until: null, plan: null, source: null };
+    for (const state of [none, SIGNED_OUT_PRO, null]) {
+      expect(cloudParseSectionHtml(state)).toBe('');
+      expect(cloudParseCardHtml(state)).toBe('');
+    }
   });
 
-  it('presents the lock and the sign in route to a signed out traveler', () => {
-    const html = cloudParseSectionHtml(SIGNED_OUT_PRO);
-    expect(html).toContain('class="pro-lock"');
-    expect(html).toContain('Sign in with account sync on');
-  });
-
-  it('shows a checking state while the read is outstanding', () => {
-    const html = cloudParseSectionHtml(null);
-    expect(html).toContain('Checking your Pro state');
-    expect(html).not.toContain('pro-lock');
-  });
-
-  it('states the per use cost as the reason for the gate', () => {
-    expect(cloudParseSectionHtml(SIGNED_OUT_PRO)).toContain('costs money each time it runs');
+  it('shows the card once Pro is active', () => {
+    const on = { active: true, signedIn: true, until: null, plan: 'pro', source: 'manual' };
+    expect(cloudParseCardHtml(on)).toContain('settings-card--cloud-parse');
   });
 });
 
@@ -275,8 +259,7 @@ describe('Pro wiring in app and main', () => {
   );
 
   it('Settings renders the cloud reading card from the Pro read', () => {
-    expect(settingsSegment).toContain('settings-card--cloud-parse');
-    expect(settingsSegment).toContain('cloudParseSectionHtml(proState)');
+    expect(settingsSegment).toContain('cloudParseCardHtml(proState)');
     expect(settingsSegment).toContain('account.myPro()');
   });
 

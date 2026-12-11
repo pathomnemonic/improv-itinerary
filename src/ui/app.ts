@@ -197,7 +197,7 @@ import { mount as mountVault } from './vault';
 import { mountWallet, walletItemIdsFor } from './wallet-deck';
 import { isWalletDocument } from '../core/wallet';
 import { wireBundledModelSettings } from './bundled-model-settings';
-import { cloudParseSectionHtml } from './pro-settings';
+import { cloudParseCardHtml } from './pro-settings';
 import {
   markOnboardingSeen,
   shouldShowOnboarding,
@@ -2789,9 +2789,7 @@ export class App {
       ' /> Hide plan titles on the widget</label>' +
       '</section>' +
       '<section class="card settings-card settings-card--bundled-model"><div id="bundled-model-body"></div></section>' +
-      '<section class="card settings-card settings-card--cloud-parse">' +
-      cloudParseSectionHtml(proState) +
-      '</section>' +
+      cloudParseCardHtml(proState) +
       '<section class="card settings-card settings-card--calendar-sync"><h2>Calendar sync</h2><div id="calendar-sync-body"><p class="muted">Loading…</p></div></section>' +
       '<section class="card settings-card settings-card--notifications"><h2>Notifications</h2><div id="push-share-body"><p class="muted">Loading…</p></div></section>' +
       '<section class="card settings-card settings-card--feedback">' +
