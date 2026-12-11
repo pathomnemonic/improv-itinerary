@@ -281,3 +281,13 @@ Notes for Orion (outside the repo):
 - Native halves of widgets, Live Activity, actionable notifications, watch taps and Siri or Assistant are in `docs/native/ecosystem-specs.md`.
 - Join in person by QR is built with an in repo encoder (no dependency). Please scan one from a second phone.
 - iOS shake to undo needs a motion permission prompt; decide where it should appear.
+
+## Dec 11 go live verdict (sign off with conditions)
+
+Account deletion is decided: siloed per app (see `docs/account-deletion.md`). Backend verified live by Orion: `close_app_membership`, `app_memberships`, `delete-account` v3 (source byte identical to the branch). Emergency numbers for 25 countries verified against official sources. 3.1.1 sweep: no purchase link or copy in the tree.
+
+Conditions before sign off:
+1. Pro decision (the owner's): resubmit with Pro unsold (hide the Pro lock section in Settings, no Pro copy) or build an in app purchase flow first. The build has no purchase path; a locked feature that cannot be bought invites the same rejection.
+2. Deletion device pass on a physical iPhone: deleted with Apple revoke, kept for another app, kept because Apple revoke was not possible.
+
+Not blocking: replan helper default (the owner's call), store privacy wording (the helper is not active yet), Play closed test testers, TestFlight phone number.
