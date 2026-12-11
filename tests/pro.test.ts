@@ -10,7 +10,6 @@ import {
 } from '../src/services/pro';
 import { AccountSyncController } from '../src/services/account-sync';
 import { TieredParseService, type ParseFunctionTransport } from '../src/services/parse';
-import { cloudParseCardHtml, cloudParseSectionHtml } from '../src/ui/pro-settings';
 
 // ---------------------------------------------------------------------
 // The Pro read: get_my_pro is the only question a client may ask.
@@ -210,44 +209,9 @@ describe('tier 3 Pro gate', () => {
 });
 
 // ---------------------------------------------------------------------
-// The settings presentation: the fleet's gated feature shape. The
-// feature is named, its cost is stated, a traveler without Pro gets
-// the small lock, and the copy never implies cloud reading already
-// runs in this build.
-// ---------------------------------------------------------------------
-
-describe('cloudParseSectionHtml', () => {
-  it('presents Pro active without a lock', () => {
-    const html = cloudParseSectionHtml({
-      active: true,
-      signedIn: true,
-      until: '2027-01-01T00:00:00Z',
-      plan: 'pro',
-      source: 'manual',
-    });
-    expect(html).toContain('Cloud reading');
-    expect(html).toContain('Pro is on for your account');
-    expect(html).not.toContain('pro-lock');
-    expect(html).toContain('not switched on in this build yet');
-  });
-
-  it('hides the section completely until Pro is confirmed', () => {
-    const none = { active: false, signedIn: true, until: null, plan: null, source: null };
-    for (const state of [none, SIGNED_OUT_PRO, null]) {
-      expect(cloudParseSectionHtml(state)).toBe('');
-      expect(cloudParseCardHtml(state)).toBe('');
-    }
-  });
-
-  it('shows the card once Pro is active', () => {
-    const on = { active: true, signedIn: true, until: null, plan: 'pro', source: 'manual' };
-    expect(cloudParseCardHtml(on)).toContain('settings-card--cloud-parse');
-  });
-});
-
-// ---------------------------------------------------------------------
-// The wiring: Settings renders the section from the account's Pro
-// read, and the app's parser is composed behind the Pro gate.
+// The wiring: Settings renders the Pro card from the account's Pro
+// read (and the store), and the app's parser is composed behind the
+// Pro gate. The card's own copy is tested in tests/pro-card.test.ts.
 // ---------------------------------------------------------------------
 
 describe('Pro wiring in app and main', () => {
@@ -258,14 +222,17 @@ describe('Pro wiring in app and main', () => {
     appSource.indexOf('// ---------- Builder flow'),
   );
 
-  it('Settings renders the cloud reading card from the Pro read', () => {
-    expect(settingsSegment).toContain('cloudParseCardHtml(proState)');
+  it('Settings renders the Pro card from the Pro read and keeps it visible', () => {
+    expect(settingsSegment).toContain('proCardSectionHtml(');
     expect(settingsSegment).toContain('account.myPro()');
+    expect(appSource).not.toContain('cloudParseCardHtml');
   });
 
-  it('main composes the Pro service into the account and the parse gate', () => {
+  it('main composes the Pro service into the account, the purchases and the parse gate', () => {
     expect(mainSource).toContain('createProService(client)');
     expect(mainSource).toContain('cloudGate: async () => (await pro.myPro()).active');
+    expect(mainSource).toContain('new ProPurchases(');
+    expect(mainSource).toContain('verifyViaFunctions(client.functions)');
   });
 });
 

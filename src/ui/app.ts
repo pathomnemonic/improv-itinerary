@@ -197,7 +197,9 @@ import { mount as mountVault } from './vault';
 import { mountWallet, walletItemIdsFor } from './wallet-deck';
 import { isWalletDocument } from '../core/wallet';
 import { wireBundledModelSettings } from './bundled-model-settings';
-import { cloudParseCardHtml } from './pro-settings';
+import { buyMessage, proCardSectionHtml, restoreMessage } from './pro-settings';
+import { planOptions, type PlanOption } from '../core/pro-offer';
+import type { ProPurchases } from '../services/pro-purchases';
 import {
   markOnboardingSeen,
   shouldShowOnboarding,
@@ -925,6 +927,11 @@ export class App {
   private notifyService: NotifyService;
   private vault: VaultService;
   private account: AccountSyncController | null;
+  // Pro purchases (services/pro-purchases.ts). Null when the build has no account service.
+  private purchases: ProPurchases | null;
+  private proMessage = '';
+  private proPlans: PlanOption[] | null = null;
+  private proPlansFailed = false;
   private pushShare: PushShareService | null;
   // The push settings card's last word (a registration result or a
   // preference failure), shown until the next action there.
@@ -1343,8 +1350,10 @@ export class App {
     feedback: FeedbackService | null = null,
     ecbFetcher: EcbFetcher = fetchEcbText,
     recovery: SqliteRecoveryInfo | null = null,
+    purchases: ProPurchases | null = null,
   ) {
     this.root = root;
+    this.purchases = purchases;
     loadPrefs();
     applyDisplayPrefs();
     loadEnergyScale();
@@ -1538,6 +1547,7 @@ export class App {
     window.addEventListener('online', () => void this.aiReplan.retryWaiting());
     setInterval(() => void this.aiReplan.retryWaiting(), 60_000);
     this.account?.onAuthStateChange(() => void this.syncProfile());
+    this.startProSync();
     // Push taps and universal links land on in app routes: a day
     // snapshot link (/d/<token>) opens the read only snapshot view, a
     // push data route (/trip/<id>) opens the trip. Native only; the
@@ -2655,6 +2665,77 @@ export class App {
     }
   }
 
+  // Keep Pro in step with the stores: when the app opens, when someone signs in, when the app comes back
+  // to the front, and when the store reports a renewal or an approved purchase. Quiet by design: a
+  // failed check never removes Pro the server still says is active.
+  private startProSync(): void {
+    const purchases = this.purchases;
+    if (!purchases) return;
+    const run = (force: boolean): void => {
+      void purchases.sync(force).then((state) => {
+        if (state && location.hash.startsWith('#/settings')) void this.render();
+      });
+    };
+    run(true);
+    this.account?.onAuthStateChange(() => run(true));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') run(false);
+    });
+    purchases.watch(() => {
+      if (location.hash.startsWith('#/settings')) void this.render();
+    });
+  }
+
+  private wireProCard(purchases: ProPurchases | null): void {
+    if (!purchases) return;
+    const card = this.root.querySelector('#pro-card') as HTMLElement | null;
+    if (!card) return;
+    const done = async (message: string): Promise<void> => {
+      this.proMessage = message;
+      await this.render();
+    };
+    const lock = (on: boolean): void => {
+      card.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = on));
+      card.setAttribute('aria-busy', on ? 'true' : 'false');
+    };
+    card.addEventListener('click', (ev) => {
+      const target = (ev.target as Element | null)?.closest?.('[data-action]') as HTMLElement | null;
+      const action = target?.dataset.action;
+      if (!action || !action.startsWith('pro-')) return;
+      void (async () => {
+        if (action === 'pro-reload') {
+          this.proPlans = null;
+          this.proPlansFailed = false;
+          await done('');
+          return;
+        }
+        if (action === 'pro-manage') {
+          try {
+            await purchases.manage();
+          } catch {
+            await done('The store could not open the subscription page. Open your store settings and look under Subscriptions.');
+          }
+          return;
+        }
+        lock(true);
+        try {
+          if (action === 'pro-buy') {
+            const product = (await purchases.products()).find((p) => p.id === target?.dataset.product);
+            if (!product) {
+              await done('That plan is not available right now. Try again.');
+              return;
+            }
+            await done(buyMessage(await purchases.buy(product)));
+          } else if (action === 'pro-restore') {
+            await done(restoreMessage(await purchases.restore(), purchases.platform()));
+          }
+        } catch {
+          await done('Something went wrong with the store. Nothing was charged that you did not confirm.');
+        }
+      })();
+    });
+  }
+
   private async renderSettings(): Promise<void> {
     const tuneSuggestions = await this.learnedSuggestions();
     const account = this.account;
@@ -2718,6 +2799,15 @@ export class App {
       }
     } else {
       proState = SIGNED_OUT_PRO;
+    }
+    const purchases = this.purchases;
+    if (purchases && purchases.canBuy() && this.proPlans === null && !this.proPlansFailed) {
+      try {
+        this.proPlans = planOptions(await purchases.products());
+        this.proPlansFailed = this.proPlans.length === 0;
+      } catch {
+        this.proPlansFailed = true;
+      }
     }
     const productDeps: ProductSettingsDeps = {
       feedback: this.feedback,
@@ -2789,7 +2879,17 @@ export class App {
       ' /> Hide plan titles on the widget</label>' +
       '</section>' +
       '<section class="card settings-card settings-card--bundled-model"><div id="bundled-model-body"></div></section>' +
-      cloudParseCardHtml(proState) +
+      (purchases
+        ? proCardSectionHtml({
+            pro: proState,
+            platform: purchases.platform(),
+            canBuy: purchases.canBuy(),
+            signedIn: !!account?.currentUser(),
+            plans: this.proPlans,
+            plansFailed: this.proPlansFailed,
+            message: this.proMessage,
+          })
+        : '') +
       '<section class="card settings-card settings-card--calendar-sync"><h2>Calendar sync</h2><div id="calendar-sync-body"><p class="muted">Loading…</p></div></section>' +
       '<section class="card settings-card settings-card--notifications"><h2>Notifications</h2><div id="push-share-body"><p class="muted">Loading…</p></div></section>' +
       '<section class="card settings-card settings-card--feedback">' +
@@ -2905,6 +3005,7 @@ export class App {
         return account.deleteMyAppData();
       },
     });
+    this.wireProCard(purchases);
     if (!account) return;
     const toggle = this.root.querySelector('#sync-toggle') as HTMLInputElement | null;
     toggle?.addEventListener('change', () => {

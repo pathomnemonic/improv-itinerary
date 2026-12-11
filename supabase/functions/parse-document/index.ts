@@ -21,12 +21,17 @@
 //   - The arrival date rolls to the next day when the arrival time is
 //     earlier than the departure time on the same date, as in tier1.ts.
 //
+// Pro: cloud reading is a Pro feature and the caller's Pro state is checked here (pro-check.ts), not
+// only in the app. A caller without an active Pro entitlement gets { ok: false, miss: 'pro_required' }.
+//
 // Secrets: ANTHROPIC_API_KEY is read with Deno.env.get on the server only.
 // Optional env: ANTHROPIC_MODEL, ANTHROPIC_VERSION, PARSE_ALLOWED_ORIGIN.
 // The confirmation text is never logged.
 //
 // Keep the ParsedFlight and ParsedStay interfaces, CARRIER_NAMES, and
 // AIRPORT_OFFSETS_MIN in sync with src/parse/tier1.ts.
+
+import { callerHasPro } from './pro-check.ts';
 
 // ---------------------------------------------------------------------------
 // Shapes (mirror of src/parse/tier1.ts)
@@ -68,6 +73,7 @@ type MissReason =
   | 'bad_request'
   | 'too_large'
   | 'not_configured'
+  | 'pro_required'
   | 'timeout'
   | 'upstream_error'
   | 'refusal'
@@ -720,6 +726,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (text.length > MAX_TEXT_CHARS) {
     return reply(miss('too_large', `Text is longer than ${MAX_TEXT_CHARS} characters.`));
   }
+
+  const pro = await callerHasPro(
+    req.headers.get('authorization'),
+    { url: Deno.env.get('SUPABASE_URL') ?? '', anonKey: Deno.env.get('SUPABASE_ANON_KEY') ?? '' },
+    (u, init) => fetch(u, init),
+  );
+  if (!pro) return reply(miss('pro_required', 'Cloud reading is part of Pro.'));
 
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
   if (!apiKey) return reply(miss('not_configured', 'The cloud parser is not configured.'));

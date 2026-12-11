@@ -50,13 +50,15 @@ itinerary,trip planner,travel,offline,flights,journey,packing,bookings,vacation
 | Identifiers | User id when signed in; no advertising id |
 | Usage data, diagnostics | None collected automatically. Error log stays on the device; sent only when the traveler attaches it to feedback |
 | Location | Approximate/precise location used on device only; coordinates of places (not the device position) go to the map, routing and weather services |
-| Purchases | Whatever the Pro tier uses, once decided |
+| Purchases | Pro subscription (monthly and yearly) bought through Apple or Google. Purchase history is collected: a transaction id or purchase token plus the account id goes to our server to confirm and record the entitlement; linked to the account; app functionality; not used for tracking |
+
+Replan with AI (the cloud helper, off until the server keys are live): sends the times, lengths and place names of one day to our server and on to Google or Groq when the traveler taps Replan with AI. Declare it as user content (other user content), not linked to identity beyond the account, app functionality, not tracking.
 
 Third party services contacted on use are listed in `public/privacy.html`.
 
 ## Google Play data safety
 
-Same answers as above. Data is encrypted in transit; users can request
+Same answers as above. Purchases: declare Purchase history under Financial info (Pro subscription, confirmed with Google Play). Data is encrypted in transit; users can request
 deletion (in app, Settings, Your data). Data is not shared with third parties
 for advertising.
 

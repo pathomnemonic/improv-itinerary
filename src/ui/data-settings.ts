@@ -33,7 +33,7 @@ export const DATA_STRINGS = {
     'This erases every trip, document, setting and saved file on this device. It cannot be undone. If sync is on, your account copy is not touched.',
   eraseServer: 'Delete my account',
   eraseServerWarn:
-    'This deletes the trips and data this app keeps in your account, and removes you from trips shared with you. A trip you own with companions on it passes to one of them; a trip with no one else on it is deleted. If no other app of ours uses your sign in, the sign in is deleted too, and so is its link to this app if you used Sign in with Apple. If another app still uses it, the sign in stays for that app and only this app\'s data goes. It cannot be undone.',
+    'This deletes the trips and data this app keeps in your account, and removes you from trips shared with you. A trip you own with companions on it passes to one of them; a trip with no one else on it is deleted. If no other app of ours uses your sign in, the sign in is deleted too, and so is its link to this app if you used Sign in with Apple. If another app still uses it, the sign in stays for that app and only this app\'s data goes. Deleting your account does not cancel a Pro subscription: cancel it in your App Store or Google Play subscriptions so it does not renew. It cannot be undone.',
   confirm: 'Yes, delete',
   cancel: 'Keep my data',
   done: 'Done. Everything on this device is erased.',

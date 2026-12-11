@@ -38,6 +38,7 @@
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/push-notifications": "^8.0.3",
     "@capacitor/share": "^8.0.3",
+    "@capgo/native-purchases": "8.11.2",
     "@supabase/supabase-js": "^2.119.2",
     "leaflet": "^1.9.4",
     "maplibre-gl": "5.6.0",

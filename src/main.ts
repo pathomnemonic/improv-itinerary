@@ -31,6 +31,8 @@ import {
 } from './services/supabase-store';
 import { AccountSyncController, SyncGateStore } from './services/account-sync';
 import { createProService } from './services/pro';
+import { ProPurchases, verifyViaFunctions } from './services/pro-purchases';
+import { createPurchaseService } from './services/purchases';
 import { PushShareService, SupabasePushShareGateway } from './services/push-share';
 import { CollaborationService } from './services/collaboration';
 import { createFeedbackService } from './services/feedback';
@@ -157,6 +159,16 @@ async function boot(): Promise<void> {
     // recovery signal read once, right after store.init() above.
     undefined,
     recovery,
+    // Pro purchases: the store sells it, the server confirms it with the store, get_my_pro() says
+    // whether it is on. Without a Supabase client there is no account and so no Pro to sell.
+    client
+      ? new ProPurchases({
+          store: createPurchaseService(),
+          verify: verifyViaFunctions(client.functions),
+          pro,
+          accountId: () => account.currentUser()?.id ?? null,
+        })
+      : null,
   );
   app.start();
 }

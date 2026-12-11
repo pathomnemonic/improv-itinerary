@@ -29,3 +29,22 @@ describe('the privacy page covers the newer features', () => {
     expect(flat).toContain('photo library is never uploaded');
   });
 });
+
+describe('the privacy page covers Pro purchases and the replan helper', () => {
+  it('says who handles payment and what our server receives', () => {
+    expect(privacy).toContain('Pro subscription');
+    expect(flat).toContain('We never see your card or payment details');
+    expect(flat).toContain('transaction identifier (Apple) or purchase token (Google)');
+    expect(flat).toContain('Nothing about your trips is sent');
+  });
+
+  it('says the replan helper is not active yet and what it would send', () => {
+    expect(flat).toContain('this helper is not active yet');
+    expect(flat).toContain('Never your name, a booking or a booking reference');
+  });
+
+  it('describes in app account deletion, not an email step', () => {
+    expect(flat).toContain('Delete my account removes this app');
+    expect(flat).not.toContain('email us at the address below and we will delete it');
+  });
+});

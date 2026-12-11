@@ -8652,7 +8652,7 @@ h1,
 ul.plain > li.trip-row {
   padding: 0;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--radius-control);
 }
 .trip-row__link {
   display: flex;
@@ -19304,3 +19304,51 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 
 /* "For" sits beside its select, not above it, so a to-do row stays two lines tall. */
 .checks-row__assign { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* Pro card (Settings): the benefit, one button per plan, restore, and the renewal terms. Plans stack on
+   a phone and sit side by side where there is room; every tap target is at least the tap minimum. */
+.settings-card--pro .pro-benefits {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-5);
+}
+.settings-card--pro .pro-plans {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+@media (min-width: 560px) {
+  .settings-card--pro .pro-plans {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+.settings-card--pro .pro-plan {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  padding: var(--space-3) var(--space-5);
+  text-align: left;
+  white-space: normal;
+  border-radius: 16px;
+}
+.settings-card--pro .pro-plan__name {
+  font-weight: 800;
+}
+.settings-card--pro .pro-plan__detail {
+  color: inherit;
+  opacity: 0.85;
+  font-size: var(--type-caption);
+}
+.settings-card--pro .pro-message {
+  margin: var(--space-3) 0;
+  font-weight: 700;
+}
+.settings-card--pro .pro-renewal,
+.settings-card--pro .pro-legal {
+  font-size: var(--type-caption);
+  line-height: 1.45;
+}
+.settings-card--pro[aria-busy='true'] {
+  opacity: 0.7;
+}
