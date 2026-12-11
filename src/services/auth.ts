@@ -22,6 +22,13 @@ export interface AuthUser {
   provider: string | null;
 }
 
+/**
+ * What "Delete my account" ended with. Account deletion is siloed per app: 'deleted' means the shared sign in
+ * went too (no other app used it); 'kept-shared' means another app still uses it, so only this app's data and
+ * membership were removed; 'kept-needs-apple' means Apple's link could not be revoked, so the sign in was kept.
+ */
+export type AccountDeletionOutcome = 'deleted' | 'kept-shared' | 'kept-needs-apple';
+
 export type AuthListener = (user: AuthUser | null) => void;
 
 export interface AuthService {
@@ -42,7 +49,8 @@ export interface AuthService {
   /** Delete this app's server side data for the signed in user (the
    *  daybench.delete_my_app_data function), then sign out. Optional so
    *  builds without accounts stay valid. */
-  deleteMyAppData?(): Promise<void>;
+  /** Delete this app's data and membership; the shared sign in too when no other app uses it. */
+  deleteMyAppData?(): Promise<AccountDeletionOutcome>;
   onAuthStateChange(listener: AuthListener): () => void;
 }
 
@@ -102,7 +110,7 @@ export interface SupabaseAuthOptions {
   openExternal?: (url: string) => Promise<void>;
   closeExternal?: () => Promise<void>;
   nativeAppleAvailable?: () => boolean;
-  authorizeWithApple?: () => Promise<{ identityToken: string; nonce: string }>;
+  authorizeWithApple?: () => Promise<{ identityToken: string; nonce: string; authorizationCode?: string }>;
   isAppleCancel?: (error: unknown) => boolean;
   registerDeepLinks?: (handler: (url: string) => void) => () => void;
 }
@@ -355,10 +363,34 @@ export class SupabaseAuthService implements AuthService {
     this.applySession(null);
   }
 
-  async deleteMyAppData(): Promise<void> {
+  async deleteMyAppData(): Promise<AccountDeletionOutcome> {
+    // Apple users re-confirm first: a fresh authorization code is the only thing Apple will let the server
+    // revoke with, and a cancel here stops everything before anything is deleted.
+    let appleAuthorizationCode = '';
+    const { data: who } = await this.client.auth.getUser();
+    const hasApple = (who.user?.identities ?? []).some((i) => i.provider === 'apple');
+    if (hasApple && this.native.nativeAppleAvailable()) {
+      try {
+        appleAuthorizationCode = (await this.native.authorizeWithApple()).authorizationCode ?? '';
+      } catch (e) {
+        if (this.native.isAppleCancel(e)) throw new Error('Deleting your account was cancelled. Nothing was changed.');
+        throw e;
+      }
+    }
     const { error } = await this.client.rpc('delete_my_app_data');
     if (error) throw error;
-    await this.signOut();
+    const { data, error: fnError } = await this.client.functions.invoke('delete-account', {
+      body: { appleAuthorizationCode },
+    });
+    if (fnError) throw fnError;
+    const outcome = (data as { outcome?: unknown } | null)?.outcome;
+    if (outcome !== 'deleted' && outcome !== 'kept-shared' && outcome !== 'kept-needs-apple') {
+      throw new Error('Account deletion did not complete');
+    }
+    // The server may have removed the user: a local sign out cannot fail on a dead session.
+    await this.client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    this.applySession(null);
+    return outcome;
   }
 
   onAuthStateChange(listener: AuthListener): () => void {

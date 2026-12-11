@@ -4,12 +4,13 @@
 // can be undone, so each asks once more in plain words before acting.
 
 import { attachHoldConfirm } from './hold-confirm';
+import type { AccountDeletionOutcome } from '../services/auth';
 import { browserWipeEnv, wipeDevice, type WipeEnv } from '../services/wipe-device';
 
 export interface DataSettingsDeps {
   /** True when a signed in account can delete its server data. */
   canDeleteServerData: boolean;
-  deleteServerData: () => Promise<void>;
+  deleteServerData: () => Promise<AccountDeletionOutcome | void>;
   /** Backup and restore (services/backup.ts). Absent in tests that do not need them. */
   backup?: {
     create: () => Promise<{ json: string; filename: string; counts: { trips: number; records: number } }>;
@@ -30,13 +31,15 @@ export const DATA_STRINGS = {
   eraseDevice: 'Erase everything on this device',
   eraseDeviceWarn:
     'This erases every trip, document, setting and saved file on this device. It cannot be undone. If sync is on, your account copy is not touched.',
-  eraseServer: 'Delete my synced data',
+  eraseServer: 'Delete my account',
   eraseServerWarn:
-    'This deletes the trips and data this app keeps in your account, and removes you from trips shared with you. A trip you own with companions on it passes to one of them instead of being deleted; a trip with no one else on it is deleted. Your sign in itself stays, and the privacy page explains how to remove it. It cannot be undone.',
+    'This deletes the trips and data this app keeps in your account, and removes you from trips shared with you. A trip you own with companions on it passes to one of them; a trip with no one else on it is deleted. If no other app of ours uses your sign in, the sign in is deleted too, and so is its link to this app if you used Sign in with Apple. If another app still uses it, the sign in stays for that app and only this app\'s data goes. It cannot be undone.',
   confirm: 'Yes, delete',
   cancel: 'Keep my data',
   done: 'Done. Everything on this device is erased.',
-  serverDone: 'Your synced data is deleted.',
+  serverDone: 'Your account and everything this app kept for it are deleted.',
+  serverDoneShared: 'Your data in this app is deleted. Your sign in stays because another of our apps uses it.',
+  serverDoneApple: 'Your data in this app is deleted. Your sign in was kept because its Apple link could not be removed from here. Try again on the iPhone you signed in with.',
   failed: 'That did not complete. Nothing more was changed. Try again.',
 };
 
@@ -177,8 +180,8 @@ export function wireDataSettings(root: ParentNode, deps: DataSettingsDeps): void
               say(S.done);
               (deps.restart ?? (() => globalThis.location?.reload()))();
             } else {
-              await deps.deleteServerData();
-              say(S.serverDone);
+              const outcome = await deps.deleteServerData();
+              say(outcome === 'kept-shared' ? S.serverDoneShared : outcome === 'kept-needs-apple' ? S.serverDoneApple : S.serverDone);
               box.replaceChildren();
             }
           } catch {
