@@ -71,7 +71,7 @@ import {
 } from './share';
 import { deriveDayTimes } from './derive';
 import { buildPlanB } from './plan-b';
-import { minutesToLabel } from './time';
+import { minutesToLabel, todayIso } from './time';
 import type {
   BookingCutoff,
   BookingSubtype,
@@ -300,7 +300,7 @@ function payloadHasDocumentKey(v: unknown): boolean {
 
 function generatedDateFor(input: EditionsInput): string {
   const raw = input.generatedAtISO ?? new Date().toISOString();
-  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : new Date().toISOString().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : todayIso();
 }
 
 export interface SnapshotFacts {

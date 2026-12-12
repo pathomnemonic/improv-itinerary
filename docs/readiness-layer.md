@@ -24,6 +24,10 @@ Built Dec 12, 2026 from the owner's brief: vaccinations, paperwork windows, eSIM
 - The import hub's brand new trip prompt has no dates yet, so it carries no computed items.
 - Entry form checks (TDAC and the other five) still have their deadline on the arrival date and name the window opening date in the title. Moving them to the window date is a separate change to `readiness-gen.ts` identity.
 
+## Checked Dec 12 against official pages
+
+CDC Travelers' Health destination pages (all 10 countries) were read: hepatitis A and typhoid recommendations, Japanese encephalitis (a month or more, or shorter with rural or outdoor exposure), rabies (a provider's call, weighing animal exposure and access to care) and the malaria areas match, and the malaria notes were tightened to CDC's wording. Not confirmed: dose counts and spacing (the CDC disease pages have moved), the Indonesia and Nepal visa pages and the Thai TDAC page (blocked or script rendered), the IEC plug list (blocked). The India e-Arrival 72 hour window and the Lao eVisa and Philippine eTravel sites match. Plug types and cash notes are still from general knowledge.
+
 ## Needs the owner or Orion
 
 The rules table was written from general knowledge, on Dec 12, with official source pages named, and not checked against those pages. Treat every figure (vaccine lead times, malaria areas, visa routes, cash notes, plug types) as a starting point to verify before launch. A wrong entry is fixed in `readiness-rules.ts` only. Health wording was kept to "ask a travel clinic"; a clinician or the owner should read it once.

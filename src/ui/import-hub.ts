@@ -14,7 +14,7 @@ import { placesToImportJson, readPlacesFile } from '../parse/places-file';
 import { itineraryPromptText, looksLikeItineraryJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan } from '../parse/apply-plan';
 import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, type PlanDiff } from '../parse/plan-diff';
-import { dateLabel } from '../core/time';
+import { dateLabel, todayIso } from '../core/time';
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -331,7 +331,7 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
       // A saved places file (Google Takeout, a list CSV, KML, GPX) becomes
       // the app's own ideas import, so it reviews like any other.
       const places = looksLikeItineraryJson(t) ? null : readPlacesFile(t);
-      if (text) text.value = places ? placesToImportJson(places, new Date().toISOString().slice(0, 10)) : looksLikeEml(t) ? emlToText(t) : t;
+      if (text) text.value = places ? placesToImportJson(places, todayIso()) : looksLikeEml(t) ? emlToText(t) : t;
     });
   });
 

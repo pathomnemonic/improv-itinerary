@@ -85,15 +85,15 @@ const je = (days: number): VaccineWhen => ({ vaccine: 'japanese-encephalitis', w
 const rabies = (days: number): VaccineWhen => ({ vaccine: 'rabies-pre', when: 'animals', minStayDays: days });
 
 export const HEALTH_RULES: readonly HealthRule[] = [
-  { country: 'Thailand', vaccines: [...foodWater, je(28), rabies(30)], malaria: 'some-regions', malariaNote: 'mostly forest areas near the borders, not the main tourist cities', sourceUrl: cdc('thailand'), writtenAt: W },
-  { country: 'Cambodia', vaccines: [...foodWater, je(28), rabies(30)], malaria: 'some-regions', malariaNote: 'mostly rural and forested areas', sourceUrl: cdc('cambodia'), writtenAt: W },
-  { country: 'Vietnam', vaccines: [...foodWater, je(28), rabies(30)], malaria: 'some-regions', malariaNote: 'mostly rural highland and forest areas', sourceUrl: cdc('vietnam'), writtenAt: W },
-  { country: 'Laos', vaccines: [...foodWater, je(28), rabies(30)], malaria: 'some-regions', malariaNote: 'much of the country outside the main towns', sourceUrl: cdc('laos'), writtenAt: W },
-  { country: 'Indonesia', vaccines: [...foodWater, je(28), rabies(30)], malaria: 'some-regions', malariaNote: 'varies by island; the main tourist islands are lower risk than the eastern ones', sourceUrl: cdc('indonesia'), writtenAt: W },
-  { country: 'India', vaccines: [...foodWater, je(28), rabies(30)], malaria: 'some-regions', malariaNote: 'varies a lot by state and season', sourceUrl: cdc('india'), writtenAt: W },
-  { country: 'Nepal', vaccines: [...foodWater, je(28), rabies(30)], malaria: 'some-regions', malariaNote: 'mainly the low southern plains; the mountains are not a malaria area', sourceUrl: cdc('nepal'), writtenAt: W },
-  { country: 'Philippines', vaccines: [...foodWater, je(28), rabies(30)], malaria: 'some-regions', malariaNote: 'some rural provinces; the big cities are not', sourceUrl: cdc('philippines'), writtenAt: W },
-  { country: 'Mexico', vaccines: [...foodWater, rabies(30)], malaria: 'some-regions', malariaNote: 'a few rural areas; most visitors are outside them', sourceUrl: cdc('mexico'), writtenAt: W },
+  { country: 'Thailand', vaccines: [...foodWater, je(30), rabies(30)], malaria: 'some-regions', malariaNote: 'mainly provinces on the borders; rare in Bangkok, Chiang Mai and Phuket, and none reported on the Krabi islands or in Pattaya', sourceUrl: cdc('thailand'), writtenAt: W },
+  { country: 'Cambodia', vaccines: [...foodWater, je(30), rabies(30)], malaria: 'some-regions', malariaNote: 'pockets in rural and forested areas; none or negligible in Phnom Penh, Siem Reap and the main Angkor area', sourceUrl: cdc('cambodia'), writtenAt: W },
+  { country: 'Vietnam', vaccines: [...foodWater, je(30), rabies(30)], malaria: 'some-regions', malariaNote: 'rural areas only; none in Hanoi, Ho Chi Minh City, Da Nang or Nha Trang', sourceUrl: cdc('vietnam'), writtenAt: W },
+  { country: 'Laos', vaccines: [...foodWater, je(30), rabies(30)], malaria: 'some-regions', malariaNote: 'mainly the southern provinces; none in Luang Prabang or Vientiane', sourceUrl: cdc('laos'), writtenAt: W },
+  { country: 'Indonesia', vaccines: [...foodWater, je(30), rabies(30)], malaria: 'some-regions', malariaNote: 'eastern Indonesia and rural parts of Kalimantan, Lombok, Sulawesi and Sumatra; none in Jakarta, Ubud or the Bali and Java resort areas', sourceUrl: cdc('indonesia'), writtenAt: W },
+  { country: 'India', vaccines: [...foodWater, je(30), rabies(30)], malaria: 'some-regions', malariaNote: 'listed throughout the country below 2,000 m, including big cities; some northern states are clear', sourceUrl: cdc('india'), writtenAt: W },
+  { country: 'Nepal', vaccines: [...foodWater, je(30), rabies(30)], malaria: 'some-regions', malariaNote: 'the far west provinces below 2,000 m; none in Kathmandu, Pokhara or on typical Himalayan treks', sourceUrl: cdc('nepal'), writtenAt: W },
+  { country: 'Philippines', vaccines: [...foodWater, je(30), rabies(30)], malaria: 'some-regions', malariaNote: 'Palawan and the Mindanao islands; none in metro Manila and other urban areas', sourceUrl: cdc('philippines'), writtenAt: W },
+  { country: 'Mexico', vaccines: [...foodWater, rabies(30)], malaria: 'some-regions', malariaNote: 'Campeche, Chiapas and southern Chihuahua; rare in a few other states; none on the US border', sourceUrl: cdc('mexico'), writtenAt: W },
   { country: 'Japan', vaccines: [je(30)], malaria: 'none', sourceUrl: cdc('japan'), writtenAt: W },
 ];
 

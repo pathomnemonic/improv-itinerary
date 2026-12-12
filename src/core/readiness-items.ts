@@ -78,6 +78,12 @@ const ANIMAL_WORDS = /\b(monkey|monkeys|temple monkeys|sanctuary|elephant|elepha
 const WATER_WORDS = /\b(boat|snorkel|snorkelling|snorkeling|kayak|kayaking|waterfall|waterfalls|rafting|island hopping|canyoning|tubing|diving|longtail)\b/;
 const HOSTEL_WORDS = /\b(hostel|hostels|dorm|dormitory|capsule)\b/;
 
+function validIso(s: unknown): s is string {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s + 'T12:00:00Z');
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
 function plan(items: readonly Item[]): Item[] {
   return items.filter((i) => i.status !== 'dropped' && i.kind !== 'bench');
 }
@@ -456,6 +462,8 @@ export function computeReadinessItems(
   todayISO: string,
   options: ReadinessOptions = {},
 ): ReadinessItem[] {
+  // A damaged date (an import gone wrong, a hand edited record) must never take the screen down.
+  if (![todayISO, trip.startDate, trip.endDate].every(validIso)) return [];
   if (daysBetween(todayISO, trip.endDate) < 0) return [];
   const tripDays = days.filter((d) => d.tripId === trip.id);
   const tripItems = plan(items.filter((i) => i.tripId === trip.id));
