@@ -145,7 +145,7 @@ export type AiPromptTripContext = Pick<Trip, 'title' | 'destinations' | 'startDa
  * trip, the prompt names the trip so the AI plans for the right
  * dates and destinations; without one it stays general.
  */
-export function aiPromptText(trip?: AiPromptTripContext | null): string {
+export function aiPromptText(trip?: AiPromptTripContext | null, readinessBlock?: string): string {
   const context = trip
     ? 'I am planning a trip in the Improv Itinerary app: "' +
       trip.title +
@@ -161,6 +161,7 @@ export function aiPromptText(trip?: AiPromptTripContext | null): string {
     context +
       ' Help me plan it: ask what you need, suggest an itinerary, and discuss options with me. When the plan is settled, and whenever I ask you to update it, output the bookings as one import document in the format below, inside a single code block, with nothing after it. I will paste that document into the app, so follow the format exactly: the app reads it line by line, and a booking whose lines drift from the format may be skipped.',
     '',
+    ...(readinessBlock ? [readinessBlock, ''] : []),
     FORMAT_SPEC,
     '',
     'A complete example document for a different, invented trip:',

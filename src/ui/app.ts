@@ -96,6 +96,8 @@ import { buildPrep, tripStage } from '../core/trip-stage';
 import { afterHtml, prepHtml } from './today-stage';
 import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
 import { aiPromptText } from '../parse/ai-prompt';
+import { generateReadinessLayer } from '../core/readiness-layer';
+import { computeReadinessItems, readinessPromptBlock } from '../core/readiness-items';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
 import { createBackup, restoreBackup } from '../services/backup';
 import { copyText, importHubHtml, wireImportHub } from './import-hub';
@@ -4578,7 +4580,7 @@ export class App {
       s.aiPromptCopied +
       '</p>' +
       '<pre id="ai-prompt-text" hidden>' +
-      esc(aiPromptText(trip)) +
+      esc(aiPromptText(trip, readinessPromptBlock(computeReadinessItems(trip, days, allItems, todayIso())))) +
       '</pre></div>' +
       this.icsOffersHtml(trip) +
       '<p><button class="btn-secondary" data-action="export-calendar" data-trip="' +
@@ -6198,12 +6200,17 @@ export class App {
   // checks as they stand afterwards.
   private async ensureReadiness(trip: Trip, days: Day[], items: Item[]): Promise<Check[]> {
     const existing = await this.repo.listChecks(trip.id);
-    const plan = generateReadiness(trip, days, items, existing, ENTRY_RULES, todayIso());
-    for (const check of plan.create) await this.repo.saveCheck(check);
-    const retired = new Set(plan.retire.map((c) => c.id));
+    const today = todayIso();
+    const plans = [
+      generateReadiness(trip, days, items, existing, ENTRY_RULES, today),
+      generateReadinessLayer(trip, days, items, existing, today),
+    ];
+    const created = plans.flatMap((p) => p.create);
+    for (const check of created) await this.repo.saveCheck(check);
+    const retired = new Set(plans.flatMap((p) => p.retire).map((c) => c.id));
     for (const id of retired) await this.repo.removeCheck(id);
-    if (plan.create.length === 0 && retired.size === 0) return existing;
-    return [...existing.filter((c) => !retired.has(c.id)), ...plan.create];
+    if (created.length === 0 && retired.size === 0) return existing;
+    return [...existing.filter((c) => !retired.has(c.id)), ...created];
   }
 
   // The pinned country review card above the first day in a new country

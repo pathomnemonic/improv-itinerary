@@ -388,7 +388,9 @@ export function generateReadiness(
     }
   }
 
-  const existing = existingChecks.filter((c) => c.tripId === trip.id && c.generated === true);
+  const existing = existingChecks.filter(
+    (c) => c.tripId === trip.id && c.generated === true && !(typeof c.sourceRef === 'string' && c.sourceRef.startsWith('rl:')),
+  );
   const byKey = new Map<string, Check>();
   for (const c of existing) {
     if (c.sourceRef && c.country) byKey.set(keyOf(c.sourceRef, c.country, c.deadline), c);
