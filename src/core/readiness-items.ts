@@ -246,7 +246,7 @@ function paperworkItems(trip: Trip, stayList: readonly Stay[], todayISO: string)
       id: 'paper-passport',
       category: 'paperwork',
       country: null,
-      title: 'Check your passport runs to ' + monD(until) + ' ' + until.slice(0, 4),
+      title: 'Check your passport is valid to ' + monD(until) + ', ' + until.slice(0, 4),
       notes:
         'Many countries want about ' + need + ' months of passport validity left after you leave' +
         (named.length ? ' (' + listAnd(named) + ' usually do)' : '') +
@@ -368,7 +368,7 @@ function insuranceItems(trip: Trip): ReadinessItem[] {
       id: 'insurance',
       category: 'insurance',
       country: null,
-      title: 'Get travel insurance for ' + trip.startDate + ' to ' + trip.endDate,
+      title: 'Get travel insurance for ' + monD(trip.startDate) + ' to ' + monD(trip.endDate),
       notes:
         'Cover should span the whole trip, from ' + trip.startDate + ' to ' + trip.endDate + ', with a day or two of margin each side for delays. Check medical cover and evacuation, and any activities you plan (diving, riding a scooter). Before buying, check whether a program, rotation, employer, school or credit card already attaches cover, so you do not pay twice. Some cover only applies if you buy soon after booking, so check the terms.',
       offsetDays: INSURANCE_DAYS,

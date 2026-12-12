@@ -41,3 +41,38 @@ describe('fuzz', { timeout: 60000 }, () => {
     }
   });
 });
+
+import { buildExpenseShares, expenseBalances, settleUpPayments } from '../src/core/expenses';
+
+describe('money invariants', { timeout: 60000 }, () => {
+  it('shares sum to the total, nets sum to zero, and settling clears every balance', () => {
+    const people = ['a', 'b', 'c', 'd', 'e'];
+    for (let n = 0; n < 400; n++) {
+      const expenses: any[] = [];
+      for (let k = 0; k < 1 + Math.floor(rnd() * 8); k++) {
+        const total = 1 + Math.floor(rnd() * 100000);
+        const members = people.filter(() => rnd() < 0.6);
+        if (members.length === 0) members.push('a');
+        const r = buildExpenseShares({ mode: 'equal', totalCents: total, memberIds: members });
+        expect(r.error).toBeNull();
+        expenses.push({
+          id: 'e' + k, tripId: 't', dayId: null, date: '2027-01-01', title: 'x', category: 'food', amountCents: total,
+          currency: pick(['USD', 'EUR']), paidById: pick(people), shareMode: 'equal', shares: r.shares, createdBy: 'a', createdAtISO: '',
+        });
+      }
+      const { balances } = expenseBalances(expenses);
+      for (const cur of ['USD', 'EUR']) {
+        expect(balances.filter((b) => b.currency === cur).reduce((s, b) => s + b.netCents, 0)).toBe(0);
+      }
+      const pay = settleUpPayments(balances);
+      const left = new Map<string, number>();
+      for (const b of balances) left.set(b.currency + b.memberId, b.netCents);
+      for (const p of pay) {
+        expect(p.amountCents).toBeGreaterThan(0);
+        left.set(p.currency + p.fromId, (left.get(p.currency + p.fromId) ?? 0) + p.amountCents);
+        left.set(p.currency + p.toId, (left.get(p.currency + p.toId) ?? 0) - p.amountCents);
+      }
+      for (const v of left.values()) expect(v).toBe(0);
+    }
+  });
+});

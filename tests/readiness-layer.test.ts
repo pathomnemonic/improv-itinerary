@@ -129,7 +129,7 @@ describe('paperwork, connectivity, money, insurance', () => {
   const out = computeReadinessItems(trip(), days, baseItems, TODAY, { home: 'United States' });
   it('checks passport validity six months past return for Thailand', () => {
     const p = out.find((i) => i.id === 'paper-passport')!;
-    expect(p.title).toContain('Nov 25 2027');
+    expect(p.title).toContain('Nov 25, 2027');
     expect(p.notes).toContain('6 months');
   });
   it('sizes one regional eSIM to a Southeast Asia route', () => {
@@ -152,7 +152,8 @@ describe('paperwork, connectivity, money, insurance', () => {
   });
   it('covers the whole trip dates in insurance and warns against buying twice', () => {
     const n = out.find((i) => i.id === 'insurance')!;
-    expect(n.title).toContain('2027-04-10 to 2027-05-25');
+    expect(n.title).toContain('Apr 10 to May 25');
+    expect(n.notes).toContain('2027-04-10 to 2027-05-25');
     expect(n.notes).toContain('program, rotation');
     expect(n.notes).toContain('do not pay twice');
   });
