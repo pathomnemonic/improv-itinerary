@@ -33,6 +33,13 @@ One feature: cloud reading of a pasted confirmation (`parse-document`, tier 3). 
 
 **Project**
 - Apply `supabase/migrations/2026-12-11-pro-purchases.sql` (tables, `pro_record_purchase`, cleanup trigger). Review first.
+- Then apply `supabase/migrations/2026-12-13-pro-record-purchase-max-until.sql` (replaces `pro_record_purchase` only). It fixes a bug where re-checking an older, lapsed purchase could shorten a current paid entitlement: the account's access is now the latest end date across all its purchases (a later manual grant still wins), and when a purchase moves between accounts the old account is recomputed. This SQL has not been run against a database from the repo; apply it in a staging project first and test: buy, let lapse, restore, refund.
+- Deploy `store-notify` with verify_jwt OFF (the stores cannot send a Supabase token) and set `STORE_NOTIFY_SECRET` (long random string). It keeps Pro right when the app is closed: renewals, expiry, refunds, billing recovery.
+  - Apple: App Store Connect, App Information, App Store Server Notifications, Version 2, set production and sandbox URLs to `https://<project>.supabase.co/functions/v1/store-notify?store=apple&key=<STORE_NOTIFY_SECRET>`.
+  - Google: Play Console, Monetize, Monetization setup, Real-time developer notifications; create a Pub/Sub topic and a push subscription to `https://<project>.supabase.co/functions/v1/store-notify?store=google&key=<STORE_NOTIFY_SECRET>`.
+  - Design: a notification is only a hint. The function never trusts its body for access; it asks the store directly (same lookup as `verify-purchase`) and records what the store reports, for the account the purchase was tagged with at purchase time. A forged payload changes nothing. Unknown or untagged purchases are ignored (200). A store or config error returns 503 so the store retries. Wrong key returns 401.
+- Google purchases are acknowledged automatically by the purchase plugin (`autoAcknowledgePurchases`); Google refunds unacknowledged purchases after 3 days, so keep that on.
+- There is no Stripe code and no second Pro tier in this repo. Pro is one product sold through Apple and Google. `stripe` is only an allowed source label for manual grants.
 - Deploy `verify-purchase` with verify_jwt ON. Redeploy `parse-document` (now checks Pro) and set `ANTHROPIC_API_KEY`. **Pro must not go on sale until `parse-document` is deployed with its key: the one Pro feature has to run.**
 - `npm ci`, then `npx cap sync` (the Codemagic workflow already does) so `@capgo/native-purchases` is added to the iOS and Android projects.
 
