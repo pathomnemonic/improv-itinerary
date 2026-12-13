@@ -16175,6 +16175,12 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
   color: var(--amber-text);
   font-weight: 600;
 }
+.checks-row__notes a {
+  /* A 44px hit area around an inline link without moving the text. */
+  display: inline-block;
+  padding: 12px var(--space-1);
+  margin: -12px 0;
+}
 .checks-row__notes p {
   margin: 0 0 var(--space-2);
   white-space: pre-line;

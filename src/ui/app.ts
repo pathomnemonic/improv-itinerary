@@ -91,6 +91,7 @@ import { checkAssignHtml } from './check-assign';
 import { checkToItem, firstFreeSlot, itemCanBecomeCheck, itemToCheck, reserveTimeForCheck } from '../core/transition-items';
 import { dedupeChecks } from '../core/check-dedupe';
 import { linkifySegments } from './expansion';
+import { linkLabel } from './linked-text';
 import { startTour, closeTour } from './sample-tour';
 import { buildPrep, tripStage } from '../core/trip-stage';
 import { afterHtml, prepHtml } from './today-stage';
@@ -824,7 +825,7 @@ function linkifyHtml(text: string): string {
   return linkifySegments(text)
     .map((seg) =>
       seg.kind === 'link'
-        ? '<a href="' + esc(seg.url) + '" target="_blank" rel="noopener noreferrer">' + esc(seg.url) + '</a>'
+        ? '<a href="' + esc(seg.url) + '" target="_blank" rel="noopener noreferrer">' + esc(linkLabel(seg.url)) + '</a>'
         : esc(seg.text),
     )
     .join('');
