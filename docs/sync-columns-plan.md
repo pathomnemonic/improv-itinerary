@@ -70,3 +70,23 @@ closed).
 Mine: decision doc, codec, client changes, tests, SQL drafts, doc updates. Orion: staging, applying,
 backups, deploys, live verification, device passes. The owner: sign-off on the column map and on when
 phase E happens.
+
+## Phase B draft (Dec 14): `supabase/migrations/2026-12-14-sync-columns-add.sql`
+DRAFT, NOT APPLIED to any project. Generated from the column map (`src/services/sync-columns-sql.ts`);
+a test fails if the file drifts or if it ever contains a drop, a type change or a delete. Do not
+re-apply the Dec 7 migrations.
+- Adds nullable typed columns, `client_id`, `extras` and a `(trip_id, client_id)` index to the nine
+  tables. Nothing is dropped or constrained; `payload` stays and is still written by every client.
+- Backfills in one transaction with each table's envelope trigger disabled, so `synced_at` (the pull
+  cursor) is not bumped and no client re-pulls everything. It needs a role allowed to alter the tables
+  (the migration owner).
+- Reference columns resolve through the parents' `client_id`. A reference whose parent is missing, or
+  a list only partly resolvable, stays null (the payload still holds the original). The final selects
+  report those counts: review them before phase C.
+- Tombstone rows (payload is only an id marker) keep null columns.
+- Rehearsed here against a stand-in schema in an embedded Postgres (pglite): fixture-shaped rows,
+  malformed numbers and dates, null optionals, unknown keys, a missing parent, a partly resolvable list,
+  a tombstone, and a second run. This is not the live project: RLS, grants and the real envelope guard
+  were not exercised, so staging comes first.
+- Lock note for Orion: the updates rewrite every row of the nine tables once. Fine at today's size
+  (the group tables are empty); check row counts on staging before live.

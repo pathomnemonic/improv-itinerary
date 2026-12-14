@@ -80,3 +80,20 @@ describe('row codec round trip', () => {
     expect(decodeRow('days', row, ids)).toBeNull();
   });
 });
+
+import { existsSync, readFileSync as rf, writeFileSync } from 'node:fs';
+import { generateSyncColumnsSql } from '../src/services/sync-columns-sql';
+
+describe('additive migration is generated from the map', () => {
+  const FILE = 'supabase/migrations/2026-12-14-sync-columns-add.sql';
+  it('committed SQL equals the generator output', () => {
+    const sql = generateSyncColumnsSql();
+    if (process.env.UPDATE_SQL) writeFileSync(FILE, sql);
+    expect(existsSync(FILE)).toBe(true);
+    expect(rf(FILE, 'utf8')).toBe(sql);
+  });
+  it('is additive only', () => {
+    const sql = generateSyncColumnsSql().toLowerCase();
+    expect(sql).not.toMatch(/drop (table|column)|alter column .* (set not null|type)|truncate|delete from/);
+  });
+});
