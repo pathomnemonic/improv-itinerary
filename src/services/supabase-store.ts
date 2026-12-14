@@ -58,6 +58,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CollectionName, Store } from './store';
 import { COLLECTIONS } from './store';
+import { decodeRow, encodeRecord, isSyncedCollection, type ColumnRow, type IdSeam } from './sync-columns';
 import type { AuthService } from './auth';
 import type { ShareLink } from '../core/types';
 import { toRemoteId } from './id-map';
@@ -469,6 +470,14 @@ function isPermanentSyncErrorCode(code: string): boolean {
   );
 }
 
+/** A write refused because the server table lacks a column this client sent. */
+function isUnknownColumnError(error: unknown): boolean {
+  const e = error as { code?: unknown; message?: unknown } | null;
+  const code = e && typeof e.code === 'string' ? e.code : '';
+  const message = e && typeof e.message === 'string' ? e.message : '';
+  return code === 'PGRST204' || code === '42703' || /could not find the .* column|column .* does not exist/i.test(message);
+}
+
 /** Whether a push failure should count toward quarantine. Permanent
  *  server rejections (see isPermanentSyncErrorCode) will not fix
  *  themselves; network failures carry no code and are treated as
@@ -552,6 +561,10 @@ export interface SupabaseStoreOptions {
   debounceMs?: number;
   retryMs?: number;
   persistence?: SyncStatePersistence;
+  /** Phase C of docs/sync-columns-plan.md (decision 0004): also write the typed columns beside the
+   *  payload. Off by default; turn it on only after the additive column migration is applied. If the
+   *  server does not know a column, the store falls back to payload only for the rest of the session. */
+  writeColumns?: boolean;
 }
 
 export class SupabaseStore implements Store {
@@ -562,6 +575,10 @@ export class SupabaseStore implements Store {
   private readonly debounceMs: number;
   private readonly retryMs: number;
   private readonly persistence: SyncStatePersistence;
+  private readonly writeColumns: boolean;
+  /** Set when a push with columns was refused for an unknown column: the migration is not applied here. */
+  private columnsUnsupported = false;
+  private columnStatsValue = { checked: 0, mismatched: 0 };
   private state: SyncState;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -633,6 +650,7 @@ export class SupabaseStore implements Store {
     this.debounceMs = options.debounceMs ?? 250;
     this.retryMs = options.retryMs ?? 15000;
     this.persistence = options.persistence ?? new LocalStorageSyncState();
+    this.writeColumns = options.writeColumns ?? false;
     this.state = emptyState();
   }
 
@@ -1759,9 +1777,18 @@ export class SupabaseStore implements Store {
       updated_by: userId,
       deleted: entry.deleted,
     };
-    const { error } = APPEND_ONLY.has(entry.collection)
-      ? await client.from(this.table(entry.collection)).upsert(body, { onConflict: 'id', ignoreDuplicates: true })
-      : await client.from(this.table(entry.collection)).upsert(body, { onConflict: 'id' });
+    const send = (b: Record<string, unknown>) =>
+      APPEND_ONLY.has(entry.collection)
+        ? client.from(this.table(entry.collection)).upsert(b, { onConflict: 'id', ignoreDuplicates: true })
+        : client.from(this.table(entry.collection)).upsert(b, { onConflict: 'id' });
+    const withColumns = record && !entry.deleted ? this.columnsFor(entry.collection, record, body) : null;
+    let { error } = await send(withColumns ?? body);
+    if (error && withColumns && isUnknownColumnError(error)) {
+      // The migration is not applied on this server: payload only from now on, and this entry retries
+      // that way at once. Nothing is lost; the payload is still the full record.
+      this.columnsUnsupported = true;
+      ({ error } = await send(body));
+    }
     if (error) throw error;
     if (this.pushFailures.get(key)?.entry === entry) this.pushFailures.delete(key);
     if (entry.collection === 'trips' && !entry.deleted) {
@@ -1779,6 +1806,39 @@ export class SupabaseStore implements Store {
         tripId: this.state.meta[key]?.tripId ?? entry.tripId,
       };
     }
+  }
+
+  /** The body plus typed columns and extras, or null when columns are off or not supported here. */
+  private columnsFor(
+    collection: CollectionName,
+    record: Record<string, unknown>,
+    body: Record<string, unknown>,
+  ): Record<string, unknown> | null {
+    if (!this.writeColumns || this.columnsUnsupported || !isSyncedCollection(collection)) return null;
+    try {
+      return { ...body, ...encodeRecord(collection, record, this.idSeam()), trip_id: body.trip_id };
+    } catch {
+      return null;
+    }
+  }
+
+  private idSeam(): IdSeam {
+    return { toRemote: toRemoteId, fromRemote: (r) => this.state.idMap[r] ?? null };
+  }
+
+  /** How often the typed columns of a pulled row agreed with its payload (phase C diagnostic). While
+   *  old clients may still write only the payload, the payload stays the truth on read. */
+  columnAgreement(): { checked: number; mismatched: number } {
+    return { ...this.columnStatsValue };
+  }
+
+  private checkColumns(collection: CollectionName, row: RemoteRow, payload: Record<string, unknown> | null): void {
+    if (!this.writeColumns || this.columnsUnsupported || !payload || row.deleted || !isSyncedCollection(collection)) return;
+    const cols = row as unknown as ColumnRow;
+    if (typeof cols.client_id !== 'string') return;
+    this.columnStatsValue.checked += 1;
+    const decoded = decodeRow(collection, cols, this.idSeam());
+    if (!decoded || stableStringify(decoded) !== stableStringify(payload)) this.columnStatsValue.mismatched += 1;
   }
 
   private async remoteStamp(
@@ -1909,7 +1969,7 @@ export class SupabaseStore implements Store {
       const cursor = this.state.cursors[collection];
       let query = client
         .from(this.table(collection))
-        .select(SYNC_COLUMNS)
+        .select(this.writeColumns && !this.columnsUnsupported ? '*' : SYNC_COLUMNS)
         .order('synced_at', { ascending: true })
         .order('id', { ascending: true })
         .limit(PAGE_SIZE);
@@ -1920,7 +1980,7 @@ export class SupabaseStore implements Store {
       }
       const { data, error } = await query;
       if (error) throw error;
-      const rows = (data ?? []) as RemoteRow[];
+      const rows = (data ?? []) as unknown as RemoteRow[];
       for (const row of rows) {
         if (!this.isRunCurrent(userId)) throw new SyncAbortedError();
         // If applying a row throws, the error propagates and the
@@ -1964,6 +2024,7 @@ export class SupabaseStore implements Store {
     restarted = 0,
   ): Promise<'applied' | 'stale' | 'unresolvable'> {
     const payload = decodePayload(row.payload);
+    this.checkColumns(collection, row, payload);
     // The envelope id is a UUID; the local id comes from the reverse map
     // (records we pushed) or from the verbatim payload (records a peer
     // pushed). A tombstone we can resolve neither way cannot be applied;

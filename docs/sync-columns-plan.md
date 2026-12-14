@@ -90,3 +90,21 @@ re-apply the Dec 7 migrations.
   were not exercised, so staging comes first.
 - Lock note for Orion: the updates rewrite every row of the nine tables once. Fine at today's size
   (the group tables are empty); check row counts on staging before live.
+
+## Phase C (Dec 14): client dual write, on the branch, off by default
+`SupabaseStore` option `writeColumns` (default false; `main.ts` is unchanged, so no build writes
+columns). Code: `columnsFor`, `checkColumns` in `src/services/supabase-store.ts`; tests:
+`tests/sync-columns-dual-write.test.ts`.
+- On: every push of a live record sends the typed columns, `client_id` and `extras` beside the full
+  `payload`. Tombstones send the id marker only.
+- **Unknown column fallback:** if the server refuses a column (PGRST204 / 42703: the migration is not
+  applied there), the store retries that push payload only and stops sending columns for the session.
+  Nothing is lost or quarantined.
+- **Reads stay payload first. This differs from the plan text above ("read columns first").** An old
+  client writes only the payload, so it leaves the columns stale; reading columns first would then
+  resurrect old values. While old clients can exist, payload is the truth on read, and the store only
+  counts how often the columns agree (`columnAgreement()`). Flipping reads to columns belongs to phase D,
+  after the minimum client version is raised and the agreement count is clean on staging.
+- Pull selects `*` while columns are on, so the check can see them.
+- To try it on staging: apply the additive migration there, build with `writeColumns: true`, run two
+  devices, and watch `columnAgreement()`.
