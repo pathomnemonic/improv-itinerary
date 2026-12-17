@@ -863,93 +863,6 @@ main .card ul.plain li a:hover {
    stop is dark enough for white text at 5 to 1 or better, in the
    spirit of the pinned hero contrast test, and the scrim's deep end
    keeps the title legible over any photograph. */
-.journey__hero {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: 158px;
-  background: linear-gradient(120deg, #9c4416 0%, #b3541e 52%, #5d7247 135%);
-  border-radius: 24px;
-  padding: 20px;
-  box-shadow: 0 14px 30px rgba(122, 46, 20, 0.35);
-}
-
-.journey__hero--accent-1 {
-  background: linear-gradient(120deg, #14586b 0%, #1d6a7a 52%, #2f5d3a 135%);
-}
-
-.journey__hero--accent-2 {
-  background: linear-gradient(120deg, #5b21b6 0%, #7e2a5a 52%, #9c4416 135%);
-}
-
-.journey__hero--accent-3 {
-  background: linear-gradient(120deg, #33572e 0%, #6b4a16 52%, #8a3b12 135%);
-}
-
-.journey__hero--photo {
-  min-height: 216px;
-}
-
-.journey__hero-photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.journey__hero-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(31, 13, 19, 0.3) 0%,
-    rgba(31, 13, 19, 0.05) 34%,
-    rgba(31, 13, 19, 0.52) 70%,
-    rgba(31, 13, 19, 0.84) 100%
-  );
-}
-
-.journey__hero-art {
-  position: absolute;
-  right: 16px;
-  bottom: 12px;
-  opacity: 0.95;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
-}
-
-/* The place stamp, finished like a sticker on the photo: sunny,
-   tilted, lifted off the surface. */
-.journey__hero-stamp {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 2;
-  background: #ffd23f;
-  color: #6b4e00;
-  font-size: var(--type-micro);
-  font-weight: 800;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  padding: 5px 11px;
-  border-radius: 999px;
-  transform: rotate(4deg);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
-}
-
-.journey__hero-body {
-  position: relative;
-  z-index: 1;
-}
-
-.journey__hero-credit {
-  font-size: var(--type-micro);
-  font-weight: 700;
-  opacity: 0.85;
-  margin: 8px 0 0;
-}
 
 .journey__day-title {
   font-size: var(--type-screen);
@@ -7239,20 +7152,13 @@ section.today-shell > h3 {
 
 .journey__fork-svg {
   position: absolute;
-  /* Spans the whole track width (the segments column starts 70px
-     in). Its viewBox is the track's 384px design width in real
-     pixels, the mockup forkpath's construction; the renderer sets
-     the height inline to the segment's height plus FORK_TAIL_PX
-     (48px), so the rejoin arc can land on the spine inside the
-     next segment. When the fork is the track's last segment, the
-     layout's drawingBottomPx grows the track box by the same run,
-     so the photo credit below the track never sits across it. */
-  left: -70px;
+  left: -60px;
   top: 0;
-  width: calc(100% + 70px);
+  width: calc(100% + 60px);
   height: 100%;
   z-index: 0;
   pointer-events: none;
+  overflow: visible;
 }
 
 .journey__fork-kick {
@@ -8441,12 +8347,10 @@ h1,
 }
 
 /* --- Journey: the sequence track ---------------------------------------
-   The day is a sequence now, not a time scale drawing. Cards are
-   content sized in normal flow; a single 2px rail runs the track's
-   full height; each stop row carries one small node on the rail;
-   the current position is one marker row in the sequence, never a
-   clamped overlay. Nothing in the track takes a height from a
-   duration again. */
+   The time-scaled sequence track: a single 2px rail runs the full
+   height; each segment's min-height grows with its minutes (set as
+   --span-min by ui/journey.ts); stops carry nodes on the rail; the
+   now marker stands at the elapsed fraction of its segment. */
 .journey__track {
   position: relative;
   height: auto;
@@ -8595,10 +8499,11 @@ h1,
   margin: 0;
   flex: none;
 }
-/* Forks stand in the flow at their content height; the choice is
-   carried by the kick row and the two option cards. */
+/* Forks are time-scaled like every other segment (Package 3
+   compliance pass); the kick row and option cards fill their
+   proportional height. */
 .journey__fork {
-  height: auto;
+  height: 100%;
 }
 /* Photo credits close the day view as their own quiet section,
    out of the timeline's flow: a "Photo credits" disclosure whose
@@ -15147,10 +15052,6 @@ img {
 .today-shell .evening-recap {
   box-shadow: none;
 }
-.journey__hero {
-  box-shadow: none;
-  border-radius: var(--radius-card);
-}
 
 /* The quickbar is a strip with one hairline under it. */
 .today-quickbar {
@@ -17230,40 +17131,6 @@ a.readiness-summary .readiness-meter {
 
 /* Itinerary day cards open with a photograph when one of the day's places
    has an openly licensed one (Dec 5). The credit stays on the photo. */
-.day__hero {
-  position: relative;
-  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-3);
-  aspect-ratio: 16 / 7;
-  overflow: hidden;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background: var(--teal-card);
-}
-.day__hero img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.day__hero::after {
-  content: '';
-  position: absolute;
-  inset: 45% 0 0;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.55), transparent);
-  pointer-events: none;
-}
-.day__hero-credit {
-  position: absolute;
-  left: var(--space-3);
-  bottom: var(--space-2);
-  z-index: 1;
-  max-width: calc(100% - var(--space-6));
-  font-size: var(--type-micro);
-  color: #fff4e2;
-  background: rgba(16, 24, 26, 0.72);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-control);
-  overflow-wrap: anywhere;
-}
 
 /* Ideas: sort, ranks, add to plan */
 .highlights__sort{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-3) 0}
@@ -18550,10 +18417,11 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .journey--ts .journey__seg--stop,
 .journey--ts .journey__seg--loose,
 .journey--ts .journey__seg--gap,
-.journey--ts .journey__seg--protected {
+.journey--ts .journey__seg--protected,
+.journey--ts .journey__seg--fork {
   --journey-px-per-min: 1.1px;
-  --journey-max-seg: 15rem;
-  min-height: min(calc(var(--span-min, 0) * var(--journey-px-per-min)), var(--journey-max-seg));
+  --journey-min-seg: 2.75rem;
+  min-height: max(var(--journey-min-seg), calc(var(--span-min, 0) * var(--journey-px-per-min)));
 }
 .journey--ts .journey__seg--stop:has(.journey__stop--transfer) { min-height: 0; }
 @media (prefers-reduced-data: reduce) { .journey--ts .journey__seg--gap { min-height: 0; } }

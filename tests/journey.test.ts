@@ -400,7 +400,7 @@ describe('journey branch grouping (launch frame 2)', () => {
     expect(credits[0].textContent).toContain('Jakub Hałun');
   });
 
-  it('renders the fork with its two option cards, no drawing and no inline height', () => {
+  it('renders the fork with its two option cards and a drawn ribbon split', () => {
     installFakeDocument();
     const fixture = buildSampleLisbonPorto();
     const day = fixture.days[1];
@@ -416,10 +416,17 @@ describe('journey branch grouping (launch frame 2)', () => {
     });
     const forks = findByClass(container, 'journey__fork');
     expect(forks.length).toBe(1);
+    // No inline height: time-scaled via --span-min and CSS.
     expect(forks[0].style.height ?? '').toBe('');
-    expect(findAll(forks[0], 'svg').filter(
-      (el) => el.className === 'journey__fork-svg',
-    ).length).toBe(0);
+    // The fork now has a drawn SVG with paths for the ribbon split (D7 fix).
+    // The fake DOM sets class via setAttribute, so read it back the same way.
+    const svgs = findAll(forks[0], 'svg').filter(
+      (el) => el.getAttribute('class') === 'journey__fork-svg',
+    );
+    expect(svgs.length).toBe(1);
+    // Two paths: one per option.
+    const paths = findAll(svgs[0], 'path');
+    expect(paths.length).toBe(2);
     const cards = findAll(forks[0], 'article');
     expect(cards.length).toBe(2);
     for (const card of cards) {

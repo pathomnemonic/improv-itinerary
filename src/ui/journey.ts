@@ -2019,7 +2019,7 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
         // Time scaling: the segment's minutes reach the stylesheet, which gives the segment a
         // height that grows with its span (capped), so a long stop or a long open gap reads as
         // long. The card inside keeps its own content height; the rail carries the difference.
-        if (seg.type !== 'fork') li.style.setProperty('--span-min', String(Math.max(0, seg.endMin - seg.startMin)));
+        li.style.setProperty('--span-min', String(Math.max(0, seg.endMin - seg.startMin)));
         if (seg.type === 'stop') {
           const item = stops[seg.stopIndex];
           if (journeyTreatmentFor(item) === 'transfer') {
@@ -2292,6 +2292,52 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       optionsEl.appendChild(cell);
     }
     group.appendChild(optionsEl);
+
+    // The drawn ribbon split: the rail forks into two paths running
+    // beside the option columns and rejoins below. Selected path is
+    // inked, alternative is pale and dashed; unresolved both breathe pale.
+    const forkSvg = document.createElementNS(SVG_NS, 'svg');
+    forkSvg.setAttribute('class', 'journey__fork-svg');
+    forkSvg.setAttribute('preserveAspectRatio', 'none');
+    forkSvg.setAttribute('aria-hidden', 'true');
+    forkSvg.setAttribute('viewBox', '0 0 384 200');
+    const inked = 'rgb(var(--ink-shell-rgb) / 0.7)';
+    const pale = 'rgb(var(--ink-shell-rgb) / 0.18)';
+    const hasSelection = branch.selectedOptionId !== null;
+    const optionCount = branch.options.length;
+    for (let col = 0; col < Math.min(optionCount, 4); col++) {
+      const option = branch.options[col];
+      const isSelected = hasSelection && option?.id === branch.selectedOptionId;
+      const colFraction = optionCount > 1 ? col / (optionCount - 1) : 0.5;
+      const colX = 60 + colFraction * 264;
+      const spineX = 192;
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d',
+        'M' + spineX + ' 0 ' +
+        'C' + spineX + ' 30 ' + colX + ' 30 ' + colX + ' 50 ' +
+        'L' + colX + ' 150 ' +
+        'C' + colX + ' 170 ' + spineX + ' 170 ' + spineX + ' 200'
+      );
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', isSelected || !hasSelection ? inked : pale);
+      path.setAttribute('stroke-width', '2');
+      if (!isSelected && hasSelection) {
+        path.setAttribute('stroke-dasharray', '6 4');
+      }
+      forkSvg.appendChild(path);
+    }
+
+    // Insert the SVG before the options element. The fake DOM in the
+    // test harness has no insertBefore; guard the same way
+    // src/ui/day-list.ts does. Environments without insertBefore
+    // exist only in tests, so there the fallback appends the SVG
+    // after the options; real browsers always take the guarded path.
+    if (typeof group.insertBefore === 'function') {
+      group.insertBefore(forkSvg, optionsEl);
+    } else {
+      group.appendChild(forkSvg);
+    }
+
     return group;
   }
 

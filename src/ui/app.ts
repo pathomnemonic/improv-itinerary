@@ -5963,19 +5963,9 @@ export class App {
     // A photograph leads the day when one of its places has an openly
     // licensed photo; the credit and licence travel with it, as the
     // licence requires. Days with no such photo look as they did.
-    const heroEntry = [...visible]
-      .sort((a, b) => (a.startMin ?? 1e9) - (b.startMin ?? 1e9) || a.sortOrder - b.sortOrder)
-      .map((it) => placePhotoFor(it))
-      .find((e) => e !== null && e.imageRef.startsWith('https://')) ?? null;
-    const heroHtml = heroEntry
-      ? '<figure class="day__hero"><img src="' +
-        esc(sizedPhotoRef(heroEntry.imageRef, 960)) +
-        '" alt="" loading="lazy" decoding="async" /><figcaption class="day__hero-credit">Photo: ' +
-        esc(heroEntry.credit) +
-        ', ' +
-        esc(heroEntry.license) +
-        '</figcaption></figure>'
-      : '';
+    // The Plan day card hero was removed (Package 3 compliance pass,
+    // D10: "No hero box" applies to every card template). The day's
+    // photos are credited in the journey view's disclosure.
     return (
       '<section class="card day day--accent-' +
       heroAccentIndex(dayPlace?.city ?? null) +
@@ -5983,7 +5973,6 @@ export class App {
       '" id="day-' +
       day.id +
       '">' +
-      heroHtml +
       '<h2 class="title-edit"><span class="title-edit__text">' +
       dateLabel(day.date) +
       (day.title ? ' · ' + esc(day.title) : '') +
