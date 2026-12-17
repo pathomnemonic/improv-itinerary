@@ -415,6 +415,21 @@ import {
   readinessForCountry,
   type EntryEvent,
 } from '../core/readiness-gen';
+import {
+  generateFamilyReadiness,
+  overallFamilyReadiness,
+  checksForFamily,
+} from '../core/readiness-families-gen';
+import {
+  ALL_FAMILIES,
+  FREE_FAMILIES,
+  FAMILY_LABELS,
+  type ReadinessFamily,
+} from '../data/readiness-rules';
+import { buildReadinessContext } from '../core/replan-readiness-context';
+import { READINESS_RULES } from '../data/readiness-rules';
+
+const READINESS_RULES_IDS_SET = new Set(READINESS_RULES.map((r) => r.id));
 import { mount as mountLegCard } from './leg-card';
 import { cityForDay, evaluateJit, type JitCityNote } from '../core/jit';
 import { mountPhotoFinder } from './photo-finder';
@@ -1062,6 +1077,7 @@ export class App {
   private aiReplan = new AiReplanController({
     service: new ReplanService({ transport: (createReplanClient()?.functions as import('../services/replan').ReplanTransport | undefined) ?? null, isOnline: () => getPrefs().cloudReplan && (typeof navigator === 'undefined' ? true : navigator.onLine !== false) }),
     listItems: (dayId) => this.repo.listItems(dayId),
+    listChecks: (tripId) => this.repo.listChecks(tripId),
     saveItems: async (its) => { for (const it of its) await this.repo.saveItem(it); },
     copy: (t) => copyText(t),
     readClipboard: async () => { try { return (await (navigator as { clipboard?: { readText?: () => Promise<string> } }).clipboard?.readText?.()) ?? null; } catch { return null; } },
@@ -1765,6 +1781,8 @@ export class App {
       await this.renderTripBook(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wrapped') {
       await this.renderWrapped(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'readiness' && parts[3]) {
+      await this.renderReadinessFamily(parts[1], parts[3] as ReadinessFamily);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'essentials') {
       await this.renderEssentials(parts[1], parts[3] ?? null);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'exports') {
@@ -4046,6 +4064,39 @@ export class App {
             ),
       );
     }
+    // ----- Readiness summary card (Package 5) -----
+    const familySummary = overallFamilyReadiness(checks, trip.id);
+    const entryCount = readinessForCountry(checks, '').total === 0
+      ? checks.filter((c) => c.generated === true && c.tripId === trip.id && c.sourceRef !== undefined && !READINESS_RULES_IDS_SET.has(c.sourceRef)).length
+      : 0;
+    if (familySummary.size > 0) {
+      let summaryRows = '';
+      for (const family of ALL_FAMILIES) {
+        const fc = familySummary.get(family);
+        if (!fc) continue;
+        const pctDone = fc.total > 0 ? Math.round((fc.ready / fc.total) * 100) : 100;
+        summaryRows +=
+          '<li class="readiness-family-row">' +
+          '<a class="readiness-family-link" href="#/trip/' + esc(trip.id) + '/readiness/' + esc(family) + '">' +
+          '<span class="readiness-family-label">' + esc(FAMILY_LABELS[family]) + '</span>' +
+          '<span class="readiness-family-count muted">' + fc.ready + ' of ' + fc.total + ' ready</span>' +
+          '<span class="readiness-meter readiness-meter--small" role="progressbar" aria-label="' + esc(FAMILY_LABELS[family]) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pctDone + '">' +
+          '<span class="readiness-meter__fill" style="width:' + pctDone + '%"></span></span>' +
+          '</a></li>';
+      }
+      if (summaryRows) {
+        const totalAll = [...familySummary.values()].reduce((s, v) => s + v.total, 0);
+        const readyAll = [...familySummary.values()].reduce((s, v) => s + v.ready, 0);
+        cards.push(
+          '<section class="card readiness-summary-card">' +
+          '<h2>Trip Readiness</h2>' +
+          '<p class="muted">' + readyAll + ' of ' + totalAll + ' items ready across all families.</p>' +
+          '<ul class="readiness-family-list plain">' + summaryRows + '</ul>' +
+          '</section>',
+        );
+      }
+    }
+
     // To-dos that landed in the days (an import, or typed in): offer to
     // move them to the Checklist, where they belong, in one tap.
     const chores = choresIn(allItems);
@@ -6113,12 +6164,36 @@ export class App {
   // checks as they stand afterwards.
   private async ensureReadiness(trip: Trip, days: Day[], items: Item[]): Promise<Check[]> {
     const existing = await this.repo.listChecks(trip.id);
+
+    // Entry-form readiness (existing behaviour, untouched)
     const plan = generateReadiness(trip, days, items, existing, ENTRY_RULES, todayIso());
     for (const check of plan.create) await this.repo.saveCheck(check);
     const retired = new Set(plan.retire.map((c) => c.id));
     for (const id of retired) await this.repo.removeCheck(id);
-    if (plan.create.length === 0 && retired.size === 0) return existing;
-    return [...existing.filter((c) => !retired.has(c.id)), ...plan.create];
+
+    // Family readiness (Package 5): all five families generate for
+    // everyone. These are local features that cost nothing to run, so
+    // the repo's monetization design ("only the surface with a real
+    // per-use cost" is gated) leaves them ungated.
+    const afterEntry =
+      plan.create.length === 0 && retired.size === 0
+        ? existing
+        : [...existing.filter((c) => !retired.has(c.id)), ...plan.create];
+
+    const familyPlan = generateFamilyReadiness(
+      trip,
+      days,
+      items,
+      afterEntry,
+      ALL_FAMILIES,
+      todayIso(),
+    );
+    for (const check of familyPlan.create) await this.repo.saveCheck(check);
+    const familyRetired = new Set(familyPlan.retire.map((c) => c.id));
+    for (const id of familyRetired) await this.repo.removeCheck(id);
+
+    if (familyPlan.create.length === 0 && familyRetired.size === 0) return afterEntry;
+    return [...afterEntry.filter((c) => !familyRetired.has(c.id)), ...familyPlan.create];
   }
 
   // The pinned country review card above the first day in a new country
@@ -6141,6 +6216,63 @@ export class App {
         : '') +
       '</a>'
     );
+  }
+
+  // ---------- Readiness family drill-down (Package 5) ----------
+
+  private async renderReadinessFamily(tripId: string, family: ReadinessFamily): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const checks = await this.repo.listChecks(tripId);
+    const familyChecks = checksForFamily(checks, tripId, family);
+    const label = FAMILY_LABELS[family] ?? family;
+
+    const done = familyChecks.filter((c) => c.done === true);
+    const open = familyChecks.filter((c) => c.done !== true);
+
+    const renderRow = (c: Check): string => {
+      const isDone = c.done === true;
+      return (
+        '<li class="today-checks__item checks-row' +
+        (isDone ? ' checks-row--done done' : '') +
+        '">' +
+        '<span class="today-checks__title checks-row__title">' + esc(c.title) + '</span>' +
+        (c.notes ? '<span class="today-checks__meta checks-row__meta">' + esc(c.notes) + '</span>' : '') +
+        '<button class="today-checks__complete checks-row__toggle' +
+        (isDone ? ' btn-secondary' : '') +
+        '" data-action="readiness-family-toggle" data-check-id="' + esc(c.id) + '" data-done="' +
+        (isDone ? '0' : '1') +
+        '">' +
+        (isDone ? 'Reopen' : 'Done') +
+        '</button></li>'
+      );
+    };
+
+    const pct = familyChecks.length
+      ? Math.round((done.length / familyChecks.length) * 100)
+      : 100;
+
+    this.root.innerHTML =
+      '<section class="page readiness-family-page">' +
+      '<p><a href="#/trip/' + esc(tripId) + '">&larr; Back to trip</a></p>' +
+      '<h1>' + esc(label) + '</h1>' +
+      '<p class="muted">' + done.length + ' of ' + familyChecks.length + ' ready</p>' +
+      '<span class="readiness-meter" role="progressbar" aria-label="' + esc(label) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">' +
+      '<span class="readiness-meter__fill" style="width:' + pct + '%"></span></span>' +
+      (open.length
+        ? '<ul class="today-checks__list plain">' + open.map(renderRow).join('') + '</ul>'
+        : '') +
+      (done.length
+        ? '<details class="readiness-done"><summary>Completed (' + done.length + ')</summary>' +
+          '<ul class="today-checks__list plain">' + done.map(renderRow).join('') + '</ul></details>'
+        : '') +
+      (familyChecks.length === 0
+        ? '<p class="muted">No items for this family on this trip.</p>'
+        : '') +
+      '</section>';
   }
 
   // ---------- Today view ----------
@@ -12921,6 +13053,26 @@ export class App {
         data.done === '1',
       );
       await this.render();
+      return;
+    }
+    if (action === 'readiness-family-toggle' && data.checkId) {
+      const tripId = this.route()[1] ?? '';
+      const checks = await this.repo.listChecks(tripId);
+      const check = checks.find((c) => c.id === data.checkId);
+      if (check) {
+        const wasOpen = checkIsOpen(check);
+        check.done = wasOpen;
+        delete check.status;
+        if (wasOpen) {
+          check.completedBy = this.account?.currentUser()?.id ?? AUTHOR;
+          check.completedAtISO = new Date().toISOString();
+        } else {
+          delete check.completedBy;
+          delete check.completedAtISO;
+        }
+        await this.repo.saveCheckUndoable(check, wasOpen ? 'To-do done' : 'To-do reopened');
+        await this.render();
+      }
       return;
     }
     if (action === 'statement-confirm' && data.trip) {
