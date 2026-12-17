@@ -251,7 +251,7 @@ describe('cloudParseSectionHtml', () => {
     expect(html).toContain('Cloud reading');
     expect(html).toContain('Pro is on for your account');
     expect(html).not.toContain('pro-lock');
-    expect(html).toContain('not switched on in this build yet');
+    expect(html).toContain('cloud reading is included');
   });
 
   it('presents the lock to a signed in traveler without Pro', () => {
@@ -264,7 +264,7 @@ describe('cloudParseSectionHtml', () => {
     });
     expect(html).toContain('class="pro-lock"');
     expect(html).toContain('does not have Pro');
-    expect(html).toContain('not switched on in this build yet');
+    expect(html).toContain('read on this device only');
   });
 
   it('presents the lock and the sign in route to a signed out traveler', () => {
@@ -614,5 +614,79 @@ describe('pro-entitlement-cache', () => {
     // Write then immediately clear so the store is empty; the in-memory
     // fallback returns null for a missing key, which exercises the guard.
     expect(readEntitlementCache()).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Package 6 additions: cloud reading copy reconciliation tests
+// ---------------------------------------------------------------------------
+
+describe('cloudParseSectionHtml — Package 6 copy reconciliation', () => {
+  it('Pro active state no longer says "not switched on in this build yet"', () => {
+    const html = cloudParseSectionHtml({
+      active: true,
+      signedIn: true,
+      until: '2027-01-01T00:00:00Z',
+      plan: 'pro',
+      source: 'manual',
+    });
+    expect(html).not.toContain('not switched on in this build yet');
+    expect(html).toContain('cloud reading is included');
+  });
+
+  it('signed in without Pro no longer says "not switched on in this build yet"', () => {
+    const html = cloudParseSectionHtml({
+      active: false,
+      signedIn: true,
+      until: null,
+      plan: null,
+      source: null,
+    });
+    expect(html).not.toContain('not switched on in this build yet');
+    expect(html).toContain('does not have Pro');
+  });
+
+  it('signed out no longer says "not switched on in this build yet"', () => {
+    const html = cloudParseSectionHtml(SIGNED_OUT_PRO);
+    expect(html).not.toContain('not switched on in this build yet');
+    expect(html).toContain('Sign in with account sync on');
+  });
+});
+
+describe('cover note and navigation audit exist', () => {
+  it('the cover note file exists and addresses both guidelines', () => {
+    const note = readFileSync(new URL('../docs/app-review-cover-note.md', import.meta.url), 'utf8');
+    expect(note).toContain('Guideline 2.1');
+    expect(note).toContain('Guideline 3.1.1');
+    expect(note).toContain('Are accounts restricted or pre-approved? No.');
+    expect(note).toContain('Accounts are open to anyone');
+    expect(note).toContain('general consumer travel planner');
+    expect(note).toContain('Apple In-App Purchase');
+    expect(note).toContain('com.improvitinerary.app.pro.monthly');
+    expect(note).toContain('com.improvitinerary.app.pro.annual');
+    expect(note).toContain('The restore purchases button is always visible');
+  });
+
+  it('the navigation audit file exists and covers the fallback', () => {
+    const audit = readFileSync(new URL('../docs/navigation-audit.md', import.meta.url), 'utf8');
+    expect(audit).toContain('Fallback');
+    expect(audit).toContain('Home');
+    expect(audit).toContain('No unknown or unmatched hash can dead-end');
+  });
+});
+
+describe('privacy.html and terms.html carry subscription wording', () => {
+  it('privacy.html has a Purchases and subscriptions section', () => {
+    const html = readFileSync(new URL('../public/privacy.html', import.meta.url), 'utf8');
+    expect(html).toContain('Purchases and subscriptions');
+    expect(html).toContain('Improv Pro');
+    expect(html).toContain('Apple In-App Purchase');
+  });
+
+  it('terms.html has a Subscriptions section', () => {
+    const html = readFileSync(new URL('../public/terms.html', import.meta.url), 'utf8');
+    expect(html).toContain('Subscriptions');
+    expect(html).toContain('automatically renews');
+    expect(html).toContain('Apple ID');
   });
 });

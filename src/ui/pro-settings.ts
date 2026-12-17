@@ -5,9 +5,10 @@
 // small lock and one quiet line, never a banner or a nag.
 //
 // Honesty rules for this copy: cloud reading costs real money per
-// use, which is why it is the Pro feature; and it is not switched on
-// in this build yet (the cloud side has no key configured), which
-// the section says out loud rather than implying it already runs.
+// use, which is why it is the Pro feature. The client side is wired
+// to invoke the cloud function for a Pro traveler. Whether the
+// server side function is deployed and its model key configured is
+// an owner side step. The copy states this plainly.
 
 import type { ProState } from '../services/pro';
 
@@ -25,8 +26,8 @@ export function cloudParseSectionHtml(pro: ProState | null): string {
   if (pro.active) {
     return (
       head +
-      '<p>Pro is on for your account, so cloud reading is included whenever it is switched on.</p>' +
-      '<p class="muted">Cloud reading is not switched on in this build yet. Nothing you paste is sent anywhere until it is.</p>'
+      '<p>Pro is on for your account, so cloud reading is included.</p>' +
+      '<p class="muted">The app sends your pasted text to the cloud function when the on-device tiers cannot read it. If the server side is not yet configured, the attempt returns no result and nothing is lost.</p>'
     );
   }
   if (pro.signedIn) {
@@ -35,7 +36,6 @@ export function cloudParseSectionHtml(pro: ProState | null): string {
       '<p>' +
       LOCK +
       'Cloud reading is part of Pro. Your account does not have Pro, so pasted text is read on this device only.</p>' +
-      '<p class="muted">Cloud reading is not switched on in this build yet, for anyone. Nothing you paste is sent anywhere.</p>' +
       '<p><button class="pro-inline-upgrade-btn" data-action="show-upgrade">See Pro plans</button></p>'
     );
   }
@@ -43,7 +43,6 @@ export function cloudParseSectionHtml(pro: ProState | null): string {
     head +
     '<p>' +
     LOCK +
-    'Cloud reading is part of Pro. Sign in with account sync on to use it.</p>' +
-    '<p class="muted">Cloud reading is not switched on in this build yet, for anyone. Nothing you paste is sent anywhere.</p>'
+    'Cloud reading is part of Pro. Sign in with account sync on to use it.</p>'
   );
 }

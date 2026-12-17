@@ -75,8 +75,9 @@ export function proUpgradeHtml(controller: ProController): string {
   if (!isNative) {
     return (
       '<section class="pro-upgrade"><h2>Improv Pro</h2>' +
-      '<p>Unlock cloud reading — when neither the built-in rules nor an on-device model ' +
-      'can read a pasted confirmation, cloud reading sends just that text to a cloud model to try again.</p>' +
+      '<p>Unlock cloud reading: when neither the built-in rules nor an on-device model ' +
+      'can read a pasted confirmation, cloud reading sends just that text to a cloud model to try again. ' +
+      'If the server side is not yet configured, the attempt returns no result.</p>' +
       '<p class="muted">Subscriptions are available on the iOS app.</p>' +
       '<p><button class="pro-restore-btn" data-action="pro-restore">Restore purchases</button></p></section>'
     );
@@ -88,13 +89,14 @@ export function proUpgradeHtml(controller: ProController): string {
 
   return (
     '<section class="pro-upgrade"><h2>Improv Pro</h2>' +
-    '<p>Unlock cloud reading — when neither the built-in rules nor an on-device model ' +
-    'can read a pasted confirmation, cloud reading sends just that text to a cloud model to try again.</p>' +
+    '<p>Unlock cloud reading: when neither the built-in rules nor an on-device model ' +
+    'can read a pasted confirmation, cloud reading sends just that text to a cloud model to try again. ' +
+    'If the server side is not yet configured, the attempt returns no result.</p>' +
     '<div class="pro-products">' + productCards + '</div>' +
     '<p><button class="pro-restore-btn" data-action="pro-restore">Restore purchases</button></p>' +
     '<p class="muted pro-legal">Payment is charged to your Apple ID account at ' +
     'confirmation of purchase. Subscription automatically renews unless cancelled ' +
     'at least 24 hours before the end of the current period. Manage subscriptions ' +
-    'in your device Settings → Apple ID → Subscriptions.</p></section>'
+    'in your device Settings, Apple ID, Subscriptions.</p></section>'
   );
 }
