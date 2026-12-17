@@ -198,6 +198,8 @@ import { mountWallet, walletItemIdsFor } from './wallet-deck';
 import { isWalletDocument } from '../core/wallet';
 import { wireBundledModelSettings } from './bundled-model-settings';
 import { cloudParseSectionHtml } from './pro-settings';
+import { proUpgradeHtml } from './pro-upgrade';
+import type { ProController } from '../services/pro-controller';
 import {
   markOnboardingSeen,
   shouldShowOnboarding,
@@ -941,6 +943,8 @@ export class App {
    *  collaboration sections. */
   private collab: CollaborationService | null;
   private feedback: FeedbackService | null;
+  private proController: ProController | null;
+  private showUpgradeOnSettings = false;
   private settingsMessage = '';
   private mounts: { destroy(): void }[] = [];
   private enrichmentService: PlaceEnrichmentService | null = null;
@@ -1343,6 +1347,7 @@ export class App {
     feedback: FeedbackService | null = null,
     ecbFetcher: EcbFetcher = fetchEcbText,
     recovery: SqliteRecoveryInfo | null = null,
+    proController: ProController | null = null,
   ) {
     this.root = root;
     loadPrefs();
@@ -1371,6 +1376,7 @@ export class App {
     this.feedback = feedback;
     this.ecbFetcher = ecbFetcher;
     this.recoveryNotice = recovery;
+    this.proController = proController ?? null;
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
     if (typeof root.addEventListener === 'function') {
@@ -2792,6 +2798,7 @@ export class App {
       '<section class="card settings-card settings-card--cloud-parse">' +
       cloudParseSectionHtml(proState) +
       '</section>' +
+      '<div id="pro-upgrade-mount"></div>' +
       '<section class="card settings-card settings-card--calendar-sync"><h2>Calendar sync</h2><div id="calendar-sync-body"><p class="muted">Loading…</p></div></section>' +
       '<section class="card settings-card settings-card--notifications"><h2>Notifications</h2><div id="push-share-body"><p class="muted">Loading…</p></div></section>' +
       '<section class="card settings-card settings-card--feedback">' +
@@ -2907,6 +2914,21 @@ export class App {
         return account.deleteMyAppData();
       },
     });
+    // Pro upgrade surface: rendered on demand from the show-upgrade action,
+    // or when the proController has products loaded.
+    const upgradeMount = this.root.querySelector('#pro-upgrade-mount');
+    if (upgradeMount && this.proController) {
+      if (this.showUpgradeOnSettings || this.proController.products.length > 0) {
+        this.showUpgradeOnSettings = false;
+        if (this.proController.products.length === 0) {
+          void this.proController.loadProducts().then(() => {
+            const el = this.root.querySelector('#pro-upgrade-mount');
+            if (el && this.proController) el.innerHTML = proUpgradeHtml(this.proController);
+          });
+        }
+        upgradeMount.innerHTML = proUpgradeHtml(this.proController);
+      }
+    }
     if (!account) return;
     const toggle = this.root.querySelector('#sync-toggle') as HTMLInputElement | null;
     toggle?.addEventListener('change', () => {
@@ -12303,6 +12325,22 @@ export class App {
       // Session only: the home card clears, the Settings copy stays
       // (it reads the field, not this flag), and nothing is written.
       this.recoveryNoticeDismissed = true;
+      await this.render();
+      return;
+    }
+    if (action === 'show-upgrade') {
+      this.showUpgradeOnSettings = true;
+      if (!this.route().includes('settings')) location.hash = '#/settings';
+      else await this.render();
+      return;
+    }
+    if (action === 'pro-purchase' && data.product && this.proController) {
+      const result = await this.proController.purchase(data.product);
+      if (result.ok || (!result.ok && !result.cancelled)) await this.render();
+      return;
+    }
+    if (action === 'pro-restore' && this.proController) {
+      const result = await this.proController.restore();
       await this.render();
       return;
     }

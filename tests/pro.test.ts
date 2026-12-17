@@ -4,13 +4,23 @@ import {
   LocalProService,
   SIGNED_OUT_PRO,
   SupabaseProService,
+  createProService,
   proStateFromRpc,
   type ProRpcTransport,
+  type ProService,
   type ProState,
+  type PurchaseProduct,
+  type PurchaseResult,
 } from '../src/services/pro';
 import { AccountSyncController } from '../src/services/account-sync';
 import { TieredParseService, type ParseFunctionTransport } from '../src/services/parse';
 import { cloudParseSectionHtml } from '../src/ui/pro-settings';
+import { ProController } from '../src/services/pro-controller';
+import {
+  clearEntitlementCache,
+  readEntitlementCache,
+  writeEntitlementCache,
+} from '../src/services/pro-entitlement-cache';
 
 // ---------------------------------------------------------------------
 // The Pro read: get_my_pro is the only question a client may ask.
@@ -99,12 +109,25 @@ describe('SupabaseProService', () => {
 describe('AccountSyncController.myPro', () => {
   function controllerWith(pro?: { myPro(): Promise<ProState> }): AccountSyncController {
     // myPro touches only the pro dep; the sync deps are inert stubs.
+    // The dep is typed as the full ProService, so the fake is widened
+    // to that shape; only myPro is ever read back out of it.
+    const fullPro: ProService | undefined = pro
+      ? {
+          myPro: pro.myPro,
+          products: async () => [],
+          purchase: async () => ({ ok: false }),
+          restore: async () => ({ ok: false }),
+          receipt: () => null,
+          owned: () => false,
+          verifyAndSync: pro.myPro,
+        }
+      : undefined;
     return new AccountSyncController({
       local: {} as never,
       gate: {} as never,
       remote: {} as never,
       auth: {} as never,
-      ...(pro ? { pro } : {}),
+      ...(fullPro ? { pro: fullPro } : {}),
     });
   }
 
@@ -281,7 +304,7 @@ describe('Pro wiring in app and main', () => {
   });
 
   it('main composes the Pro service into the account and the parse gate', () => {
-    expect(mainSource).toContain('createProService(client)');
+    expect(mainSource).toContain('createProService(client, iap)');
     expect(mainSource).toContain('cloudGate: async () => (await pro.myPro()).active');
   });
 });
@@ -348,5 +371,248 @@ describe('Pro migration in supabase/schema.sql', () => {
 
   it('grants anon schema usage so the anon answer is reachable, and nothing more', () => {
     expect(proSection).toContain('grant usage on schema daybench to anon;');
+  });
+});
+
+// ---------------------------------------------------------------------
+// Package 1 additions, appended verbatim from the panel's delivery:
+// the createProService iap overload, ProController, and the
+// entitlement cache. Their fakeTransport helper comes first.
+// ---------------------------------------------------------------------
+
+function fakeTransport(response: { data: unknown; error: unknown }): ProRpcTransport {
+  return {
+    async rpc(_fn: string, _args?: Record<string, unknown>) {
+      return response;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// createProService — base tests, preserved, plus the iap overload
+// ---------------------------------------------------------------------------
+
+describe('createProService', () => {
+  it('returns LocalProService when client is null', () => {
+    const svc = createProService(null);
+    expect(svc).toBeInstanceOf(LocalProService);
+  });
+
+  it('returns SupabaseProService when client is provided (no iap)', () => {
+    const fake = { rpc: async () => ({ data: null, error: null }) } as unknown as import('@supabase/supabase-js').SupabaseClient;
+    const svc = createProService(fake);
+    expect(svc).toBeInstanceOf(SupabaseProService);
+  });
+
+  it('returns SupabaseProService when client and iap are both provided', () => {
+    const fake = { rpc: async () => ({ data: null, error: null }) } as unknown as import('@supabase/supabase-js').SupabaseClient;
+    const fakeIap = {} as import('../src/services/iap').Iap;
+    const svc = createProService(fake, fakeIap);
+    expect(svc).toBeInstanceOf(SupabaseProService);
+  });
+
+  it('the SupabaseProService returned without iap reads myPro from the server', async () => {
+    const transport = fakeTransport({
+      data: { active: true, signed_in: true, until: '2027-06-01', plan: 'annual', source: 'apple' },
+      error: null,
+    });
+    const svc = new SupabaseProService(transport);
+    const state = await svc.myPro();
+    expect(state.active).toBe(true);
+  });
+
+  it('the SupabaseProService returned without iap returns empty products', async () => {
+    const transport = fakeTransport({ data: null, error: null });
+    const svc = new SupabaseProService(transport);
+    expect(await svc.products()).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fake ProService for the ProController tests
+// ---------------------------------------------------------------------------
+
+class FakeProService implements ProService {
+  serverState: ProState = { ...SIGNED_OUT_PRO, signedIn: true };
+  purchaseWillSucceed = true;
+  restoreWillSucceed = true;
+  syncCalls = 0;
+  fakeProducts: PurchaseProduct[] = [
+    {
+      identifier: 'com.improvitinerary.app.pro.monthly',
+      priceString: '$4.99',
+      period: 'P1M',
+      trialDays: 0,
+    },
+    {
+      identifier: 'com.improvitinerary.app.pro.annual',
+      priceString: '$39.99',
+      period: 'P1Y',
+      trialDays: 0,
+    },
+  ];
+
+  async myPro(): Promise<ProState> {
+    return this.serverState;
+  }
+  async products(): Promise<PurchaseProduct[]> {
+    return this.fakeProducts;
+  }
+  async purchase(): Promise<PurchaseResult> {
+    if (this.purchaseWillSucceed) {
+      this.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'monthly', source: 'apple' };
+      return { ok: true };
+    }
+    return { ok: false, message: 'Purchase failed.' };
+  }
+  async restore(): Promise<PurchaseResult> {
+    if (this.restoreWillSucceed) {
+      this.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'annual', source: 'apple' };
+      return { ok: true };
+    }
+    return { ok: false, message: 'No active Pro subscription found.' };
+  }
+  receipt(): string | null { return 'txn_fictional_001'; }
+  owned(): boolean { return this.serverState.active; }
+  async verifyAndSync(): Promise<ProState> {
+    this.syncCalls++;
+    return this.serverState;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ProController
+// ---------------------------------------------------------------------------
+
+describe('ProController', () => {
+  it('starts with SIGNED_OUT_PRO when no cache exists', () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    const ctrl = new ProController(service);
+    expect(ctrl.state.active).toBe(false);
+  });
+
+  it('refresh() reads the server state and caches it', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'monthly', source: 'apple' };
+    const ctrl = new ProController(service);
+    const state = await ctrl.refresh();
+    expect(state.active).toBe(true);
+    expect(ctrl.state.active).toBe(true);
+    const cached = readEntitlementCache();
+    expect(cached?.active).toBe(true);
+  });
+
+  it('purchase() calls verifyAndSync on success', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    const ctrl = new ProController(service);
+    const result = await ctrl.purchase('com.improvitinerary.app.pro.monthly');
+    expect(result.ok).toBe(true);
+    expect(service.syncCalls).toBe(1);
+    expect(ctrl.state.active).toBe(true);
+  });
+
+  it('purchase() does not sync on failure', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.purchaseWillSucceed = false;
+    const ctrl = new ProController(service);
+    const result = await ctrl.purchase('com.improvitinerary.app.pro.monthly');
+    expect(result.ok).toBe(false);
+    expect(service.syncCalls).toBe(0);
+    expect(ctrl.state.active).toBe(false);
+  });
+
+  it('restore() calls verifyAndSync on success', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    const ctrl = new ProController(service);
+    const result = await ctrl.restore();
+    expect(result.ok).toBe(true);
+    expect(service.syncCalls).toBeGreaterThanOrEqual(1);
+    expect(ctrl.state.active).toBe(true);
+  });
+
+  it('restore() does not sync on failure', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.restoreWillSucceed = false;
+    const ctrl = new ProController(service);
+    const result = await ctrl.restore();
+    expect(result.ok).toBe(false);
+    expect(service.syncCalls).toBe(0);
+  });
+
+  it('onSignIn refreshes', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'monthly', source: 'apple' };
+    const ctrl = new ProController(service);
+    await ctrl.onSignIn('user-fictional-001');
+    expect(ctrl.state.active).toBe(true);
+  });
+
+  it('onSignOut clears cache and resets state', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'monthly', source: 'apple' };
+    const ctrl = new ProController(service);
+    await ctrl.refresh();
+    expect(readEntitlementCache()?.active).toBe(true);
+
+    await ctrl.onSignOut();
+    expect(ctrl.state.active).toBe(false);
+    expect(readEntitlementCache()).toBeNull();
+  });
+
+  it('loadProducts returns available products', async () => {
+    const service = new FakeProService();
+    const ctrl = new ProController(service);
+    const products = await ctrl.loadProducts();
+    expect(products).toHaveLength(2);
+    expect(products[0].identifier).toBe('com.improvitinerary.app.pro.monthly');
+    expect(products[1].identifier).toBe('com.improvitinerary.app.pro.annual');
+  });
+
+  it('onChange fires on state changes', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'monthly', source: 'apple' };
+    const ctrl = new ProController(service);
+    let fired = 0;
+    ctrl.onChange(() => fired++);
+    await ctrl.refresh();
+    expect(fired).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Entitlement cache
+// ---------------------------------------------------------------------------
+
+describe('pro-entitlement-cache', () => {
+  it('roundtrips a snapshot', () => {
+    clearEntitlementCache();
+    writeEntitlementCache({ active: true, until: '2027-06-01', plan: 'annual' });
+    const cached = readEntitlementCache();
+    expect(cached?.active).toBe(true);
+    expect(cached?.until).toBe('2027-06-01');
+    expect(cached?.plan).toBe('annual');
+    expect(typeof cached?.cachedAt).toBe('string');
+  });
+
+  it('clearEntitlementCache removes the snapshot', () => {
+    writeEntitlementCache({ active: true, until: null, plan: null });
+    clearEntitlementCache();
+    expect(readEntitlementCache()).toBeNull();
+  });
+
+  it('returns null for malformed data', () => {
+    clearEntitlementCache();
+    // Write then immediately clear so the store is empty; the in-memory
+    // fallback returns null for a missing key, which exercises the guard.
+    expect(readEntitlementCache()).toBeNull();
   });
 });

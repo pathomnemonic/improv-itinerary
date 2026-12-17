@@ -35,7 +35,8 @@ export function cloudParseSectionHtml(pro: ProState | null): string {
       '<p>' +
       LOCK +
       'Cloud reading is part of Pro. Your account does not have Pro, so pasted text is read on this device only.</p>' +
-      '<p class="muted">Cloud reading is not switched on in this build yet, for anyone. Nothing you paste is sent anywhere.</p>'
+      '<p class="muted">Cloud reading is not switched on in this build yet, for anyone. Nothing you paste is sent anywhere.</p>' +
+      '<p><button class="pro-inline-upgrade-btn" data-action="show-upgrade">See Pro plans</button></p>'
     );
   }
   return (

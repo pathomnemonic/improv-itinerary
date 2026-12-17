@@ -31,6 +31,8 @@ import {
 } from './services/supabase-store';
 import { AccountSyncController, SyncGateStore } from './services/account-sync';
 import { createProService } from './services/pro';
+import { getIap } from './services/iap';
+import { ProController } from './services/pro-controller';
 import { PushShareService, SupabasePushShareGateway } from './services/push-share';
 import { CollaborationService } from './services/collaboration';
 import { createFeedbackService } from './services/feedback';
@@ -96,7 +98,9 @@ async function boot(): Promise<void> {
     persistence: new LocalStorageSyncState(),
   });
   const gate = new SyncGateStore(store, syncStore, auth);
-  const pro = createProService(client);
+  const iap = getIap();
+  const pro = createProService(client, iap);
+  const proController = new ProController(pro, iap);
   const account = new AccountSyncController({
     local: store,
     gate,
@@ -110,6 +114,22 @@ async function boot(): Promise<void> {
   // every render from the same setting.
   syncStore.setSyncPaused(isKeepItSimpleEnabled());
   await account.init();
+  await proController.init();
+
+  // On sign-in, identify the purchaser; on sign-out, reset.
+  auth.onAuthStateChange((user) => {
+    if (user) {
+      void proController.onSignIn(user.id);
+    } else {
+      void proController.onSignOut();
+    }
+  });
+
+  // If already signed in at boot, refresh Pro state.
+  if (account.currentUser()) {
+    void proController.refresh();
+  }
+
   initProfileService(client, () => account.currentUser()?.id ?? null);
 
   // Collaboration foundation (parity build step 1): membership,
@@ -157,6 +177,7 @@ async function boot(): Promise<void> {
     // recovery signal read once, right after store.init() above.
     undefined,
     recovery,
+    proController,
   );
   app.start();
 }
