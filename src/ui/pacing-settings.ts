@@ -1,7 +1,9 @@
-// Traveler pacing preference: a device local setting only (ideal form
-// round 1, proposal 28). It scales the buffer component of every leave
-// by computation (core/leaveby.ts scaleBufferMinutes); it is not trip
-// model, never syncs, and never enters a share or edition payload.
+// Traveler pacing preference. This is a profile field that syncs to the
+// account through the profile service. The device store here is the
+// service's adoption mirror: applyAdoptedProfile writes it so that
+// consumers that read readPacing() between boots (before the service
+// has synced) see the last adopted value. The profile service is the
+// source of truth; this store is never the origin of a pacing edit.
 //
 // Storage follows the Now mode pattern in ui/now-screen.ts: one
 // localStorage record, try/catch throughout, and a device that refuses

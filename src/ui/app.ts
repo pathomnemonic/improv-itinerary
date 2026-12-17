@@ -176,7 +176,10 @@ import { loadProfile, profileCardHtml, profileStore, profileService, profileStat
 import { toRemoteId } from '../services/id-map';
 import { memberLabel } from '../core/profile';
 import { hydrateVoices, mascotGlyph, voiceNoteHtml } from './mascot';
-const shareFromName = (): string | null => loadProfile(profileStore()).name.trim().split(/\s+/)[0] || null;
+const shareFromName = (): string | null => profileService().get().name.trim().split(/\s+/)[0] || null;
+/** Pacing from the profile service (the account value), falling back to
+ *  the device store for cold starts before the first sync. */
+const currentPacing = (): import('../core/leaveby').Pacing => profileService().get().pacing || readPacing();
 import {
   OWNER_COMPANION_ID,
   branchOptionSubjectId,
@@ -2491,7 +2494,6 @@ export class App {
       // Continuing without touching anything keeps the default, and counts as chosen.
       const cur = this.root.querySelector<HTMLInputElement>('input[name="avatar"]:checked')?.value;
       const skin = this.root.querySelector<HTMLInputElement>('input[name="skin"]:checked')?.value;
-      saveLook({ avatar: (cur ?? look.avatar) as typeof look.avatar, skin: skin ?? look.skin });
       void profileService().update({ avatar: cur ?? look.avatar, skin: skin ?? look.skin });
       location.hash = '#/';
     });
@@ -2730,7 +2732,7 @@ export class App {
       userId: () => this.account?.currentUser()?.id ?? null,
       errorLog: getErrorLog(),
     };
-    const pacing = readPacing();
+    const pacing = profileService().get().pacing || readPacing();
     const pacingRadios = PACINGS.map(
       (p) =>
         '<label class="settings-toggle pacing-option"><input type="radio" class="pacing-option__radio" name="pacing" value="' +
@@ -2746,8 +2748,8 @@ export class App {
       s.appName +
       '</a><h1>Settings</h1></header><main class="settings-page">' +
       this.safeRecoveryNoticeHtml() +
-      profileCardHtml(loadProfile(profileStore()), (await this.repo.getFxSettings()).homeCurrency, profileService().status()) +
-      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day on the journey view. Part of your profile: it follows your account, and people on your shared trips see it next to your name.</p>' + avatarPickerHtml(readLook()) + '</section>' +
+      profileCardHtml(loadProfile(profileStore()), profileService().get().homeCurrency || null, profileService().status()) +
+      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day on the journey view. Part of your profile: it follows your account, and people on your shared trips see it next to your name.</p>' + avatarPickerHtml({ avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook) + '</section>' +
       '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
       '<p class="muted">Pick the colors that read best where you are. Stored on this device only.</p>' +
       '<div class="theme-options" role="radiogroup" aria-label="Color scheme">' +
@@ -2866,7 +2868,6 @@ export class App {
       el.addEventListener('change', () => {
         const value = (el as HTMLInputElement).value;
         if (value === 'plenty' || value === 'balanced' || value === 'tight') {
-          setPacing(value);
           void profileService().update({ pacing: value });
         }
       });
@@ -2884,7 +2885,7 @@ export class App {
       this.republishGlance();
     });
     this.wireProfileSettings();
-    wireAvatarPicker(this.root, readLook(), (l) => void profileService().update({ avatar: l.avatar, skin: l.skin }));
+    wireAvatarPicker(this.root, { avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook, (l) => void profileService().update({ avatar: l.avatar, skin: l.skin }));
     wireBundledModelSettings(this.root, getBundledModelManager());
     await this.wireCalendarSyncSettings();
     await this.wirePushShareSettings();
@@ -5274,9 +5275,11 @@ export class App {
     cur?.addEventListener('change', async () => {
       const code = cur.value.trim().toUpperCase();
       if (code !== '' && !/^[A-Z]{3}$/.test(code)) return;
+      say(await profileService().update({ homeCurrency: code }));
+      // The FX record is the adoption mirror: kept in step so money
+      // computations that read it between boots see the latest value.
       const fx = await this.repo.getFxSettings();
       await this.repo.saveFxSettings({ ...fx, homeCurrency: code === '' ? null : code });
-      say(await profileService().update({ homeCurrency: code }));
     });
   }
 
@@ -5823,7 +5826,7 @@ export class App {
       // cancels note with it, as its expansion card does.
       const dropConsequence =
         this.dropArmId === item.id
-          ? consequenceOf({ type: 'drop', itemId: item.id }, this.planAllItems.filter((i) => i.dayId === item.dayId), { pacing: readPacing() })
+          ? consequenceOf({ type: 'drop', itemId: item.id }, this.planAllItems.filter((i) => i.dayId === item.dayId), { pacing: currentPacing() })
           : '';
       const dropButton =
         this.dropArmId === item.id
@@ -6362,7 +6365,7 @@ export class App {
       let puff = '';
       if (isDayFinished(dayItems, nowMin)) {
         const events = await this.repo.listEvents(trip.id);
-        const mood = dayMood(dayItems, events, day.date, dayLoad(dayItems.filter((i) => i.status !== 'dropped'), { pacing: readPacing() }).ratio);
+        const mood = dayMood(dayItems, events, day.date, dayLoad(dayItems.filter((i) => i.status !== 'dropped'), { pacing: currentPacing() }).ratio);
         if (mood) {
           card = momentCard({ pose: mood.pose, title: mood.title, detail: mood.detail, tone: mood.pose === 'tired' || mood.pose === 'pivot' ? 'soft' : 'bright' });
           if (mood.kind === 'great') puff = 'day-done:' + day.id;
@@ -6619,7 +6622,7 @@ export class App {
     const next = nextAnchor(visible, now);
     // Traveler pacing (device local setting, ui/pacing-settings.ts):
     // scales the buffer component of every leave by derived below.
-    const pacing = readPacing();
+    const pacing = currentPacing();
     // Keep it simple (device local setting, ui/now-screen.ts; the
     // grown form of the round 1 low power toggle, round 2 item 6):
     // while it is on, Today renders the Now screen plus the plain
@@ -6781,7 +6784,7 @@ export class App {
           const sit = this.adjustSituation(this.adjust);
           const legMinutes = sit ? await this.routedLegs(day, items, trip) : undefined;
           adjustSection = sit
-            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections, pacing: readPacing(), habits: readHabits(), legMinutes }))
+            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections, pacing: currentPacing(), habits: readHabits(), legMinutes }))
             : adjustChooseHtml(day, visible, now, behindMin);
         }
       } else {
@@ -12349,6 +12352,8 @@ export class App {
       return;
     }
     if (action === 'share-status' && data.trip && data.day) {
+      // Sync the profile so a name edited on another device is current.
+      try { await profileService().sync(); } catch { /* offline is fine */ }
       const trip = await this.repo.getTrip(data.trip);
       const day = trip ? (await this.repo.listDays(trip.id)).find((d) => d.id === data.day) : undefined;
       if (!trip || !day) return;
@@ -14237,7 +14242,7 @@ export class App {
       const dayFound = days.find((d) => d.id === data.day);
       if (!dayFound) return;
       const dayItems = await this.repo.listItems(dayFound.id);
-      openEnergyHelp(dayLoad(dayItems.filter((i) => i.status !== 'dropped'), { pacing: readPacing() }), () => void this.render());
+      openEnergyHelp(dayLoad(dayItems.filter((i) => i.status !== 'dropped'), { pacing: currentPacing() }), () => void this.render());
       return;
     }
     if (action === 'energy-lighten' && data.trip && data.day) {
@@ -14413,7 +14418,7 @@ export class App {
       const zone = dayZoneFor(day, items, trip.destinations);
       const local = zone ? utcToLocalInZone(zone, new Date()) : null;
       const nowMin = local ? local.minutes : nowMinutes();
-      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections, pacing: readPacing(), habits: readHabits(), legMinutes: await this.routedLegs(day, items, trip) });
+      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections, pacing: currentPacing(), habits: readHabits(), legMinutes: await this.routedLegs(day, items, trip) });
       const orig = new Map(items.map((i) => [i.id, i] as const));
       for (const r of proposal.items) {
         const o = orig.get(r.id);

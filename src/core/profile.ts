@@ -70,9 +70,15 @@ export function profileToRow(userId: string, p: AccountProfile): Record<string, 
     [c.passport]: p.passport,
     [c.pacing]: p.pacing,
   };
-  // home_currency must be exactly three letters when present, so an empty one is left out.
-  if (p.homeCurrency !== '') row[c.homeCurrency] = p.homeCurrency;
-  if (p.avatar !== '') row[c.look] = serializeLook(p.avatar, p.skin);
+  // home_currency: when the traveler has a code, send it; when they
+  // cleared it (empty string), send null so the server column is set
+  // to null instead of keeping the old value. The column check wants
+  // exactly three letters or null.
+  row[c.homeCurrency] = p.homeCurrency !== '' ? p.homeCurrency : null;
+  // traveler_look: same pattern. When the avatar is set, send the
+  // serialized look; when cleared, send null so the server column
+  // is nulled rather than keeping the old look.
+  row[c.look] = p.avatar !== '' ? serializeLook(p.avatar, p.skin) : null;
   return row;
 }
 

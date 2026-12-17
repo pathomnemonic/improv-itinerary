@@ -1,6 +1,6 @@
 // Choose who walks the journey: a grid of looks and a row of skin tones.
 // Used on the first-run "Pick your traveler" screen and in Settings.
-import { AVATARS, SKIN_TONES, isCritter, saveLook, type AvatarLook } from './avatar';
+import { AVATARS, SKIN_TONES, isCritter, type AvatarLook } from './avatar';
 import { mascotGlyph } from './mascot';
 
 function esc(s: string): string {
@@ -27,7 +27,11 @@ export function avatarPickerHtml(look: AvatarLook): string {
   );
 }
 
-/** Fill the previews and save every change. */
+/** Fill the previews and save every change. The onChange callback is the
+ *  single write path: callers (Settings, the traveler setup) use it to
+ *  update the profile service, which is the source of truth for the look.
+ *  The picker no longer calls saveLook itself: the profile service's own
+ *  cache (LocalProfileCache) is the device copy. */
 export function wireAvatarPicker(root: HTMLElement, look: AvatarLook, onChange?: (l: AvatarLook) => void): void {
   const state: AvatarLook = { ...look };
   const paint = (): void => {
@@ -39,7 +43,6 @@ export function wireAvatarPicker(root: HTMLElement, look: AvatarLook, onChange?:
   root.querySelectorAll<HTMLInputElement>('input[name="avatar"]').forEach((i) =>
     i.addEventListener('change', () => {
       state.avatar = i.value as AvatarLook['avatar'];
-      saveLook(state);
       const tonesEl = root.querySelector<HTMLElement>('.avatar-picker__tones');
       if (tonesEl) tonesEl.hidden = isCritter(state.avatar);
       onChange?.(state);
@@ -48,7 +51,6 @@ export function wireAvatarPicker(root: HTMLElement, look: AvatarLook, onChange?:
   root.querySelectorAll<HTMLInputElement>('input[name="skin"]').forEach((i) =>
     i.addEventListener('change', () => {
       state.skin = i.value;
-      saveLook(state);
       paint();
       onChange?.(state);
     }),

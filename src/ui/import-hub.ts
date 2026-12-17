@@ -7,7 +7,7 @@
 
 import type { Repo } from '../services/repo';
 import { emlToText, looksLikeEml } from '../parse/eml';
-import { loadProfile } from './profile';
+import { loadProfile, profileService } from './profile';
 import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
 import type { Trip } from '../core/types';
 import { placesToImportJson, readPlacesFile } from '../parse/places-file';
@@ -209,7 +209,7 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
+export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Promise<void> {
   const text = root.querySelector('#doc-import-text') as HTMLTextAreaElement | null;
   const file = root.querySelector('#doc-import-file') as HTMLInputElement | null;
   const err = root.querySelector('#doc-import-error') as HTMLElement | null;
@@ -226,8 +226,10 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
     }
   })();
   const brief: TripBrief = loadBrief(store);
+  // Sync first, then read: the passport below comes from the account profile.
+  try { await profileService().sync(); } catch { /* offline is fine */ }
   // A passport saved in Settings fills the brief until the traveler types one here.
-  if (brief.passport.trim() === '') brief.passport = loadProfile(store).passport;
+  if (brief.passport.trim() === '') brief.passport = profileService().get().passport;
   const briefEls = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-brief]');
   briefEls.forEach((el) => {
     const key = el.dataset.brief as keyof TripBrief;
