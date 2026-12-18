@@ -11284,13 +11284,51 @@ a.where-am-i__action {
   background: var(--role-choice-tint);
   color: var(--role-choice-ink);
 }
+/* Defect 2 remainder: the Recommended badge on the AI import card.
+   Booking violet family, distinct from the review role (teal, base
+   badge) and the choice tint (amber, badge-none). Inside the cream
+   preservation scope --role-booking-strong resolves to #5f3df5 and
+   --paper resolves to #faeed9; the pairing measures 5.31 to 1,
+   pinned in tests/defect2-remainder.test.ts. */
+.startup__badge-best {
+  background: var(--role-booking-strong);
+  color: var(--paper);
+}
 .startup__paste {
   border-color: var(--hairline-strong);
+}
+/* Defect 2 remainder: the "Other ways to add bookings" heading on
+   the startup add screen. Sits on the dark teal shell ground, NOT
+   inside a cream card. Matches the shell's own small heading
+   language (.startup__kick, .startup__daylabel): label scale type,
+   weight 800, uppercase, letter spacing. --amber-text on the teal
+   panel (#0e323d) measures 7.97 to 1, pinned in
+   tests/defect2-remainder.test.ts. Margins use the shell's spacing
+   grid; the demoted cards below carry .startup__opt's margin, so
+   the heading uses space-4 above and space-2 below to avoid
+   doubling the gap. */
+.startup__alt-heading {
+  font-size: var(--type-label);
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--amber-text);
+  margin: var(--space-4) 0 var(--space-2);
 }
 .startup__minibtn,
 .startup__pickbtn {
   border-color: var(--hairline-strong);
   color: var(--role-ink);
+}
+/* Defect 2 remainder: the AI import lead card on the startup add
+   screen. A stronger edge and lifted shadow mark it as visually
+   primary over the three demoted alternative cards. Works inside
+   the cream preservation scope; uses only existing tokens.
+   The border is decorative (hairline-strong against the card
+   ground, not text). */
+.startup__opt-lead {
+  border: 2px solid var(--hairline-strong);
+  box-shadow: var(--shadow-lift);
 }
 .startup__place-picked {
   outline-color: var(--role-choice);
@@ -11306,6 +11344,21 @@ a.where-am-i__action {
    ground. Small actions are the secondary outline role. */
 .startup__btn-primary {
   background: var(--btn-primary-bg);
+}
+/* Class sweep (Defect 2 remainder): startup__btn-secondary had no
+   rule. It is the secondary action on the add screen ("See my
+   Booked plans"), styled as the quiet outline pill in the shell's
+   amber soft ink, matching the startup ground's secondary dress. */
+.startup__btn-secondary {
+  display: block;
+  width: 100%;
+  background: transparent;
+  color: var(--amber-soft-text);
+  border: 1.5px solid var(--amber-soft);
+  border-radius: 999px;
+  min-height: 44px;
+  font-family: inherit;
+  cursor: pointer;
 }
 .startup__btn-quiet {
   color: var(--amber-soft-text);
