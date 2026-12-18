@@ -613,3 +613,229 @@ describe('Defect 21: prompt and parser agree, and dropped fields warn', () => {
     });
   });
 });
+
+// ======================================================================
+// Defect 33 gates
+// ======================================================================
+
+// ---------- Item 4c: new prompt pins ----------
+describe('Defect 33 prompt pins', () => {
+  it('plan prompt contains all new rule names', () => {
+    const p = itineraryPromptText('plan');
+    expect(p).toContain('DELIVERY.');
+    expect(p).toContain('TIMES.');
+    expect(p).toContain('FLEX AND MATTERS.');
+    expect(p).toContain('IDEA FIELD PLACEMENT.');
+    expect(p).toContain('ENUM VALUES.');
+    expect(p).toContain('CONTACTS.');
+    expect(p).toContain('BEFORE YOU REPLY, run this check');
+  });
+
+  it('convert prompt contains all new rule names', () => {
+    const p = itineraryPromptText('convert');
+    expect(p).toContain('DELIVERY.');
+    expect(p).toContain('TIMES.');
+    expect(p).toContain('FLEX AND MATTERS.');
+    expect(p).toContain('IDEA FIELD PLACEMENT.');
+    expect(p).toContain('ENUM VALUES.');
+    expect(p).toContain('CONTACTS.');
+    expect(p).toContain('BEFORE YOU REPLY, run this check');
+  });
+
+  it('plan prompt contains self check defining phrases for items 1, 4 and 10', () => {
+    const p = itineraryPromptText('plan');
+    // Self check item 1: fixed item start
+    expect(p).toContain('Every item with "flex": "fixed" has a "start"');
+    // Self check item 4: enum lists including choice scope
+    expect(p).toContain('Every choice "scope" is one of: "day", "evening", "block"');
+    // Self check item 10: file containing only the JSON object
+    expect(p).toContain('the file contains only the JSON object');
+  });
+
+  it('convert mode: CONVERT_RULES sit between THE REPLY and TIMES', () => {
+    const p = itineraryPromptText('convert');
+    const idxReply = p.indexOf('THE REPLY.');
+    const idxSources = p.indexOf('SOURCES.');
+    const idxTimes = p.indexOf('TIMES.');
+    expect(idxSources).toBeGreaterThan(idxReply);
+    expect(idxSources).toBeLessThan(idxTimes);
+  });
+});
+
+// ---------- Item 4d: completeness gates ----------
+describe('Defect 33 completeness warnings', () => {
+  // Helper
+  const wrap = (extra: Record<string, unknown>) =>
+    JSON.stringify({
+      trip: { startDate: '2027-06-01', endDate: '2027-06-03' },
+      days: [{ date: '2027-06-01', items: [] }],
+      ...extra,
+    });
+
+  // Gate A: a file where every item lacks flex/matters, every idea has empty suggest, one booking has no start
+  describe('Gate A: all three completeness warnings fire with correct counts', () => {
+    const gateA = JSON.stringify({
+      trip: { startDate: '2027-06-01', endDate: '2027-06-03' },
+      days: [
+        {
+          date: '2027-06-01',
+          items: [
+            { title: 'Walk around', type: 'anchor' },
+            { title: 'Museum visit', type: 'anchor' },
+            { title: 'Hotel stay', type: 'booking', booking: { kind: 'hotel', provider: 'Sample Hotel' } },
+          ],
+        },
+      ],
+      ideas: [
+        { title: 'Rainy park', idea: { weather: 'rain', energy: 'low' } },
+        { title: 'Evening stroll', idea: { weather: 'dry', energy: 'low' } },
+      ],
+    });
+
+    it('produces all three warnings with correct counts', () => {
+      const r = parseItineraryJson(gateA);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      // flexMattersMissing: Walk (no flex, no matters), Museum (no flex, no matters), Hotel (no flex, no matters),
+      // Rainy park (no flex, no matters), Evening stroll (no flex, no matters) = 5
+      const fmWarning = r.plan.warnings.find((w) => w.includes('items have no flex or matters set'));
+      expect(fmWarning).toBe('5 items have no flex or matters set. The app needs these to work out what to skip first if the day runs late. You can ask your AI to add flex and matters to every item, or set them yourself on each item.');
+
+      // suggestMissing: Rainy park (empty suggest), Evening stroll (empty suggest) = 2
+      const sugWarning = r.plan.warnings.find((w) => w.includes('bench ideas have no suggested days'));
+      expect(sugWarning).toBe('2 bench ideas have no suggested days. The app needs a suggest list to know which days to offer each idea. You can ask your AI to add a suggest list to each idea.');
+
+      // fixedNoStart: Hotel (type booking, startMin null, timeFlex null; booking counts as fixed by scan rule) = 1
+      const fixedWarning = r.plan.warnings.find((w) => w.includes('fixed items have no start time'));
+      expect(fixedWarning).toBe('1 fixed items have no start time. A fixed item (a booking, a ticketed entry, a timed reservation) needs a time so the app can place it on the day. You can ask your AI to add a time to each one.');
+    });
+  });
+
+  // Gate B: a complete file produces none of the three; use the prompt example directly
+  describe('Gate B: the prompt example produces no completeness warnings', () => {
+    it('the new example has zero completeness warnings', () => {
+      const r = parseItineraryJson(ITINERARY_JSON_EXAMPLE);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.warnings).toEqual([]);
+      // Specifically verify none of the three completeness messages appear
+      expect(r.plan.warnings.some((w) => w.includes('items have no flex or matters set'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('bench ideas have no suggested days'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('fixed items have no start time'))).toBe(false);
+    });
+  });
+
+  // Gate C: mixed file with partial counts, and a file missing only one class
+  describe('Gate C: mixed file and single class warnings', () => {
+    it('mixed file produces three warnings with correct partial counts', () => {
+      const mixed = JSON.stringify({
+        trip: { startDate: '2027-06-01', endDate: '2027-06-03' },
+        days: [
+          {
+            date: '2027-06-01',
+            items: [
+              // Complete item: has flex and matters and start
+              { title: 'Morning walk', type: 'anchor', start: '09:00', flex: 'movable', matters: 'want' },
+              // Missing flex/matters
+              { title: 'Lunch spot', type: 'anchor' },
+              // A choice with one complete option and one missing flex/matters
+              { type: 'choice', label: 'Dinner', scope: 'evening', options: [
+                { title: 'Restaurant A', start: '19:00', flex: 'fixed', matters: 'want' },
+                { title: 'Restaurant B', start: '19:30' },
+              ] },
+              // An in-day idea missing suggest
+              { title: 'Quick detour', type: 'idea', flex: 'loose', matters: 'nice', idea: { weather: 'any', energy: 'low' } },
+              // A booking with no start (fixed by default)
+              { title: 'Train to city', type: 'booking', flex: 'fixed', matters: 'must', booking: { kind: 'transport', provider: 'Rail Co' } },
+            ],
+          },
+        ],
+        ideas: [
+          // Complete bench idea
+          { title: 'Museum tour', flex: 'loose', matters: 'nice', idea: { weather: 'rain', energy: 'low' }, suggest: [{ day: '2027-06-01', rank: 1 }] },
+          // Bench idea missing suggest
+          { title: 'Garden visit', flex: 'loose', matters: 'nice', idea: { weather: 'dry', energy: 'low' } },
+        ],
+      });
+
+      const r = parseItineraryJson(mixed);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+
+      // flexMattersMissing: Lunch spot (1) + Restaurant B (1) = 2
+      const fmWarning = r.plan.warnings.find((w) => w.includes('items have no flex or matters set'));
+      expect(fmWarning).toBe('2 items have no flex or matters set. The app needs these to work out what to skip first if the day runs late. You can ask your AI to add flex and matters to every item, or set them yourself on each item.');
+
+      // suggestMissing: Quick detour (in-day idea, empty suggest, 1) + Garden visit (bench, empty suggest, 1) = 2
+      const sugWarning = r.plan.warnings.find((w) => w.includes('bench ideas have no suggested days'));
+      expect(sugWarning).toBe('2 bench ideas have no suggested days. The app needs a suggest list to know which days to offer each idea. You can ask your AI to add a suggest list to each idea.');
+
+      // fixedNoStart: Train to city (booking, no start, timeFlex fixed) = 1
+      const fixedWarning = r.plan.warnings.find((w) => w.includes('fixed items have no start time'));
+      expect(fixedWarning).toBe('1 fixed items have no start time. A fixed item (a booking, a ticketed entry, a timed reservation) needs a time so the app can place it on the day. You can ask your AI to add a time to each one.');
+    });
+
+    it('a file missing only flex/matters produces only that warning', () => {
+      const onlyFM = JSON.stringify({
+        trip: { startDate: '2027-06-01', endDate: '2027-06-01' },
+        days: [
+          {
+            date: '2027-06-01',
+            items: [
+              { title: 'Walk', type: 'anchor', start: '10:00' },
+            ],
+          },
+        ],
+      });
+      const r = parseItineraryJson(onlyFM);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.warnings.some((w) => w.includes('items have no flex or matters set'))).toBe(true);
+      expect(r.plan.warnings.some((w) => w.includes('bench ideas have no suggested days'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('fixed items have no start time'))).toBe(false);
+    });
+
+    it('a file missing only suggest produces only that warning', () => {
+      const onlySuggest = JSON.stringify({
+        trip: { startDate: '2027-06-01', endDate: '2027-06-01' },
+        days: [
+          {
+            date: '2027-06-01',
+            items: [
+              { title: 'Walk', type: 'anchor', start: '10:00', flex: 'movable', matters: 'want' },
+            ],
+          },
+        ],
+        ideas: [
+          { title: 'Side trip', flex: 'loose', matters: 'nice', idea: { weather: 'any', energy: 'low' } },
+        ],
+      });
+      const r = parseItineraryJson(onlySuggest);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.warnings.some((w) => w.includes('items have no flex or matters set'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('bench ideas have no suggested days'))).toBe(true);
+      expect(r.plan.warnings.some((w) => w.includes('fixed items have no start time'))).toBe(false);
+    });
+
+    it('a file missing only fixed start produces only that warning', () => {
+      const onlyFixed = JSON.stringify({
+        trip: { startDate: '2027-06-01', endDate: '2027-06-01' },
+        days: [
+          {
+            date: '2027-06-01',
+            items: [
+              { title: 'Hotel check in', type: 'booking', flex: 'fixed', matters: 'must', booking: { kind: 'hotel', provider: 'Inn' } },
+            ],
+          },
+        ],
+      });
+      const r = parseItineraryJson(onlyFixed);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.warnings.some((w) => w.includes('items have no flex or matters set'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('bench ideas have no suggested days'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('fixed items have no start time'))).toBe(true);
+    });
+  });
+});

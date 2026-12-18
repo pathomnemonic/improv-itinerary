@@ -138,21 +138,19 @@ describe('authoredDayOrder (Defect 29 ordering gate)', () => {
   });
 });
 
-// --- The prompt gate (Item 2) ------------------------------------------------
+// --- The prompt gate (Item 2, re-pinned by Defect 33 Item 4a) ----------------
 
 describe('itineraryPromptText fixed item time rule (Item 2 prompt gate)', () => {
-  it('plan mode prompt contains the fixed item time rule', () => {
+  it('plan mode prompt contains the TIMES rule for fixed items', () => {
     const prompt = itineraryPromptText('plan');
-    expect(prompt).toContain('FIXED ITEM TIMES');
-    expect(prompt).toContain('Every fixed item');
-    expect(prompt).toContain('tentative estimated time');
+    expect(prompt).toContain('TIMES. Every item whose "flex" is "fixed" MUST carry a "start"');
+    expect(prompt).toContain('estimated time');
   });
 
-  it('convert mode prompt contains the fixed item time rule', () => {
+  it('convert mode prompt contains the TIMES rule for fixed items', () => {
     const prompt = itineraryPromptText('convert');
-    expect(prompt).toContain('FIXED ITEM TIMES');
-    expect(prompt).toContain('Every fixed item');
-    expect(prompt).toContain('tentative estimated time');
+    expect(prompt).toContain('TIMES. Every item whose "flex" is "fixed" MUST carry a "start"');
+    expect(prompt).toContain('estimated time');
   });
 
   it('THE REPLY rule no longer says "never guess one"', () => {
