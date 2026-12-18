@@ -17370,6 +17370,13 @@ a.readiness-summary .readiness-meter {
 .plan-row__body { padding: 0 var(--space-3) var(--space-3); display: grid; gap: var(--space-3); }
 .plan-row__note { margin: 0; color: var(--ink-soft); }
 .plan-row__bullets { margin: 0; padding-left: var(--space-5); color: var(--ink-soft); }
+.plan-row__labeled-notes { margin: 0; display: grid; gap: var(--space-1); }
+.plan-row__note-label { font-weight: 700; font-size: var(--type-label); color: var(--ink); }
+.plan-row__note-label::after { content: none; }
+.plan-row__note-value { margin: 0 0 var(--space-1) 0; color: var(--ink-soft); }
+.plan-row__link { color: var(--violet-strong); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.plan-row__link:hover,
+.plan-row__link:focus-visible { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .plan-row__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .plan-row__done { font-size: var(--type-small); color: var(--leaf-strong); font-weight: 700; }
 .idea-badge { font-size: var(--type-small); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--leaf-strong); }

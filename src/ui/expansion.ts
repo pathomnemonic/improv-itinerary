@@ -34,6 +34,7 @@ import { sizedPhotoRef } from '../data/license-ledger';
 import { flightStatusUrl } from './ticket';
 import { resolveVariant } from './variants';
 import { fixedBadgeElement } from './fixed-badge';
+import { linkLabel } from './linked-text';
 
 export const EXPANSION_STRINGS = {
   flight: 'Flight',
@@ -961,6 +962,8 @@ export function linkifySegments(text: string): LinkifiedSegment[] {
 // text nodes and textContent only, never innerHTML, so markup in a
 // note renders as inert text exactly as before. Text with no URL
 // takes the plain textContent path, unchanged from before.
+// Item 1 (Defect 31): anchor text is a short readable label
+// (linkLabel from linked-text.ts), never the raw URL.
 function setTextWithLinks(el: HTMLElement, text: string): void {
   const segments = linkifySegments(text);
   if (!segments.some((s) => s.kind === 'link')) {
@@ -974,7 +977,8 @@ function setTextWithLinks(el: HTMLElement, text: string): void {
       a.href = segment.url;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
-      a.textContent = segment.url;
+      a.textContent = linkLabel(segment.url);
+      a.setAttribute('aria-label', linkLabel(segment.url) + ' (opens in your browser)');
       el.appendChild(a);
     } else if (segment.text) {
       el.appendChild(document.createTextNode(segment.text));
@@ -1237,6 +1241,40 @@ function benchWhy(item: Item): string {
   if (c.dayOfWeek) parts.push(S.bestOn(c.dayOfWeek));
   if (c.note) parts.push(c.note);
   return parts.join('. ');
+}
+
+// --- Notes labeled segment splitting for the expansion (Item 2, Defect 31) ---
+// The notes remainder is split into labeled and unlabeled segments
+// using the same noteSegments segmentation this file already owns.
+// Labeled segments become their own rows in the expansion's dl;
+// unlabeled segments stay in a single Notes row. This is the same
+// pattern parseNoteSegments uses in info-tiles.ts for the Plan row.
+
+interface NotesLabeledRow {
+  label: string;
+  value: string;
+}
+
+function splitNotesIntoRows(notesValue: string): { labeled: NotesLabeledRow[]; unlabeled: string } {
+  const segments = noteSegments(notesValue);
+  const labeled: NotesLabeledRow[] = [];
+  const unlabeledParts: string[] = [];
+  for (const segment of segments) {
+    const m = segment.match(/^\s*([^:]{1,40}):\s*(.+)$/);
+    // A value starting '//' means the colon matched was a URL scheme
+    // colon ("Book at https://..."), not a label colon: the segment is
+    // prose, and its link linkifies whole in the Notes row.
+    if (m && !m[2].trim().startsWith('//')) {
+      const value = m[2].trim().replace(/[.!?]+$/, '').trim();
+      if (value) {
+        labeled.push({ label: m[1].trim(), value });
+        continue;
+      }
+    }
+    const trimmed = segment.trim();
+    if (trimmed) unlabeledParts.push(trimmed);
+  }
+  return { labeled, unlabeled: unlabeledParts.join(' ') };
 }
 
 // --- View -------------------------------------------------------------------
@@ -2198,8 +2236,19 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
     if (state.nextAction) {
       rows = rows.filter((r) => r.label !== S.time);
     }
+    // Item 2 (Defect 31): the notes remainder splits into labeled
+    // segments (one row each in the dl) and an unlabeled remainder
+    // (a single Notes row), instead of one monolithic Notes row.
     const notesValue = notesRowValue(item, !glossFromNotes, gloss);
-    if (notesValue) rows.push({ label: S.notes, value: notesValue });
+    if (notesValue) {
+      const { labeled, unlabeled } = splitNotesIntoRows(notesValue);
+      for (const seg of labeled) {
+        rows.push({ label: seg.label, value: seg.value });
+      }
+      if (unlabeled) {
+        rows.push({ label: S.notes, value: unlabeled });
+      }
+    }
     if (rows.length > 0) {
       const dl = document.createElement('dl');
       dl.className = 'expansion__rows';

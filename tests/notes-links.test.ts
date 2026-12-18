@@ -215,9 +215,9 @@ describe('expansion notes rendering', () => {
     expect(anchor.href).toBe('https://example.test/tour');
     expect(anchor.target).toBe('_blank');
     expect(anchor.rel).toContain('noopener');
-    expect(links[0].textContent).toBe('https://example.test/tour');
+    expect(links[0].textContent).toBe('example.test');
     const dds = findAll(container, 'dd');
-    expect(dds.map((d) => d.textContent)).toContain(notes);
+    expect(dds.map((d) => d.textContent)).toContain('Book at example.test for the group rate.');
   });
 
   it('linkifies a URL in the gloss paragraph too', () => {
@@ -228,7 +228,7 @@ describe('expansion notes rendering', () => {
     const links = noteLinks(gloss as FakeElement);
     expect(links).toHaveLength(1);
     expect((links[0] as unknown as { href: string }).href).toBe('https://example.test/info');
-    expect(gloss?.textContent).toBe('Details at https://example.test/info.');
+    expect(gloss?.textContent).toBe('Details at example.test.');
   });
 
   it('renders markup in a note as inert text, never as elements', () => {

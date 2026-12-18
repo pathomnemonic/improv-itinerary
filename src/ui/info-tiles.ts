@@ -6,6 +6,7 @@ import type { Item } from '../core/types';
 import { itemCoords } from '../core/item-coords';
 import { withoutPhotoLines } from '../core/photo-lines';
 import { linkifySegments } from './expansion';
+import { linkLabel } from './linked-text';
 
 export type TileKind = 'address' | 'tickets' | 'price' | 'link';
 
@@ -85,7 +86,7 @@ export function infoTiles(item: Item, opts: TileOptions): { tiles: InfoTile[]; r
 
   // A flight's address is its departure airport: not somewhere to navigate to.
   const isFlight = item.booking?.subtype === 'flight';
-  const address = isFlight ? '' : item.booking?.address?.trim() || whereLine(item.notes ?? '');
+  const address = isFlight ? '' : item.booking?.address?.trim() || whereLine(item.notes ?? '') || (item as unknown as Record<string, unknown>).place as string || '';
   if (!isFlight && (address || mapUrl || itemCoords(item))) {
     tiles.push({
       kind: 'address',
@@ -114,6 +115,50 @@ export function infoTiles(item: Item, opts: TileOptions): { tiles: InfoTile[]; r
   const price = priceLabel(item);
   if (price) tiles.push({ kind: 'price', label: 'Price', value: price, href: null, done: false });
   return { tiles, rest: restLines.join('\n').trim() };
+}
+
+// --- Labeled segment rendering for the Plan row body ------------------------
+// The format's labels (Suggested, Why, Verify, and any other "Label: value"
+// pattern) render as labeled entries, not as sentences run together.
+// Unlabeled prose keeps its bullet treatment. Links left in the rest text
+// are linkified with readable labels (the linked-text.ts pattern).
+
+/** A single labeled or unlabeled segment parsed from the rest text. */
+export interface NoteSegment {
+  label: string | null;
+  value: string;
+}
+
+/** Parse rest text into labeled and unlabeled segments. Uses the same
+ *  line then sentence segmentation as expansion.ts noteSegments. */
+export function parseNoteSegments(rest: string): NoteSegment[] {
+  if (!rest.trim()) return [];
+  const segments: NoteSegment[] = [];
+  const lines = rest.split('\n');
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    // A line longer than 90 chars that does not start with a bullet
+    // splits on sentence boundaries, mirroring noteBullets' logic.
+    const pieces = line.length > 90 && !raw.trim().startsWith('-')
+      ? line.split(/(?<=[.!?])\s+(?=[A-Z])/).filter((s) => s.trim())
+      : [line.replace(/^\s*[-*•]\s*/, '')];
+    for (const piece of pieces) {
+      const m = piece.match(/^\s*([^:]{1,40}):\s*(.+)$/);
+      // Same guard as expansion.ts splitNotesIntoRows: a value
+      // starting '//' means the colon matched was a URL scheme colon,
+      // not a label colon, and the piece is prose.
+      if (m && !m[2].trim().startsWith('//')) {
+        const value = m[2].trim();
+        if (value) {
+          segments.push({ label: m[1].trim(), value });
+          continue;
+        }
+      }
+      segments.push({ label: null, value: piece.trim() });
+    }
+  }
+  return segments;
 }
 
 /** Notes as short bullet lines: each line is a point; long prose splits on
@@ -155,9 +200,59 @@ export function tilesHtml(tiles: readonly InfoTile[]): string {
   );
 }
 
+/** Linkify a single text value as safe HTML: text escaped, https links
+ *  rendered as anchors with readable labels (the linked-text.ts pattern). */
+function linkifyValueHtml(text: string): string {
+  const segs = linkifySegments(text);
+  if (!segs.some((s) => s.kind === 'link')) return esc(text);
+  return segs
+    .map((seg) =>
+      seg.kind === 'link'
+        ? '<a class="plan-row__link" href="' + esc(seg.url) + '" target="_blank" rel="noopener noreferrer">' + esc(linkLabel(seg.url)) + '</a>'
+        : esc(seg.text),
+    )
+    .join('');
+}
+
+/** Render the rest text as labeled entries (dl) for labeled segments and
+ *  plain bullets or a paragraph for unlabeled prose. Links in the text
+ *  are linkified with readable labels. */
 export function notesHtml(rest: string): string {
-  const bullets = noteBullets(rest);
-  if (bullets.length === 0) return '';
-  if (bullets.length === 1) return '<p class="plan-row__note">' + esc(bullets[0]) + '</p>';
-  return '<ul class="plan-row__bullets">' + bullets.map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul>';
+  const segments = parseNoteSegments(rest);
+  if (segments.length === 0) return '';
+
+  const labeled = segments.filter((s) => s.label !== null);
+  const unlabeled = segments.filter((s) => s.label === null);
+
+  let out = '';
+
+  if (labeled.length > 0) {
+    out +=
+      '<dl class="plan-row__labeled-notes">' +
+      labeled
+        .map(
+          (s) =>
+            '<dt class="plan-row__note-label">' +
+            esc(s.label!) +
+            '</dt><dd class="plan-row__note-value">' +
+            linkifyValueHtml(s.value) +
+            '</dd>',
+        )
+        .join('') +
+      '</dl>';
+  }
+
+  if (unlabeled.length > 0) {
+    if (unlabeled.length === 1) {
+      out +=
+        '<p class="plan-row__note">' + linkifyValueHtml(unlabeled[0].value) + '</p>';
+    } else {
+      out +=
+        '<ul class="plan-row__bullets">' +
+        unlabeled.map((s) => '<li>' + linkifyValueHtml(s.value) + '</li>').join('') +
+        '</ul>';
+    }
+  }
+
+  return out;
 }

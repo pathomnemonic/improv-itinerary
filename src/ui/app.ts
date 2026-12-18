@@ -96,6 +96,7 @@ import { checkAssignHtml } from './check-assign';
 import { checkToItem, firstFreeSlot, itemCanBecomeCheck, itemToCheck, reserveTimeForCheck } from '../core/transition-items';
 import { dedupeChecks } from '../core/check-dedupe';
 import { linkifySegments } from './expansion';
+import { linkLabel } from './linked-text';
 import { startTour, closeTour } from './sample-tour';
 import { buildPrep, tripStage } from '../core/trip-stage';
 import { afterHtml, prepHtml } from './today-stage';
@@ -843,12 +844,14 @@ export function undoSkipNoticeLine(
 /** The five tabs: Today, Itinerary (key plan), Wallet, Explore, Trip. */
 type TabKey = 'today' | 'plan' | 'wallet' | 'explore' | 'trip';
 
-/** A note as safe HTML: text escaped, https links tappable. */
+/** A note as safe HTML: text escaped, https links tappable.
+ *  Item 1 (Defect 31): anchor text is a short readable label
+ *  (linkLabel from linked-text.ts), never the raw URL. */
 function linkifyHtml(text: string): string {
   return linkifySegments(text)
     .map((seg) =>
       seg.kind === 'link'
-        ? '<a href="' + esc(seg.url) + '" target="_blank" rel="noopener noreferrer">' + esc(seg.url) + '</a>'
+        ? '<a href="' + esc(seg.url) + '" target="_blank" rel="noopener noreferrer">' + esc(linkLabel(seg.url)) + '</a>'
         : esc(seg.text),
     )
     .join('');
@@ -6330,7 +6333,8 @@ export class App {
         directionsUrl: (q: string) => this.locate.directionsUrl(q),
         inWallet: this.walletItemIds.has(item.id),
       });
-      const preview = noteBullets(tileSet.rest)[0] ?? (whereLine(item.notes) || '');
+      const previewCandidate = noteBullets(tileSet.rest)[0] ?? '';
+      const preview = /https?:\/\//.test(previewCandidate) ? '' : (previewCandidate || whereLine(item.notes) || '');
       const blockPx = blockHeightPx(item);
       const isOpen = this.planOpen.has(item.id) || this.dropArmId === item.id || this.promoteItemId === item.id;
       return (
