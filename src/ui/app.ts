@@ -8473,13 +8473,21 @@ export class App {
       // thread, loaded like the photos and confirmations above and
       // merged into the same options object, so an async arrival
       // never erases another field. No collaboration session
-      // (signed out, local only, or not a member) leaves the options
+      // (signed out, local only, or not a member) and no solo trip
+      // (one member, the owner themselves) leaves the options
       // untouched and the expansion renders no comments block.
       const collabSvc = this.collab;
       if (collabSvc) {
         const loadCollabComments = async (): Promise<void> => {
           const role = await collabSvc.myRole(trip.id);
           if (role === null) return;
+          // Context gate: collaboration surfaces serve shared trips only.
+          // A solo trip (one member, the owner themselves) has nobody to
+          // collaborate with, so item comments are suppressed, matching
+          // mountCollabDay and mountCollabMembers.
+          const members = await collabSvc.listMembers(trip.id);
+          if (seqNow !== this.renderSeq || !detailEl.isConnected) return;
+          if (members.length <= 1) return;
           const user = this.account?.currentUser() ?? null;
           let thread = commentsForItem(
             await collabSvc.listComments(trip.id),
