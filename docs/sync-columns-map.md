@@ -12,7 +12,7 @@ which optional fields were explicitly null).
 | trips | title text, start_date date, end_date date, destinations text[], created_by_name text, created_at timestamptz | none |
 | days | date date, title text, note text | protected_gaps, cut_order (nested, not queried) |
 | branches | day_id uuid, label, scope, selected_option_id text, created_by_name, origin | options (share view reads it) |
-| items | day_id uuid, for_check_id uuid, kind, title, notes, gloss, start_min/end_min/duration_min/leave_by_buffer_min/sort_order int, daypart, time_flex, importance, status, visibility, branch_id uuid, branch_option_id, cost_amount/cost_max_amount numeric, cost_currency, created_by_name, created_at | suggest, coords, conditions, booking |
+| items | day_id uuid, for_check_id uuid, substitute_for_ids uuid[], kind, title, notes, gloss, start_min/end_min/duration_min/leave_by_buffer_min/sort_order int, daypart, time_flex, importance, status, visibility, branch_id uuid, branch_option_id, cost_amount/cost_max_amount numeric, cost_currency, created_by_name, created_at | suggest, coords, conditions, booking |
 | checks | day_id uuid, item_id uuid, reserved_item_id uuid, recurrence_of uuid, title, notes, deadline date, deadline_time_min int, done bool, status, assignee, completed_by, completed_at timestamptz, created_by_name, created_at, generated bool, source_ref, country | deadline_anchor, recurrence, item_snapshot |
 | item_events | item_id uuid, type, at timestamptz, detail | none |
 | companions | name, created_by_name | none |

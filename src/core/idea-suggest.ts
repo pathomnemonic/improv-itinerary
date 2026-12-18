@@ -18,9 +18,24 @@ export function ideasForDay(
   dayId: string,
   date: string,
 ): DayIdea[] {
+  // Build a set of item ids that live on this day, for the substitute
+  // exclusion check below.
+  const idsOnDay = new Set<string>();
+  for (const item of items) {
+    if (item.dayId === dayId) idsOnDay.add(item.id);
+  }
+
   const out: DayIdea[] = [];
   for (const item of items) {
     if (item.kind !== 'bench' || item.status !== 'planned') continue;
+
+    // Exclude an attached substitute whose target sits on this day:
+    // it renders as a chip on its target's card, not in the bench section.
+    if (item.substituteForIds && item.substituteForIds.length > 0) {
+      const anyTargetOnDay = item.substituteForIds.some((id) => idsOnDay.has(id));
+      if (anyTargetOnDay) continue;
+    }
+
     const s = item.suggest?.find((x) => x.date === date);
     if (s) out.push({ item, rank: s.rank, startMin: s.startMin ?? null });
     else if (item.dayId === dayId && !(item.suggest && item.suggest.length > 0))

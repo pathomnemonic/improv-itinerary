@@ -1093,6 +1093,10 @@ export interface JourneyOptions {
    * copy of the booking card.
    */
   stayPresence?: readonly { propertyName: string; isCheckInDay: boolean }[];
+  /** Defect 30: standbys by target item id, built by the host. */
+  standbysByTargetId?: ReadonlyMap<string, Item[]>;
+  /** Defect 30: called when a substitute chip is tapped. */
+  onSelectStandby?: (idea: Item, target: Item) => void;
 }
 
 export interface JourneyHandle {
@@ -1510,6 +1514,26 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
     body.appendChild(title);
     body.appendChild(head);
 
+    // Defect 30: substitute chips on this stop's card
+    if (item.status !== 'done') {
+      const standbys = state.standbysByTargetId?.get(item.id) ?? [];
+      if (standbys.length > 0) {
+        const past = progressFor(item, state.nowMin).state === 'past';
+        for (const standby of standbys) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'substitute-chip' + (past ? ' substitute-chip--past' : '');
+          chip.textContent = '⤶ ' + standby.title;
+          if (state.onSelectStandby) {
+            const cb = state.onSelectStandby;
+            const tgt = item;
+            chip.addEventListener('click', () => cb(standby, tgt));
+          }
+          body.appendChild(chip);
+        }
+      }
+    }
+
     if (remaining !== null) {
       // The fill, said in words for anyone who cannot read the bar.
       const remainingEl = document.createElement('p');
@@ -1654,6 +1678,26 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       title.textContent = titleText;
     }
     row.appendChild(title);
+
+    // Defect 30: substitute chips on this stop's row (second site)
+    if (item.status !== 'done') {
+      const standbys = state.standbysByTargetId?.get(item.id) ?? [];
+      if (standbys.length > 0) {
+        const past = progressFor(item, state.nowMin).state === 'past';
+        for (const standby of standbys) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'substitute-chip' + (past ? ' substitute-chip--past' : '');
+          chip.textContent = '⤶ ' + standby.title;
+          if (state.onSelectStandby) {
+            const cb = state.onSelectStandby;
+            const tgt = item;
+            chip.addEventListener('click', () => cb(standby, tgt));
+          }
+          row.appendChild(chip);
+        }
+      }
+    }
 
     if (item.status === 'done') {
       const done = document.createElement('span');

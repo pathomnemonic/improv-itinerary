@@ -1142,6 +1142,11 @@ export class App {
   private planOpen = new Set<string>();
   // The stop the desktop detail pane is reading; survives a re-render so an armed drop or a promote form stays in view.
   private planDetailSel: string | null = null;
+  // Defect 30: the substitute chip's open state on Plan.
+  private substituteOpenId: string | null = null;
+  private substituteTargetId: string | null = null;
+  // Defect 30: the swap arm on Plan (two-tap confirm, like dropArmId).
+  private swapArmId: string | null = null;
   // Items with a ticket document in the wallet (their ticket tile reads done).
   private walletItemIds = new Set<string>();
   // Every item of the trip being rendered: ideas suggested for a day can live on another.
@@ -6125,7 +6130,51 @@ export class App {
       .join('');
 
     const timed = authoredDayOrder(visible.filter((i) => i.kind !== 'bench'));
-    const bench = visible.filter((i) => i.kind === 'bench');
+
+    // Defect 30: build the standby map ONCE in dayCard scope.
+    // standbysByTarget: target item id → bench ideas standing by for it on this card.
+    const standbysByTarget = new Map<string, Item[]>();
+    {
+      const itemsById = new Map<string, Item>();
+      for (const it of this.planAllItems) itemsById.set(it.id, it);
+      const visibleIds = new Set(visible.map((v) => v.id));
+      for (const b of this.planAllItems) {
+        if (b.kind !== 'bench' || b.status !== 'planned') continue;
+        for (const tid of (b.substituteForIds ?? [])) {
+          const t = itemsById.get(tid);
+          if (!t || t.dayId !== day.id || !visibleIds.has(t.id)) continue;
+          const list = standbysByTarget.get(t.id);
+          if (list) list.push(b);
+          else standbysByTarget.set(t.id, [b]);
+        }
+      }
+      for (const list of standbysByTarget.values()) {
+        list.sort((a, b) => a.sortOrder - b.sortOrder);
+      }
+    }
+
+    // Defect 30: a bench item that chips on this card or chips on
+    // another day's card is excluded from the bench section.
+    const chippedOnThisCard = new Set<string>();
+    for (const list of standbysByTarget.values()) {
+      for (const b of list) chippedOnThisCard.add(b.id);
+    }
+    const bench = visible.filter((i) => {
+      if (i.kind !== 'bench') return false;
+      // (a) chips on this card
+      if (chippedOnThisCard.has(i.id)) return false;
+      // (b) chips on another day's card (live target on a different day)
+      if ((i.substituteForIds ?? []).length > 0) {
+        const itemsById = new Map<string, Item>();
+        for (const it of this.planAllItems) itemsById.set(it.id, it);
+        const anyLiveOnOtherDay = (i.substituteForIds ?? []).some((tid) => {
+          const t = itemsById.get(tid);
+          return t !== undefined && t.dayId !== day.id;
+        });
+        if (anyLiveOnOtherDay) return false;
+      }
+      return true;
+    });
 
     const rowFor = (item: Item): string => {
       const branchTag =
@@ -6233,11 +6282,23 @@ export class App {
         item.status === 'planned'
           ? '<span class="actions plan-row__actions">' +
             (item.kind === 'bench'
-              ? '<button class="bench-place" data-action="item-promote" data-item="' +
-                item.id +
-                '">' +
-                s.promote +
-                '</button>'
+              ? (() => {
+                  const swapTarget = this.substituteOpenId === item.id && this.substituteTargetId
+                    ? (this.planAllItems.find((t) => t.id === this.substituteTargetId) ?? null)
+                    : null;
+                  const swapHtml = swapTarget && (item.substituteForIds ?? []).length > 0 && (item.substituteForIds ?? [])[0] === swapTarget.id
+                    ? (this.swapArmId === item.id
+                        ? '<span class="plan-row__consequence muted" role="status">This replaces ' + esc(swapTarget.title) + ' and moves it to backup plans</span>' +
+                          '<button class="btn-primary" data-action="swap-in-confirm" data-item="' + item.id + '" data-target="' + swapTarget.id + '">Confirm swap</button>'
+                        : '<button class="btn-primary" data-action="swap-in" data-item="' + item.id + '" data-target="' + swapTarget.id + '">Swap in</button>')
+                    : '';
+                  return swapHtml +
+                    '<button class="bench-place" data-action="item-promote" data-item="' +
+                    item.id +
+                    '">' +
+                    s.promote +
+                    '</button>';
+                })()
               : '') +
             '<button type="button" class="btn-secondary plan-row__edit" data-action="item-edit" data-item="' + item.id + '" aria-label="Edit ' + esc(item.title) + '">' + icon('pencil') + ' Edit</button>' +
             this.howItCountsHtml(item, day.date) +
@@ -6306,8 +6367,26 @@ export class App {
         tilesHtml(tileSet.tiles) +
         notesHtml(tileSet.rest) +
         actions +
-        '</div></details></li>'
+        '</div></details>' +
+        (() => {
+          const standbys = standbysByTarget.get(item.id) ?? [];
+          return standbys.map((standby) =>
+            '<button type="button" class="substitute-chip" data-action="substitute-open" data-item="' + standby.id + '" data-target="' + item.id + '">⤶ ' + esc(standby.title) + '</button>'
+          ).join('');
+        })() +
+        '</li>'
       );
+    };
+
+    // Defect 30: when a substitute chip is open on Plan, render the
+    // idea's own row (via rowFor) directly after its target's row.
+    const openedStandbyHtml = (targetItem: Item): string => {
+      if (!this.substituteOpenId || !this.substituteTargetId) return '';
+      if (this.substituteTargetId !== targetItem.id) return '';
+      const standbys = standbysByTarget.get(targetItem.id) ?? [];
+      const idea = standbys.find((b) => b.id === this.substituteOpenId);
+      if (!idea) return '';
+      return rowFor(idea);
     };
 
     // The cut order section: shows the ranked drop priority only when
@@ -6506,7 +6585,7 @@ export class App {
             const g = gaps.get(it.id);
             let cue = g ? cueForGap(g, ideas.filter((d) => !used.has(d.item.id))) : null;
             if (cue) used.add(cue.item.id);
-            return (g ? gapHtml(g, cue, day.id) : '') + rowFor(it);
+            return (g ? gapHtml(g, cue, day.id) : '') + rowFor(it) + openedStandbyHtml(it);
           })
           .join('');
       })() +
@@ -6514,7 +6593,7 @@ export class App {
       '<h3>' +
       s.bench +
       '</h3><ul class="plain">' +
-      bench.map(rowFor).join('') +
+      bench.map((it) => rowFor(it) + openedStandbyHtml(it)).join('') +
       '</ul>' +
       forkOfferHtml +
       cutHtml +
@@ -8179,7 +8258,7 @@ export class App {
 
     const showDetail = (
       item: Item,
-      opts?: { recoveryFirst?: boolean; upNext?: boolean },
+      opts?: { recoveryFirst?: boolean; upNext?: boolean; swapTarget?: Item },
     ): void => {
       if (!detailEl) return;
       clearDetailMounts();
@@ -8341,6 +8420,12 @@ export class App {
             await this.render();
           })();
         },
+        ...(item.kind === 'bench' && opts?.swapTarget && (item.substituteForIds ?? []).length > 0 && (item.substituteForIds ?? [])[0] === opts.swapTarget.id
+          ? {
+              onSwapIn: (_it: Item, _targetId: string) => { void this.performSubstituteSwap(item, opts!.swapTarget as Item); },
+              swapTargetTitle: opts!.swapTarget!.title,
+            }
+          : {}),
         // A booking's expansion carries its Plan B: the fallback built
         // from the trip's own bench, checks, and cutoffs, with the
         // assembled recovery view ahead of its text.
@@ -8929,6 +9014,25 @@ export class App {
             this.root.querySelector('#today-decks')?.scrollIntoView({ behavior: preferredScrollBehavior() });
           },
           onSelect: (item: Item) => showDetail(item),
+          onSelectStandby: (idea: Item, target: Item) => showDetail(idea, { swapTarget: target } as { recoveryFirst?: boolean; upNext?: boolean; swapTarget?: Item }),
+          standbysByTargetId: (() => {
+            const map = new Map<string, Item[]>();
+            const allById = new Map<string, Item>();
+            for (const it of tripItems) allById.set(it.id, it);
+            const visIds = new Set(visible.map((v) => v.id));
+            for (const b of tripItems) {
+              if (b.kind !== 'bench' || b.status !== 'planned') continue;
+              for (const tid of (b.substituteForIds ?? [])) {
+                const t = allById.get(tid);
+                if (!t || t.dayId !== day.id || !visIds.has(t.id)) continue;
+                const list = map.get(t.id);
+                if (list) list.push(b);
+                else map.set(t.id, [b]);
+              }
+            }
+            for (const list of map.values()) list.sort((a, b) => a.sortOrder - b.sortOrder);
+            return map as ReadonlyMap<string, Item[]>;
+          })(),
           // The day map supply (parity build step 2): catalog
           // coordinates through the same resolver the travel time
           // provider uses, the day city's catalog for corridor
@@ -14782,6 +14886,31 @@ export class App {
       }
       return;
     }
+    if (action === 'substitute-open' && data.item && data.target) {
+      this.substituteOpenId = data.item;
+      this.substituteTargetId = data.target;
+      this.planOpen.add(data.item);
+      this.swapArmId = null;
+      await this.render();
+      return;
+    }
+    if (action === 'swap-in' && data.item) {
+      this.swapArmId = data.item;
+      await this.render();
+      return;
+    }
+    if (action === 'swap-in-confirm' && data.item && data.target) {
+      const idea = await this.findItem(data.item);
+      const target = await this.findItem(data.target);
+      if (idea && target) {
+        await this.performSubstituteSwap(idea, target);
+      }
+      this.swapArmId = null;
+      this.substituteOpenId = null;
+      this.substituteTargetId = null;
+      await this.render();
+      return;
+    }
     if (action === 'item-promote' && data.item) {
       this.promoteItemId = data.item;
       await this.render();
@@ -15332,6 +15461,62 @@ export class App {
       if (found) return found;
     }
     return null;
+  }
+
+  private async performSubstituteSwap(idea: Item, target: Item): Promise<void> {
+    // Re-read both items fresh
+    const freshIdea = await this.findItem(idea.id);
+    const freshTarget = await this.findItem(target.id);
+    if (!freshIdea || !freshTarget) return;
+    if (!(freshIdea.substituteForIds ?? []).includes(freshTarget.id)) return;
+
+    // 1. Snapshot both before any change
+    const ideaBefore = { ...freshIdea } as unknown as Record<string, unknown> & { id: string };
+    const targetBefore = { ...freshTarget } as unknown as Record<string, unknown> & { id: string };
+
+    // Find the target's day for the swap note
+    const days = await this.repo.listDays(freshTarget.tripId);
+    const targetDay = days.find((d) => d.id === freshTarget.dayId);
+    const targetDayDate = targetDay ? targetDay.date : '';
+
+    // 2. The idea takes the target's slot
+    freshIdea.startMin = freshTarget.startMin;
+    if (freshIdea.durationMin !== null && freshTarget.startMin !== null) {
+      freshIdea.endMin = freshTarget.startMin + freshIdea.durationMin;
+    } else {
+      freshIdea.endMin = freshTarget.endMin;
+    }
+    freshIdea.kind = 'anchor';
+    freshIdea.daypart = null;
+    freshIdea.dayId = freshTarget.dayId;
+    // Remove the swapped target from substituteForIds
+    freshIdea.substituteForIds = (freshIdea.substituteForIds ?? []).filter((id) => id !== freshTarget.id);
+    if (freshIdea.substituteForIds.length === 0) delete freshIdea.substituteForIds;
+    // conditions are NOT touched
+
+    // 3. The target becomes dropped
+    freshTarget.status = 'dropped';
+    freshTarget.notes = (freshTarget.notes ? freshTarget.notes + '\n' : '') +
+      'Swapped out for ' + freshIdea.title + ' on ' + targetDayDate + '.';
+
+    // 4. Save both items and log events
+    await this.repo.saveItem(freshIdea);
+    await this.repo.saveItem(freshTarget);
+    await this.repo.logEvent(freshIdea.tripId, freshIdea.id, 'promoted', 'Swapped in for ' + freshTarget.title);
+    await this.repo.logEvent(freshTarget.tripId, freshTarget.id, 'dropped', 'Swapped out for ' + freshIdea.title);
+
+    // 5. Record the undo as one entry through the edit undo seam
+    const ideaAfter = { ...freshIdea } as unknown as Record<string, unknown> & { id: string };
+    const targetAfter = { ...freshTarget } as unknown as Record<string, unknown> & { id: string };
+    await recordEditUndo(this.repo.undoHistory(), {
+      tripId: freshIdea.tripId,
+      dayId: freshTarget.dayId,
+      label: 'Swapped in ' + freshIdea.title,
+      changes: [
+        editChange('items', ideaBefore, ideaAfter),
+        editChange('items', targetBefore, targetAfter),
+      ],
+    });
   }
 
   private async findItem(itemId: string): Promise<Item | null> {

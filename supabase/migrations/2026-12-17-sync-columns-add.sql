@@ -172,6 +172,7 @@ alter table daybench.items add column if not exists kind text;
 alter table daybench.items add column if not exists title text;
 alter table daybench.items add column if not exists notes text;
 alter table daybench.items add column if not exists for_check_id uuid;
+alter table daybench.items add column if not exists substitute_for_ids uuid[];
 alter table daybench.items add column if not exists gloss text;
 alter table daybench.items add column if not exists start_min integer;
 alter table daybench.items add column if not exists end_min integer;

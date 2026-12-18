@@ -1354,6 +1354,13 @@ export interface ExpansionOptions {
    * host. When provided, every non certain field in the needs check
    * block carries a "Mark as checked" button calling this. */
   onConfirmField?: (item: Item, field: NeedsCheckFieldKind) => void;
+  /** Defect 30, Item 6: the host wires this for a bench item with
+   *  substituteForIds. The expansion renders a primary "Swap in"
+   *  button when this callback is provided. The string is the
+   *  target item's id (the first element of substituteForIds). */
+  onSwapIn?: (item: Item, targetId: string) => void;
+  /** The title of the swap target, shown in the confirmation line. */
+  swapTargetTitle?: string;
   /** Marks the item done, through the host's status path. The Done
    *  and Remove pair closes the card, as in the mockup's expanded card;
    *  it renders only for a planned item, mirroring the Plan rows. */
@@ -2621,6 +2628,33 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
       });
       return drop;
     };
+    // Defect 30: Swap in button for a bench idea with substituteForIds.
+    if (item.status === 'planned' && item.kind === 'bench' && state.onSwapIn && (item.substituteForIds ?? []).length > 0) {
+      const swapActions = document.createElement('div');
+      swapActions.className = 'expansion__actions';
+      let swapArmed = false;
+      const swapNote = document.createElement('p');
+      swapNote.className = 'muted';
+      swapNote.style.display = 'none';
+      swapNote.textContent = 'This replaces ' + (state.swapTargetTitle ?? '') + ' and moves it to backup plans';
+      const swapBtn = document.createElement('button');
+      swapBtn.type = 'button';
+      swapBtn.className = 'btn-primary';
+      swapBtn.textContent = 'Swap in';
+      swapBtn.addEventListener('click', () => {
+        if (!swapArmed) {
+          swapArmed = true;
+          swapBtn.textContent = 'Confirm swap';
+          swapNote.style.display = 'block';
+          return;
+        }
+        swapArmed = false;
+        state.onSwapIn!(state.item, (state.item.substituteForIds ?? [])[0]);
+      });
+      swapActions.appendChild(swapNote);
+      swapActions.appendChild(swapBtn);
+      body.appendChild(swapActions);
+    }
     if (item.status === 'planned' && (doneOffered || state.onDrop)) {
       const actions = document.createElement('div');
       actions.className = 'expansion__actions';

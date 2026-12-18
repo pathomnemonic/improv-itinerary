@@ -64,6 +64,9 @@ export interface PlanItem {
   // Ideas only: the days the AI recommends it for, with a rank among
   // that day's ideas (1 is best) and an optional suggested start.
   suggest: { date: string; rank: number; startMin: number | null }[];
+  // Ideas only: the events this idea substitutes for, parsed from the
+  // "substituteFor" field in the file.
+  substituteFor?: { title: string; date: string | null }[];
   // Where the place is, when the AI is sure of it (decimal degrees).
   coords: { lat: number; lng: number } | null;
   // How fixed the time is, and how much the stop matters (both optional;
@@ -416,6 +419,26 @@ function readRest(v: unknown, where: string, warnings: string[]): { startMin: nu
   return out;
 }
 
+/** Parse the substituteFor field from the idea source object. */
+function readSubstituteFor(source: Obj): { title: string; date: string | null }[] {
+  const raw = source.substituteFor;
+  if (raw === undefined || raw === null || raw === '') return [];
+  const refs: { title: string; date: string | null }[] = [];
+  const values = Array.isArray(raw) ? raw : [raw];
+  for (const v of values) {
+    const s = str(v);
+    if (!s) continue;
+    // Grammar: "Exact title" or "Exact title (YYYY-MM-DD)"
+    const m = s.match(/^(.+?)\s*\((\d{4}-\d{2}-\d{2})\)\s*$/);
+    if (m) {
+      refs.push({ title: m[1].trim(), date: m[2] });
+    } else {
+      refs.push({ title: s, date: null });
+    }
+  }
+  return refs;
+}
+
 function readItem(raw: unknown, where: string, warnings: string[], forceType?: PlanItemType): PlanItem | null {
   if (!isObj(raw)) {
     warnings.push(where + ': an entry was not an object and was skipped.');
@@ -571,6 +594,7 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
     timeFlex,
     importance,
     suggest: type === 'idea' ? readSuggest(raw.suggest ?? raw.suggestions ?? idea.suggest) : [],
+    substituteFor: type === 'idea' ? readSubstituteFor(idea) : [],
   };
 }
 
@@ -599,6 +623,99 @@ function readSuggest(raw: unknown): PlanItem['suggest'] {
     });
   }
   return out;
+}
+
+// ---------- Substitute resolution ----------
+
+/**
+ * Resolves substituteFor references across the fully parsed plan.
+ * Runs inside the parser, before the plan is returned, so that
+ * resolution warnings reach the import review (plan.warnings).
+ */
+function resolveSubstituteLinks(plan: ImportPlan): void {
+  // Build a lookup of (title, date) -> PlanItem[] across every parsed day
+  // and the top level ideas list, including choice options.
+  const lookup = new Map<string, PlanItem[]>();
+  const addToLookup = (item: PlanItem, date: string) => {
+    const key = item.title.trim() + '\0' + date;
+    const list = lookup.get(key);
+    if (list) list.push(item);
+    else lookup.set(key, [item]);
+  };
+
+  for (const day of plan.days) {
+    for (const entry of day.entries) {
+      if ('item' in entry) {
+        addToLookup(entry.item, day.date);
+      } else {
+        for (const opt of entry.choice.options) {
+          addToLookup(opt, day.date);
+        }
+      }
+    }
+  }
+  // Top level ideas (they may also be targets)
+  // Top level ideas have no inherent date for the lookup, but they can
+  // be targets of other ideas using the dated form. We add them under
+  // any date from their suggest list.
+  for (const idea of plan.ideas) {
+    for (const s of idea.suggest) {
+      addToLookup(idea, s.date);
+    }
+  }
+  // Also add day-level ideas to the lookup under their day's date
+  for (const day of plan.days) {
+    for (const entry of day.entries) {
+      if ('item' in entry && entry.item.type === 'idea') {
+        // already added above
+      }
+    }
+  }
+
+  // Now resolve each idea's substituteFor
+  const resolveIdea = (item: PlanItem, dayDate: string | null, where: string) => {
+    if (item.type !== 'idea' || (item.substituteFor ?? []).length === 0) return;
+    const resolved: { title: string; date: string | null }[] = [];
+    const seen = new Set<string>();
+    for (const ref of (item.substituteFor ?? [])) {
+      const searchDate = ref.date ?? dayDate;
+      if (!searchDate) {
+        plan.warnings.push(where + ': idea \'' + item.title + '\' names a substitute target \'' + ref.title + '\' that was not found; the link is dropped.');
+        continue;
+      }
+      const dedupeKey = ref.title.trim() + '\0' + searchDate;
+      if (seen.has(dedupeKey)) continue; // silently collapse duplicates
+      seen.add(dedupeKey);
+
+      const key = ref.title.trim() + '\0' + searchDate;
+      const matches = lookup.get(key);
+      if (!matches || matches.length === 0) {
+        plan.warnings.push(where + ': idea \'' + item.title + '\' names a substitute target \'' + ref.title + '\' that was not found; the link is dropped.');
+        continue;
+      }
+      if (matches.length > 1) {
+        plan.warnings.push(where + ': more than one item titled \'' + ref.title + '\' on ' + searchDate + '; linked to the first.');
+      }
+      resolved.push({ title: ref.title.trim(), date: searchDate });
+    }
+    item.substituteFor = resolved;
+  };
+
+  for (const day of plan.days) {
+    const where = 'Day ' + day.date;
+    for (const entry of day.entries) {
+      if ('item' in entry) {
+        resolveIdea(entry.item, day.date, where);
+      } else {
+        for (const opt of entry.choice.options) {
+          resolveIdea(opt, day.date, where);
+        }
+      }
+    }
+  }
+  for (const idea of plan.ideas) {
+    resolveIdea(idea, null, 'Ideas');
+  }
 }
 
 // ---------- The reader ----------
@@ -837,7 +954,12 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
     warnings.push(fixedNoStart + ' fixed items have no start time. A fixed item (a booking, a ticketed entry, a timed reservation) needs a time so the app can place it on the day. You can ask your AI to add a time to each one.');
   }
 
-  return { ok: true, plan: { title, startDate, endDate, destinations, days: merged, ideas, checks, packing, guide, contacts, warnings, partial } };
+  const plan: ImportPlan = { title, startDate, endDate, destinations, days: merged, ideas, checks, packing, guide, contacts, warnings, partial };
+
+  // Resolve substitute links across the fully parsed plan
+  resolveSubstituteLinks(plan);
+
+  return { ok: true, plan };
 }
 
 // Does the text look like this format, before a full read? Used by
@@ -902,6 +1024,16 @@ export const ITINERARY_JSON_EXAMPLE = `{
         },
         {
           "type": "anchor",
+          "title": "Belem waterfront walk",
+          "start": "16:00",
+          "durationMin": 90,
+          "flex": "movable",
+          "matters": "want",
+          "place": "Belem, Lisbon",
+          "notes": "Why: the classic Belem sights on foot: the monastery, the tower and the riverfront."
+        },
+        {
+          "type": "anchor",
           "title": "Day trip to Sintra",
           "status": "dropped",
           "flex": "movable",
@@ -930,6 +1062,21 @@ export const ITINERARY_JSON_EXAMPLE = `{
           "suggest": [{ "day": "2027-05-14", "rank": 2 }, { "day": "2027-05-15", "rank": 3 }],
           "cost": { "amount": 8, "currency": "EUR" },
           "notes": "Why: the rain backup for the Belem day, indoors, quiet, easy to leave.\\n- Verify: opening hours.\\n- Map: https://www.google.com/maps/search/?api=1&query=Museu+Nacional+do+Azulejo+Lisbon"
+        },
+        {
+          "type": "idea",
+          "title": "Oceanarium instead of the Belem walk",
+          "durationMin": 150,
+          "flex": "loose",
+          "matters": "nice",
+          "idea": {
+            "weather": "rain",
+            "energy": "low",
+            "substituteFor": "Belem waterfront walk"
+          },
+          "suggest": [{ "day": "2027-05-14", "rank": 3 }],
+          "cost": { "amount": 25, "currency": "EUR" },
+          "notes": "Swap in: the Oceanarium if rain cancels the Belem walk. Why: indoors, a full morning, and close to the Oriente station."
         },
         {
           "type": "choice",
@@ -1043,8 +1190,8 @@ const RULES = [
   // ── BACKUP PLANS ──────────────────────────────────────────────────
   'BACKUP PLANS. For each outdoor plan that depends on weather, add a matching idea that suits rain, placed nearby. An item the traveler or you considered and dropped keeps its place with "status": "dropped" (it goes to the backup plans list); never delete anything.',
 
-  // ── SWAP STYLE IDEAS (prose pattern, no new field) ────────────────
-  'SWAP STYLE IDEAS. When an idea is a substitute for one specific event in the day, make the link clear in the idea\'s title: start the title with "Swap in:" or "Optional sub:" followed by a short name, and name the event it replaces in the notes. This is a prose convention (the format has no field for the link yet), so the traveler can read which event each idea would replace. Do not invent a field for the link.',
+  // ── SUBSTITUTE LINKS ───────────────────────────────────────────
+  'SUBSTITUTE LINKS. When a bench idea is a standby for one specific event (a rain swap for an outdoor stop, an alternative if a booking falls through, a simpler version if the traveler\'s energy is low), name the event in the idea subobject: "idea": { "substituteFor": "Exact title of the event" }. Use the event\'s exact title as it appears in the same file. If the event is on a different day from the idea, add the date in parentheses: "substituteFor": "Central Post Office and Ben Thanh Market (2027-01-08)". If the idea touches two events (it replaces one and retimes another), use an array: "substituteFor": ["First event", "Second event"]. Do not use substituteFor when the idea is a free suggestion for a slot, a general rain day option that names no event, or something the traveler might do in addition to the day\'s plan. Those stay as ordinary bench ideas with no link. Do not use substituteFor on a booking or an anchor; it is an idea field only. Do not give two events the same title on the same day; if you must, vary the title so the link is unambiguous.',
 
   // ── DECISIONS ──────────────────────────────────────────────────────
   'DECISIONS. Where a slot is genuinely open (a dinner, a half day, a day trip versus a rest day), add a "choice" with 2 or 3 options and the trade off of each in its notes (cost, time, effort, what you give up). Every option inside a choice carries "flex" and "matters". Do not pick for the traveler. At most one or two choices a day. Never turn something already booked into a choice.',

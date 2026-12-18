@@ -254,6 +254,10 @@ export interface DayListOptions {
   stayPresence?: readonly { propertyName: string; isCheckInDay: boolean }[];
   /** When provided, each stop row's content becomes a button that selects it, as in the journey. */
   onSelect?: (item: Item) => void;
+  /** Defect 30: standbys by target item id, built by the host. */
+  standbysByTargetId?: ReadonlyMap<string, Item[]>;
+  /** Defect 30: called when a substitute chip is tapped. */
+  onSelectStandby?: (idea: Item, target: Item) => void;
 }
 
 export type DayListRow =
@@ -276,6 +280,8 @@ export type DayListRow =
       stateText: string;
       context: string;
       text: string;
+      /** Defect 30: standbys for this stop, with their past flag. */
+      standbys: { item: Item; past: boolean }[];
     }
   | {
       type: 'branch';
@@ -472,6 +478,18 @@ export function buildDayList(input: DayListOptions): DayListData {
     // No "Upcoming": a future stop's time and title already say
     // where it sits, and the word sat on nearly every row. The
     // states that carry something stay: done, ended, in progress.
+    // Defect 30: standbys for this stop row
+    const rowStandbys: { item: Item; past: boolean }[] = [];
+    if (item.status !== 'done') {
+      const standbys = input.standbysByTargetId?.get(item.id) ?? [];
+      if (standbys.length > 0) {
+        const isPast = progress.state === 'past';
+        for (const sb of standbys) {
+          rowStandbys.push({ item: sb, past: isPast });
+        }
+      }
+    }
+
     const stateText =
       item.status === 'done'
         ? J.done
@@ -497,6 +515,7 @@ export function buildDayList(input: DayListOptions): DayListData {
       fixed: item.kind !== 'bench',
       stateText,
       context,
+      standbys: rowStandbys,
       text:
         timeText +
         '. ' +
@@ -952,6 +971,27 @@ export function mount(container: HTMLElement, options: DayListOptions): DayListH
           li.appendChild(select);
         } else {
           appendParts(li, content);
+        }
+        // Defect 30: substitute chips on this stop's row
+        if (row.standbys.length > 0) {
+          for (const sb of row.standbys) {
+            if (state.onSelectStandby) {
+              const chip = document.createElement('button');
+              chip.type = 'button';
+              chip.className = 'substitute-chip' + (sb.past ? ' substitute-chip--past' : '');
+              chip.textContent = '⤶ ' + sb.item.title;
+              const cb = state.onSelectStandby;
+              const target = row.item;
+              const idea = sb.item;
+              chip.addEventListener('click', () => cb(idea, target));
+              li.appendChild(chip);
+            } else {
+              const chip = document.createElement('span');
+              chip.className = 'substitute-chip' + (sb.past ? ' substitute-chip--past' : '');
+              chip.textContent = '⤶ ' + sb.item.title;
+              li.appendChild(chip);
+            }
+          }
         }
       } else if (row.type === 'branch') {
         appendParts(li, [

@@ -144,6 +144,11 @@ export async function applyImportPlan(
   const result: PlanImportResult = { trip, days: 0, entries: 0, bookings: 0, ideas: 0, choices: 0, checks: 0, packing: 0, guide: 0, contacts: 0, backups: 0 };
   let firstDay: Day | null = null;
 
+  // Substitute stitch map: tracks PlanItem → saved Item for every
+  // saved entry so that substituteFor references can be resolved to
+  // item ids in the post-save stitch below.
+  const planToItem = new Map<PlanItem, Item>();
+
   for (const planDay of plan.days) {
     const day = await dayForDate(repo, trip, planDay.date);
     if (!firstDay) firstDay = day;
@@ -166,6 +171,7 @@ export async function applyImportPlan(
       if ('item' in entry) {
         const item = itemFrom(entry.item, trip, next, order, createdBy, now);
         await repo.saveItem(item);
+        planToItem.set(entry.item, item);
         await repo.logEvent(trip.id, item.id, 'created', 'Imported from an itinerary');
         result.entries += 1;
         if (item.status === 'dropped') result.backups += 1;
@@ -191,6 +197,7 @@ export async function applyImportPlan(
           branchOptionId: branch.options[i].id,
         });
         await repo.saveItem(item);
+        planToItem.set(entry.choice.options[i], item);
         await repo.logEvent(trip.id, item.id, 'created', 'Imported from an itinerary');
         result.entries += 1;
       }
@@ -234,6 +241,7 @@ export async function applyImportPlan(
       }
       const item = itemFrom(idea, trip, target, order, createdBy, now);
       await repo.saveItem(item);
+      planToItem.set(idea, item);
       await repo.logEvent(trip.id, item.id, 'created', 'Imported from an itinerary');
       result.ideas += 1;
     }
@@ -278,6 +286,49 @@ export async function applyImportPlan(
           createdAtISO: now,
         });
         result.checks += 1;
+      }
+    }
+  }
+
+  // --- Substitute stitch (Defect 30, Item 2) ---
+  // Walk saved bench items whose PlanItems carry resolved substituteFor
+  // references. Set substituteForIds from the planToItem map and save
+  // each changed item again. A reference whose target was never saved
+  // (cannot happen for a resolved reference) is dropped silently.
+  {
+    // Build a reverse lookup: for each PlanItem that became an Item,
+    // index by (title, date) so we can find the target Item from the
+    // substituteFor reference's (title, date).
+    const titleDateToItem = new Map<string, Item>();
+    const days = await repo.listDays(trip.id);
+    for (const [pi, it] of planToItem) {
+      const itemDay = days.find((d) => d.id === it.dayId);
+      if (itemDay) {
+        const key = pi.title.trim() + '\0' + itemDay.date;
+        if (!titleDateToItem.has(key)) {
+          titleDateToItem.set(key, it);
+        }
+      }
+    }
+
+    for (const [pi, savedItem] of planToItem) {
+      if (pi.type !== 'idea' || (pi.substituteFor ?? []).length === 0) continue;
+      const ids: string[] = [];
+      const seen = new Set<string>();
+      for (const ref of (pi.substituteFor ?? [])) {
+        if (!ref.date) continue; // unresolved (no date) references were already cleared by the parser
+        const key = ref.title.trim() + '\0' + ref.date;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const targetItem = titleDateToItem.get(key);
+        if (targetItem) {
+          ids.push(targetItem.id);
+        }
+        // If not found, drop silently per the design
+      }
+      if (ids.length > 0) {
+        savedItem.substituteForIds = ids;
+        await repo.saveItem(savedItem);
       }
     }
   }

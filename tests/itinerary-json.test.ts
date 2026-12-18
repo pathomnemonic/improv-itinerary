@@ -307,12 +307,11 @@ describe('Defect 21: prompt and parser agree, and dropped fields warn', () => {
 
     it('the parsed item count matches the source item count', () => {
       if (!result.ok) throw new Error('parse failed');
-      // Day 1 items in the example: Flight, Check in, Airport transfer, Sintra (dropped), Sunset, Museu, Choice (2 options)
-      // = 6 entries (4 items + 1 item (Sunset) + 1 item (Museu) counted as entries, plus 1 choice)
-      // Actually: 5 items + 1 choice = 6 entries
+      // Day 1 items in the example: Flight, Check in, Airport transfer, Sintra (dropped), Belem walk, Sunset, Museu, Oceanarium, Choice (2 options)
+      // = 9 entries (8 items plus 1 choice)
       const dayEntries = result.plan.days[0].entries;
-      // 5 plain items (Flight, Check in, Airport, Sintra, Sunset, Museu) + 1 choice = 7 entries
-      expect(dayEntries).toHaveLength(7);
+      // 8 plain items (Flight, Check in, Airport, Sintra, Belem walk, Sunset, Museu, Oceanarium) + 1 choice = 9 entries
+      expect(dayEntries).toHaveLength(9);
       // 1 bench idea
       expect(result.plan.ideas).toHaveLength(1);
     });

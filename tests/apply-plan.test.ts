@@ -44,7 +44,7 @@ describe('applyImportPlan', () => {
     expect(branchItems).toHaveLength(2);
     expect(new Set(branchItems.map((i) => i.branchOptionId)).size).toBe(2);
     const bench = items.filter((i) => i.kind === 'bench');
-    expect(bench).toHaveLength(2);
+    expect(bench).toHaveLength(3);
     expect(bench.every((i) => i.startMin === null)).toBe(true);
     // The bench idea with a suggest list (the cooking class) homes on the
     // first day it is suggested for, not on the first day of the trip.
