@@ -10460,7 +10460,7 @@ export class App {
       '<section class="card parse-review"><h2>' +
       s.pastePrompt +
       '</h2>' +
-      '<textarea id="paste-box" rows="7" placeholder="' +
+      '<textarea id="paste-box" rows="7" autocomplete="off" placeholder="' +
       s.pastePlaceholder +
       '"></textarea>' +
       '<p><button class="btn-secondary" data-action="parse" data-trip="' +
