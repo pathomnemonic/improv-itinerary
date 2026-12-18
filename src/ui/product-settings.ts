@@ -11,6 +11,7 @@
 
 import { FEEDBACK_TOPICS, type FeedbackService } from '../services/feedback';
 import type { ErrorLog } from '../services/error-log';
+import { downloadFile } from './download-file';
 
 export interface ProductSettingsDeps {
   feedback: FeedbackService | null;
@@ -112,32 +113,13 @@ export function diagnosticsSectionHtml(deps: ProductSettingsDeps): string {
   );
 }
 
-function downloadText(filename: string, text: string): boolean {
-  try {
-    if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return false;
-    const blob = new Blob([text], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function wireProductSettings(root: HTMLElement, deps: ProductSettingsDeps): void {
   const status = root.querySelector('.diagnostics-status');
   root
     .querySelector('[data-action="export-error-log"]')
     ?.addEventListener('click', () => {
       const text = deps.errorLog.exportText();
-      const ok = downloadText('improv-itinerary-error-log.json', text);
+      const ok = downloadFile('improv-itinerary-error-log.json', text, 'application/json');
       if (status) {
         status.textContent = ok
           ? 'Log exported.'

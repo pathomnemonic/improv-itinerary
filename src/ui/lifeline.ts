@@ -2,9 +2,11 @@
 // download the traveler sets as wallpaper themselves.
 // Framework free, following the trails poster download pattern
 // (src/ui/trails.ts): the serialized SVG from core/lifeline.ts is
-// handed over as an object URL where the platform offers one, a data
-// URI elsewhere. The app never claims to set the wallpaper; the copy
-// says the setting step is the traveler's own.
+// handed over through the platform download helper
+// (src/ui/download-file.ts), which uses the native share sheet on
+// Capacitor and a programmatic anchor click on the web. The app
+// never claims to set the wallpaper; the copy says the setting step
+// is the traveler's own.
 
 import {
   lifelineFilename,
@@ -13,6 +15,7 @@ import {
   type Lifeline,
 } from '../core/lifeline';
 import type { Day } from '../core/types';
+import { downloadFile } from './download-file';
 
 export const LIFELINE_STRINGS = {
   heading: 'Lock screen lifeline',
@@ -38,44 +41,14 @@ export interface LifelineHandle {
 export function mount(container: HTMLElement, options: LifelineOptions): LifelineHandle {
   let state = options;
   let destroyed = false;
-  let objectUrls: string[] = [];
 
   const root = document.createElement('section');
   root.className = 'lifeline';
   root.setAttribute('aria-label', S.heading);
   container.appendChild(root);
 
-  function dropObjectUrl(): void {
-    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-      for (const url of objectUrls) URL.revokeObjectURL(url);
-    }
-    objectUrls = [];
-  }
-
-  function blobHref(content: string, type: string, dataPrefix: string): string {
-    if (
-      typeof Blob !== 'undefined' &&
-      typeof URL !== 'undefined' &&
-      typeof URL.createObjectURL === 'function'
-    ) {
-      const url = URL.createObjectURL(new Blob([content], { type }));
-      objectUrls.push(url);
-      return url;
-    }
-    return dataPrefix + encodeURIComponent(content);
-  }
-
-  function downloadHref(svg: string): string {
-    return blobHref(svg, 'image/svg+xml', 'data:image/svg+xml;charset=utf-8,');
-  }
-
-  function downloadTextHref(text: string): string {
-    return blobHref(text, 'text/plain', 'data:text/plain;charset=utf-8,');
-  }
-
   function render(): void {
     if (destroyed) return;
-    dropObjectUrl();
     root.replaceChildren();
     root.dataset.date = state.lifeline.date;
 
@@ -88,11 +61,17 @@ export function mount(container: HTMLElement, options: LifelineOptions): Lifelin
     note.textContent = S.note;
     root.appendChild(note);
 
-    const download = document.createElement('a');
+    const download = document.createElement('button');
+    download.type = 'button';
     download.className = 'lifeline__download';
     download.textContent = S.download;
-    download.setAttribute('download', lifelineFilename(state.day));
-    download.setAttribute('href', downloadHref(state.lifeline.svg));
+    download.addEventListener('click', () => {
+      downloadFile(
+        lifelineFilename(state.day),
+        state.lifeline.svg,
+        'image/svg+xml',
+      );
+    });
     root.appendChild(download);
 
     const textNote = document.createElement('p');
@@ -100,11 +79,17 @@ export function mount(container: HTMLElement, options: LifelineOptions): Lifelin
     textNote.textContent = S.textNote;
     root.appendChild(textNote);
 
-    const downloadText = document.createElement('a');
+    const downloadText = document.createElement('button');
+    downloadText.type = 'button';
     downloadText.className = 'lifeline__download-text';
     downloadText.textContent = S.downloadText;
-    downloadText.setAttribute('download', lifelineTextFilename(state.day));
-    downloadText.setAttribute('href', downloadTextHref(renderLifelineText(state.lifeline)));
+    downloadText.addEventListener('click', () => {
+      downloadFile(
+        lifelineTextFilename(state.day),
+        renderLifelineText(state.lifeline),
+        'text/plain',
+      );
+    });
     root.appendChild(downloadText);
   }
 
@@ -118,7 +103,6 @@ export function mount(container: HTMLElement, options: LifelineOptions): Lifelin
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      dropObjectUrl();
       root.remove();
     },
   };
