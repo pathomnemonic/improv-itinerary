@@ -3635,16 +3635,17 @@ a.button {
   position: absolute;
   top: 4px;
   right: 4px;
-  width: 26px;
-  height: 26px;
-  min-height: 26px;
-  padding: 0;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 4px 12px;
   border-radius: 999px;
   border: none;
   background: rgba(31, 26, 46, 0.72);
   color: var(--ink-shell);
   font-size: var(--type-body);
   line-height: 1;
+  white-space: nowrap;
 }
 
 .expansion__attach {

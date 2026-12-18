@@ -114,6 +114,7 @@ export const EXPANSION_STRINGS = {
   findPhoto: 'Find a photo',
   directions: 'Directions',
   more: 'More',
+  removePhoto: 'Remove photo',
   removePhotoAria: (name: string) => 'Remove photo ' + name,
 };
 
@@ -2124,7 +2125,7 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
           remove.dataset.action = 'remove-photo';
           remove.dataset.photo = photo.id;
           remove.setAttribute('aria-label', S.removePhotoAria(photo.name));
-          remove.textContent = '×';
+          remove.textContent = S.removePhoto;
           figure.appendChild(remove);
         }
         strip.appendChild(figure);
