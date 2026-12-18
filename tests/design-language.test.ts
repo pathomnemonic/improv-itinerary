@@ -275,7 +275,6 @@ describe('design language: tap floor', () => {
     // [selector, the measured height of the link's own line of text]
     const links: [string, number][] = [
       ['.hub-card__extra-link', 17],
-      ['.lifeline__download,\n.lifeline__download-text', 20],
       ['.city-note-pin__more a', 20],
     ];
     for (const [selector, line] of links) {
@@ -284,6 +283,15 @@ describe('design language: tap floor', () => {
       expect(pad, selector).not.toBeNull();
       expect(line + 2 * Number((pad as RegExpMatchArray)[1]), selector).toBeGreaterThanOrEqual(44);
     }
+  });
+
+  it('the lifeline downloads reach the tap floor as pills', () => {
+    // The accepted style patch 6 converts the lifeline downloads from
+    // padded text links to pills with min-height: var(--tap-min, 44px).
+    // The pill rule is the combined selector, as the retired text link
+    // pin above also read it.
+    const body = rule('.lifeline__download,\n.lifeline__download-text');
+    expect(body, '.lifeline__download, .lifeline__download-text').toMatch(/min-height:\s*(var\(--tap-min[^)]*\)|44px)/);
   });
 });
 
@@ -364,5 +372,61 @@ describe('design language: typed fields', () => {
     const cream = (scope as RegExpMatchArray)[1].match(/--field-border:\s*(#[0-9a-fA-F]{6});/);
     expect(cream).not.toBeNull();
     expect(contrast((cream as RegExpMatchArray)[1], '#f7e9d0')).toBeGreaterThanOrEqual(3);
+  });
+});
+
+// ---------- Gate: underlined action scan (Defect 5 class) ----------
+// No rule whose selector includes .btn-tertiary or .btn-quiet may set
+// text-decoration: underline outside :hover and :focus-visible. The
+// quiet pill treatment the design language uses shows an underline only
+// on interaction, never at rest.
+describe('design language gate: no resting underline on quiet actions', () => {
+  /** Extract rule blocks from the stylesheet as [selector, body] pairs. */
+  function d05b_extractRules(source: string): [string, string][] {
+    const out: [string, string][] = [];
+    const re = /([^{}@]+)\{([^{}]*)\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(source)) !== null) {
+      out.push([m[1], m[2]]);
+    }
+    return out;
+  }
+
+  it('no .btn-tertiary or .btn-quiet selector sets text-decoration: underline at rest', () => {
+    const bad: string[] = [];
+    for (const [sel, body] of d05b_extractRules(css)) {
+      // Only selectors that include the two class names.
+      if (!/(\.btn-tertiary|\.btn-quiet)/.test(sel)) continue;
+      // Skip :hover and :focus-visible pseudo-class selectors.
+      if (/:hover/.test(sel) || /:focus-visible/.test(sel)) continue;
+      if (/text-decoration:\s*underline/.test(body)) {
+        bad.push(sel.trim().split('\n').pop()!.trim());
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+});
+
+// ---------- Gate: unstyled file input scan (Defect 5 class) ----------
+// Every <input type="file"> in the app's TypeScript source is visually
+// hidden (class sr-only or display: none) and triggered through a
+// designed button or label. A bare browser file input breaks the design
+// language.
+describe('design language gate: file inputs are visually hidden', () => {
+  function d05b_readSource(name: string): string {
+    return readFileSync(new URL('../src/ui/' + name, import.meta.url), 'utf8');
+  }
+
+  it('every type="file" input in import-hub.ts carries the sr-only class', () => {
+    const src = d05b_readSource('import-hub.ts');
+    const inputs = [...src.matchAll(/type="file"[^>]*/g)].map((m) => m[0]);
+    expect(inputs.length).toBeGreaterThan(0);
+    for (const fragment of inputs) {
+      expect(fragment, 'file input missing sr-only').toMatch(/class="[^"]*sr-only[^"]*"/);
+    }
+  });
+
+  it('the CSS hides bare file inputs from the gallery import', () => {
+    expect(css).toMatch(/\.gallery-import > input\.sr-only\s*\{[^}]*display:\s*none/);
   });
 });

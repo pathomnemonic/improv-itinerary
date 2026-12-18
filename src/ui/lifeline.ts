@@ -24,6 +24,7 @@ export const LIFELINE_STRINGS = {
   downloadText: 'Download the lifeline as text (TXT)',
   textNote:
     'The same lifeline as plain text, for a printed slip or a notes app: the anchors, tonight\u2019s lodging and address, and the emergency numbers, with nothing added.',
+  aboutSummary: 'About the lifeline',
 };
 
 const S = LIFELINE_STRINGS;
@@ -56,14 +57,9 @@ export function mount(container: HTMLElement, options: LifelineOptions): Lifelin
     heading.textContent = S.heading;
     root.appendChild(heading);
 
-    const note = document.createElement('p');
-    note.className = 'lifeline__note muted';
-    note.textContent = S.note;
-    root.appendChild(note);
-
     const download = document.createElement('button');
     download.type = 'button';
-    download.className = 'lifeline__download';
+    download.className = 'btn-secondary lifeline__download';
     download.textContent = S.download;
     download.addEventListener('click', () => {
       downloadFile(
@@ -74,14 +70,9 @@ export function mount(container: HTMLElement, options: LifelineOptions): Lifelin
     });
     root.appendChild(download);
 
-    const textNote = document.createElement('p');
-    textNote.className = 'lifeline__text-note muted';
-    textNote.textContent = S.textNote;
-    root.appendChild(textNote);
-
     const downloadText = document.createElement('button');
     downloadText.type = 'button';
-    downloadText.className = 'lifeline__download-text';
+    downloadText.className = 'btn-secondary lifeline__download-text';
     downloadText.textContent = S.downloadText;
     downloadText.addEventListener('click', () => {
       downloadFile(
@@ -91,6 +82,25 @@ export function mount(container: HTMLElement, options: LifelineOptions): Lifelin
       );
     });
     root.appendChild(downloadText);
+
+    const details = document.createElement('details');
+    details.className = 'lifeline__details';
+
+    const summary = document.createElement('summary');
+    summary.textContent = S.aboutSummary;
+    details.appendChild(summary);
+
+    const note = document.createElement('p');
+    note.className = 'lifeline__note muted';
+    note.textContent = S.note;
+    details.appendChild(note);
+
+    const textNote = document.createElement('p');
+    textNote.className = 'lifeline__text-note muted';
+    textNote.textContent = S.textNote;
+    details.appendChild(textNote);
+
+    root.appendChild(details);
   }
 
   render();

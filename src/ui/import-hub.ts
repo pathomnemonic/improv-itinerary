@@ -66,8 +66,8 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
         '<button type="button" class="import-hub__intent-btn" data-intent="plan" aria-pressed="false"><b>Start from scratch</b><span>Have your AI plan a new trip with me.</span></button>' +
         '</div></section>') +
     '<section class="import-hub__ai import-step" data-step="2"' + (add ? '' : ' hidden') + '><h3 role="heading" aria-level="2">Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
-    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI. Copy our prompt, give it your plan, paste its reply below. Nothing from your old plan is lost.</p>' +
     '<details class="import-hub__tips"' + gate(add, 'any') + '><summary>Which AI, and which settings?</summary>' +
+    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI. Copy our prompt, give it your plan, paste its reply below. Nothing from your old plan is lost.</p>' +
     '<ul class="import-hub__tip-list">' +
     '<li><b>Use the strongest model you have.</b> Pick the most capable option in the app (often called Thinking, Extended or Pro), not a fast or mini one. This is a long, careful job.</li>' +
     '<li><b>Turn on web search.</b> The AI can then check opening hours and give you real links instead of guessing.</li>' +
@@ -75,7 +75,9 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<li><b>Paid plans give longer replies.</b> If the reply stops early, the app tells you and gives you a message that asks for the rest.</li>' +
     '<li><b>If your AI starts chatting</b> or asking questions instead of sending the file, use the "ask my AI to send the file now" button and paste that in.</li>' +
     '<li><b>Read the warnings.</b> Anything the AI was unsure of is marked, and the app lists what to double check before you rely on it.</li>' +
-    '</ul><p class="muted">This is our current advice. We are still testing which AIs and settings do best.</p></details>' +
+    '</ul><p class="muted">This is our current advice. We are still testing which AIs and settings do best.</p>' +
+    '<p class="muted import-hub__convert-hint"' + gate(add, 'convert') + '><b>Planned it somewhere else?</b> Copy the convert prompt, give your AI everything you have (notes, emails, PDFs, screenshots), then paste its reply below. Your AI reads it all; this app only reads the reply.</p>' +
+    '</details>' +
     (add ? '' : '<details class="import-hub__brief" open' + gate(add, 'plan') + '><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
     '<p class="muted">Write it however you like: loose, short, half finished. Your AI works out the details and builds the whole trip in one reply instead of interviewing you. Anything you leave blank it assumes and tells you.</p>' +
     '<div class="import-hub__fields">' +
@@ -90,19 +92,18 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     field('booked', 'Already booked', 'Flight lands Friday morning, hotel booked for 3 nights. Or paste a confirmation email here as is.', true, 4) +
     field('extra', 'Anything else', 'It is our anniversary, we hate rushing, no seafood', true) +
     '</div></details>') +
-    '<p class="muted import-hub__convert-hint"' + gate(add, 'convert') + '><b>Planned it somewhere else?</b> Copy the convert prompt, give your AI everything you have (notes, emails, PDFs, screenshots), then paste its reply below. Your AI reads it all; this app only reads the reply.</p>' +
         '<div class="import-hub__prompts"' + gate(add, 'any') + '>' +
-    (add ? '' : '<button type="button" class="btn-secondary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
-    '<button type="button" class="btn-secondary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
-    '<button type="button" class="btn-tertiary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
-    '<button type="button" class="btn-tertiary" data-import-rest>Copy: ask my AI to send the rest</button>' +
+    (add ? '' : '<button type="button" class="btn-primary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
+    '<button type="button" class="btn-primary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
+    '<button type="button" class="btn-secondary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
+    '<button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button>' +
     '</div>' +
     '<p class="import-hub__copied muted" id="import-copied" role="status"></p>' +
     '<p class="import-step__nav"><button type="button" class="btn-primary" data-step-go="3">I have my AI\u2019s reply</button></p></section>' +
     '<div class="import-step" data-step="3" hidden><section class="import-hub__paste"><h3 role="heading" aria-level="2">Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
-    '<p class="muted">Pasted only the first part? Your AI may have stopped early, or you may want to come back later. <button type="button" class="btn-tertiary" data-import-rest>Copy: ask my AI to send the rest</button> Paste that into the same chat, then paste the next reply here as well.</p>' +
+    '<p class="muted">Pasted only the first part? Your AI may have stopped early, or you may want to come back later. <button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button> Paste that into the same chat, then paste the next reply here as well.</p>' +
     '<div class="import-hub__file-alt">' +
     '<p class="muted">Large file? Open it directly instead of pasting.</p>' +
     '<p class="import-hub__file"><label class="btn-secondary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +

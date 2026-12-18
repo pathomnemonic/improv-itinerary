@@ -4918,7 +4918,7 @@ export class App {
       trip.id +
       '">' +
       s.parseButton +
-      '</button> <label class="btn-tertiary pkpass-pick">Add a wallet pass<input type="file" id="pkpass-input" accept=".pkpass,application/vnd.apple.pkpass" class="sr-only" data-trip="' + trip.id + '" /></label></p>' +
+      '</button> <label class="btn-secondary import-hub__file-label pkpass-pick">Add a wallet pass<input type="file" id="pkpass-input" accept=".pkpass,application/vnd.apple.pkpass" class="sr-only" data-trip="' + trip.id + '" /></label></p>' +
       '<div id="parse-out">' +
       (this.parseOutcome && (this.parseTripId === null || this.parseTripId === trip.id)
         ? this.parsed.length || this.parsedExtras.length
@@ -5629,7 +5629,7 @@ export class App {
       s.icsPrompt +
       '</h3><p class="muted">' +
       s.icsNote +
-      '</p><p><input type="file" id="ics-file" accept=".ics,text/calendar" aria-label="Choose a calendar file" /></p>';
+      '</p><p><label class="btn-secondary import-hub__file-label">Choose a calendar file<input type="file" id="ics-file" accept=".ics,text/calendar" class="sr-only" /></label></p>';
     for (const note of this.icsNotes) {
       out += '<p class="muted">' + esc(note) + '</p>';
     }
@@ -11239,7 +11239,7 @@ export class App {
         )
         .join('') +
       '</select></label></p>' +
-      '<p><input type="file" id="statement-file" accept=".csv,text/csv" aria-label="Choose a statement file" /></p>';
+      '<p><label class="btn-secondary import-hub__file-label">Choose a statement file<input type="file" id="statement-file" accept=".csv,text/csv" class="sr-only" /></label></p>';
     if (this.statementError && this.statementTripId === trip.id) {
       out += '<p class="money__statement-error">' + esc(this.statementError) + '</p>';
     }

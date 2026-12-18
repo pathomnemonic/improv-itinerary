@@ -8297,12 +8297,11 @@ h1,
 }
 .btn-tertiary {
   background: none;
-  border: none;
+  border: 1.5px solid transparent;
   box-shadow: none;
   color: var(--muted);
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
   padding: 6px 8px;
   min-height: 36px;
   cursor: pointer;
@@ -8310,6 +8309,10 @@ h1,
 .btn-tertiary:hover {
   color: var(--ink);
   background: none;
+  border-color: var(--hairline-strong);
+}
+.btn-tertiary:focus-visible {
+  border-color: var(--hairline-strong);
 }
 
 /* --- Time pills: one token across views ------------------------------- */
@@ -9572,19 +9575,20 @@ main.trip-hub .card ul.plain.hub-links li a::after {
 /* Lock is a quiet utility: the tertiary text role. */
 .vault-lock {
   background: none;
-  border: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   box-shadow: none;
   color: var(--role-muted);
   font-size: var(--type-button);
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
   padding: var(--space-1) var(--space-2);
   min-height: 36px;
 }
 .vault-lock:hover {
   background: none;
   color: var(--role-ink);
+  border-color: var(--hairline-strong);
 }
 .vault-locked {
   padding: var(--space-3) 0 var(--space-1);
@@ -9982,9 +9986,23 @@ main.trip-hub .card ul.plain.hub-links li a::after {
 }
 .lifeline__download,
 .lifeline__download-text {
-  display: inline-block;
-  padding: 12px 0;
-  margin: -12px 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min, 44px);
+  padding: 9px 16px;
+  border: 1.5px solid var(--hairline-strong);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--type-button);
+  font-weight: 700;
+  text-decoration: none;
+  margin: var(--space-2, 8px) var(--space-2, 8px) var(--space-2, 8px) 0;
+}
+.lifeline__download:hover,
+.lifeline__download-text:hover {
+  background: var(--paper);
 }
 .city-note-pin__more a {
   display: inline-block;
@@ -11974,19 +11992,20 @@ a.where-am-i__action {
 }
 .highlights__promote {
   background: none;
-  border: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   box-shadow: none;
   color: var(--muted);
   font-size: var(--type-button);
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  padding: 6px 8px;
+  text-decoration: none;
+  padding: 6px 12px;
   min-height: var(--tap-min);
 }
 .highlights__promote:hover {
   color: var(--ink);
   background: none;
+  border-color: var(--hairline-strong);
 }
 .highlights__empty-action {
   display: inline-flex;
@@ -12555,20 +12574,30 @@ a.btn-secondary:not(.button) {
 .btn-quiet,
 .btn-tertiary {
   background: none;
-  border: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   box-shadow: none;
   color: var(--muted);
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  padding: 6px 8px;
+  text-decoration: none;
+  padding: 6px 12px;
   min-height: 44px;
   cursor: pointer;
+  transition: border-color var(--motion-fast, 120ms) ease, color var(--motion-fast, 120ms) ease;
 }
 .btn-quiet:hover,
 .btn-tertiary:hover {
   color: var(--ink);
   background: none;
+  border-color: var(--hairline-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.btn-quiet:focus-visible,
+.btn-tertiary:focus-visible {
+  border-color: var(--hairline-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .btn-drop:not(.btn-drop--armed) {
   background: transparent;
@@ -16005,7 +16034,7 @@ ul.plain > li.trip-row { position: relative; }
 .trip-delete__ask { padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--hairline); }
 .trip-delete__ask p { margin: 0 0 var(--space-2); }
 .btn-danger { background: var(--danger, #b3261e); color: #fff; border-color: transparent; }
-.btn-tertiary.btn-danger { background: transparent; color: var(--danger, #b3261e); text-decoration: underline; }
+.btn-tertiary.btn-danger { background: transparent; color: var(--danger, #b3261e); text-decoration: none; }
 .back-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-weight: 700; }
 ul.plain > li.trip-row .trip-row__more { color: #fff; background: rgba(20, 12, 6, 0.55); }
 ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
@@ -18572,14 +18601,14 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   min-height: 44px;
   padding: 0 var(--space-3);
   background: none;
-  border: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   color: var(--muted);
   font: inherit;
   font-size: var(--type-caption);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
-.today-quiet__link:hover, .today-quiet__link:focus-visible { color: var(--ink-shell); }
+.today-quiet__link:hover, .today-quiet__link:focus-visible { color: var(--ink-shell); border-color: var(--hairline-strong); }
 
 /* --- Sunny: a bright travel palette (Dec 7) ----------------------------------------------
    Sky ground, white cards, deep coral for the primary action, turquoise and sunshine as
