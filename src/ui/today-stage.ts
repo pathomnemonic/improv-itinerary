@@ -48,10 +48,10 @@ export function prepHtml(trip: StageTrip, prep: PrepSummary): string {
   const bookings =
     '<a class="stage-stat" href="#/trip/' + esc(trip.id) + '/wallet"><b>' + prep.bookings + '</b><span class="muted">' + (prep.bookings === 1 ? 'booking' : 'bookings') + '</span></a>';
   const dayOne = prep.dayOne
-    ? '<section class="card stage-dayone"><h2>Day one</h2><p class="muted">' + esc(dateLabel(prep.dayOne.date)) + (prep.dayOne.title ? ' · ' + esc(prep.dayOne.title) : '') + '</p>' +
+    ? '<details class="card stage-dayone"><summary><h2 style="display:inline">Day one</h2></summary><p class="muted">' + esc(dateLabel(prep.dayOne.date)) + (prep.dayOne.title ? ' · ' + esc(prep.dayOne.title) : '') + '</p>' +
       (prep.dayOne.titles.length ? '<ul class="plain stage-dayone__list">' + prep.dayOne.titles.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '<p class="muted">Nothing planned yet.</p>') +
       '<p><button type="button" class="btn-secondary" data-action="today-preview" data-trip="' + esc(trip.id) + '">Preview day one</button> ' +
-      '<a class="btn-tertiary" href="#/trip/' + esc(trip.id) + '">Open the plan</a></p></section>'
+      '<a class="btn-tertiary" href="#/trip/' + esc(trip.id) + '">Open the plan</a></p></details>'
     : '<section class="card stage-dayone"><h2>No days yet</h2><p><a class="btn-primary" href="#/trip/' + esc(trip.id) + '">Open the plan</a></p></section>';
   return (
     head(trip.title) +

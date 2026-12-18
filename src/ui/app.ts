@@ -1934,7 +1934,7 @@ export class App {
       if (!value) return;
       const kind = classifyCapture(value);
       close();
-      location.hash = '#/trip/' + tripId;
+      location.hash = kind === 'booking' ? '#/trip/' + tripId + '/import' : '#/trip/' + tripId;
       this.fillWhenReady(kind === 'booking' ? '#paste-box' : '.search__input', value);
     });
   }
@@ -3110,15 +3110,15 @@ export class App {
       '<div id="pro-upgrade-mount"></div>' +
       '<section class="card settings-card settings-card--calendar-sync"><h2>Calendar sync</h2><div id="calendar-sync-body"><p class="muted">Loading…</p></div></section>' +
       '<section class="card settings-card settings-card--notifications"><h2>Notifications</h2><div id="push-share-body"><p class="muted">Loading…</p></div></section>' +
-      '<section class="card settings-card settings-card--feedback">' +
+      '<section class="card settings-card settings-card--feedback"><details><summary class="settings-link settings-link">Help and feedback<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       feedbackSectionHtml(productDeps) +
-      '</section>' +
-      '<section class="card settings-card settings-card--diagnostics">' +
+      '</div></details></section>' +
+      '<section class="card settings-card settings-card--diagnostics"><details><summary class="settings-link settings-link">Diagnostics<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       diagnosticsSectionHtml(productDeps) +
-      '</section>' +
-      '<section class="card settings-card settings-card--data">' +
+      '</div></details></section>' +
+      '<section class="card settings-card settings-card--data"><details><summary class="settings-link settings-link">Your data<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       dataSectionHtml({ canDeleteServerData: !!account && account.canDeleteMyAppData() }) +
-      '</section>' +
+      '</div></details></section>' +
       '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p><p><a class="settings-link" href="terms.html">Terms of use<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>';
     this.root.querySelectorAll('input[name="theme"]').forEach((el) => {
       el.addEventListener('change', () => {
@@ -4907,52 +4907,7 @@ export class App {
       albumBanner +
       '</div>' +
       offlinePackHtml +
-      '<div class="plan-tools"><h2 class="plan-tools__title">Add to this trip</h2>' +
-      '<section class="card parse-review"><h2>' +
-      s.pastePrompt +
-      '</h2>' +
-      '<textarea id="paste-box" rows="7" autocomplete="off" placeholder="' +
-      s.pastePlaceholder +
-      '"></textarea>' +
-      '<p><button class="btn-secondary" data-action="parse" data-trip="' +
-      trip.id +
-      '">' +
-      s.parseButton +
-      '</button> <label class="btn-secondary import-hub__file-label pkpass-pick">Add a wallet pass<input type="file" id="pkpass-input" accept=".pkpass,application/vnd.apple.pkpass" class="sr-only" data-trip="' + trip.id + '" /></label></p>' +
-      '<div id="parse-out">' +
-      (this.parseOutcome && (this.parseTripId === null || this.parseTripId === trip.id)
-        ? this.parsed.length || this.parsedExtras.length
-          ? '<ul class="plain parse-review__list">' + parsedList + extrasList + '</ul>' +
-            (this.parsed.length
-              ? '<p><button class="btn-primary" data-action="parse-add" data-trip="' + trip.id + '">' + s.addParsedButton + '</button></p>'
-              : '') +
-            '<p class="muted">' + s.cloudParseNote + '</p>'
-          : '<p class="muted">' + s.noBookingsFound + '</p><p class="muted">' + s.cloudParseNote + '</p>'
-        : '<p class="muted">' + s.nothingParsed + '</p>') +
-      '</div>' +
-      '<div class="ai-prompt"><h3>' +
-      s.aiPromptTitle +
-      '</h3><p class="muted">' +
-      s.aiPromptNote +
-      '</p><p><button class="btn-secondary" data-action="ai-prompt-copy">' +
-      s.aiPromptCopy +
-      '</button> <button class="btn-tertiary" data-action="ai-prompt-toggle">' +
-      s.aiPromptShow +
-      '</button></p>' +
-      '<p class="muted" id="ai-prompt-copied" hidden>' +
-      s.aiPromptCopied +
-      '</p>' +
-      '<pre id="ai-prompt-text" hidden>' +
-      esc(aiPromptText(trip)) +
-      '</pre></div>' +
-      this.icsOffersHtml(trip) +
-      '</section>' +
-      '<section class="card"><h2>' +
-      s.connectTitle +
-      '</h2><p class="muted">' +
-      s.connectNote +
-      '</p></section>' +
-      '</div>' +
+      '<div class="plan-tools plan-tools--collapsed"><a class="plan-tools__entry" href="#/trip/' + trip.id + '/import">Add to trip</a></div>' +
       '</main>' +
       this.tabBar(trip.id, 'plan');
     this.bindCommon();
@@ -5465,7 +5420,6 @@ export class App {
       ': people, lists, memories and settings.</p></header><main class="trip-hub">' +
       this.safeStatus() +
       this.tripTiles(trip.id) +
-      '<div id="hub-stamps"></div><div id="hub-cities"></div>' +
       '<div class="hub-sec" data-sec="photos" hidden>' + photosCardHtml + galleryCardHtml + '</div>' +
       '<div class="hub-sec" data-sec="people" hidden>' + companionsHtml + votesHtml + '<div id="hub-collab"></div></div>' +
       '<div class="hub-sec" data-sec="safety" hidden>' + safetyHtml + '<div id="hub-passport"></div></div>' +
@@ -5486,7 +5440,7 @@ export class App {
       '<p><a class="button" href="#/trip/' +
       trip.id +
       '/exports">Share my itinerary and exports</a></p></section></div>' +
-      '<div class="hub-sec" data-sec="memories" hidden><section class="card hub-card hub-card--memories"><h2>' +
+      '<div class="hub-sec" data-sec="memories" hidden><div id="hub-stamps"></div><section class="card hub-card hub-card--memories"><h2>' +
       s.memories +
       '</h2><ul class="plain hub-links">' +
       memoryLink('#/trip/' + trip.id + '/album', s.album) +
@@ -5495,7 +5449,7 @@ export class App {
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
-      '<div class="hub-sec" data-sec="manage" hidden><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p class="hub-card__action"><a class="button" href="#/">All trips</a></p><div class="trip-delete" data-trip-delete="' +
+      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p class="hub-card__action"><a class="button" href="#/">All trips</a></p><div class="trip-delete" data-trip-delete="' +
       esc(trip.id) +
       '"><button type="button" class="btn-tertiary btn-danger" data-action="trip-delete-ask" data-trip="' +
       esc(trip.id) +
@@ -10301,13 +10255,260 @@ export class App {
       this.root.innerHTML = notFoundHtml('trip');
       return;
     }
+    const days = await this.repo.listDays(tripId);
+    const allItems = await this.repo.listTripItems(tripId);
+    // Review flags: what the parser is unsure of, listed under each
+    // booking before the traveler confirms. Information only; the
+    // confirm flow is unchanged.
+    const reviewFlags = reviewFlagsFor(
+      [...this.parsed, ...this.parsedExtras],
+      this.parsedSourceText,
+      {
+        existingItems: allItems,
+        dateByDayId: new Map(days.map((d) => [d.id, d.date])),
+      },
+    );
+    const flagsHtml = (b: ParsedTier1Booking): string => {
+      const own = reviewFlags.filter((f) => f.booking === b);
+      // Parsed versus confirmed (core/needs-check.ts, the shared
+      // derivation the item expansion and the Now gate also use):
+      // one summary line naming the high consequence fields that
+      // still need a check for this booking, labels only.
+      const needs = needsCheckForParsedBooking(b, this.parsedSourceText);
+      const needsHtml = needs.hasNeedsCheck
+        ? '<p class="muted needs-check">Needs a check: ' +
+          esc(needs.fields.map((f) => f.label).join(', ')) +
+          '.</p>'
+        : '';
+      const flagsList = own.length
+        ? '<ul class="plain">' +
+          own
+            .map(
+              (f) =>
+                '<li class="muted">' +
+                esc(f.message) +
+                // The reimport difference lines on a changed
+                // reimport flag (parse/reimport-diff.ts): the
+                // material differences, stored value to new value,
+                // plus the retention line.
+                (f.details?.length
+                  ? '<ul class="plain">' +
+                    f.details.map((line) => '<li>' + esc(line) + '</li>').join('') +
+                    '</ul>'
+                  : '') +
+                // The source excerpt, openable from the disputed
+                // field's flag: the booking's own lines of the
+                // paste, so the reading can be checked against the
+                // words it was read from.
+                (f.sourceExcerpt
+                  ? '<details class="flag-source"><summary>See the source</summary><pre>' +
+                    esc(f.sourceExcerpt) +
+                    '</pre></details>'
+                  : '') +
+                '</li>',
+            )
+            .join('') +
+          '</ul>'
+        : '';
+      return needsHtml + flagsList;
+    };
+    const parsedDateByDayId = new Map(days.map((d) => [d.id, d.date]));
+    const parsedList = this.parsed
+      .map((b, idx) => {
+        // A changed reimport (flagged already-on-trip-changed, its
+        // difference lines rendered by flagsHtml above the button)
+        // offers the explicit apply: the traveler confirms the new
+        // details into the stored booking, in place, instead of the
+        // default keep back. The flag also fires for an identity
+        // matching retime (same date, route, and flight number, new
+        // times), which the duplicate first gate in apply keeps back
+        // as a duplicate and applyChangedConfirmation cannot target:
+        // the button is offered only when a changed target actually
+        // exists, so it never renders as a dead button.
+        const changedApplyBtn =
+          reviewFlags.some(
+            (f) => f.booking === b && f.kind === 'already-on-trip-changed',
+          ) &&
+          findChangedReimportItem(b, allItems, parsedDateByDayId) !== null
+            ? '<p><button class="btn-primary" data-action="parse-apply-changed" data-trip="' +
+              trip.id +
+              '" data-index="' +
+              idx +
+              '">Apply the new times</button></p>'
+            : '';
+        if (b.kind === 'flight') {
+          return (
+            '<li>' +
+            esc(b.flightNumber) +
+            ' ' +
+            esc(b.fromCity) +
+            ' to ' +
+            esc(b.toCity) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            ', ' +
+            minutesToLabel(b.departMin) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            changedApplyBtn +
+            '</li>'
+          );
+        }
+        if (b.kind === 'train' || b.kind === 'transport') {
+          const serviceNumber = b.kind === 'train' ? b.trainNumber : b.serviceNumber;
+          const fromName = b.kind === 'train' ? b.fromStation : b.fromName;
+          const toName = b.kind === 'train' ? b.toStation : b.toName;
+          return (
+            '<li>' +
+            (serviceNumber ? esc(serviceNumber) + ' ' : '') +
+            esc(fromName) +
+            ' to ' +
+            esc(toName) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            ', ' +
+            minutesToLabel(b.departMin) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            changedApplyBtn +
+            '</li>'
+          );
+        }
+        if (b.kind === 'event') {
+          return (
+            '<li>' +
+            esc(b.title) +
+            (b.venue ? ', ' + esc(b.venue) : '') +
+            ', ' +
+            dateLabel(b.dateIso) +
+            ', ' +
+            minutesToLabel(b.startMin) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            changedApplyBtn +
+            '</li>'
+          );
+        }
+        return (
+          '<li>' +
+          esc(b.propertyName) +
+          ', ' +
+          dateLabel(b.checkInDate) +
+          ' to ' +
+          dateLabel(b.checkOutDate) +
+          ', ' +
+          b.nights +
+          ' nights' +
+          (b.reference ? ', ref ' + esc(b.reference) : '') +
+          flagsHtml(b) +
+          changedApplyBtn +
+          '</li>'
+        );
+      })
+      .join('');
+    // Extras render in the same review list with their flags.
+    // Tier 1 readings are all applicable bookings since the
+    // simulated traveler fixes (Nov 30, 2026), so this list is
+    // empty in practice; it stays as the rendering seam for any
+    // future shape apply cannot store yet.
+    const extrasList = this.parsedExtras
+      .map((b) => {
+        if (b.kind === 'train') {
+          return (
+            '<li>' +
+            esc(b.operator) +
+            (b.trainNumber ? ' ' + esc(b.trainNumber) : '') +
+            ' ' +
+            esc(b.fromStation) +
+            ' to ' +
+            esc(b.toStation) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            '</li>'
+          );
+        }
+        if (b.kind === 'event') {
+          return (
+            '<li>' +
+            esc(b.title) +
+            (b.venue ? ', ' + esc(b.venue) : '') +
+            ', ' +
+            dateLabel(b.dateIso) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            '</li>'
+          );
+        }
+        return '';
+      })
+      .join('');
+
     this.root.innerHTML =
       '<header><a href="#/trip/' + esc(trip.id) + '/trip">Back to Trip</a><h1>Add to this trip</h1></header>' +
-      '<main><p class="muted">Bring in more of the trip from your AI: a second source, a missing part, or a booking you made later. Everything already on this trip is kept; the import only adds.</p>' +
+      '<main><p class="muted">Bring in more of the trip from your AI, paste a booking confirmation, import a calendar file, or add a wallet pass. Everything already on this trip is kept.</p>' +
       importHubHtml({ addToTrip: true }) +
+      '<section class="card parse-review"><h2>' +
+      s.pastePrompt +
+      '</h2>' +
+      '<textarea id="paste-box" rows="7" placeholder="' +
+      s.pastePlaceholder +
+      '"></textarea>' +
+      '<p><button class="btn-secondary" data-action="parse" data-trip="' +
+      trip.id +
+      '">' +
+      s.parseButton +
+      '</button> <label class="btn-tertiary pkpass-pick">Add a wallet pass<input type="file" id="pkpass-input" accept=".pkpass,application/vnd.apple.pkpass" class="sr-only" data-trip="' + trip.id + '" /></label></p>' +
+      '<div id="parse-out">' +
+      (this.parseOutcome && (this.parseTripId === null || this.parseTripId === trip.id)
+        ? this.parsed.length || this.parsedExtras.length
+          ? '<ul class="plain parse-review__list">' + parsedList + extrasList + '</ul>' +
+            (this.parsed.length
+              ? '<p><button class="btn-primary" data-action="parse-add" data-trip="' + trip.id + '">' + s.addParsedButton + '</button></p>'
+              : '') +
+            '<p class="muted">' + s.cloudParseNote + '</p>'
+          : '<p class="muted">' + s.noBookingsFound + '</p><p class="muted">' + s.cloudParseNote + '</p>'
+        : '<p class="muted">' + s.nothingParsed + '</p>') +
+      '</div>' +
+      '<div class="ai-prompt"><h3>' +
+      s.aiPromptTitle +
+      '</h3><p class="muted">' +
+      s.aiPromptNote +
+      '</p><p><button class="btn-secondary" data-action="ai-prompt-copy">' +
+      s.aiPromptCopy +
+      '</button> <button class="btn-tertiary" data-action="ai-prompt-toggle">' +
+      s.aiPromptShow +
+      '</button></p>' +
+      '<p class="muted" id="ai-prompt-copied" hidden>' +
+      s.aiPromptCopied +
+      '</p>' +
+      '<pre id="ai-prompt-text" hidden>' +
+      esc(aiPromptText(trip)) +
+      '</pre></div>' +
+      this.icsOffersHtml(trip) +
+      '</section>' +
+      '<section class="card"><h2>' +
+      s.connectTitle +
+      '</h2><p class="muted">' +
+      s.connectNote +
+      '</p></section>' +
       '<section class="card" data-step1-only><h2>Have your AI check this trip</h2><p class="muted">Copies your plan as plain text, without booking numbers or prices, for your own AI to review: overlaps, closed days, heavy days, deadlines. It only advises; you change things yourself.</p>' +
       '<button type="button" class="btn-secondary" data-action="trip-check-ai" data-trip="' + esc(trip.id) + '">Copy: check my plan</button></section>' +
       '</main>';
+    const icsInput = this.root.querySelector('#ics-file') as HTMLInputElement | null;
+    icsInput?.addEventListener('change', () => {
+      const file = icsInput.files?.[0];
+      if (!file) return;
+      void file.text().then((text) => {
+        const result = parseIcs(text);
+        this.icsEvents = result.events;
+        this.icsNotes = result.notes;
+        this.icsHandled = new Set();
+        void this.render();
+      });
+    });
+    this.bindCommon();
     wireImportHub(this.root, {
       repo: this.repo,
       author: AUTHOR,

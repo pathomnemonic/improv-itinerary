@@ -19314,3 +19314,28 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .import-hub__file-alt {
   margin: var(--space-3) 0;
 }
+
+.plan-tools--collapsed {
+  margin-top: var(--space-4);
+}
+
+.plan-tools__entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap-min);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--type-body);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.plan-tools__entry::after {
+  content: '\203A';
+  font-size: var(--type-title);
+  color: var(--amber-text);
+}

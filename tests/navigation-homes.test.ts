@@ -204,13 +204,13 @@ describe('Navigation homes: no double dipping', () => {
 
   it('Plan tools carry no calendar export button', async () => {
     const html = await renderAt('#/trip/trip_1');
-    const tools = block(html, '<div class="plan-tools">', '</main>');
+    const tools = block(html, '<div class="plan-tools plan-tools--collapsed">', '</main>');
     expect(tools).not.toContain('data-action="export-calendar"');
   });
 
   it('Plan tools carry no expenses CSV export button', async () => {
     const html = await renderAt('#/trip/trip_1');
-    const tools = block(html, '<div class="plan-tools">', '</main>');
+    const tools = block(html, '<div class="plan-tools plan-tools--collapsed">', '</main>');
     expect(tools).not.toContain('data-action="export-expenses"');
   });
 
