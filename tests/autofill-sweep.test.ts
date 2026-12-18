@@ -29,6 +29,7 @@ const FILES_TO_CHECK = [
   'builder-lodging.ts',
   'capture.ts',
   'search.ts',
+  'check-assign.ts',
 ];
 
 /**
