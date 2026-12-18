@@ -5,6 +5,7 @@ import type { StorageStatus, VaultDocument, VaultService } from '../services/vau
 import { isVaultLockedError, type LockableVaultService } from '../services/vault-lock';
 import { emptyArt } from './states';
 import { WALLET_STRINGS, nonTicketDocuments, walletEntries } from './wallet';
+import { downloadBlob } from './download-file';
 
 export const VAULT_STRINGS = {
   heading: 'Documents',
@@ -460,16 +461,10 @@ export function mount(
     showError(null);
     try {
       const blob = await vault.open(doc.id);
-      const url = URL.createObjectURL(blob);
-      const link = el('a');
-      link.href = url;
-      // The download carries the document's stored name: without it a
-      // saved copy lands under the blob URL's opaque name.
-      link.download = doc.name;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      const ok = downloadBlob(doc.name, blob);
+      if (!ok) {
+        showError(VAULT_STRINGS.openFailed);
+      }
     } catch {
       showError(VAULT_STRINGS.openFailed);
     }

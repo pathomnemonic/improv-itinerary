@@ -141,8 +141,8 @@ describe('exports view: per edition live links and Google Docs files', () => {
     expect(root.innerHTML).toContain('Create the family live link');
     expect(root.innerHTML).toContain('Create the trusted contact live link');
     expect(root.innerHTML.match(/Download for Google Docs/g)).toHaveLength(2);
-    expect(root.innerHTML).toContain('download="family-edition.html"');
-    expect(root.innerHTML).toContain('download="safety-buddy-edition.html"');
+    expect(root.innerHTML).toContain('data-action="download-family-doc"');
+    expect(root.innerHTML).toContain('data-action="download-buddy-doc"');
     // Honest label: a file to open in Docs, not a Drive connection.
     expect(root.innerHTML).toContain('A file to open in Google Docs');
     expect(root.innerHTML).toContain('The app does not save it to Drive');

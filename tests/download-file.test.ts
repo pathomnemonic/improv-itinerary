@@ -4,10 +4,42 @@
 // This test covers the lasting gate for Defect 12:
 // (a) Every rendered element with a data-action attribute has a
 //     handler registered (or is in the verified per-module list).
-// (b) No anchor element uses a blob: or data: href with a download
-//     attribute as the end point of an export action. Such anchors
-//     are silent in a WebView; every export must go through
-//     downloadFile or downloadBlob instead.
+// (b) No source file under src/ui or src/services (except the one
+//     sanctioned helper src/ui/download-file.ts) uses a blob: or
+//     data: href with a download attribute as the end point of an
+//     export action. Such anchors are silent in a WebView; every
+//     export must go through downloadFile or downloadBlob instead.
+//
+// The scan rule (Defect 12 remainder, strengthened gate):
+//
+//   VIOLATION: any .ts file under src/ui or src/services (except
+//   src/ui/download-file.ts) that contains BOTH of:
+//     (1) A download indicator: a .download property assignment,
+//         a setAttribute('download', ...) call, or the string
+//         'download="' in an HTML template literal or string
+//         concatenation.
+//     (2) A createObjectURL / data-URI indicator: a call to
+//         URL.createObjectURL, or a 'data:' string build, anywhere
+//         in the same file.
+//
+//   This catches:
+//     - The direct form (href = createObjectURL(...) on the same
+//       line as download=).
+//     - The variable-mediated form (url = createObjectURL(...) on
+//       one line, a.href = url on another, with download set
+//       elsewhere in the same file).
+//     - The setAttribute form (setAttribute('href', fn()) where
+//       fn() returns a createObjectURL result, with download set
+//       in the same file).
+//     - The property form (a.download = name in the same file as
+//       a.href = url where url came from createObjectURL).
+//     - The HTML string form (download="..." in a template that
+//       also interpolates a variable fed by createObjectURL or
+//       data:).
+//
+//   NOT a violation: a createObjectURL with no download indicator
+//   anywhere in its file. These are display uses (photo previews,
+//   ticket pass views, gallery imports) and are not downloads.
 
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
@@ -49,55 +81,76 @@ describe('Defect 12 gate: interactive element audit', () => {
     }
   });
 
-  it('no anchor with download attribute uses a blob: or data: href pattern in source', () => {
-    // Scan the built UI source files for the dead pattern:
-    // an <a> element (or createElement('a')) whose href is set to a
-    // blob or data URI and whose download attribute is set.
-    // This is the pattern that is silent in a WebView.
-    const srcDir = path.resolve(__dirname, '..', 'src', 'ui');
-    const files = fs.readdirSync(srcDir).filter((f) => f.endsWith('.ts'));
+  it('no file under src/ui or src/services uses a blob/data download anchor pattern', () => {
+    // Strengthened scan (Defect 12 remainder): scans src/ui AND
+    // src/services. The rule is file-level: a file that has BOTH a
+    // download indicator AND a createObjectURL / data-URI indicator
+    // is a violation, because it means a download endpoint exists
+    // that is not going through the platform-aware helper.
+    //
+    // The one exception is src/ui/download-file.ts, whose internal
+    // web anchor is the sanctioned path.
+    //
+    // This catches:
+    //   - Direct: .href = URL.createObjectURL(...) near .download =
+    //   - Variable-mediated: url = createObjectURL(...); a.href = url;
+    //     a.download = name (all in the same file)
+    //   - setAttribute: setAttribute('href', downloadHref(...)) where
+    //     downloadHref returns createObjectURL (same file)
+    //   - Property: a.download = name in same function as a.href = url
+    //     where url was assigned createObjectURL (same file)
+    //   - HTML string: download="..." in a string that interpolates a
+    //     variable fed by createObjectURL or data: (same file)
+    //
+    // NOT flagged: createObjectURL with no download indicator in the
+    // file (display uses: photos, ticket pass, gallery previews).
 
-    const blobAnchorDownloadPattern =
-      /\.download\s*=|setAttribute\(\s*['"]download['"]/;
-    const blobHrefPattern =
-      /\.href\s*=\s*.*(?:createObjectURL|data:)|setAttribute\(\s*['"]href['"]\s*,\s*.*(?:createObjectURL|data:)/;
+    const srcDirs = [
+      path.resolve(__dirname, '..', 'src', 'ui'),
+      path.resolve(__dirname, '..', 'src', 'services'),
+    ];
 
     const violations: string[] = [];
 
-    for (const file of files) {
-      // The download-file helper itself is allowed to use the web
-      // anchor pattern internally; it is the one sanctioned path.
-      if (file === 'download-file.ts') continue;
+    // A download indicator: .download = or setAttribute('download' or
+    // the string download=" in an HTML template.
+    const downloadIndicator =
+      /\.download\s*=|setAttribute\(\s*['"]download['"]|download\\?=\\?"/;
 
-      const content = fs.readFileSync(path.join(srcDir, file), 'utf-8');
-      const lines = content.split('\n');
+    // A createObjectURL or data-URI build indicator.
+    const blobOrDataIndicator =
+      /URL\.createObjectURL|['"]data:/;
 
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        // Look for a line that sets both download and a blob/data href
-        // within a narrow window (same function scope, roughly).
-        if (blobAnchorDownloadPattern.test(line)) {
-          // Check a window of 10 lines around the download attribute
-          // for a blob or data URI href assignment.
-          const windowStart = Math.max(0, i - 10);
-          const windowEnd = Math.min(lines.length, i + 10);
-          const window = lines.slice(windowStart, windowEnd).join('\n');
-          if (blobHrefPattern.test(window)) {
-            // Exception: if downloadFile or downloadBlob is also in
-            // the window, the anchor is the web fallback inside the
-            // helper, which is fine.
-            if (
-              /downloadFile|downloadBlob/.test(window)
-            ) {
-              continue;
-            }
-            violations.push(
-              file +
-                ':' +
-                (i + 1) +
-                ' anchor download with blob/data href (use downloadFile or downloadBlob instead)',
-            );
+    for (const srcDir of srcDirs) {
+      if (!fs.existsSync(srcDir)) continue;
+      const files = fs.readdirSync(srcDir).filter((f) => f.endsWith('.ts'));
+
+      for (const file of files) {
+        // The download-file helper itself is the one sanctioned path.
+        if (srcDir.endsWith('ui') && file === 'download-file.ts') continue;
+
+        const fullPath = path.join(srcDir, file);
+        const content = fs.readFileSync(fullPath, 'utf-8');
+
+        const hasDownload = downloadIndicator.test(content);
+        const hasBlobOrData = blobOrDataIndicator.test(content);
+
+        if (hasDownload && hasBlobOrData) {
+          // Find the specific lines for a helpful message.
+          const lines = content.split('\n');
+          const downloadLines: number[] = [];
+          const blobLines: number[] = [];
+          for (let i = 0; i < lines.length; i++) {
+            if (downloadIndicator.test(lines[i])) downloadLines.push(i + 1);
+            if (blobOrDataIndicator.test(lines[i])) blobLines.push(i + 1);
           }
+          const relDir = srcDir.endsWith('services') ? 'src/services' : 'src/ui';
+          violations.push(
+            relDir + '/' + file +
+            ': download indicator at line(s) ' + downloadLines.join(',') +
+            ' with blob/data URI at line(s) ' + blobLines.join(',') +
+            ' (use downloadFile or downloadBlob instead)',
+          );
         }
       }
     }

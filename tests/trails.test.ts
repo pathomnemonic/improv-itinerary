@@ -337,12 +337,13 @@ describe('trails view', () => {
     expect(texts).toContain('5 days');
     expect(texts).toContain('Porto');
 
-    const links = findAll(container, 'A');
-    expect(links.length).toBe(1);
-    expect(links[0].getAttribute('download')).toBe('line-you-walked.svg');
-    const href = links[0].getAttribute('href') ?? '';
-    expect(href.startsWith('data:image/svg+xml') || href.startsWith('blob:')).toBe(true);
-    expect(links[0].textContent).toContain('Download your travel route');
+    // Defect 12 remainder: the poster download is a button wired to
+    // the platform download helper, not a blob/data anchor (the
+    // anchor form is silent in the WebView).
+    expect(findAll(container, 'A').length).toBe(0);
+    const buttons = findAll(container, 'BUTTON').filter((b) => b.className === 'trails__download');
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].textContent).toContain('Download your travel route');
 
     handle.destroy();
     expect(container.children.length).toBe(0);

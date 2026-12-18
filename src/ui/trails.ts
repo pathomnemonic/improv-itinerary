@@ -1,6 +1,6 @@
 // Ghost trail and Line You Walked poster view: the trail as a stop list
 // with relative day numbers, and the poster rendered inline as SVG with
-// a download link for the print file.
+// a download button that hands the file to the platform aware helper.
 // Framework free. All text is written with textContent, never innerHTML,
 // and the inline SVG is built element by element (the idiom journey.ts
 // uses), from the same LinePoster data the serialized file is built
@@ -8,6 +8,7 @@
 
 import type { GhostTrail } from '../core/trails';
 import { POSTER_COLORS, type LinePoster } from '../core/line-poster';
+import { downloadFile } from './download-file';
 
 export const TRAILS_STRINGS = {
   heading: 'Your route',
@@ -25,6 +26,7 @@ export const TRAILS_STRINGS = {
   dayLabel: (n: number) => 'Day ' + n,
   daySpanLabel: (first: number, last: number) => 'Days ' + first + ' to ' + last,
   posterAlt: (title: string) => 'Poster of the route: ' + title,
+  downloadFailed: 'The download could not start. Try sharing the page or taking a screenshot instead.',
 };
 
 const S = TRAILS_STRINGS;
@@ -146,7 +148,6 @@ function posterSvg(poster: LinePoster, gradientId: string): SVGElement {
 export function mount(container: HTMLElement, options: TrailsOptions): TrailsHandle {
   let state = options;
   let destroyed = false;
-  let objectUrl: string | null = null;
 
   // Mint a unique gradient id for this mount instance.
   const gradientId = 'trails-line-gradient-' + nextGradientId++;
@@ -155,28 +156,6 @@ export function mount(container: HTMLElement, options: TrailsOptions): TrailsHan
   root.className = 'trails';
   root.setAttribute('aria-label', S.heading);
   container.appendChild(root);
-
-  function dropObjectUrl(): void {
-    if (objectUrl !== null && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-      URL.revokeObjectURL(objectUrl);
-    }
-    objectUrl = null;
-  }
-
-  // A download URL for the serialized poster: an object URL where the
-  // platform offers one, a data URI elsewhere (and in tests).
-  function downloadHref(svg: string): string {
-    dropObjectUrl();
-    if (
-      typeof Blob !== 'undefined' &&
-      typeof URL !== 'undefined' &&
-      typeof URL.createObjectURL === 'function'
-    ) {
-      objectUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-      return objectUrl;
-    }
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  }
 
   function render(): void {
     if (destroyed) return;
@@ -243,11 +222,24 @@ export function mount(container: HTMLElement, options: TrailsOptions): TrailsHan
     figure.appendChild(posterSvg(poster, gradientId));
     root.appendChild(figure);
 
-    const download = document.createElement('a');
+    const download = document.createElement('button');
+    download.type = 'button';
     download.className = 'trails__download';
     download.textContent = S.downloadPoster;
-    download.setAttribute('download', S.downloadName);
-    download.setAttribute('href', downloadHref(poster.svg));
+    download.addEventListener('click', () => {
+      const ok = downloadFile(S.downloadName, poster.svg, 'image/svg+xml');
+      if (!ok) {
+        // Show a failure note in this view's own idiom.
+        let failNote = root.querySelector('.trails__download-failed');
+        if (!failNote) {
+          failNote = document.createElement('p');
+          failNote.className = 'trails__download-failed muted';
+          failNote.setAttribute('role', 'status');
+          root.appendChild(failNote);
+        }
+        failNote.textContent = S.downloadFailed;
+      }
+    });
     root.appendChild(download);
   }
 
@@ -261,7 +253,6 @@ export function mount(container: HTMLElement, options: TrailsOptions): TrailsHan
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      dropObjectUrl();
       root.remove();
     },
   };

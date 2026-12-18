@@ -21,6 +21,7 @@ import { applyCalendarEvents } from '../parse/apply-ics';
 import { looksLikeTruncatedJson } from '../parse/itinerary-json';
 import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
 import { downloadCalendar, exportTripCalendar } from '../services/calendar-export';
+import { downloadFile } from './download-file';
 import {
   defaultStatementCurrency,
   parseStatementCsv,
@@ -3234,14 +3235,8 @@ export class App {
           return r;
         },
         save: async (filename, json) => {
-          const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = filename;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 10_000);
+          const ok = downloadFile(filename, json, 'application/json');
+          if (!ok) throw new Error('Download is not available here.');
         },
       },
       canDeleteServerData: !!account && account.canDeleteMyAppData(),
@@ -10702,33 +10697,12 @@ export class App {
     } catch (e) {
       infographicError = e instanceof Error ? e.message : 'unavailable';
     }
-    // A download URL for the infographic file: an object URL where the
-    // platform offers one, a data URI elsewhere (the trails idiom).
-    let infographicUrl: string | null = null;
-    let infographicHref = '';
-    if (infographicSvg !== null) {
-      if (
-        typeof Blob !== 'undefined' &&
-        typeof URL !== 'undefined' &&
-        typeof URL.createObjectURL === 'function'
-      ) {
-        infographicUrl = URL.createObjectURL(
-          new Blob([infographicSvg], { type: 'image/svg+xml' }),
-        );
-        infographicHref = infographicUrl;
-      } else {
-        infographicHref =
-          'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(infographicSvg);
-      }
-    }
     const infographicHtml =
       infographicSvg === null
         ? '<p class="muted export-error" role="alert">Withheld for safety: ' + esc(infographicError) + '</p>'
         : '<div class="infographic-panel"><div class="infographic-preview">' +
           infographicSvg +
-          '</div></div><p><a class="button infographic-download" href="' +
-          esc(infographicHref) +
-          '" download="trip-infographic.svg">Download the infographic (SVG)</a></p>';
+          '</div></div><p><button type="button" class="button infographic-download" data-action="download-infographic">Download the infographic (SVG)</button></p>';
 
     // Share my itinerary: the configurable share. The traveler picks a
     // preset or toggles the sections; the preview is the exact text the
@@ -10744,20 +10718,6 @@ export class App {
       );
     } catch (e) {
       shareError = e instanceof Error ? e.message : 'unavailable';
-    }
-    let shareUrl: string | null = null;
-    let shareHref = '';
-    if (shareText !== null) {
-      if (
-        typeof Blob !== 'undefined' &&
-        typeof URL !== 'undefined' &&
-        typeof URL.createObjectURL === 'function'
-      ) {
-        shareUrl = URL.createObjectURL(new Blob([shareText], { type: 'text/plain' }));
-        shareHref = shareUrl;
-      } else {
-        shareHref = 'data:text/plain;charset=utf-8,' + encodeURIComponent(shareText);
-      }
     }
     const sharePresetOptions: { id: SharePresetId; label: string }[] = [
       { id: 'family', label: 'Share with family (simple)' },
@@ -10800,9 +10760,7 @@ export class App {
         : '<p class="share-preview__label">What the recipient sees</p><pre class="share-preview" tabindex="0" aria-label="What the recipient sees">' +
           esc(shareText) +
           '</pre>' +
-          '<p><a class="button share-download" href="' +
-          esc(shareHref) +
-          '" download="share-itinerary.txt">Download the text</a> ' + '</p>');
+          '<p><button type="button" class="button share-download" data-action="download-share-text">Download the text</button> ' + '</p>');
 
     const snapshotHtml = (
       label: { readonly lines: readonly string[] } | null | undefined,
@@ -11009,29 +10967,12 @@ export class App {
     // Google Docs files: no Google account is connected, so the offer
     // is a file to open in Docs, never a Drive save. Built from the
     // already built editions above, so their exclusions carry over.
-    const docUrls: string[] = [];
-    const docDownloadHtml = (file: GoogleDocFile): string => {
-      let href: string;
-      if (
-        typeof Blob !== 'undefined' &&
-        typeof URL !== 'undefined' &&
-        typeof URL.createObjectURL === 'function'
-      ) {
-        href = URL.createObjectURL(new Blob([file.content], { type: file.contentType }));
-        docUrls.push(href);
-      } else {
-        href = 'data:' + file.contentType + ';charset=utf-8,' + encodeURIComponent(file.content);
-      }
-      return (
-        '<p><a class="button google-doc-download" href="' +
-        esc(href) +
-        '" download="' +
-        esc(file.filename) +
-        '">Download for Google Docs</a> <span class="muted">A file to open in Google Docs: download it, then open it in Docs. The app does not save it to Drive.</span></p>'
-      );
-    };
-    const familyDocHtml = family ? docDownloadHtml(familyEditionGoogleDoc(family)) : '';
-    const buddyDocHtml = buddy ? docDownloadHtml(safetyBuddyEditionGoogleDoc(buddy)) : '';
+    const familyDocFile = family ? familyEditionGoogleDoc(family) : null;
+    const buddyDocFile = buddy ? safetyBuddyEditionGoogleDoc(buddy) : null;
+    const docButtonHtml = (label: string, actionName: string): string =>
+      '<p><button type="button" class="button google-doc-download" data-action="' + actionName + '">Download for Google Docs</button> <span class="muted">A file to open in Google Docs: download it, then open it in Docs. The app does not save it to Drive.</span></p>';
+    const familyDocHtml = familyDocFile ? docButtonHtml('Download for Google Docs', 'download-family-doc') : '';
+    const buddyDocHtml = buddyDocFile ? docButtonHtml('Download for Google Docs', 'download-buddy-doc') : '';
 
     this.root.innerHTML =
       '<header><a href="#/trip/' +
@@ -11118,6 +11059,43 @@ export class App {
       }
       void this.render();
     });
+    // Wire the Exports view download buttons (Defect 12 remainder).
+    const exportsStatus = this.root.querySelector('.exports-summary');
+    const exportsSay = (msg: string): void => {
+      if (!exportsStatus) return;
+      let line = exportsStatus.querySelector('.exports-status-line') as HTMLElement | null;
+      if (!line) {
+        line = document.createElement('p');
+        line.className = 'exports-status-line';
+        line.setAttribute('role', 'status');
+        exportsStatus.appendChild(line);
+      }
+      line.textContent = msg;
+    };
+    this.root.querySelector('[data-action="download-infographic"]')?.addEventListener('click', () => {
+      if (infographicSvg) {
+        const ok = downloadFile('trip-infographic.svg', infographicSvg, 'image/svg+xml');
+        if (!ok) exportsSay('The download could not start. Try taking a screenshot instead.');
+      }
+    });
+    this.root.querySelector('[data-action="download-share-text"]')?.addEventListener('click', () => {
+      if (shareText) {
+        const ok = downloadFile('share-itinerary.txt', shareText, 'text/plain');
+        if (!ok) exportsSay('The download could not start. Try copying the text instead.');
+      }
+    });
+    this.root.querySelector('[data-action="download-family-doc"]')?.addEventListener('click', () => {
+      if (familyDocFile) {
+        const ok = downloadFile(familyDocFile.filename, familyDocFile.content, familyDocFile.contentType);
+        if (!ok) exportsSay('The download could not start. Try the live link instead.');
+      }
+    });
+    this.root.querySelector('[data-action="download-buddy-doc"]')?.addEventListener('click', () => {
+      if (buddyDocFile) {
+        const ok = downloadFile(buddyDocFile.filename, buddyDocFile.content, buddyDocFile.contentType);
+        if (!ok) exportsSay('The download could not start. Try the live link instead.');
+      }
+    });
     this.root.querySelectorAll('[data-share-section]').forEach((box) => {
       box.addEventListener('change', () => {
         const el = box as HTMLInputElement;
@@ -11135,29 +11113,6 @@ export class App {
       this.buddyStripSelections.set(tripId, buddyStripEl.checked);
       void this.render();
     });
-    if (shareUrl !== null) {
-      const url = shareUrl;
-      this.mounts.push({
-        destroy: () => {
-          URL.revokeObjectURL(url);
-        },
-      });
-    }
-    if (infographicUrl !== null) {
-      const url = infographicUrl;
-      this.mounts.push({
-        destroy: () => {
-          URL.revokeObjectURL(url);
-        },
-      });
-    }
-    for (const url of docUrls) {
-      this.mounts.push({
-        destroy: () => {
-          URL.revokeObjectURL(url);
-        },
-      });
-    }
   }
 
   // ---------- Money view ----------
@@ -13251,7 +13206,10 @@ export class App {
       // a calendar that imports the file twice updates in place.
       const trip = await this.repo.getTrip(data.trip);
       const ics = await exportTripCalendar(this.repo, data.trip, { viewerId: AUTHOR });
-      if (trip && ics) downloadCalendar(ics, trip.title);
+      if (trip && ics) {
+        const ok = downloadCalendar(ics, trip.title);
+        if (!ok) flashNotice('The calendar file could not be downloaded. Try again or export from a browser.');
+      }
       return;
     }
     if (action === 'expense-add' && data.trip) {
@@ -13394,7 +13352,8 @@ export class App {
         homeCurrency: fx.homeCurrency,
         table: ecb.table,
       });
-      downloadExpensesCsv(csv, trip.title);
+      const csvOk = downloadExpensesCsv(csv, trip.title);
+      if (!csvOk) flashNotice('The CSV file could not be downloaded. Try again or export from a browser.');
       return;
     }
     if (action === 'offline-pack-download' && data.trip) {
