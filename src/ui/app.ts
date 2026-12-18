@@ -841,8 +841,8 @@ export function undoSkipNoticeLine(
   );
 }
 
-/** The five tabs: Today, Itinerary (key plan), Wallet, Explore, Trip. */
-type TabKey = 'today' | 'plan' | 'wallet' | 'explore' | 'trip';
+/** The six tabs: Trips (home), Today, Itinerary (key plan), Wallet, Explore, Trip. */
+type TabKey = 'home' | 'today' | 'plan' | 'wallet' | 'explore' | 'trip';
 
 /** A note as safe HTML: text escaped, https links tappable.
  *  Item 1 (Defect 31): anchor text is a short readable label
@@ -2345,7 +2345,7 @@ export class App {
           esc(t.id) +
           '" aria-label="Delete ' +
           esc(display.title) +
-          '" title="Delete this trip">⋯</button></li>'
+          '" title="Delete this trip">Delete</button></li>'
         );
       }),
     );
@@ -4144,6 +4144,7 @@ export class App {
   // Inline SVG in current color, so the active tab's amber carries
   // the icon as well as the word.
   private static readonly TAB_ICONS: Record<TabKey, string> = {
+    home: icon('home', { size: 19 }),
     today: icon('today', { size: 19 }),
     plan: icon('plan', { size: 19 }),
     wallet: icon('wallet', { size: 19 }),
@@ -4181,6 +4182,7 @@ export class App {
           '">+</button>'
         : '') +
       '<nav class="tab-bar" aria-label="Trip sections">' +
+      tab('home', '#/', s.trips) +
       tab('today', '#/trip/' + tripId + '/today', s.today) +
       tab('plan', '#/trip/' + tripId, s.plan) +
       tab('wallet', '#/trip/' + tripId + '/kit', s.wallet) +
@@ -5458,7 +5460,7 @@ export class App {
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
-      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p class="hub-card__action"><a class="button" href="#/">All trips</a></p><div class="trip-delete" data-trip-delete="' +
+      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><div class="trip-delete" data-trip-delete="' +
       esc(trip.id) +
       '"><button type="button" class="btn-tertiary btn-danger" data-action="trip-delete-ask" data-trip="' +
       esc(trip.id) +
