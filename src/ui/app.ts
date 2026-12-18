@@ -2030,6 +2030,16 @@ export class App {
         onSignIn: () => {
           location.hash = '#/settings';
         },
+        onAiImport: () => {
+          // The AI route from the startup flow: ensure a trip exists
+          // (the import hub writes into it), then land on the import
+          // page where the import hub with its AI prompt is the lead.
+          void (async () => {
+            const made = await ensureStartupTrip(this.repo, AUTHOR);
+            this.startupStep = 'start';
+            location.hash = '#/trip/' + made.id + '/import';
+          })();
+        },
         onPaste: (text) => {
           void (async () => {
             if (!text.trim()) {

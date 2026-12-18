@@ -33,9 +33,14 @@ export const STARTUP_STRINGS = {
   startTrip: 'Start a trip',
   signIn: 'Sign in',
   noForms: 'No forms to start. Bring whatever bookings you already have.',
-  addTitle: 'Start from your bookings',
+  addTitle: 'How do you want to start?',
   addBody:
-    'That is all we need. If a place name is all you have, that works too, later. Bookings first.',
+    'The fastest way is to have your AI plan the whole trip. Or bring bookings you already have.',
+  aiTitle: 'Plan or import with your AI',
+  aiBadge: 'Recommended',
+  aiBody:
+    'Your AI builds the whole trip from a prompt we give you. Works with ChatGPT, Claude, Gemini or any AI. The most accurate way to get everything in.',
+  aiAction: 'Use my AI',
   forwardTitle: 'Forward a confirmation',
   forwardAddress: 'trips@improvitinerary.app',
   forwardNote:
@@ -80,6 +85,7 @@ export const STARTUP_STRINGS = {
     'Step ' + n + ' of ' + STARTUP_TOTAL_STEPS + ' · ' + label,
   stepDots: (n: number) =>
     '●'.repeat(n) + '○'.repeat(Math.max(0, STARTUP_TOTAL_STEPS - n)),
+  otherWaysTitle: 'Other ways to add bookings',
 };
 
 const S = STARTUP_STRINGS;
@@ -104,6 +110,8 @@ export interface StartupViewOptions {
   note: string;
   onStart: () => void;
   onSignIn: () => void;
+  /** The AI import route: the lead, recommended path. */
+  onAiImport: () => void;
   onPaste: (text: string) => void;
   onManual: (subtype: 'flight' | 'hotel') => void;
   onSeeAnchors: () => void;
@@ -245,6 +253,25 @@ export function mount(container: HTMLElement, options: StartupViewOptions): Star
     root.appendChild(h('div', 'startup__h-title', S.addTitle));
     root.appendChild(h('p', 'startup__body', S.addBody));
 
+    // The AI route leads: it is the most accurate way to get a whole
+    // trip, so it carries the primary treatment and the recommended
+    // badge, matching the design intent in import-hub.ts and app.ts.
+    const aiCard = h('div', 'startup__card startup__opt startup__opt-lead');
+    const ab = h('div', 'startup__cbody');
+    const ahead = h('div', 'startup__opthead');
+    ahead.appendChild(h('div', 'startup__ctitle', S.aiTitle));
+    ahead.appendChild(h('span', 'startup__badge startup__badge-best', S.aiBadge));
+    ab.appendChild(ahead);
+    ab.appendChild(h('div', 'startup__cline', S.aiBody));
+    ab.appendChild(
+      button('startup__btn startup__btn-primary', S.aiAction, () => state.onAiImport()),
+    );
+    aiCard.appendChild(ab);
+    root.appendChild(aiCard);
+
+    // The other ways to add bookings, below the AI route.
+    root.appendChild(h('div', 'startup__alt-heading', S.otherWaysTitle));
+
     const forward = h('div', 'startup__card startup__opt');
     const fb = h('div', 'startup__cbody');
     const fhead = h('div', 'startup__opthead');
@@ -305,7 +332,7 @@ export function mount(container: HTMLElement, options: StartupViewOptions): Star
     root.appendChild(manual);
 
     if (state.note) root.appendChild(h('p', 'startup__note', state.note));
-    root.appendChild(button('startup__btn startup__btn-primary', S.seeAnchors, () => state.onSeeAnchors()));
+    root.appendChild(button('startup__btn startup__btn-secondary', S.seeAnchors, () => state.onSeeAnchors()));
     const skip = h('div', 'startup__skipbox');
     skip.appendChild(button('startup__btn-quiet', S.skipBookings, () => state.onSkipBookings()));
     skip.appendChild(h('p', 'startup__cap', S.skipNote));
