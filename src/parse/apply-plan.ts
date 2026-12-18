@@ -200,13 +200,38 @@ export async function applyImportPlan(
 
   if (plan.ideas.length > 0) {
     const home = firstDay ?? (await dayForDate(repo, trip, trip.startDate));
+    // Build a map from city name (lowercase) to the first day that has
+    // entries in that city, so a bench idea with a place but no suggest
+    // list lands on a day in its own city rather than on the trip's
+    // first day.
+    const cityToDay = new Map<string, Day>();
+    for (const planDay of plan.days) {
+      for (const entry of planDay.entries) {
+        const place = 'item' in entry ? entry.item.place : '';
+        const city = cityFromPlace(place);
+        if (city && !cityToDay.has(city)) {
+          const d = await findDay(repo, trip, planDay.date);
+          if (d) cityToDay.set(city, d);
+        }
+      }
+    }
     let order = 1000;
     for (const idea of plan.ideas) {
       order += 10;
-      // An idea lives on the first day it is suggested for (never on day
-      // one by default); with no suggestion it stays on the home day.
+      // An idea lives on the first day it is suggested for; with no
+      // suggestion it lands on the first day in its city, falling back
+      // to the home day only when no city matches.
       const first = idea.suggest[0];
-      const target = first ? ((await findDay(repo, trip, first.date)) ?? home) : home;
+      let target: Day;
+      if (first) {
+        target = (await findDay(repo, trip, first.date)) ?? home;
+      } else {
+        const city = cityFromPlace(idea.place);
+        const matchedDay = city
+          ? [...cityToDay.entries()].find(([c]) => cityMatchesDay(city, c))?.[1]
+          : undefined;
+        target = matchedDay ?? home;
+      }
       const item = itemFrom(idea, trip, target, order, createdBy, now);
       await repo.saveItem(item);
       await repo.logEvent(trip.id, item.id, 'created', 'Imported from an itinerary');
@@ -313,6 +338,30 @@ export async function applyImportPlan(
     result.contacts += 1;
   }
   return result;
+}
+
+/**
+ * Extract the trailing city name from a place string like "Thonburi, Bangkok"
+ * or "5 Tani Rd. (Banglampoo), Taladyod Phranakorn, 10200, Bangkok".
+ * Returns the last comma-separated segment, trimmed and lowercased, or
+ * empty string when the place is empty.
+ */
+export function cityFromPlace(place: string): string {
+  if (!place) return '';
+  const parts = place.split(',');
+  return parts[parts.length - 1].trim().toLowerCase();
+}
+
+/**
+ * True when an idea's city and a day entry's city refer to the same place.
+ * Exact match, or one is a prefix of the other followed by a space
+ * (so "siem reap" matches "siem reap countryside" and vice versa).
+ */
+export function cityMatchesDay(ideaCity: string, dayCity: string): boolean {
+  if (!ideaCity || !dayCity) return false;
+  if (ideaCity === dayCity) return true;
+  if (ideaCity.startsWith(dayCity + ' ') || dayCity.startsWith(ideaCity + ' ')) return true;
+  return false;
 }
 
 async function findDay(repo: Repo, trip: Trip, date: string): Promise<Day | null> {
