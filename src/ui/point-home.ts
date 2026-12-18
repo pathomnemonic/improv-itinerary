@@ -65,6 +65,12 @@ export function mountPointHome(host: HTMLElement, stay: { name: string; coords: 
     });
     out.textContent = 'Finding you...';
     btn.textContent = 'Stop';
+    // Point me to my stay needs a precise fix to give a meaningful
+    // direction and distance, so enableHighAccuracy is true. The
+    // runtime permission for fine location is handled by the
+    // CapacitorLocateService before this view ever mounts; here we
+    // use the browser geolocation API directly (watchPosition) which
+    // will use whatever accuracy the granted permission allows.
     watch = navigator.geolocation.watchPosition(
       (p) => {
         here = { lat: p.coords.latitude, lng: p.coords.longitude };
