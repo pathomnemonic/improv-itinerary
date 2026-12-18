@@ -11,6 +11,7 @@ import {
 import {
   LockingVaultService,
   type BiometricGate,
+  type BiometricStatus,
 } from '../src/services/vault-lock';
 import type { PhotoRecord } from '../src/services/photos';
 import { prepareTomorrowBundle } from '../src/services/tomorrow-bundle';
@@ -238,6 +239,7 @@ describe('prepareTomorrowBundle', () => {
     // escaping from here aborted the whole render.
     const gate: BiometricGate = {
       isAvailable: async () => true,
+      biometricStatus: async (): Promise<BiometricStatus> => ({ state: 'available', biometryType: 'fingerprint', reason: '', code: '' }),
       unlock: async () => ({ method: 'biometric' }),
     };
     const locking = new LockingVaultService(vault, { gate, idleLockMs: 0 });

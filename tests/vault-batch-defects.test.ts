@@ -26,6 +26,7 @@ import {
   LockingVaultService,
   VaultLockedError,
   type BiometricGate,
+  type BiometricStatus,
   type UnlockResult,
 } from '../src/services/vault-lock';
 import { bundledModelSectionHtml } from '../src/ui/bundled-model-settings';
@@ -88,6 +89,9 @@ function docNamed(id: string, name: string): VaultDocument {
 class FakeGate implements BiometricGate {
   async isAvailable(): Promise<boolean> {
     return true;
+  }
+  async biometricStatus(): Promise<BiometricStatus> {
+    return { state: 'available', biometryType: 'fingerprint', reason: '', code: '' };
   }
   async unlock(): Promise<UnlockResult> {
     return { method: 'biometric' };

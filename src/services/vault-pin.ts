@@ -3,7 +3,7 @@
 // Without it Unlock could grey out and do nothing, which leaves a traveler
 // with no ticket at a gate. The PIN is a gate on this device's screen, kept as
 // a salted hash; it is not the encryption key.
-import type { BiometricGate, UnlockResult } from './vault-lock';
+import type { BiometricGate, BiometricStatus, UnlockResult } from './vault-lock';
 
 export const PIN_KEY = 'improv-itinerary.vault-pin';
 export const PIN_MIN = 4;
@@ -105,6 +105,10 @@ export class PinFallbackGate implements BiometricGate {
 
   isAvailable(): Promise<boolean> {
     return this.primary.isAvailable();
+  }
+
+  biometricStatus(): Promise<BiometricStatus> {
+    return this.primary.biometricStatus();
   }
 
   async unlock(): Promise<UnlockResult> {

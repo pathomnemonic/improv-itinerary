@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { EngineVaultService, type StoredBlob, type VaultDocument, type VaultEngine } from '../src/services/vault';
-import { LockingVaultService, type BiometricGate, type UnlockResult } from '../src/services/vault-lock';
-import { mount as mountVault } from '../src/ui/vault';
+import { LockingVaultService, type BiometricGate, type BiometricStatus, type UnlockResult } from '../src/services/vault-lock';
+import { mount as mountVault, VAULT_STRINGS } from '../src/ui/vault';
 import { FakeElement, findAll, installFakeDocument } from './fake-dom';
 
 beforeAll(() => {
@@ -26,9 +26,17 @@ class MemoryVaultEngine implements VaultEngine {
 }
 
 class FakeGate implements BiometricGate {
-  constructor(private available: boolean) {}
+  private _status: BiometricStatus;
+  constructor(private available: boolean, status?: BiometricStatus) {
+    this._status = status ?? (available
+      ? { state: 'available', biometryType: 'fingerprintAuthentication', reason: '', code: '' }
+      : { state: 'no_hardware', biometryType: 'none', reason: '', code: '' });
+  }
   async isAvailable(): Promise<boolean> {
     return this.available;
+  }
+  async biometricStatus(): Promise<BiometricStatus> {
+    return this._status;
   }
   async unlock(): Promise<UnlockResult> {
     return { method: this.available ? 'biometric' : 'none' };
@@ -37,9 +45,9 @@ class FakeGate implements BiometricGate {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-async function lockedView(available: boolean) {
+async function lockedView(available: boolean, status?: BiometricStatus) {
   const service = new EngineVaultService({ engine: new MemoryVaultEngine(), storage: undefined });
-  const vault = new LockingVaultService(service, { gate: new FakeGate(available) });
+  const vault = new LockingVaultService(service, { gate: new FakeGate(available, status) });
   const container = new FakeElement('div');
   const view = mountVault(container as unknown as HTMLElement, vault, 'trip_1', { createdBy: 'u' });
   await tick();
@@ -58,16 +66,94 @@ describe('vault view lock screen', () => {
     const unlock = byClass(container, 'button', 'vault-unlock');
     expect(unlock).toHaveLength(1);
     expect(unlock[0].textContent).toBe('Unlock with biometrics');
-    expect(container.textContent).not.toContain('Biometric unlock is not available');
+    expect(container.textContent).not.toContain('does not have a fingerprint');
+    expect(container.textContent).not.toContain('could not be checked');
+    expect(container.textContent).not.toContain('could not run');
     view.destroy();
   });
 
-  it('labels unlock honestly when biometrics are unavailable', async () => {
-    const { container, view } = await lockedView(false);
+  it('shows the no_hardware message only when the device truly has no biometric sensor', async () => {
+    const { container, view } = await lockedView(false, {
+      state: 'no_hardware',
+      biometryType: 'none',
+      reason: 'No biometric hardware.',
+      code: 'biometryNotAvailable',
+    });
     const unlock = byClass(container, 'button', 'vault-unlock');
     expect(unlock[0].textContent).toBe('Unlock');
-    expect(container.textContent).toContain('Biometric unlock is not available on this device.');
+    expect(container.textContent).toContain(VAULT_STRINGS.unlockNoHardware);
     view.destroy();
+  });
+
+  it('shows the not_enrolled message when hardware exists but nothing is enrolled', async () => {
+    const { container, view } = await lockedView(false, {
+      state: 'not_enrolled',
+      biometryType: 'fingerprintAuthentication',
+      reason: 'No fingerprints enrolled.',
+      code: 'biometryNotEnrolled',
+    });
+    expect(container.textContent).toContain(VAULT_STRINGS.unlockNotEnrolled);
+    view.destroy();
+  });
+
+  it('shows the locked_out message after too many attempts', async () => {
+    const { container, view } = await lockedView(false, {
+      state: 'locked_out',
+      biometryType: 'faceAuthentication',
+      reason: 'Too many attempts.',
+      code: 'biometryLockedOut',
+    });
+    expect(container.textContent).toContain(VAULT_STRINGS.unlockLockedOut);
+    view.destroy();
+  });
+
+  it('shows the bridge_error message when the check threw', async () => {
+    const { container, view } = await lockedView(false, {
+      state: 'bridge_error',
+      biometryType: 'none',
+      reason: 'Capacitor bridge not ready.',
+      code: 'bridgeException',
+    });
+    expect(container.textContent).toContain(VAULT_STRINGS.unlockBridgeError);
+    // Must NOT contain the old definitive claim.
+    expect(container.textContent).not.toContain('not available on this device');
+    view.destroy();
+  });
+
+  it('shows the inconclusive unavailable message for an unknown code', async () => {
+    const { container, view } = await lockedView(false, {
+      state: 'unavailable',
+      biometryType: 'fingerprintAuthentication',
+      reason: 'Something unexpected.',
+      code: 'unknownPluginCode',
+    });
+    expect(container.textContent).toContain(VAULT_STRINGS.unlockUnavailable);
+    // Defect 14 gate: the unavailable sentence "Biometric unlock is not
+    // available on this device." must NEVER render when the plugin result
+    // carries a reason other than no hardware.
+    expect(container.textContent).not.toContain('not available on this device');
+    expect(container.textContent).not.toContain('does not have a fingerprint');
+    view.destroy();
+  });
+
+  // DEFECT 14 GATE TEST: the unavailable sentence never renders when
+  // the plugin result carries a reason other than no hardware.
+  it('the definitive no hardware sentence never renders for non-no_hardware states', async () => {
+    const nonDefinitiveStates: BiometricStatus[] = [
+      { state: 'not_enrolled', biometryType: 'fingerprintAuthentication', reason: 'None enrolled.', code: 'biometryNotEnrolled' },
+      { state: 'locked_out', biometryType: 'faceAuthentication', reason: 'Locked out.', code: 'biometryLockedOut' },
+      { state: 'unavailable', biometryType: 'none', reason: 'Unknown.', code: '' },
+      { state: 'bridge_error', biometryType: 'none', reason: 'Bridge dead.', code: 'bridgeException' },
+    ];
+    for (const status of nonDefinitiveStates) {
+      const { container, view } = await lockedView(false, status);
+      // The old string was "Biometric unlock is not available on this device."
+      // and the no_hardware string is "This device does not have a fingerprint
+      // reader or face scanner." Neither must appear for these states.
+      expect(container.textContent).not.toContain('not available on this device');
+      expect(container.textContent).not.toContain(VAULT_STRINGS.unlockNoHardware);
+      view.destroy();
+    }
   });
 
   it('unlock shows the documents view with a Lock button, and Lock returns to the lock screen', async () => {

@@ -30,7 +30,14 @@ export const VAULT_STRINGS = {
   unlockBiometric: 'Unlock with biometrics',
   unlock: 'Unlock',
   lock: 'Lock',
-  unlockUnavailable: 'Biometric unlock is not available on this device.',
+  // Defect 14: state specific messages. The old single definitive
+  // "not available on this device" is replaced by honest messages
+  // per biometric state. Only 'no_hardware' is definitive.
+  unlockNoHardware: 'This device does not have a fingerprint reader or face scanner.',
+  unlockNotEnrolled: 'No fingerprint or face is set up on this device. You can add one in your device settings.',
+  unlockLockedOut: 'Too many attempts. Try again in a moment, or use your PIN.',
+  unlockBridgeError: 'The biometric check could not run. You can try again or use your PIN.',
+  unlockUnavailable: 'Biometric unlock could not be checked right now. You can try again or use your PIN.',
   unlockFailed: 'Could not unlock the documents.',
   sizeUnits: ['B', 'KB', 'MB', 'GB'],
 } as const;
@@ -142,13 +149,34 @@ export function mount(
     unlockButton.textContent = VAULT_STRINGS.unlockBiometric;
     unlockNote.hidden = true;
     if (lockable) {
+      // Defect 14: use the full biometric status to pick the right
+      // message. Never print a definitive "not available on this device"
+      // when the check was inconclusive.
       void lockable
-        .biometricAvailable()
-        .then((available) => {
-          if (destroyed || lockable.isUnlocked() || available) return;
-          // Honest label: no biometric check will run on this device.
+        .biometricStatus()
+        .then((bs) => {
+          if (destroyed || lockable.isUnlocked()) return;
+          if (bs.state === 'available') return;
+          // Not available: relabel the button and show the right note.
           unlockButton.textContent = VAULT_STRINGS.unlock;
-          unlockNote.textContent = VAULT_STRINGS.unlockUnavailable;
+          switch (bs.state) {
+            case 'no_hardware':
+              unlockNote.textContent = VAULT_STRINGS.unlockNoHardware;
+              break;
+            case 'not_enrolled':
+              unlockNote.textContent = VAULT_STRINGS.unlockNotEnrolled;
+              break;
+            case 'locked_out':
+              unlockNote.textContent = VAULT_STRINGS.unlockLockedOut;
+              break;
+            case 'bridge_error':
+              unlockNote.textContent = VAULT_STRINGS.unlockBridgeError;
+              break;
+            default:
+              // 'unavailable' or any future state
+              unlockNote.textContent = VAULT_STRINGS.unlockUnavailable;
+              break;
+          }
           unlockNote.hidden = false;
         })
         .catch(() => undefined);
