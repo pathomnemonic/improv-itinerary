@@ -396,6 +396,12 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
         const rest = (review.querySelector('#plan-rest-text') as HTMLTextAreaElement | null)?.value ?? '';
         if (restErr) restErr.textContent = '';
         if (!rest.trim() || !looksLikeItineraryJson(rest)) {
+          if (rest.trim() && looksLikeTruncatedJson(rest)) {
+            if (restErr) restErr.textContent =
+              'This looks like part of your AI\'s reply, but it was cut off, probably during the paste, and the end is missing. ' +
+              'Ask your AI for just the part that is missing, or paste the reply in two smaller pieces, then add the rest again.';
+            return;
+          }
           if (restErr) restErr.textContent = 'Paste your AI\'s reply to the message you copied.';
           return;
         }

@@ -71,3 +71,34 @@ describe('import hub file input and truncation routing (Defect 22)', () => {
     expect(app.split('looksLikeTruncatedJson(text)').length - 1).toBe(2);
   });
 });
+
+// Defect 22 remainder: the "Add the rest" box checks for truncation before
+// showing its generic message, carries wording that fits the rest box (not
+// the review handler's file input wording), and does not send the traveler
+// to the file input.
+describe('plan-rest-add truncation routing (Defect 22 remainder)', () => {
+  it('checks looksLikeTruncatedJson(rest) before parseItineraryJson(rest) and carries the rest box truncation wording', () => {
+    const hub = readFileSync(join(process.cwd(), 'src/ui/import-hub.ts'), 'utf8');
+    // Slice the handler: from the plan-rest-add listener to the next listener in the file.
+    const start = hub.indexOf("data-action=\"plan-rest-add\"]");
+    expect(start).toBeGreaterThan(-1);
+    const afterStart = hub.indexOf('addEventListener', start);
+    // Find the next addEventListener after this handler's body begins.
+    const handlerBody = hub.slice(afterStart);
+    const nextListener = handlerBody.indexOf('addEventListener', 'addEventListener'.length);
+    const handler = handlerBody.slice(0, nextListener);
+
+    // The handler must call looksLikeTruncatedJson(rest) before parseItineraryJson(rest).
+    const truncIdx = handler.indexOf('looksLikeTruncatedJson(rest)');
+    const parseIdx = handler.indexOf('parseItineraryJson(rest)');
+    expect(truncIdx).toBeGreaterThan(-1);
+    expect(parseIdx).toBeGreaterThan(-1);
+    expect(truncIdx).toBeLessThan(parseIdx);
+
+    // The handler must carry the rest box truncation wording about being cut off.
+    expect(handler).toContain('but it was cut off');
+
+    // The handler must NOT direct the traveler to the file input.
+    expect(handler).not.toContain('Open a file');
+  });
+});
