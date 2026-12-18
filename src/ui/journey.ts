@@ -30,6 +30,7 @@ import {
 } from '../core/derive';
 import { cityForDay } from '../core/jit';
 import { DAYPART_LABEL, daypartOfPick, daypartWindow } from '../core/daypart';
+import { authoredDayOrder } from '../core/day-order';
 import { DEFAULT_BENCH_DURATION_MIN } from '../core/bench';
 import { dateLabel, durationWords, minutesToLabel } from '../core/time';
 import { zoneFor, zoneForCity } from '../core/tz';
@@ -1268,16 +1269,7 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
     // a branch reading as ordinary sequential stops in the launch
     // capture, frame 2, or hid the alternatives entirely.
     const items = state.items.filter((i) => i.status !== 'dropped');
-    return items
-      .slice()
-      .sort(
-        (a, b) =>
-          // Infinity - Infinity is NaN, which is falsy, so untimed pairs
-          // fall through to sortOrder as intended.
-          (a.startMin ?? Number.POSITIVE_INFINITY) -
-            (b.startMin ?? Number.POSITIVE_INFINITY) ||
-          a.sortOrder - b.sortOrder,
-      );
+    return authoredDayOrder(items);
   }
 
   // The minute the traveler has to leave this stop: see leaveByTargetFor.

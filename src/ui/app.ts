@@ -58,6 +58,7 @@ import { mountPointHome } from './point-home';
 import { attachShakeUndo } from './shake-undo';
 import { gestureHelpHtml, showHintOnce, wireGestureHelp } from './gesture-help';
 import { tripPhase } from '../core/trip-phase';
+import { authoredDayOrder } from '../core/day-order';
 import { consequenceOf } from '../core/consequence';
 import { inboxLine, openDecisions } from '../core/decision-inbox';
 import { phraseLine, phraseOfDay } from '../core/phrase-of-day';
@@ -6123,9 +6124,7 @@ export class App {
       })
       .join('');
 
-    const timed = visible
-      .filter((i) => i.kind !== 'bench')
-      .sort((a, b) => (a.startMin ?? 9999) - (b.startMin ?? 9999) || a.sortOrder - b.sortOrder);
+    const timed = authoredDayOrder(visible.filter((i) => i.kind !== 'bench'));
     const bench = visible.filter((i) => i.kind === 'bench');
 
     const rowFor = (item: Item): string => {
@@ -9444,10 +9443,9 @@ export class App {
         mountEveningRecap(recapEl as HTMLElement, {
           recap,
           line: recapLine(recap, { inProgress: recapInProgress(recap) }),
-          doneTitles: tripItems
-            .filter((i) => i.dayId === day.id && i.status === 'done')
-            .sort((a, b) => (a.startMin ?? 0) - (b.startMin ?? 0))
-            .map((i) => i.title),
+          doneTitles: authoredDayOrder(
+            tripItems.filter((i) => i.dayId === day.id && i.status === 'done'),
+          ).map((i) => i.title),
           onShare: (text) => {
             void (async () => {
               const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };

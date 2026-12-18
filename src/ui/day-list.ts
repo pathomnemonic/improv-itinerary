@@ -82,6 +82,7 @@ import { buildRailModel, mountMapRail } from './map-rail';
 import { buildDayMapModel, mountDayMap, type DayMapHandle, type DayMapLive } from './day-map';
 import { renderChangeReview } from './change-review';
 import { emptyArt } from './states';
+import { authoredDayOrder } from '../core/day-order';
 
 /**
  * A duration spelled in words, the one way this view states a
@@ -357,21 +358,14 @@ export interface DayListData {
 }
 
 /**
- * The day's stops in the journey's own order (journey.visibleStops:
- * dropped items out, timed first by start, then sortOrder). The
- * timed order itself is layoutTrack's; this sort only decides
- * where the untimed stops fall, exactly as the journey decides it.
+ * The day's stops in authored day order (core/day-order
+ * authoredDayOrder): dropped items out, untimed items in their
+ * authored position, timed items placed by time among the timed
+ * slots. All three surfaces (Plan day card, Today Journey, Today
+ * List) share one rule and one implementation.
  */
 function orderedStops(items: readonly Item[]): Item[] {
-  return items
-    .filter((i) => i.status !== 'dropped')
-    .slice()
-    .sort(
-      (a, b) =>
-        (a.startMin ?? Number.POSITIVE_INFINITY) -
-          (b.startMin ?? Number.POSITIVE_INFINITY) ||
-        a.sortOrder - b.sortOrder,
-    );
+  return authoredDayOrder(items.filter((i) => i.status !== 'dropped'));
 }
 
 /** The one line of context the journey card carries for a stop: its notes, flattened to one line. */
