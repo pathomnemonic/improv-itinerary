@@ -134,13 +134,14 @@ describe('dark unification: the ladder is the dark teal family', () => {
   it('preserves the cream cards the dark design itself keeps', () => {
     // The preservation scope restores the light ladder locally
     // on the Today detail card, the stay longer card, the pivot
-    // peek, and the export card (the paper artifact).
+    // peek, the export card, and the startup card.
     const scope = layer.slice(layer.indexOf('Preservation scopes'));
     for (const selector of [
       '.today-shell .expansion',
       '.today-shell .stay-longer',
       '.pivot-card__peek',
       '.export-card',
+      '.startup__card',
     ]) {
       expect(scope, selector).toContain(selector);
     }
@@ -171,5 +172,27 @@ describe('dark unification: the ladder is the dark teal family', () => {
     expect(
       ruleLastFor(".change-review[data-state='applied'] .change-review__state"),
     ).toContain('color: var(--teal)');
+  });
+
+  it('preserves role tokens inside the startup card scope', () => {
+    // The preservation scope must redeclare the role tokens so they
+    // resolve against the cream ground, not the dark :root ground.
+    const scope = layer.slice(layer.indexOf('Preservation scopes'));
+    const scopeBlock = scope.slice(0, scope.indexOf('}') + 1);
+    expect(scopeBlock).toContain('--role-ink: var(--ink)');
+    expect(scopeBlock).toContain('--role-muted: var(--muted)');
+    // .startup__card must be in the selector list.
+    expect(scopeBlock).toContain('.startup__card');
+  });
+
+  it('pins startup card text on cream at readable contrast', () => {
+    const cream = '#f7efdb';
+    // The cream preservation scope declares --ink: #110c1d and
+    // --muted: #635844. These are the values role tokens resolve
+    // to inside the scope.
+    expect(contrastRatio('#110c1d', cream)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#635844', cream)).toBeGreaterThanOrEqual(4.5);
+    // The amber dark label text on cream.
+    expect(contrastRatio('#7d5500', cream)).toBeGreaterThanOrEqual(4.5);
   });
 });

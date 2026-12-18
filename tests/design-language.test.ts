@@ -19,7 +19,7 @@ function rootRoleSources(): Map<string, string> {
 
 describe('design language: scoped re theming', () => {
   const scope = css.match(
-    /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.today-shell \.jit-card,\s*\n\.pivot-card__peek,\s*\n\.export-card \{([\s\S]*?)\n\}/,
+    /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.today-shell \.jit-card,\s*\n\.pivot-card__peek,\s*\n\.export-card,\s*\n\.startup__card \{([\s\S]*?)\n\}/,
   );
 
   it('finds the preservation scope', () => {
@@ -227,7 +227,7 @@ describe('design language: small text contrast', () => {
   });
 
   it('amber text inside the cream scopes holds on every cream ground they use', () => {
-    const scope = css.match(/\.export-card \{([\s\S]*?)\n\}/g)?.pop() as string;
+    const scope = css.match(/\.export-card,\s*\n\.startup__card \{([\s\S]*?)\n\}/g)?.pop() as string;
     const amber = scope.match(/--amber-dark:\s*(#[0-9a-fA-F]{6})/);
     expect(amber).not.toBeNull();
     for (const ground of ['#faeed9', '#f7e9d0', '#f2e1c2', '#f3e3c4', '#e9d8b6']) {
@@ -358,7 +358,7 @@ describe('design language: typed fields', () => {
     expect(contrast((dark as RegExpMatchArray)[1], '#0e323d')).toBeGreaterThanOrEqual(3);
     // The cream scopes restate the token at 3 to 1 on cream.
     const scope = css.match(
-      /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.today-shell \.jit-card,\s*\n\.pivot-card__peek,\s*\n\.export-card \{([\s\S]*?)\n\}/,
+      /\.today-shell \.expansion,\s*\n\.today-shell \.stay-longer,\s*\n\.today-shell \.jit-card,\s*\n\.pivot-card__peek,\s*\n\.export-card,\s*\n\.startup__card \{([\s\S]*?)\n\}/,
     );
     expect(scope).not.toBeNull();
     const cream = (scope as RegExpMatchArray)[1].match(/--field-border:\s*(#[0-9a-fA-F]{6});/);

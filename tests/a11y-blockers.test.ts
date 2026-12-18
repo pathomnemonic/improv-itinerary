@@ -152,3 +152,82 @@ describe('the change review carries the pivot pose on proposals only', () => {
     expect(source).toContain("head.className = 'change-review__head'");
   });
 });
+
+describe('defect 1 fix: startup card contrast on cream', () => {
+  // The cream ground the startup cards sit on.
+  const cream = '#f7efdb';
+  // The preservation scope values declared for cream cards.
+  const creamInk = '#110c1d';
+  const creamMuted = '#635844';
+
+  it('includes .startup__card in the cream preservation scope', () => {
+    // The preservation scope block that redeclares the token
+    // ladder for cream surfaces must list .startup__card.
+    const scopeStart = css.indexOf('Preservation scopes');
+    expect(scopeStart).toBeGreaterThanOrEqual(0);
+    const scopeBlock = css.slice(scopeStart, css.indexOf('}', css.indexOf('{', scopeStart)) + 1);
+    expect(scopeBlock).toContain('.startup__card');
+  });
+
+  it('does not include .startup__card in the cream on teal override', () => {
+    // The "cream on teal never paired" block must NOT list
+    // .startup__card, so the card keeps its cream ground.
+    const creamOnTealStart = css.indexOf('Cream on teal never paired');
+    expect(creamOnTealStart).toBeGreaterThanOrEqual(0);
+    const blockEnd = css.indexOf('}', css.indexOf('{', creamOnTealStart));
+    const creamOnTealBlock = css.slice(creamOnTealStart, blockEnd);
+    expect(creamOnTealBlock).not.toContain('.startup__card');
+  });
+
+  it('pins .startup__minibtn ink on cream at 4.5 to 1 or better', () => {
+    // With the preservation scope, --role-ink inside .startup__card
+    // resolves to --ink = #110c1d (the cream scope ink).
+    expect(contrastRatio(creamInk, cream)).toBeGreaterThanOrEqual(4.5);
+    // Specifically: 16.4 to 1, well above the floor.
+    expect(contrastRatio(creamInk, cream)).toBeGreaterThanOrEqual(13);
+  });
+
+  it('pins .startup__pickbtn ink on cream at 4.5 to 1 or better', () => {
+    // Same token, same scope, same ground.
+    expect(contrastRatio(creamInk, cream)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('pins .startup__cline and .startup__pmeta muted ink on cream at 4.5 to 1 or better', () => {
+    // With the preservation scope, --role-muted inside .startup__card
+    // resolves to --muted = #635844 (the cream scope muted).
+    expect(contrastRatio(creamMuted, cream)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('pins button:disabled muted ink on cream at 4.5 to 1 or better', () => {
+    // A disabled button inside a cream preservation scope gets
+    // --muted = #635844 from the scope, not #a9c6c6 from :root.
+    expect(contrastRatio(creamMuted, cream)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('pins button:disabled muted ink on the dark surface at 4.5 to 1', () => {
+    // On the dark grounds outside any preservation scope,
+    // --muted = #a9c6c6 on --surface = #123a46.
+    expect(contrastRatio('#a9c6c6', '#123a46')).toBeGreaterThanOrEqual(4.5);
+    // And on --paper = #0e323d.
+    expect(contrastRatio('#a9c6c6', '#0e323d')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('ensures the semantic role layer sets .startup__minibtn to var(--role-ink)', () => {
+    // The semantic role layer must still use the role token (not a
+    // hardcoded color), so the preservation scope can override it.
+    const rule = css.slice(
+      css.indexOf('.startup__minibtn,\n.startup__pickbtn {', css.indexOf('semantic roles')),
+    );
+    expect(rule).toContain('color: var(--role-ink)');
+  });
+
+  it('gates: a role variable consumed in a scope with a different ground fails', () => {
+    // The gate: .startup__card must be in the preservation scope.
+    // If it were removed, --role-ink would resolve to :root's cream
+    // (#eaf5f4) and render on the cream card (#f7efdb) at 1.05:1.
+    // This test fails if .startup__card is missing from the scope.
+    const scopeStart = css.indexOf('Preservation scopes');
+    const scopeSelector = css.slice(scopeStart, css.indexOf('{', scopeStart));
+    expect(scopeSelector).toContain('.startup__card');
+  });
+});

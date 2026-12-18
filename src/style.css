@@ -483,7 +483,10 @@ button:active {
 button:disabled {
   /* Full contrast (iteration 5 accessibility pass): a disabled
      button's label still names what cannot be done yet, so it
-     quiets by color alone. --muted on paper computes 5.71 to 1. */
+     quiets by color alone. --muted resolves per scope: on the
+     dark grounds it is #a9c6c6 (5.14 to 1 on surface), and
+     inside the cream preservation scopes it is #635844 (6.74
+     to 1 on cream). Both clear the 4.5 floor. */
   color: var(--muted);
   cursor: default;
   box-shadow: none;
@@ -13337,7 +13340,8 @@ input.switch::after {
 .today-shell .stay-longer,
 .today-shell .jit-card,
 .pivot-card__peek,
-.export-card {
+.export-card,
+.startup__card {
   --paper: #faeed9;
   --paper-deep: #f2e1c2;
   --surface: #f7e9d0;
@@ -16156,8 +16160,7 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 .change-review,
 .swap-deck__peek,
 .pivot-card__peek,
-.tomorrow-pack__total,
-.startup__card {
+.tomorrow-pack__total {
   background: var(--teal-card);
   color: var(--ink-shell);
   border: 1px solid var(--hairline-strong) !important;
