@@ -236,7 +236,6 @@ describe('defect 1 fix: startup card contrast on cream', () => {
 // Defect 1 remainder: contrast pins for every pair fixed or verified.
 // =====================================================================
 
-
 // Several components below carry two rules for one selector: a
 // base rule and a later semantic roles rule. The roles rule wins
 // the cascade, so a pin that reads the pair the component renders
@@ -453,5 +452,126 @@ describe('defect 1 remainder, item 3: .export-card__head h2 contrast', () => {
     );
     const body = rule.slice(0, rule.indexOf('}'));
     expect(body).toContain('background: transparent');
+  });
+});
+
+// =====================================================================
+// Defect 1 remainder, second follow up: light palette contrast pins
+// for .vault-wallet-open and the whole class of filled components
+// whose label takes var(--ink-shell) on a fill that does not flip.
+// =====================================================================
+
+describe('defect 1 remainder, second follow up: .vault-wallet-open in Sand and Sunny', () => {
+  // The cream label the light palette treatment sets.
+  const cream = '#eaf5f4';
+  // The deep violet fill (unchanged from the base rule).
+  const deepViolet = '#6c4fd8';
+
+  it('pins #eaf5f4 on #6c4fd8 in Sand at 4.5 to 1 or better', () => {
+    expect(contrastRatio(cream, deepViolet)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('pins #eaf5f4 on #6c4fd8 in Sunny at 4.5 to 1 or better', () => {
+    // Same fill in both light palettes.
+    expect(contrastRatio(cream, deepViolet)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('asserts the light palette treatment rule exists in the stylesheet', () => {
+    // The scoped rule must be present so deleting it fails the suite.
+    expect(css).toMatch(
+      /:root:is\(\[data-theme="sand"\],\s*\[data-theme="sunny"\]\)\s+\.vault-wallet-open\s*\{[^}]*color:\s*#eaf5f4/
+    );
+  });
+
+  it('the base rule still carries background: #6c4fd8 (dark palettes unchanged)', () => {
+    const rule = ruleFor('.vault-wallet-open');
+    expect(rule).toContain('background: #6c4fd8');
+  });
+});
+
+describe('defect 1 remainder, second follow up: class sweep light palette pins', () => {
+  const cream = '#eaf5f4';
+
+  it('pins .expansion__ticket, .expansion__join, .place-view__directions in Sand and Sunny', () => {
+    // All share background: #6c4fd8 from the dark unification.
+    // #eaf5f4 on #6c4fd8 = 5.03 to 1.
+    expect(contrastRatio(cream, '#6c4fd8')).toBeGreaterThanOrEqual(4.5);
+    // The light palette treatment rule must exist.
+    expect(css).toMatch(
+      /:root:is\(\[data-theme="sand"\],\s*\[data-theme="sunny"\]\)\s+\.expansion__ticket/
+    );
+    expect(css).toMatch(
+      /:root:is\(\[data-theme="sand"\],\s*\[data-theme="sunny"\]\)\s+\.expansion__join/
+    );
+    expect(css).toMatch(
+      /:root:is\(\[data-theme="sand"\],\s*\[data-theme="sunny"\]\)\s+\.place-view__directions/
+    );
+  });
+
+  it('pins .ticket-pass__header in Sand and Sunny at 4.5 to 1', () => {
+    // The light palette treatment restates the gradient to
+    // #5b3fc4 to #6c4fd8, both dark enough for cream text.
+    expect(contrastRatio(cream, '#5b3fc4')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(cream, '#6c4fd8')).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(
+      /:root:is\(\[data-theme="sand"\],\s*\[data-theme="sunny"\]\)\s+\.ticket-pass__header/
+    );
+  });
+
+  it('pins .evening-recap in Sand and Sunny at 4.5 to 1', () => {
+    // #eaf5f4 on #2e2a55 = 11.95, on #574b90 = 6.70.
+    expect(contrastRatio(cream, '#2e2a55')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(cream, '#574b90')).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(
+      /:root:is\(\[data-theme="sand"\],\s*\[data-theme="sunny"\]\)\s+\.evening-recap[\s,]/
+    );
+  });
+
+  it('pins .phrase-show in Sand and Sunny at 4.5 to 1', () => {
+    // #eaf5f4 on #000 = 18.87.
+    expect(contrastRatio(cream, '#000000')).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(
+      /:root:is\(\[data-theme="sand"\],\s*\[data-theme="sunny"\]\)\s+\.phrase-show\s*\{/
+    );
+  });
+
+  it('pins .phrase-show__back and .now-screen__driver-back in Sand and Sunny', () => {
+    expect(contrastRatio(cream, '#000000')).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(
+      /:root:is\(\[data-theme="sand"\],\s*\[data-theme="sunny"\]\)\s+\.phrase-show__back/
+    );
+    expect(css).toMatch(
+      /:root:is\(\[data-theme="sand"\],\s*\[data-theme="sunny"\]\)\s+\.now-screen__driver-back/
+    );
+  });
+});
+
+// =====================================================================
+// Defect 3 remainder: the post startup auth wrappers have rules.
+// =====================================================================
+
+describe('defect 3 remainder: post-startup-auth wrapper rules exist', () => {
+  it('asserts .post-startup-auth has at least one rule in src/style.css', () => {
+    expect(css).toMatch(/\.post-startup-auth\s*\{/);
+  });
+
+  it('asserts .post-startup-auth__forms has at least one rule in src/style.css', () => {
+    expect(css).toMatch(/\.post-startup-auth__forms\s*\{/);
+  });
+
+  it('.post-startup-auth carries the shell text color', () => {
+    const rule = ruleFor('.post-startup-auth');
+    expect(rule).toContain('color: var(--ink-shell)');
+  });
+
+  it('.post-startup-auth carries the shell spacing grid padding', () => {
+    const rule = ruleFor('.post-startup-auth');
+    expect(rule).toContain('var(--space-1)');
+    expect(rule).toContain('var(--space-6)');
+  });
+
+  it('.post-startup-auth__forms spaces its children with a grid token', () => {
+    const rule = ruleFor('.post-startup-auth__forms');
+    expect(rule).toMatch(/gap:\s*var\(--space-\d\)/);
   });
 });

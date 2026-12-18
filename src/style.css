@@ -11311,6 +11311,23 @@ a.where-am-i__action {
   background: var(--role-choice-tint);
   color: var(--role-choice-ink);
 }
+
+/* Defect 3 remainder: the post startup auth screen's wrapper classes.
+   .post-startup-auth takes the startup shell treatment (padding from
+   the spacing grid, shell text color) so the screen sits on the
+   shell ground like the startup screens it follows.
+   .post-startup-auth__forms spaces its stacked children with the
+   startup flow's own gap token. */
+.post-startup-auth {
+  color: var(--ink-shell);
+  padding: var(--space-1) var(--space-1) var(--space-6);
+}
+
+.post-startup-auth__forms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
 /* Defect 2 remainder: the Recommended badge on the AI import card.
    Booking violet family, distinct from the review role (teal, base
    badge) and the choice tint (amber, badge-none). Inside the cream
@@ -18722,6 +18739,61 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   --map-pin-ring: #ffffff;
 }
 /* Airmail edge: the tab bar wears the classic red, white and blue stripe. Decoration only. */
+
+/* Defect 1 remainder, second follow up: light palette treatment for
+   filled components whose label is color: var(--ink-shell) on a fill
+   that does not flip. In Sand and Sunny --ink-shell resolves dark
+   (#1f2a2b, #10333b), so dark text sits on deep fills that need
+   light text. The fix: a fixed cream label (#eaf5f4, the same value
+   the dark palettes carry through --ink-shell and --on-deep) on the
+   unchanged fills. Chosen shape: light label on the deep fill.
+   Pairings measured below; each is pinned in
+   tests/a11y-blockers.test.ts. */
+
+/* .vault-wallet-open: #eaf5f4 on #6c4fd8 = 5.03 to 1 (Sand and Sunny). */
+:root:is([data-theme="sand"], [data-theme="sunny"]) .vault-wallet-open {
+  color: #eaf5f4;
+}
+
+/* .expansion__ticket, .expansion__join, .place-view__directions:
+   #eaf5f4 on #6c4fd8 = 5.03 to 1. */
+:root:is([data-theme="sand"], [data-theme="sunny"]) .expansion__ticket,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .expansion__join,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .place-view__directions {
+  color: #eaf5f4;
+}
+
+/* .ticket-pass__header: the later rule (Documents and vault leg) sets
+   background: linear-gradient(120deg, var(--role-booking), #8a5cff).
+   In Sand and Sunny --role-booking resolves to --violet #5b3fc4.
+   #eaf5f4 on #5b3fc4 = 6.39 to 1, but #eaf5f4 on #8a5cff = 3.73
+   to 1 (the lighter gradient end fails). The gradient end is
+   restated to #6c4fd8 so both stops pass: 6.39 and 5.03. */
+:root:is([data-theme="sand"], [data-theme="sunny"]) .ticket-pass__header {
+  color: #eaf5f4;
+  background: linear-gradient(120deg, #5b3fc4, #6c4fd8);
+}
+
+/* .evening-recap: #eaf5f4 on #2e2a55 = 11.95 to 1, on #574b90 =
+   6.70 to 1. The h2 inside it carries its own color: var(--ink-shell)
+   and must be overridden too. */
+:root:is([data-theme="sand"], [data-theme="sunny"]) .evening-recap,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .evening-recap > h2 {
+  color: #eaf5f4;
+}
+
+/* .phrase-show, .phrase-show__back, .now-screen__driver-back:
+   #eaf5f4 on #000 = 18.87 to 1. The back buttons also carry a
+   border-color: var(--ink-shell) which flips dark; it is restated
+   to match the label. */
+:root:is([data-theme="sand"], [data-theme="sunny"]) .phrase-show {
+  color: #eaf5f4;
+}
+:root:is([data-theme="sand"], [data-theme="sunny"]) .phrase-show__back,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .now-screen__driver-back {
+  color: #eaf5f4;
+  border-color: #eaf5f4;
+}
 :root[data-theme="sunny"] .tab-bar {
   border-top: 6px solid transparent;
   border-image: repeating-linear-gradient(135deg, #e8503a 0 12px, #ffffff 12px 20px, #2a7fd4 20px 32px, #ffffff 32px 40px) 6;
