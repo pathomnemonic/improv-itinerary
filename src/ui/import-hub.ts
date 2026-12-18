@@ -12,7 +12,7 @@ import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, l
 import type { Trip } from '../core/types';
 import { placesToImportJson, readPlacesFile } from '../parse/places-file';
 import { itineraryPromptText, looksLikeItineraryJson, looksLikeTruncatedJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
-import { applyImportPlan } from '../parse/apply-plan';
+import { applyImportPlan, dedupeImportedItems } from '../parse/apply-plan';
 import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, applyTickedMoves, type PlanDiff } from '../parse/plan-diff';
 import { dateLabel } from '../core/time';
 
@@ -198,6 +198,8 @@ export interface ImportHubDeps {
   onOtherText: (text: string) => void;
   // After an import: where to go.
   onImported: (tripId: string) => void;
+  // Called when the post-import dedupe removed duplicates.
+  onDeduped?: (tripId: string, removed: number) => void;
   // Add mode: the reply is merged into this trip; its plans are kept.
   existing?: Trip;
 }
@@ -480,6 +482,18 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
                 }
                 // Apply ticked moves.
                 await applyTickedMoves(ticked('move'), diff, deps.repo, res.trip.id);
+              }
+              // Defect 27 follow up: run the automatic dedupe on the trip
+              // the import went into, after the import's own writes. If it
+              // removed duplicates, tell the App so the notice survives the
+              // navigation that onImported performs.
+              try {
+                const dedupeRemoved = await dedupeImportedItems(deps.repo, res.trip.id);
+                if (dedupeRemoved > 0 && deps.onDeduped) {
+                  deps.onDeduped(res.trip.id, dedupeRemoved);
+                }
+              } catch {
+                // A cleanup failure never breaks the import completion.
               }
               deps.onImported(res.trip.id);
             },

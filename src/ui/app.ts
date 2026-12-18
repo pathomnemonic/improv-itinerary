@@ -1006,6 +1006,15 @@ export class App {
   // what ties a torn multi booking paste's halves together). In
   // memory only, in the buildBenchNotice style.
   private parseChangedNotice: { tripId: string; line: string; details: string[] } | null = null;
+  // Set by the automatic dedupe (Defect 27 follow up) when duplicate
+  // copies left over from a doubled import are removed on trip open or
+  // after an import into a trip. Session only, in the buildBenchNotice
+  // style: one plain line at the top of the trip's Plan view, dismissed
+  // with "Got it", and a reload simply drops it.
+  private dedupeNotice: { tripId: string; line: string } | null = null;
+  // Trip ids already deduped in this session, so the trip-open cleanup
+  // runs once per opening and not on every render or tab switch.
+  private dedupedTripIds = new Set<string>();
   // The store recovery signal, read once by main.ts right after
   // store.init() and passed in at construction (recoveryInfo caller
   // fix, spec 2.2): non null only when the store started empty
@@ -1688,6 +1697,25 @@ export class App {
     if (parts[0] === 'trip' && parts[1]) this.mounts.push(mountTripTint(this.root, parts[1]));
     if (parts[0] === 'trip' && parts[1]) void this.repo.getTrip(parts[1]).then((t) => updateSpine(t ?? null), () => undefined);
     else updateSpine(null);
+    if (parts[0] === 'trip' && parts[1] && !this.dedupedTripIds.has(parts[1])) {
+      const tripIdForDedupe = parts[1];
+      this.dedupedTripIds.add(tripIdForDedupe);
+      void (async () => {
+        try {
+          const { dedupeImportedItems } = await import('../parse/apply-plan');
+          const removed = await dedupeImportedItems(this.repo, tripIdForDedupe);
+          if (removed > 0) {
+            this.dedupeNotice = {
+              tripId: tripIdForDedupe,
+              line: 'Removed ' + removed + ' duplicate ' + (removed === 1 ? 'copy' : 'copies') + ' left over from importing the same itinerary more than once.',
+            };
+            await this.render();
+          }
+        } catch {
+          // A cleanup failure never takes the surface down.
+        }
+      })();
+    }
     if (!(parts[0] === 'trip' && parts[2] === 'today')) {
       this.dayPreview = null;
       // A look at the day view outside the trip lasts only while you are
@@ -2489,8 +2517,15 @@ export class App {
     wireImportHub(this.root, {
       repo: this.repo,
       author: AUTHOR,
+      onDeduped: (tripId, removed) => {
+        this.dedupeNotice = {
+          tripId,
+          line: 'Removed ' + removed + ' duplicate ' + (removed === 1 ? 'copy' : 'copies') + ' left over from importing the same itinerary more than once.',
+        };
+      },
       onImported: (tripId) => {
         closeDocSheet();
+        this.dedupedTripIds.add(tripId);
         location.hash = '#/trip/' + tripId;
       },
       onOtherText: (text) => {
@@ -4545,6 +4580,12 @@ export class App {
             : '') +
           '<p><button class="btn-tertiary" data-action="parse-changed-dismiss">Got it</button></p></section>'
         : '';
+    const dedupeNotice =
+      this.dedupeNotice && this.dedupeNotice.tripId === trip.id
+        ? '<section class="card dedupe-notice import-notice"><p>' +
+          esc(this.dedupeNotice.line) +
+          '</p><p><button class="btn-tertiary" data-action="dedupe-notice-dismiss">Got it</button></p></section>'
+        : '';
     // The replan offer for an applied changed confirmation, mounted
     // as a change review into this placeholder after the HTML lands.
     const changedReplanHtml =
@@ -4915,6 +4956,7 @@ export class App {
       choresNotice +
       benchNotice +
       changedNotice +
+      dedupeNotice +
       changedReplanHtml +
       '<div class="plan-split"><div class="plan-days">' + cards.join('') + '</div>' +
       '<aside class="plan-map-pane" id="plan-map-pane" aria-label="Map of the day" hidden><h2 class="plan-map-pane__title" id="plan-map-title"></h2><div id="plan-map-host"></div><div id="plan-detail-host"></div></aside></div>' +
@@ -10684,7 +10726,14 @@ export class App {
       repo: this.repo,
       author: AUTHOR,
       existing: trip,
+      onDeduped: (tripId, removed) => {
+        this.dedupeNotice = {
+          tripId,
+          line: 'Removed ' + removed + ' duplicate ' + (removed === 1 ? 'copy' : 'copies') + ' left over from importing the same itinerary more than once.',
+        };
+      },
       onImported: (id) => {
+        this.dedupedTripIds.add(id);
         location.hash = '#/trip/' + id;
       },
       onOtherText: (text) => {
@@ -13193,6 +13242,11 @@ export class App {
     }
     if (action === 'parse-changed-dismiss') {
       this.parseChangedNotice = null;
+      await this.render();
+      return;
+    }
+    if (action === 'dedupe-notice-dismiss') {
+      this.dedupeNotice = null;
       await this.render();
       return;
     }

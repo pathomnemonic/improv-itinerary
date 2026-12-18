@@ -468,9 +468,14 @@ export async function applyImportPlan(
  * was already doubled by a prior import. For each group of items on
  * the same day with the same kind and normalised title and the same
  * times, keeps one and removes the rest, unless the item has been
- * touched by the traveler since the import (marked done, moved to a
- * different day, edited, or noted on). Touched items are never
- * removed. Returns the number of duplicates removed.
+ * touched by the traveler since the import (marked done or noted on).
+ * Touched items are never removed. Returns the number of duplicates
+ * removed.
+ *
+ * Within the grouping (same day, same normalised title, same times),
+ * only the status done and notes checks can fire; the day and title
+ * checks are structurally unreachable but are kept as defensive
+ * guards in case the grouping changes.
  */
 export async function dedupeImportedItems(repo: Repo, tripId: string): Promise<number> {
   const days = await repo.listDays(tripId);
@@ -595,16 +600,27 @@ export async function dedupeImportedItems(repo: Repo, tripId: string): Promise<n
 /**
  * True when a duplicate item appears to have been touched by the
  * traveler after import, meaning it should not be silently removed.
- * Touched means: status changed (done, dropped after import),
- * moved to a different day, title edited, or notes differ from the
- * kept copy.
+ *
+ * Within the current grouping (same day date, same normalised title,
+ * same times), only the status done check and the notes check can
+ * fire. The day and title checks are structurally unreachable because
+ * the grouping already constrains those fields, but they are kept as
+ * defensive guards.
+ *
+ * A dropped copy is not protected: the app's own ticked removal flow
+ * also writes status dropped, so a stored dropped record is not
+ * necessarily the traveler's own action.
  */
 function itemWasTouched(dup: Item, kept: Item): boolean {
-  // Status changed from planned to done or dropped (traveler action).
+  // Status changed to done (traveler action).
   if (dup.status === 'done') return true;
-  // Moved to a different day than the kept copy.
+  // Moved to a different day than the kept copy (structurally
+  // unreachable within the current same-day grouping, kept as a
+  // defensive guard).
   if (dup.dayId !== kept.dayId) return true;
-  // Title was edited after import.
+  // Title was edited after import (structurally unreachable within
+  // the current same-normalised-title grouping, kept as a defensive
+  // guard).
   if (normTitle(dup.title) !== normTitle(kept.title)) return true;
   // Notes differ (traveler added a note).
   if (dup.notes !== kept.notes) return true;
