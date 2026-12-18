@@ -44,6 +44,7 @@
 import { checkIsOpen } from './checks';
 import type { CountryEssentials } from '../data/essentials-content';
 import type { CountryPhrases } from '../data/phrases';
+import { isPlaceholderTrip, PLACEHOLDER_LINE } from './placeholder';
 import { stayPresenceForDay } from './stay-days';
 import { addDays, minutesToLabel } from './time';
 import type { Check, Day, Item, Trip } from './types';
@@ -122,6 +123,10 @@ export interface OfflineContract {
   tomorrowDayId: string | null;
   tomorrowDate: string | null;
   tripEnds: boolean;
+  /** True when the trip is the auto-created startup placeholder with
+   *  no user content. Every surface that renders this contract must
+   *  suppress live trip copy when this is true. */
+  placeholder: boolean;
   /** Plain lines that work with no connection. */
   onDevice: string[];
   /** Plain lines that need a connection, misses named first. */
@@ -135,7 +140,8 @@ export interface OfflineContract {
    * tomorrow's bookings. */
   readyOffline: boolean;
   /** OFFLINE_READY_LINE when ready; otherwise what is missing, or
-   * that no check has run, or that the trip ends. */
+  * that no check has run, or that the trip ends, or the placeholder
+  * line when the trip has no content yet. */
   confirmationLine: string;
   tonightStay: LifelineStay | null;
   tomorrowFirstBooking: { id: string; title: string; timeLabel: string | null } | null;
@@ -194,6 +200,35 @@ export function buildOfflineContract(input: OfflineContractInput): OfflineContra
     tomorrow = days.find((d) => d.date === addDays(todayDateKey, 1)) ?? null;
   }
   const tripEnds = tomorrow === null;
+
+  // Placeholder detection (Defect 13): the auto-created startup trip
+  // with no user content must not inherit live trip copy. The items
+  // scoped to this trip drive the check; a trip with any item at all
+  // is not a placeholder.
+  const tripItems = input.items.filter((i) => i.tripId === input.trip.id);
+  const placeholder = isPlaceholderTrip(input.trip, tripItems);
+
+  // On a placeholder trip the contract is honest and empty: no last
+  // day messaging, no tomorrow preparation, no offline readiness
+  // claims. The placeholder line says what the traveler can do next.
+  if (placeholder) {
+    return {
+      tripId: input.trip.id,
+      todayDayId: today?.id ?? null,
+      todayDate: today?.date ?? todayDateKey,
+      tomorrowDayId: null,
+      tomorrowDate: null,
+      tripEnds: true,
+      placeholder: true,
+      onDevice: [],
+      needsConnection: [],
+      missingNames: [],
+      readyOffline: false,
+      confirmationLine: PLACEHOLDER_LINE,
+      tonightStay: null,
+      tomorrowFirstBooking: null,
+    };
+  }
 
   // Tonight's stay: the stay covering today's night, resolved the
   // lifeline way (first presence in the stays' own order).
@@ -433,6 +468,7 @@ export function buildOfflineContract(input: OfflineContractInput): OfflineContra
     tomorrowDayId: tomorrow?.id ?? null,
     tomorrowDate: tomorrow?.date ?? null,
     tripEnds,
+    placeholder: false,
     onDevice,
     needsConnection,
     missingNames,

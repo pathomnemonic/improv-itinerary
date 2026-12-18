@@ -48,6 +48,7 @@
 //     now date, which is not a day of the trip.
 
 import type { Branch, Check, Day, Item, Trip } from './types';
+import { isPlaceholderTrip, PLACEHOLDER_LINE } from './placeholder';
 import { sortChecks } from './checks';
 import { deadlineLocalDate } from './tomorrow-pack';
 import { timedItems, visibleUnderBranch } from './derive';
@@ -109,6 +110,10 @@ export interface ReadinessNext {
    * now date): the section reports the trip ends, and every tomorrow
    * field below is empty. */
   tripEnds: boolean;
+  /** True when the trip is the auto-created startup placeholder with
+   *  no user content. Surfaces rendering this readiness must suppress
+   *  live trip copy (last day line, preparation line) when true. */
+  placeholder: boolean;
   /** The bundle's verified counts, adapted. Null when no bundle was
    * handed in or the trip ends: no saved claim is made either way. */
   saved: ReadinessSaved | null;
@@ -209,6 +214,31 @@ export function buildReadinessNext(input: ReadinessNextInput): ReadinessNext {
   } else {
     tomorrow = days.find((d) => d.date > todayDate) ?? null;
   }
+
+  // Placeholder detection (Defect 13): the auto-created startup trip
+  // with no user content must not inherit live trip copy. Suppress
+  // the last day line and preparation line entirely.
+  const tripItems = input.items.filter((i) => i.tripId === input.trip.id);
+  const placeholder = isPlaceholderTrip(input.trip, tripItems);
+
+  if (placeholder) {
+    return {
+      tripId: input.trip.id,
+      todayDayId: today?.id ?? null,
+      todayDate: today?.date ?? todayDate,
+      tomorrowDayId: null,
+      tomorrowDate: null,
+      tripEnds: true,
+      placeholder: true,
+      saved: null,
+      dueTomorrow: [],
+      firstCommitment: null,
+      firstCommitmentLine: null,
+      preparationLine: '',
+      readyLine: PLACEHOLDER_LINE,
+    };
+  }
+
   if (tomorrow === null) {
     return {
       tripId: input.trip.id,
@@ -217,6 +247,7 @@ export function buildReadinessNext(input: ReadinessNextInput): ReadinessNext {
       tomorrowDayId: null,
       tomorrowDate: null,
       tripEnds: true,
+      placeholder: false,
       saved: null,
       dueTomorrow: [],
       firstCommitment: null,
@@ -302,6 +333,7 @@ export function buildReadinessNext(input: ReadinessNextInput): ReadinessNext {
     tomorrowDayId: tomorrowDay.id,
     tomorrowDate: tomorrowDay.date,
     tripEnds: false,
+    placeholder: false,
     saved,
     dueTomorrow,
     firstCommitment,

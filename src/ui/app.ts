@@ -103,6 +103,7 @@ import { copyText, importHubHtml, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
 import { timeOfDayBand } from './today-tint';
+import { isPlaceholderTrip } from '../core/placeholder';
 import { icon, type IconName } from './icons';
 import { emptyStateHtml, mountOfflineChip, paintFirstSkeleton } from './states';
 import { mountTripTint } from './trip-tint-mount';
@@ -4353,13 +4354,19 @@ export class App {
       if (summaryRows) {
         const totalAll = [...familySummary.values()].reduce((s, v) => s + v.total, 0);
         const readyAll = [...familySummary.values()].reduce((s, v) => s + v.ready, 0);
-        cards.push(
-          '<section class="card readiness-summary-card">' +
-          '<h2>Trip Readiness</h2>' +
-          '<p class="muted">' + readyAll + ' of ' + totalAll + ' items ready across all families.</p>' +
-          '<ul class="readiness-family-list plain">' + summaryRows + '</ul>' +
-          '</section>',
-        );
+        // Defect 13: suppress the "0 of 0" readiness card when the
+        // trip has no readiness items at all (a placeholder trip or a
+        // trip with no entry rules). A zero total is not a readiness
+        // achievement; it is an empty state.
+        if (totalAll > 0) {
+          cards.push(
+            '<section class="card readiness-summary-card">' +
+            '<h2>Trip Readiness</h2>' +
+            '<p class="muted">' + readyAll + ' of ' + totalAll + ' items ready across all families.</p>' +
+            '<ul class="readiness-family-list plain">' + summaryRows + '</ul>' +
+            '</section>',
+          );
+        }
       }
     }
 
@@ -7328,13 +7335,21 @@ export class App {
     }
     const allChecks = dedupeChecks(await this.repo.listChecks(tripId));
     const tripItems = await this.repo.listTripItems(tripId);
+    // Defect 13: a placeholder trip (auto-created by the startup
+    // flow, no user content) must not render live trip copy in the
+    // evening section: no recap, no tomorrow pack, no tonight card,
+    // and the checks mount is suppressed because there are no checks
+    // to show. The placeholder detection is strict: it fires only
+    // when the title, single-day span, and zero items all hold, so a
+    // trip the traveler started filling is never suppressed.
+    const isTripPlaceholder = isPlaceholderTrip(trip, tripItems);
     // All branches across every day on this trip, so the multi day
     // disruption preview can pass each following day's own recorded
     // selections into the reflow instead of only the target day's.
     const allTripBranches = (await Promise.all(days.map((d) => this.repo.listBranches(d.id)))).flat();
     if (seq !== this.renderSeq) return;
     const checksEl = this.root.querySelector('#today-checks');
-    if (checksEl) {
+    if (checksEl && !isTripPlaceholder) {
       // The checks surface takes the trip's whole check list, not just
       // this day's: it splits them into Before you go and Today itself
       // (core/checks splitChecks), hides tomorrow's day checks until
@@ -9156,7 +9171,7 @@ export class App {
       })();
     };
     const recapEl = this.root.querySelector('#today-recap');
-    if (recapEl) {
+    if (recapEl && !isTripPlaceholder) {
       const tripItems = await this.repo.listTripItems(tripId);
       const events = await this.repo.listEvents(tripId);
       const recapRecord = await this.repo.getRecap(tripId, day.id);
@@ -9395,7 +9410,7 @@ export class App {
       );
     }
     const packEl = this.root.querySelector('#today-pack');
-    if (packEl && nextDay && nextPack && nextBundle) {
+    if (packEl && nextDay && nextPack && nextBundle && !isTripPlaceholder) {
       this.mounts.push(
         mountTomorrowPack(packEl as HTMLElement, {
           pack: nextPack,
@@ -9424,7 +9439,7 @@ export class App {
     // exists: with the shipped empty provider registry it renders
     // nothing, and it renders only candidates that survive the filter.
     const tonightEl = this.root.querySelector('#today-tonight');
-    if (tonightEl) {
+    if (tonightEl && !isTripPlaceholder) {
       this.mounts.push(
         mountTonightCard(tonightEl as HTMLElement, {
           place: cityForDay(day, items)?.city ?? day.title,
