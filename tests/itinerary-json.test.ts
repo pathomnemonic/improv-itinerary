@@ -233,3 +233,383 @@ describe('looksLikeTruncatedJson', () => {
     expect(looksLikeTruncatedJson(withBraces)).toBe(false);
   });
 });
+
+// ======================================================================
+// Defect 21 gates
+// ======================================================================
+
+describe('Defect 21: prompt and parser agree, and dropped fields warn', () => {
+  // Helper: a minimal valid trip wrapper for test documents.
+  const wrap = (extra: Record<string, unknown>) =>
+    JSON.stringify({
+      trip: { startDate: '2027-06-01', endDate: '2027-06-01' },
+      days: [{ date: '2027-06-01', items: [] }],
+      ...extra,
+    });
+
+  const wrapWithItem = (item: Record<string, unknown>) =>
+    JSON.stringify({
+      trip: { startDate: '2027-06-01', endDate: '2027-06-01' },
+      days: [{ date: '2027-06-01', items: [item] }],
+    });
+
+  const wrapIdea = (idea: Record<string, unknown>) =>
+    wrap({ ideas: [idea] });
+
+  // ---------- Gate 1: round trip ----------
+  describe('Gate 1: the prompt example round trips with no warnings', () => {
+    const result = parseItineraryJson(ITINERARY_JSON_EXAMPLE);
+
+    it('parses ok with no warnings', () => {
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.plan.warnings).toEqual([]);
+    });
+
+    it('every idea item with daypart, weather or energy keeps its value', () => {
+      if (!result.ok) throw new Error('parse failed');
+      // Sunset idea in day 1: daypart evening, weather dry, energy low
+      const dayEntries = result.plan.days[0].entries;
+      const sunset = dayEntries.find((e) => 'item' in e && e.item.title.startsWith('Sunset'));
+      expect(sunset).toBeDefined();
+      if (sunset && 'item' in sunset) {
+        expect(sunset.item.daypart).toBe('evening');
+        expect(sunset.item.weather).toBe('dry');
+        expect(sunset.item.energy).toBe('low');
+      }
+      // Museu idea in day 1: weather rain, energy low
+      const museu = dayEntries.find((e) => 'item' in e && e.item.title.startsWith('Museu'));
+      expect(museu).toBeDefined();
+      if (museu && 'item' in museu) {
+        expect(museu.item.weather).toBe('rain');
+        expect(museu.item.energy).toBe('low');
+      }
+      // Cooking class bench idea: daypart afternoon, weather any, energy low
+      const cooking = result.plan.ideas.find((item) => item.title.startsWith('Cooking'));
+      expect(cooking).toBeDefined();
+      if (cooking) {
+        expect(cooking.daypart).toBe('afternoon');
+        expect(cooking.weather).toBe('any');
+        expect(cooking.energy).toBe('low');
+      }
+    });
+
+    it('every contact in the example appears with its fields intact', () => {
+      if (!result.ok) throw new Error('parse failed');
+      expect(result.plan.contacts).toHaveLength(1);
+      expect(result.plan.contacts[0]).toEqual({
+        name: 'Sample Contact',
+        relationship: 'Sibling',
+        phone: '+351 210 000 000',
+        email: '',
+      });
+    });
+
+    it('the parsed item count matches the source item count', () => {
+      if (!result.ok) throw new Error('parse failed');
+      // Day 1 items in the example: Flight, Check in, Airport transfer, Sintra (dropped), Sunset, Museu, Choice (2 options)
+      // = 6 entries (4 items + 1 item (Sunset) + 1 item (Museu) counted as entries, plus 1 choice)
+      // Actually: 5 items + 1 choice = 6 entries
+      const dayEntries = result.plan.days[0].entries;
+      // 5 plain items (Flight, Check in, Airport, Sintra, Sunset, Museu) + 1 choice = 7 entries
+      expect(dayEntries).toHaveLength(7);
+      // 1 bench idea
+      expect(result.plan.ideas).toHaveLength(1);
+    });
+  });
+
+  // ---------- Gate 2: misplaced daypart ----------
+  describe('Gate 2: misplaced daypart is recovered with a warning', () => {
+    const r = parseItineraryJson(
+      wrapIdea({
+        title: 'Evening stroll',
+        daypart: 'evening',
+        idea: { weather: 'dry', energy: 'low' },
+      }),
+    );
+
+    it('parses ok', () => {
+      expect(r.ok).toBe(true);
+    });
+
+    it('keeps the daypart value', () => {
+      if (!r.ok) return;
+      const idea = r.plan.ideas[0];
+      expect(idea.daypart).toBe('evening');
+    });
+
+    it('warns about the placement', () => {
+      if (!r.ok) return;
+      const w = r.plan.warnings.find((w) => w.includes('daypart') && w.includes('inside "idea"'));
+      expect(w).toBeDefined();
+    });
+  });
+
+  // ---------- Gate 3: misplaced weather, energy and bestOn ----------
+  describe('Gate 3: misplaced weather, energy and bestOn are recovered with warnings', () => {
+    it('recovers misplaced weather', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Rainy museum',
+          weather: 'rain',
+          idea: { energy: 'low' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].weather).toBe('rain');
+      expect(r.plan.warnings.some((w) => w.includes('"weather"') && w.includes('inside "idea"'))).toBe(true);
+    });
+
+    it('recovers misplaced energy', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Lazy afternoon',
+          energy: 'high',
+          idea: { weather: 'any' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].energy).toBe('high');
+      expect(r.plan.warnings.some((w) => w.includes('"energy"') && w.includes('inside "idea"'))).toBe(true);
+    });
+
+    it('recovers misplaced bestOn', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Weekend market',
+          bestOn: 'Saturdays only',
+          idea: { weather: 'dry', energy: 'low' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].bestOn).toBe('Saturdays only');
+      expect(r.plan.warnings.some((w) => w.includes('"bestOn"') && w.includes('inside "idea"'))).toBe(true);
+    });
+  });
+
+  // ---------- Gate 4: unlisted enum values ----------
+  describe('Gate 4: unlisted enum values warn and leave the field empty', () => {
+    it('rejects unlisted energy', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Test idea',
+          idea: { energy: 'medium', weather: 'dry' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].energy).toBeNull();
+      const w = r.plan.warnings.find((w) => w.includes('"energy"') && w.includes('"medium"'));
+      expect(w).toBeDefined();
+      expect(w).toContain('low');
+      expect(w).toContain('high');
+      expect(w).toContain('any');
+    });
+
+    it('rejects unlisted weather', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Test idea',
+          idea: { weather: 'cloudy', energy: 'low' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].weather).toBeNull();
+      const w = r.plan.warnings.find((w) => w.includes('"weather"') && w.includes('"cloudy"'));
+      expect(w).toBeDefined();
+      expect(w).toContain('rain');
+      expect(w).toContain('dry');
+      expect(w).toContain('any');
+    });
+
+    it('rejects unlisted daypart', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Test idea',
+          idea: { daypart: 'night', weather: 'any', energy: 'low' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].daypart).toBeNull();
+      const w = r.plan.warnings.find((w) => w.includes('"daypart"') && w.includes('"night"'));
+      expect(w).toBeDefined();
+      expect(w).toContain('morning');
+      expect(w).toContain('afternoon');
+      expect(w).toContain('evening');
+    });
+
+    it('rejects unlisted flex', () => {
+      const r = parseItineraryJson(
+        wrapWithItem({
+          title: 'Flexible thing',
+          flex: 'maybe',
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const item = r.plan.days[0].entries[0];
+      expect('item' in item && item.item.timeFlex).toBeNull();
+      const w = r.plan.warnings.find((w) => w.includes('"flex"') && w.includes('"maybe"'));
+      expect(w).toBeDefined();
+      expect(w).toContain('fixed');
+      expect(w).toContain('movable');
+      expect(w).toContain('loose');
+    });
+
+    it('rejects unlisted matters', () => {
+      const r = parseItineraryJson(
+        wrapWithItem({
+          title: 'Critical thing',
+          matters: 'critical',
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const item = r.plan.days[0].entries[0];
+      expect('item' in item && item.item.importance).toBeNull();
+      const w = r.plan.warnings.find((w) => w.includes('"matters"') && w.includes('"critical"'));
+      expect(w).toBeDefined();
+      expect(w).toContain('must');
+      expect(w).toContain('want');
+      expect(w).toContain('nice');
+    });
+  });
+
+  // ---------- Gate 5: accepted enum values round trip ----------
+  describe('Gate 5: every accepted enum value survives the parse', () => {
+    it('all daypart values survive', () => {
+      for (const val of ['morning', 'afternoon', 'evening']) {
+        const r = parseItineraryJson(wrapIdea({ title: 'Test', idea: { daypart: val, weather: 'any', energy: 'low' } }));
+        expect(r.ok).toBe(true);
+        if (r.ok) expect(r.plan.ideas[0].daypart).toBe(val);
+      }
+    });
+
+    it('all weather values survive', () => {
+      for (const val of ['rain', 'dry', 'any']) {
+        const r = parseItineraryJson(wrapIdea({ title: 'Test', idea: { weather: val, energy: 'low' } }));
+        expect(r.ok).toBe(true);
+        if (r.ok) expect(r.plan.ideas[0].weather).toBe(val);
+      }
+    });
+
+    it('all energy values survive', () => {
+      for (const val of ['low', 'high', 'any']) {
+        const r = parseItineraryJson(wrapIdea({ title: 'Test', idea: { energy: val, weather: 'any' } }));
+        expect(r.ok).toBe(true);
+        if (r.ok) expect(r.plan.ideas[0].energy).toBe(val);
+      }
+    });
+
+    it('all timeFlex values survive', () => {
+      for (const val of ['fixed', 'movable', 'loose']) {
+        const r = parseItineraryJson(wrapWithItem({ title: 'Test', flex: val }));
+        expect(r.ok).toBe(true);
+        if (r.ok) {
+          const item = r.plan.days[0].entries[0];
+          expect('item' in item && item.item.timeFlex).toBe(val);
+        }
+      }
+    });
+
+    it('all importance values survive', () => {
+      for (const val of ['must', 'want', 'nice']) {
+        const r = parseItineraryJson(wrapWithItem({ title: 'Test', matters: val }));
+        expect(r.ok).toBe(true);
+        if (r.ok) {
+          const item = r.plan.days[0].entries[0];
+          expect('item' in item && item.item.importance).toBe(val);
+        }
+      }
+    });
+  });
+
+  // ---------- Gate 6: contact without a phone ----------
+  describe('Gate 6: a contact without a phone is skipped with a named warning', () => {
+    const r = parseItineraryJson(
+      wrap({
+        contacts: [
+          { name: 'Alice Nomura', email: 'alice@example.com' },
+          { name: 'Bob Ferreira', phone: '+351 210 111 111' },
+        ],
+      }),
+    );
+
+    it('keeps exactly one contact', () => {
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.contacts).toHaveLength(1);
+      expect(r.plan.contacts[0].name).toBe('Bob Ferreira');
+    });
+
+    it('warns with the dropped contact name and what to do', () => {
+      if (!r.ok) return;
+      const w = r.plan.warnings.find((w) => w.includes('Alice Nomura'));
+      expect(w).toBeDefined();
+      expect(w).toContain('phone number');
+      expect(w).toContain('import again');
+    });
+  });
+
+  // ---------- Gate 7: contact kept whole ----------
+  describe('Gate 7: a contact with all four fields is kept whole', () => {
+    const r = parseItineraryJson(
+      wrap({
+        contacts: [
+          { name: 'Carlos Dias', phone: '+351 210 222 222', email: 'carlos@example.com', relationship: 'Friend' },
+        ],
+      }),
+    );
+
+    it('keeps all four fields', () => {
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.contacts).toHaveLength(1);
+      expect(r.plan.contacts[0]).toEqual({
+        name: 'Carlos Dias',
+        phone: '+351 210 222 222',
+        email: 'carlos@example.com',
+        relationship: 'Friend',
+      });
+    });
+  });
+
+  // ---------- Gate 8: booking kind ----------
+  describe('Gate 8: a remapped booking kind warns, an exact kind does not', () => {
+    it('warns for a remapped kind', () => {
+      const r = parseItineraryJson(
+        wrapWithItem({
+          type: 'booking',
+          title: 'Sample Car Rental',
+          booking: { kind: 'rental-car', provider: 'Sample Cars' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const item = r.plan.days[0].entries[0];
+      expect('item' in item && item.item.booking?.subtype).toBe('transport');
+      const w = r.plan.warnings.find((w) => w.includes('rental-car'));
+      expect(w).toBeDefined();
+      expect(w).toContain('transport');
+    });
+
+    it('does not warn for an exact kind', () => {
+      const r = parseItineraryJson(
+        wrapWithItem({
+          type: 'booking',
+          title: 'Sample Flight',
+          booking: { kind: 'flight', provider: 'Sample Air' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const bookingWarnings = r.plan.warnings.filter((w) => w.includes('booking kind'));
+      expect(bookingWarnings).toHaveLength(0);
+    });
+  });
+});

@@ -353,6 +353,28 @@ function oneOf<T extends string>(v: unknown, allowed: readonly T[]): T | null {
   return (allowed as readonly string[]).includes(s) ? (s as T) : null;
 }
 
+/**
+ * Wraps oneOf: when the raw value is a non empty string and oneOf returns null,
+ * pushes a warning naming the field, the rejected value and the accepted values.
+ * A missing or empty value stays silent, as before.
+ */
+function warnedOneOf<T extends string>(
+  v: unknown,
+  allowed: readonly T[],
+  fieldName: string,
+  warnings: string[],
+): T | null {
+  const result = oneOf(v, allowed);
+  if (result === null) {
+    const raw = str(v);
+    if (raw) {
+      const list = (allowed as readonly string[]).join(', ').replace(/, ([^,]+)$/, ', or $1');
+      warnings.push('"' + fieldName + '" was "' + raw + '", which is not one of ' + list + ', so it was left empty. Pick one of those values and import again.');
+    }
+  }
+  return result;
+}
+
 const SUBTYPES: readonly PlanBookingSubtype[] = ['flight', 'hotel', 'tour', 'transport', 'other'];
 
 function subtypeOf(v: unknown): PlanBookingSubtype {
@@ -444,8 +466,15 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
   let booking: PlanBooking | null = null;
   if (type === 'booking') {
     const b = bookingObj ?? {};
+    const statedKindRaw = pick(b, 'kind', 'subtype', 'type') ?? raw.subtype;
+    const subtype = subtypeOf(statedKindRaw);
+    // Item 6: warn when the booking kind is not an exact SUBTYPES match and was remapped.
+    const statedKindStr = str(statedKindRaw);
+    if (statedKindStr && !SUBTYPES.includes(statedKindStr.toLowerCase() as PlanBookingSubtype)) {
+      warnings.push('"' + title + '" has a booking kind of "' + statedKindStr + '", which is not one of flight, hotel, tour, transport or other. It was read as "' + subtype + '".');
+    }
     booking = {
-      subtype: subtypeOf(pick(b, 'kind', 'subtype', 'type') ?? raw.subtype),
+      subtype,
       provider: str(pick(b, 'provider', 'company', 'carrier')),
       reference: str(pick(b, 'reference', 'confirmation', 'ref')),
       address: str(pick(b, 'address')) || place,
@@ -459,13 +488,75 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
     };
   }
   const idea = isObj(raw.idea) ? raw.idea : raw;
+  const hasIdeaSubobj = idea !== raw;
+
+  // --- Item 2 + Settlement Sweep: recover misplaced idea fields from the top level ---
+  // Helper: when the idea subobject exists but lacks a field, and the top level has it,
+  // read the top level value and warn.
+  function recoverFromTop(fieldName: string, ...aliases: string[]): unknown {
+    if (!hasIdeaSubobj) return undefined; // idea === raw, no recovery needed
+    // Check if the subobject already carries the field (or any alias).
+    const allNames = [fieldName, ...aliases];
+    const inSub = allNames.some((n) => idea[n] !== undefined && idea[n] !== null && idea[n] !== '');
+    if (inSub) return undefined; // subobject has it, no recovery
+    // Check the top level.
+    for (const n of allNames) {
+      const v = (raw as Obj)[n];
+      if (v !== undefined && v !== null && v !== '') {
+        warnings.push('"' + n + '" was on the item instead of inside "idea". It was kept, but move it into "idea" for next time.');
+        return v;
+      }
+    }
+    return undefined;
+  }
+
+  // daypart: read from idea; if missing, try recovering from top level
+  const daypartSource = pick(idea, 'daypart', 'part');
+  const daypartFieldName = daypartSource !== undefined
+    ? (idea.daypart !== undefined ? 'daypart' : 'part')
+    : undefined;
+  let daypartRaw: unknown = daypartSource;
+  const recoveredDaypart = recoverFromTop('daypart', 'part');
+  if (recoveredDaypart !== undefined) daypartRaw = recoveredDaypart;
+  const daypartFieldUsed = daypartRaw !== undefined
+    ? (daypartFieldName ?? (raw.daypart !== undefined ? 'daypart' : 'part'))
+    : 'daypart';
+  const daypart = warnedOneOf(daypartRaw, ['morning', 'afternoon', 'evening'] as const, daypartFieldUsed, warnings);
+
+  // weather: read from idea; if missing and type is idea, try recovering from top level
+  let weatherRaw: unknown = idea.weather;
+  const recoveredWeather = type === 'idea' ? recoverFromTop('weather') : undefined;
+  if (recoveredWeather !== undefined) weatherRaw = recoveredWeather;
+  const weather = type === 'idea' ? warnedOneOf(weatherRaw, ['rain', 'dry', 'any'] as const, 'weather', warnings) : null;
+
+  // energy: read from idea; if missing and type is idea, try recovering from top level
+  let energyRaw: unknown = idea.energy;
+  const recoveredEnergy = type === 'idea' ? recoverFromTop('energy') : undefined;
+  if (recoveredEnergy !== undefined) energyRaw = recoveredEnergy;
+  const energy = type === 'idea' ? warnedOneOf(energyRaw, ['low', 'high', 'any'] as const, 'energy', warnings) : null;
+
+  // bestOn: read from idea; if missing and type is idea, try recovering from top level
+  let bestOnRaw: unknown = pick(idea, 'bestOn', 'openDays', 'dayOfWeek');
+  const recoveredBestOn = type === 'idea' ? recoverFromTop('bestOn', 'openDays', 'dayOfWeek') : undefined;
+  if (recoveredBestOn !== undefined) bestOnRaw = recoveredBestOn;
+  const bestOn = type === 'idea' ? str(bestOnRaw) : '';
+
+  // timeFlex and importance: read from top level (not from idea), use warnedOneOf
+  const timeFlexRawVal = pick(raw, 'flex', 'timeFlex');
+  const timeFlexFieldName = raw.flex !== undefined ? 'flex' : (raw.timeFlex !== undefined ? 'timeFlex' : 'flex');
+  const timeFlex = warnedOneOf(timeFlexRawVal, ['fixed', 'movable', 'loose'] as const, timeFlexFieldName, warnings);
+
+  const importanceRawVal = pick(raw, 'matters', 'importance');
+  const importanceFieldName = raw.matters !== undefined ? 'matters' : (raw.importance !== undefined ? 'importance' : 'matters');
+  const importance = warnedOneOf(importanceRawVal, ['must', 'want', 'nice'] as const, importanceFieldName, warnings);
+
   return {
     type,
     title,
     startMin,
     endMin,
     durationMin: dur,
-    daypart: oneOf(pick(idea, 'daypart', 'part'), ['morning', 'afternoon', 'evening'] as const),
+    daypart,
     place,
     notes,
     costAmount: amount,
@@ -473,12 +564,12 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
     costCurrency: amount !== null ? currency : null,
     dropped: ['dropped', 'backup'].includes(str(pick(raw, 'status')).toLowerCase()),
     booking,
-    weather: type === 'idea' ? oneOf(idea.weather, ['rain', 'dry', 'any'] as const) : null,
-    energy: type === 'idea' ? oneOf(idea.energy, ['low', 'high', 'any'] as const) : null,
-    bestOn: type === 'idea' ? str(pick(idea, 'bestOn', 'openDays', 'dayOfWeek')) : '',
+    weather,
+    energy,
+    bestOn,
     coords: readCoords(raw),
-    timeFlex: oneOf(pick(raw, 'flex', 'timeFlex'), ['fixed', 'movable', 'loose'] as const),
-    importance: oneOf(pick(raw, 'matters', 'importance'), ['must', 'want', 'nice'] as const),
+    timeFlex,
+    importance,
     suggest: type === 'idea' ? readSuggest(raw.suggest ?? raw.suggestions ?? idea.suggest) : [],
   };
 }
@@ -637,8 +728,12 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
     if (!isObj(raw)) continue;
     const name = str(raw.name);
     const phone = str(raw.phone);
-    if (!name || !phone) {
-      warnings.push('An emergency contact needs a name and a phone number, so one was skipped.');
+    if (!name) {
+      warnings.push('A contact was skipped because it has no name.');
+      continue;
+    }
+    if (!phone) {
+      warnings.push('The contact "' + name + '" was skipped because it has no phone number. Add a phone number and import again, or put the details in a "people" guide note instead.');
       continue;
     }
     contacts.push({ name, phone, relationship: str(raw.relationship), email: str(raw.email) });
@@ -765,9 +860,8 @@ export const ITINERARY_JSON_EXAMPLE = `{
         {
           "type": "idea",
           "title": "Sunset at Miradouro da Senhora do Monte",
-          "daypart": "evening",
           "durationMin": 60,
-          "idea": { "weather": "dry", "energy": "low" },
+          "idea": { "weather": "dry", "energy": "low", "daypart": "evening" },
           "suggest": [{ "day": "2027-05-14", "rank": 1, "time": "18:30" }],
           "place": "Miradouro da Senhora do Monte, Graca",
           "lat": 38.7192, "lng": -9.1329,
@@ -794,7 +888,7 @@ export const ITINERARY_JSON_EXAMPLE = `{
     }
   ],
   "ideas": [
-    { "title": "Cooking class in Mouraria", "durationMin": 180, "daypart": "afternoon", "idea": { "weather": "any", "energy": "low" }, "cost": { "amount": 55, "max": 75, "currency": "EUR" }, "notes": "Suggested: book a week ahead, it fills up." }
+    { "title": "Cooking class in Mouraria", "durationMin": 180, "idea": { "weather": "any", "energy": "low", "daypart": "afternoon" }, "cost": { "amount": 55, "max": 75, "currency": "EUR" }, "notes": "Suggested: book a week ahead, it fills up." }
   ],
   "checks": [
     { "title": "Check passport is valid for 6 months after the trip", "deadline": "2027-04-30" },
@@ -830,7 +924,7 @@ const RULES = [
   'THE REPLY. Reply with ONE JSON object inside a single code block marked json. No text before or after it. Dates are YYYY-MM-DD. Times are 24 hour HH:MM in the local time of the place. Leave a time out if it is not known, except on fixed items (see the FIXED ITEM TIMES rule). Never present an estimate as a known fact.',
   'ITEM TYPES. "type" is one of: "booking" (something already paid or reserved: flights, stays, tours, trains), "anchor" (a booked plan with a time that is not a booking), "idea" (optional, nice to have, not committed), or "choice" (a decision between 2 or more options for the same slot). Every day between startDate and endDate that has anything planned gets a "days" entry. Order items by time.',
   'THE DAYS. Build days a person can actually live: leave breathing room, put real transfers in as anchors ("Airport to the hotel by metro", with duration and a cost range), respect the traveler\'s pace, and keep a first day after a long flight light. Use a day\'s "rest" list ([{"start": "16:30", "end": "18:30", "label": "Nap"}]) for time that should stay deliberately empty. Check every place you schedule against its usual opening days and hours, against public holidays that fall on that date, and against the time it takes to get there. If a thing may be closed, or you are unsure, say so in its notes starting with "Verify:" and do not schedule it at a time you believe it is closed.',
-  'THE BENCH. This is where you do real work for the traveler. Find the optional things they will want when a slot opens up, and put each one under "idea" items on the relevant day, or in the top level "ideas" list when it belongs to no particular day. Aim for 5 to 8 ideas per destination (fewer for a short stay, more for a long one), chosen for variety: at least two that suit rain ("idea": {"weather": "rain"}), at least two low effort ones ("energy": "low"), some free ones, some for the evening, something for a slow morning, something for when energy is high. Give every idea "durationMin", a "cost" when you know the usual price (a range when it varies), a "place" (the neighbourhood or address, so the app can place it near the stay), "bestOn" when the week matters ("Tue to Sun, closed Mondays"), and a one sentence reason in "notes" that starts with "Why:". Rank them for the traveler: give every idea a "suggest" list, one entry per day it fits, {"day": "YYYY-MM-DD", "rank": 1, "time": "18:30"}, where rank 1 is the best fit for that day, 2 the next, and so on (an idea that fits several days gets an entry for each, and may be ranked 1 on more than one). The "time" is a good start and may be left out. Only suggest a day when the idea is in or near the place the traveler is on that day: never put a Bangkok idea on a Taipei day. Put each idea in the city and day it belongs to; never default them to the first day or the first place. Do not repeat something already in the days. Do not invent places: only suggest real ones you are confident exist and are open to visitors.',
+  'THE BENCH. This is where you do real work for the traveler. Find the optional things they will want when a slot opens up, and put each one under "idea" items on the relevant day, or in the top level "ideas" list when it belongs to no particular day. Aim for 5 to 8 ideas per destination (fewer for a short stay, more for a long one), chosen for variety: at least two that suit rain ("idea": {"weather": "rain"}), at least two low effort ones ("energy": "low"), some free ones, some for the evening, something for a slow morning, something for when energy is high. "daypart", "weather" and "energy" go inside the "idea" object. The values for idea fields are: "daypart" is "morning", "afternoon", or "evening"; "weather" is "rain", "dry", or "any"; "energy" is "low", "high", or "any". Use only these values. Give every idea "durationMin", a "cost" when you know the usual price (a range when it varies), a "place" (the neighbourhood or address, so the app can place it near the stay), "bestOn" when the week matters ("Tue to Sun, closed Mondays"), and a one sentence reason in "notes" that starts with "Why:". Rank them for the traveler: give every idea a "suggest" list, one entry per day it fits, {"day": "YYYY-MM-DD", "rank": 1, "time": "18:30"}, where rank 1 is the best fit for that day, 2 the next, and so on (an idea that fits several days gets an entry for each, and may be ranked 1 on more than one). The "time" is a good start and may be left out. Only suggest a day when the idea is in or near the place the traveler is on that day: never put a Bangkok idea on a Taipei day. Put each idea in the city and day it belongs to; never default them to the first day or the first place. Do not repeat something already in the days. Do not invent places: only suggest real ones you are confident exist and are open to visitors.',
   'BACKUP PLANS. For each outdoor plan that depends on weather, add a matching idea that suits rain, placed nearby. An item the traveler or you considered and dropped keeps its place with "status": "dropped" (it goes to the backup plans list); never delete anything.',
   'DECISIONS. Where a slot is genuinely open (a dinner, a half day, a day trip versus a rest day), add a "choice" with 2 or 3 options and the trade off of each in its notes (cost, time, effort, what you give up). Do not pick for the traveler. At most one or two choices a day. Never turn something already booked into a choice.',
   'PRICES AND BOOKINGS. Never invent booking references, confirmation numbers or prices; use "" for a reference you do not have. A price you are estimating from general knowledge must say "Estimate:" in the notes. "cost": {"amount": 8, "max": 12, "currency": "EUR"} when the price is a range (amount is the low end). A booking may carry "ticketNumber" and "paidWith" (a label like "Amex ending 1234", never a full card number) and "cutoffs": deadlines the booking has, as [{"label": "Online check in closes", "at": "2027-05-14T06:40"}] (a date or a date and time): check in or bag drop closing, free cancellation ending, a pickup window, a ticket that must be collected. Only include cutoffs that were stated or that are standard for that kind of booking, and say which.',
@@ -839,7 +933,7 @@ const RULES = [
   'COORDINATES. For every item with a place you are sure of, add "lat" and "lng" in decimal degrees (for example "lat": 38.7139, "lng": -9.1294), so the app can draw the day on a map, show what is closest and work out travel time. Use the real location of that exact place, to four decimals or more. If you are not sure of a place\'s position, leave both out: never guess and never use the city centre for a specific place.',
   'LINKS. Make the plan tappable. Put full https links, written out in full, inside the "notes" of the item or guide note they belong to (the app turns any https address in a note into a tap target): the official website or ticket page for every attraction, tour, restaurant, hotel and transport service; the booking or check in page for each booking; official sources for visas, entry rules, health advice and emergency numbers; and for every place with an address a map link of the form https://www.google.com/maps/search/?api=1&query=PLACE+NAME+CITY (these always work, so use them freely). If you can browse the web, open each link and keep only the ones that load and are the official page. If you cannot browse, give only addresses you are certain of, never guess a path, and prefer a site\'s home page over a deep link you are unsure of. Never invent a link and never use a link shortener. Write one link per line in the notes, with a few words saying what it is ("Tickets: https://..."), and do not repeat the same link twice in a day.',
   'CHECKS (the readiness list). "checks" are tasks with a deadline, worked out from the trip dates: passport valid long enough, visa or entry authorisation, vaccines that need weeks of lead time, travel insurance, online check ins (they open a day or two before), free cancellation ending, timed entry tickets and restaurants that sell out, telling the bank, downloading offline maps, printing documents, arranging a SIM. Each has a "deadline" (YYYY-MM-DD) and, for a task that belongs to one day, a "day", and the how-to goes in "notes" (what to weigh, which site, what to keep). Anything the traveler has to DO rather than go to (packing, buying, filing a form, downloading, setting up an eSIM, a documents sweep) is a check, never an entry in a day: day entries are only things that happen at a time or a place. Put the earliest deadlines first. Do not add checks for things that do not apply to this trip.',
-  '"packing" is a list of short strings, tailored to the weather in those places on those dates, the activities planned and any luggage limit the traveler mentioned. "contacts" are emergency contacts with a phone number.',
+  '"packing" is a list of short strings, tailored to the weather in those places on those dates, the activities planned and any luggage limit the traveler mentioned. "contacts" are emergency contacts. Each needs a "name" and a "phone". "email" and "relationship" are optional. A contact without a phone number is skipped on import.',
   'LENGTH. Be complete, however long it gets. If you truly cannot finish in one reply, send what you finished with "complete": false and "stoppedAt": "the last day or thing you included" at the top level of the object, and I will ask you to continue. Never cut off silently and never summarise the rest.',
   'IF YOU ARE RUNNING OUT OF ROOM. Not every AI can write a very long reply, so finish in this order and drop from the bottom: first the days with their bookings and times, then the checks, decisions and bench ideas, then the guide notes (emergency numbers and safety first), then links, then photos. Never leave the JSON half written: if you must stop, stop at the end of a day and say so with "complete": false.',
   'PHOTOS (last, optional). The app shows a real photo for a place when you give it a Wikimedia Commons file page. Only when everything above is finished, you have room left and you can browse the web: for the main places (not every item), add one line to that item\'s notes, "Photo: " followed by the address of a Commons file page, exactly like https://commons.wikimedia.org/wiki/File:Torre_de_Belem.jpg (open it first and make sure that file exists and shows the right place). Only Commons file pages: no other site, no image address, no search results page, never an invented file name. The app checks the licence itself and skips a photo it cannot use. If you are short of room or cannot browse, leave photos out completely; nothing depends on them.',
