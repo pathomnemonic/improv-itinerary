@@ -231,3 +231,227 @@ describe('defect 1 fix: startup card contrast on cream', () => {
     expect(scopeSelector).toContain('.startup__card');
   });
 });
+
+// =====================================================================
+// Defect 1 remainder: contrast pins for every pair fixed or verified.
+// =====================================================================
+
+
+// Several components below carry two rules for one selector: a
+// base rule and a later semantic roles rule. The roles rule wins
+// the cascade, so a pin that reads the pair the component renders
+// with must read the last rule, not the first. (Settlement repair:
+// the delivered pins used ruleFor, which reads the first rule, and
+// three of them read a shadowed base rule instead.)
+function lastRuleFor(selector: string): string {
+  const marker = selector + ' {';
+  const start = css.lastIndexOf(marker);
+  expect(start, selector).toBeGreaterThanOrEqual(0);
+  return css.slice(start, css.indexOf('}', start));
+}
+
+describe('defect 1 remainder, item 1: .vault-status default pairing in Lagoon', () => {
+  // Lagoon leaf-tint ground the status pill sits on.
+  const leafTint = '#e9f3e7';
+  // The hardcoded dark leaf the fix applies.
+  const darkLeaf = '#2a7030';
+  // The bright leaf that used to fail.
+  const brightLeaf = '#95cf87';
+
+  it('pins the fixed default state at 4.5 to 1 or better', () => {
+    expect(contrastRatio(darkLeaf, leafTint)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('confirms the old bright leaf fails', () => {
+    expect(contrastRatio(brightLeaf, leafTint)).toBeLessThan(2);
+  });
+
+  it('writes the hardcoded value into the CSS rule', () => {
+    const rule = lastRuleFor('.vault-status');
+    expect(rule).toContain('color: #2a7030');
+  });
+
+  it('leaves .vault-status.is-not-persisted untouched', () => {
+    const rule = lastRuleFor('.vault-status.is-not-persisted');
+    // The sibling state keeps its own color, not the fixed one.
+    expect(rule).toContain('color: var(--role-choice-ink)');
+  });
+
+  it('leaves .vault-status.is-unavailable untouched', () => {
+    const rule = ruleFor('.vault-status.is-unavailable');
+    expect(rule).toContain('color: var(--role-muted)');
+  });
+});
+
+describe('defect 1 remainder, item 2: .journey__branch-option', () => {
+  // The pill's own amber-tint ground.
+  const amberTint = '#ffd37a';
+  // The amber-ink the fix uses.
+  const amberInk = '#4a3200';
+
+  it('pins the fixed pair at 4.5 to 1 or better', () => {
+    expect(contrastRatio(amberInk, amberTint)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('writes amber-ink into the CSS rule', () => {
+    const rule = ruleFor('.journey__branch-option');
+    expect(rule).toContain('color: var(--amber-ink)');
+  });
+});
+
+describe('defect 1 remainder, item 2: swap deck peek family', () => {
+  it('pins .swap-deck__peek text on its amber ground at 4.5 to 1', () => {
+    // #4a3200 on #ffc857.
+    expect(contrastRatio('#4a3200', '#ffc857')).toBeGreaterThanOrEqual(4.5);
+    const rule = ruleFor('.swap-deck__peek');
+    expect(rule).toContain('color: #4a3200');
+  });
+
+  it('pins .swap-deck__peek--back text on its sand ground at 4.5 to 1', () => {
+    // #635844 on #efe7d6.
+    expect(contrastRatio('#635844', '#efe7d6')).toBeGreaterThanOrEqual(4.5);
+    const rule = ruleFor('.swap-deck__peek--back');
+    expect(rule).toContain('color: #635844');
+  });
+
+  it('pins .swap-deck__button--place text on amber at 4.5 to 1', () => {
+    // #241a08 on #e08e00.
+    expect(contrastRatio('#241a08', '#e08e00')).toBeGreaterThanOrEqual(4.5);
+    const rule = lastRuleFor('.swap-deck__button--place');
+    expect(rule).toContain('color: #241a08');
+  });
+});
+
+describe('defect 1 remainder, item 2: .phrase-show__reply', () => {
+  it('pins black text on the fixed cream ground at 4.5 to 1', () => {
+    // #000000 on #f7efdb.
+    expect(contrastRatio('#000000', '#f7efdb')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('writes the fixed cream ground into the CSS rule', () => {
+    const rule = ruleFor('.phrase-show__reply');
+    expect(rule).toContain('background: #f7efdb');
+    expect(rule).toContain('color: #000');
+  });
+});
+
+describe('defect 1 remainder, item 2: .entry-card--open .entry-card__window', () => {
+  // Same class as .vault-status: bright leaf on leaf tint in Lagoon.
+  const leafTint = '#e9f3e7';
+  const darkLeaf = '#2a7030';
+
+  it('pins the fixed pair at 4.5 to 1 or better', () => {
+    expect(contrastRatio(darkLeaf, leafTint)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('writes the hardcoded value into the CSS rule', () => {
+    const rule = lastRuleFor('.entry-card--open .entry-card__window');
+    expect(rule).toContain('color: #2a7030');
+  });
+});
+
+describe('defect 1 remainder, item 2: .export-print-button', () => {
+  it('pins teal text on dark surface at 4.5 to 1 in Lagoon', () => {
+    // --teal (#3cbfae) on --surface (#123a46).
+    expect(contrastRatio('#3cbfae', '#123a46')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('writes var(--teal) into the CSS rule', () => {
+    // The last rule for this selector should use --teal, not --teal-ink.
+    const rules = css.split('.export-print-button {');
+    const lastRule = rules[rules.length - 1].slice(0, rules[rules.length - 1].indexOf('}'));
+    expect(lastRule).toContain('color: var(--teal)');
+  });
+});
+
+describe('defect 1 remainder, item 2: .vault-wallet-open', () => {
+  it('pins cream text on the deep violet fill at 4.5 to 1', () => {
+    // #eaf5f4 on #6c4fd8.
+    expect(contrastRatio('#eaf5f4', '#6c4fd8')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('writes the deep violet fill into the CSS rule', () => {
+    const rule = ruleFor('.vault-wallet-open');
+    expect(rule).toContain('background: #6c4fd8');
+  });
+});
+
+describe('defect 1 remainder, item 2: .search__empty--no-results', () => {
+  it('pins teal-ink text on the review tint at 4.5 to 1', () => {
+    // --teal-ink (#053d3b) on --role-review-tint (#ddeeed).
+    expect(contrastRatio('#053d3b', '#ddeeed')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('writes var(--teal-ink) into the CSS rule', () => {
+    const rule = ruleFor('.search__empty--no-results');
+    expect(rule).toContain('color: var(--teal-ink)');
+  });
+});
+
+describe('defect 1 remainder, item 2: .free-time__chip--on', () => {
+  it('pins dark words on bright amber at 4.5 to 1', () => {
+    // #241a08 on #ffb84d (amber-bright).
+    expect(contrastRatio('#241a08', '#ffb84d')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('writes the dark ink into the CSS rule', () => {
+    const rule = ruleFor('.free-time__chip--on');
+    expect(rule).toContain('color: #241a08');
+  });
+});
+
+describe('defect 1 remainder, item 2: .capture-fab', () => {
+  it('pins dark words on bright amber at 4.5 to 1', () => {
+    // #241a08 on #ffb84d.
+    expect(contrastRatio('#241a08', '#ffb84d')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('writes the dark ink into the CSS rule', () => {
+    const rule = ruleFor('.capture-fab');
+    expect(rule).toContain('color: #241a08');
+  });
+});
+
+describe('defect 1 remainder, item 3: .export-card__head h2 contrast', () => {
+  // The export-card scope sets color: var(--app-ink) and the
+  // last head rule makes the background transparent, so the h2
+  // reads against the card's own surface.
+
+  it('pins ink on surface in Lagoon at 4.5 to 1', () => {
+    // --ink (#eaf5f4) on --surface (#123a46).
+    expect(contrastRatio('#eaf5f4', '#123a46')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('pins ink on surface in Sand at 4.5 to 1', () => {
+    // Sand: --ink #1f2a2b on --surface #fbf4e6.
+    expect(contrastRatio('#1f2a2b', '#fbf4e6')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('pins ink on surface in Sunny at 4.5 to 1', () => {
+    // Sunny: --ink #10333b on --surface #ffffff.
+    expect(contrastRatio('#10333b', '#ffffff')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('pins ink on surface in Midnight at 4.5 to 1', () => {
+    // Midnight: --ink #e8ecf5 on --surface #000000.
+    expect(contrastRatio('#e8ecf5', '#000000')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('pins ink on surface in Forest at 4.5 to 1', () => {
+    // Forest: --ink #efe8d2 on --surface #183326.
+    expect(contrastRatio('#efe8d2', '#183326')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('pins ink on surface in Dusk at 4.5 to 1', () => {
+    // Dusk: --ink #f1e9f5 on --surface #271f42.
+    expect(contrastRatio('#f1e9f5', '#271f42')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('confirms the export-card scope sets the head to transparent', () => {
+    const rule = css.slice(
+      css.indexOf('section[class~="export-card"] > [class~="export-card__head"]'),
+    );
+    const body = rule.slice(0, rule.indexOf('}'));
+    expect(body).toContain('background: transparent');
+  });
+});

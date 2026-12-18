@@ -136,15 +136,18 @@ describe('paper ladder deepening (iteration 16, set Q finding 10)', () => {
     expect(css).not.toContain('background: #ffffff');
     expect(css).not.toContain('background-color: #ffffff');
     expect(css).not.toContain('background: white');
-    // --paper-light is a foreground only: its two uses are text
-    // colors, and it never paints a surface.
-    expect(css.split('var(--paper-light)').length - 1).toBe(2);
+    // --paper-light is a foreground only: its uses are text
+    // colors, and it never paints a surface. It had two uses;
+    // the Defect 1 remainder fix (Dec 18) took the place button
+    // off it (paper-light on amber measured 2.48 to 1), leaving
+    // the toggle's ink segment as the one use.
+    expect(css.split('var(--paper-light)').length - 1).toBe(1);
     // The standalone place rule (an actions-scoped rule shares
     // the selector's tail and only sets its flex).
     const place = ruleAll('.swap-deck__button--place').find((r) =>
       r.includes('background: var(--amber)'),
     );
-    expect(place).toContain('color: var(--paper-light)');
+    expect(place).toContain('color: #241a08');
     // The toggle's ink segment rule (the amber overrides are
     // separate rules for the same selector).
     const inkSegment = ruleAll('.day-view__toggle-btn--active').find((r) =>
