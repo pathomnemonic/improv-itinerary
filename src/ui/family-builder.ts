@@ -88,7 +88,7 @@ export function familyBuilderHtml(trip: Trip, plan: FamilyPlan, o: FamilyOptions
     '<header class="family-head"><a href="#/trip/' + esc(trip.id) + '/trip">Back</a><h1>Link for family</h1></header>' +
     '<main class="family-builder">' +
     '<section class="card"><p>Anyone you send this to can open it with no account. It holds only what you choose here, inside the link itself. Nothing is uploaded.</p></section>' +
-    '<section class="card"><h2>Name on the page</h2><label class="profile__field">What family sees at the top<input id="fam-title" type="text" maxlength="80" value="' + esc(o.title) + '" /></label>' +
+    '<section class="card"><h2>Name on the page</h2><label class="profile__field">What family sees at the top<input id="fam-title" autocomplete="off" type="text" maxlength="80" value="' + esc(o.title) + '" /></label>' +
     '<p class="muted">Not your trip name unless you type it.</p></section>' +
     '<section class="card"><h2>What to include</h2>' +
     check('fam-k-booking', o.kinds.booking, 'Flights, stays and other bookings', 'Shown as the plan only: no references, prices or confirmation details.') +
@@ -100,7 +100,7 @@ export function familyBuilderHtml(trip: Trip, plan: FamilyPlan, o: FamilyOptions
     radio('fam-detail', 'outline', o.detail === 'outline', 'Outline', 'Days and travel only, no titles') +
     '</div></section>' +
     '<section class="card"><h2>Leave out anything touchy</h2>' +
-    '<label class="profile__field">Words to leave out, separated by commas<input id="fam-words" type="text" placeholder="e.g. dentist, surprise, Dr Lee" value="' + esc(o.blockWords.join(', ')) + '" /></label>' +
+    '<label class="profile__field">Words to leave out, separated by commas<input id="fam-words" autocomplete="off" type="text" placeholder="e.g. dentist, surprise, Dr Lee" value="' + esc(o.blockWords.join(', ')) + '" /></label>' +
     '<p class="muted">Any plan whose title mentions one is handled the way you pick below.</p>' +
     radio('fam-mode', 'hide', o.blockMode === 'hide', 'Leave it out entirely', '') +
     radio('fam-mode', 'blur', o.blockMode === 'blur', 'Show "A private plan"', 'Family can see something is on, not what.') +
@@ -196,7 +196,7 @@ export function mountFamilyBuilder(root: HTMLElement, deps: FamilyBuilderDeps): 
         const count = fresh.payload.days.reduce((n, d) => n + d.items.length, 0);
         out.innerHTML =
           '<p class="muted">' + count + ' plans across ' + fresh.payload.days.length + ' days. ' + Math.ceil(url.length / 1000) + ' KB link.</p>' +
-          '<textarea class="family-url" readonly rows="4" aria-label="Family link">' + esc(url) + '</textarea>' +
+          '<textarea class="family-url" autocomplete="off" readonly rows="4" aria-label="Family link">' + esc(url) + '</textarea>' +
           '<p class="family-actions"><button type="button" class="btn-primary" id="fam-copy">Copy link</button> ' +
           (typeof navigator !== 'undefined' && 'share' in navigator ? '<button type="button" class="btn-secondary" id="fam-share">Send…</button> ' : '') +
           '<a class="btn-secondary" id="fam-preview" href="' + esc(url.slice(url.indexOf('#'))) + '" target="_blank" rel="noopener">Preview</a></p>';

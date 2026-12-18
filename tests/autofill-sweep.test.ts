@@ -13,7 +13,12 @@ import * as path from 'path';
  *
  * Fields built across string fragments or through the DOM API are not
  * visible to the per-line markup scan. Those constructions are pinned
- * individually below (builder-lodging.ts, capture.ts, search.ts).
+ * individually below (builder-lodging.ts, capture.ts, search.ts,
+ * collab-panel.ts comments textarea, budget-forecast.ts, discover.ts,
+ * evening-recap.ts, expansion.ts, highlights.ts day select and time input,
+ * packing.ts, passport-card.ts, trail-exchange-view.ts stop note input
+ * and load textarea, what-if-card.ts, app.ts delay minutes input, and
+ * scrubber.ts range exemption).
  */
 
 const UI_DIR = path.resolve(__dirname, '..', 'src', 'ui');
@@ -30,6 +35,21 @@ const FILES_TO_CHECK = [
   'capture.ts',
   'search.ts',
   'check-assign.ts',
+  'collab-panel.ts',
+  'family-builder.ts',
+  'location-share.ts',
+  'product-settings.ts',
+  'tuning-settings.ts',
+  'budget-forecast.ts',
+  'discover.ts',
+  'evening-recap.ts',
+  'expansion.ts',
+  'highlights.ts',
+  'packing.ts',
+  'passport-card.ts',
+  'trail-exchange-view.ts',
+  'what-if-card.ts',
+  'scrubber.ts',
 ];
 
 /**
@@ -225,5 +245,300 @@ describe('autocomplete pin: search.ts search input', () => {
       setAttr || propAssign,
       'search.ts must set autocomplete off on the search input via setAttribute or property assignment',
     ).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pins for the fragment-built and DOM-built constructions in this bundle.
+// ---------------------------------------------------------------------------
+
+describe('autocomplete pin: collab-panel.ts comments textarea (fragment-built)', () => {
+  const filepath = path.join(UI_DIR, 'collab-panel.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the collab-comments__input textarea carries autocomplete="off" inside its fragment-built tag', () => {
+    // The textarea tag is built across string fragments. The class
+    // identifies the construction; autocomplete="off" must appear
+    // inside the textarea construction before the closing </textarea>.
+    const classIdx = source.indexOf('collab-comments__input');
+    expect(classIdx, 'collab-panel.ts should contain the collab-comments__input textarea').toBeGreaterThan(-1);
+    const autocompleteIdx = source.indexOf('autocomplete="off"', classIdx);
+    const textareaCloseIdx = source.indexOf('</textarea>', classIdx);
+    expect(
+      autocompleteIdx > classIdx && autocompleteIdx < textareaCloseIdx,
+      'The collab-comments__input textarea must carry autocomplete="off" before it closes',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: budget-forecast.ts trip budget input (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'budget-forecast.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the budget amount input sets the autocomplete opt out', () => {
+    const hasInput = /budget-forecast__field/.test(source);
+    expect(hasInput, 'budget-forecast.ts should contain the budget field').toBe(true);
+    const setAttr = /input\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(source);
+    const propAssign = /input\.autocomplete\s*=\s*['"]off['"]/.test(source);
+    expect(
+      setAttr || propAssign,
+      'budget-forecast.ts must set autocomplete off on the budget input',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: discover.ts target day select (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'discover.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the discover day select sets the autocomplete opt out', () => {
+    const hasSelect = /discover__day-select/.test(source);
+    expect(hasSelect, 'discover.ts should contain the discover__day-select class').toBe(true);
+    // Extract the segment around the select construction
+    const classIdx = source.indexOf("discover__day-select");
+    const segment = source.slice(Math.max(0, classIdx - 200), classIdx + 500);
+    const setAttr = /select\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(segment);
+    const propAssign = /select\.autocomplete\s*=\s*['"]off['"]/.test(segment);
+    expect(
+      setAttr || propAssign,
+      'discover.ts must set autocomplete off on the day select',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: evening-recap.ts journal textarea (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'evening-recap.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the journal textarea sets the autocomplete opt out', () => {
+    const hasInput = /evening-recap__journal-input/.test(source);
+    expect(hasInput, 'evening-recap.ts should contain the journal textarea class').toBe(true);
+    const classIdx = source.indexOf("evening-recap__journal-input");
+    const segment = source.slice(Math.max(0, classIdx - 200), classIdx + 500);
+    const setAttr = /input\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(segment);
+    const propAssign = /input\.autocomplete\s*=\s*['"]off['"]/.test(segment);
+    expect(
+      setAttr || propAssign,
+      'evening-recap.ts must set autocomplete off on the journal textarea',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: expansion.ts comments textarea (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'expansion.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the expansion comments textarea sets the autocomplete opt out', () => {
+    const hasInput = /expansion__comments-input/.test(source);
+    expect(hasInput, 'expansion.ts should contain the expansion__comments-input class').toBe(true);
+    const classIdx = source.indexOf("expansion__comments-input");
+    const segment = source.slice(Math.max(0, classIdx - 200), classIdx + 500);
+    const setAttr = /input\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(segment);
+    const propAssign = /input\.autocomplete\s*=\s*['"]off['"]/.test(segment);
+    expect(
+      setAttr || propAssign,
+      'expansion.ts must set autocomplete off on the comments textarea',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: highlights.ts schedule day select (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'highlights.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the highlights schedule day select sets the autocomplete opt out', () => {
+    // daySel is the variable for the schedule day select
+    const setAttr = /daySel\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(source);
+    const propAssign = /daySel\.autocomplete\s*=\s*['"]off['"]/.test(source);
+    expect(
+      setAttr || propAssign,
+      'highlights.ts must set autocomplete off on the schedule day select',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: highlights.ts schedule time input (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'highlights.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the highlights schedule time input sets the autocomplete opt out', () => {
+    const setAttr = /time\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(source);
+    const propAssign = /time\.autocomplete\s*=\s*['"]off['"]/.test(source);
+    expect(
+      setAttr || propAssign,
+      'highlights.ts must set autocomplete off on the schedule time input',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: packing.ts add item input (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'packing.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the packing add input sets the autocomplete opt out', () => {
+    const hasInput = /packing__input/.test(source);
+    expect(hasInput, 'packing.ts should contain the packing__input class').toBe(true);
+    const setAttr = /input\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(source);
+    const propAssign = /input\.autocomplete\s*=\s*['"]off['"]/.test(source);
+    expect(
+      setAttr || propAssign,
+      'packing.ts must set autocomplete off on the add item input',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: passport-card.ts expiry date input (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'passport-card.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the passport expiry input sets the autocomplete opt out', () => {
+    const hasInput = /passport-card__field/.test(source);
+    expect(hasInput, 'passport-card.ts should contain the passport-card__field class').toBe(true);
+    const setAttr = /input\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(source);
+    const propAssign = /input\.autocomplete\s*=\s*['"]off['"]/.test(source);
+    expect(
+      setAttr || propAssign,
+      'passport-card.ts must set autocomplete off on the expiry date input',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: trail-exchange-view.ts stop note input (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'trail-exchange-view.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the trail exchange stop note input sets the autocomplete opt out', () => {
+    // The stop note input is identified by MAX_NOTE and notePlaceholder
+    const shareIdx = source.indexOf('shareSection');
+    const segment = source.slice(shareIdx, shareIdx + 2000);
+    const setAttr = /input\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(segment);
+    const propAssign = /input\.autocomplete\s*=\s*['"]off['"]/.test(segment);
+    expect(
+      setAttr || propAssign,
+      'trail-exchange-view.ts must set autocomplete off on the stop note input',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: trail-exchange-view.ts load trail textarea (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'trail-exchange-view.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the trail exchange load textarea sets the autocomplete opt out', () => {
+    const loadIdx = source.indexOf('loadSection');
+    const segment = source.slice(loadIdx, loadIdx + 2000);
+    const setAttr = /area\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(segment);
+    const propAssign = /area\.autocomplete\s*=\s*['"]off['"]/.test(segment);
+    expect(
+      setAttr || propAssign,
+      'trail-exchange-view.ts must set autocomplete off on the load trail textarea',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: what-if-card.ts which-stop select (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'what-if-card.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the what-if pick select sets the autocomplete opt out', () => {
+    const hasSelect = /what-if__pick/.test(source);
+    expect(hasSelect, 'what-if-card.ts should contain the what-if__pick class').toBe(true);
+    const setAttr = /pick\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(source);
+    const propAssign = /pick\.autocomplete\s*=\s*['"]off['"]/.test(source);
+    expect(
+      setAttr || propAssign,
+      'what-if-card.ts must set autocomplete off on the what-if pick select',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete pin: app.ts delay minutes input (DOM-built)', () => {
+  const filepath = path.join(UI_DIR, 'app.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the disruption delay minutes input sets the autocomplete opt out', () => {
+    const hasInput = /disruption__delay-min/.test(source);
+    expect(hasInput, 'app.ts should contain the disruption__delay-min class').toBe(true);
+    const classIdx = source.indexOf('disruption__delay-min');
+    const segment = source.slice(Math.max(0, classIdx - 400), classIdx + 400);
+    const setAttr = /delayMin\.setAttribute\(\s*['"]autocomplete['"]\s*,\s*['"]off['"]\s*\)/.test(segment);
+    const propAssign = /delayMin\.autocomplete\s*=\s*['"]off['"]/.test(segment);
+    expect(
+      setAttr || propAssign,
+      'app.ts must set autocomplete off on the delay minutes input',
+    ).toBe(true);
+  });
+});
+
+describe('autocomplete exemption pin: scrubber.ts range input', () => {
+  const filepath = path.join(UI_DIR, 'scrubber.ts');
+  if (!fs.existsSync(filepath)) {
+    it.skip('file not found', () => {});
+    return;
+  }
+  const source = fs.readFileSync(filepath, 'utf-8');
+
+  it('the scrubber field is a range input with class scrub__input (exempt from autocomplete)', () => {
+    // The exemption: a range slider is not an autofill target.
+    // This pin asserts the construction is the range input it claims to be.
+    // If the type is changed away from 'range', this pin must fail.
+    const hasCreateElement = /document\.createElement\(\s*['"]input['"]\s*\)/.test(source);
+    expect(hasCreateElement, 'scrubber.ts should create an input element').toBe(true);
+    const hasTypeRange = /input\.type\s*=\s*['"]range['"]/.test(source);
+    expect(hasTypeRange, 'scrubber.ts input must be type range (exempt: range sliders are not autofill targets)').toBe(true);
+    const hasClass = /input\.className\s*=\s*['"]scrub__input['"]/.test(source);
+    expect(hasClass, 'scrubber.ts input must have class scrub__input').toBe(true);
   });
 });

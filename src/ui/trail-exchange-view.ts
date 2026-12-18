@@ -74,6 +74,7 @@ export function mount(container: HTMLElement, options: TrailExchangeOptions): { 
       input.maxLength = MAX_NOTE;
       input.placeholder = S.notePlaceholder;
       input.value = state.notes[cityKey(stop.city)] ?? '';
+      input.setAttribute('autocomplete', 'off');
       input.addEventListener('change', () => state.onSaveNote(stop.city, input.value));
       row.appendChild(input);
       sec.appendChild(row);
@@ -109,6 +110,7 @@ export function mount(container: HTMLElement, options: TrailExchangeOptions): { 
     const area = document.createElement('textarea');
     area.rows = 4;
     area.setAttribute('aria-label', S.loadLabel);
+    area.setAttribute('autocomplete', 'off');
     label.appendChild(area);
     const go = el('button', 'btn-secondary trail-ex__go', S.load);
     go.type = 'button';

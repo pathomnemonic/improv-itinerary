@@ -57,6 +57,7 @@ export function passportCard(trip: { endDate: string; destinations: readonly str
   const input = document.createElement('input');
   input.type = 'date';
   input.value = expiry;
+  input.setAttribute('autocomplete', 'off');
   label.appendChild(input);
   card.appendChild(label);
   input.addEventListener('change', () => {

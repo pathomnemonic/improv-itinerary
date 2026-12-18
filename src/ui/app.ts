@@ -8029,6 +8029,7 @@ export class App {
       delayMin.value = '30';
       delayMin.className = 'disruption__delay-min';
       delayMin.setAttribute('aria-label', 'Delay in minutes');
+      delayMin.setAttribute('autocomplete', 'off');
       const previewWith = (disruption: Disruption): void => {
         // The target day is planned from its branch visible items,
         // exactly as the single day planDisruption call did before:

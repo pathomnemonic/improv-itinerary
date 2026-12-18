@@ -195,6 +195,7 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
         input.className = 'evening-recap__journal-input';
         input.setAttribute('aria-label', S.journalLabel);
         input.setAttribute('placeholder', S.journalPlaceholder);
+        input.setAttribute('autocomplete', 'off');
         input.value = journalDraft ?? recap.journalLine ?? '';
         input.addEventListener('input', () => {
           journalDraft = input.value;

@@ -2423,6 +2423,7 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
         input.rows = 2;
         input.maxLength = 2000;
         input.placeholder = 'Say something about this stop';
+        input.setAttribute('autocomplete', 'off');
         const send = document.createElement('button');
         send.type = 'button';
         send.className = 'btn-secondary';

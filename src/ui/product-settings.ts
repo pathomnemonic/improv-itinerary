@@ -49,11 +49,11 @@ export function feedbackSectionHtml(deps: ProductSettingsDeps): string {
     gate +
     '<form id="feedback-form" class="feedback-form">' +
     '<label>What is this about? ' +
-    '<select name="topic" aria-label="Feedback topic">' +
+    '<select name="topic" autocomplete="off" aria-label="Feedback topic">' +
     topicOptions +
     '</select></label>' +
     '<label>Your message ' +
-    '<textarea name="message" rows="4" maxlength="4000" required aria-label="Your feedback message"></textarea></label>' +
+    '<textarea name="message" autocomplete="off" rows="4" maxlength="4000" required aria-label="Your feedback message"></textarea></label>' +
     '<label class="settings-toggle"><input type="checkbox" name="attach" /> Attach the on device error log (<span data-error-count-label>' +
     entries +
     (entries === 1 ? ' entry' : ' entries') +

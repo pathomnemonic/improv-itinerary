@@ -294,6 +294,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     const select = document.createElement('select');
     select.className = 'discover__day-select';
     select.setAttribute('aria-label', 'Target day');
+    select.setAttribute('autocomplete', 'off');
     if (dayId === null) {
       const none = document.createElement('option');
       none.value = '';

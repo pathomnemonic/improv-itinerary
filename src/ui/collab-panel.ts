@@ -113,7 +113,7 @@ export function commentsHtml(input: CommentsSectionInput): string {
       '<form class="collab-comments__form" data-collab-form="' +
       input.target +
       '"><label class="collab-comments__label">Add a comment' +
-      '<textarea class="collab-comments__input" data-collab-body rows="2" maxlength="2000" placeholder="Say something about this ' +
+      '<textarea class="collab-comments__input" autocomplete="off" data-collab-body rows="2" maxlength="2000" placeholder="Say something about this ' +
       (input.target === 'day' ? 'day' : 'stop') +
       '"></textarea></label>' +
       '<button type="submit" class="btn-secondary">Comment</button></form>';
@@ -181,7 +181,7 @@ export function membersHtml(input: MembersSectionInput): string {
   if (roleCanManageMembers(input.myRole)) {
     html +=
       '<form class="collab-members__invite" data-collab-invite-form>' +
-      '<label>Invite as <select data-collab-invite-role>' +
+      '<label>Invite as <select data-collab-invite-role autocomplete="off">' +
       '<option value="viewer">viewer</option>' +
       '<option value="editor">editor</option>' +
       '</select></label>' +
