@@ -11,6 +11,14 @@ import type { NotifyMessage, NotifyService } from './capabilities';
 // Android notification ids must fit in a 32-bit signed int.
 const MAX_ID = 2_000_000_000;
 
+// Notification artwork: must match the drawable name in capacitor.config.ts
+// and the resource file at android/app/src/main/res/drawable/ic_notification.xml.
+// Set per notification so the icon is explicit even if a future Capacitor
+// version changes the config default or the schedule call runs before the
+// plugin reads the config block.
+const NOTIFICATION_SMALL_ICON = 'ic_notification';
+const NOTIFICATION_ICON_COLOR = '#0E5566';
+
 export class CapacitorNotifyService implements NotifyService {
   sent: NotifyMessage[] = [];
   private readonly fallback: NotifyService;
@@ -47,6 +55,8 @@ export class CapacitorNotifyService implements NotifyService {
           id: this.nextId(),
           title: message.title,
           body: message.body,
+          smallIcon: NOTIFICATION_SMALL_ICON,
+          iconColor: NOTIFICATION_ICON_COLOR,
           ...(message.route ? { extra: { route: message.route } } : {}),
           ...(at ? { schedule: { at } } : {}),
         },
