@@ -14585,6 +14585,11 @@ export class App {
         // visible list is what is applied, exactly as the stay longer
         // flow applies its preview.
         const visible = visibleUnderBranch(items, selections);
+        // fix/action-feedback-audit: track whether the reflow actually
+        // changed anything. The success message and push notification
+        // must not fire when nothing moved, and when trip or day is
+        // missing the handler returns silently.
+        let reflowChanged = false;
         if (trip && day) {
           const dayZone = dayZoneFor(day, items, trip.destinations);
           const instant = new Date();
@@ -14602,10 +14607,12 @@ export class App {
             branchSelections: selections,
           });
           const origById = new Map(visible.map((i) => [i.id, i] as const));
+          let itemsWritten = 0;
           for (const r of result.items) {
             const o = origById.get(r.id);
             if (o && (o.startMin !== r.startMin || o.endMin !== r.endMin || o.status !== r.status)) {
               await this.repo.saveItem(r);
+              itemsWritten++;
             }
           }
           for (const ev of result.events) {
@@ -14620,11 +14627,17 @@ export class App {
               unifiedEntryForReflowUndo(data.trip, 'reflow', 'Running late', result.undo),
             );
           }
+          reflowChanged = itemsWritten > 0 || result.undo.entries.length > 0;
         }
-        this.lateMessage = s.runningLateDone;
-        this.lateMessageTripId = data.trip;
-        this.lateMessageDayId = data.day;
-        await this.notifyService.notify({ title: s.appName, body: s.runningLateDone });
+        // fix/action-feedback-audit: no success message and no
+        // notification when the reflow changed nothing. When something
+        // did change, the message says what happened in plain words.
+        if (reflowChanged) {
+          this.lateMessage = s.runningLateDone;
+          this.lateMessageTripId = data.trip;
+          this.lateMessageDayId = data.day;
+          await this.notifyService.notify({ title: s.appName, body: s.runningLateDone });
+        }
         await this.render();
       } finally {
         this.runningLateInFlight.delete(data.day);

@@ -104,7 +104,8 @@ export const strings = {
   shareNote:
     'The share view shows where the traveler is and when. Prices, booking references, addresses, and notes are stripped out.',
   runningLate: 'Running late',
-  runningLateDone: 'Ideas fell away for today. Booked plans hold.',
+  runningLateDone: 'The rest of today was adjusted. Ideas that no longer fit were dropped. Your bookings are unchanged.',
+  runningLateNothingChanged: 'You are behind schedule, but nothing on today needed to move.',
   nowAndNext: 'Now and next',
   leaveBy: 'Leave by',
   fitsThisGap: 'From your Ideas, fitting the available time',

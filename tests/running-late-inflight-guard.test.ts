@@ -175,9 +175,11 @@ describe('running-late in flight claim', () => {
     await seedDay('day_1');
     await fireRunningLate('day_1');
     await fireRunningLate('day_1');
-    // The second run completed its own pass (its notify fired); the
+    // The second run completed its own pass, but its reflow changed
+    // nothing (the idea was already dropped), so under the action
+    // feedback audit fix it sends no second notification; the
     // already dropped idea is not dropped or logged a second time.
-    expect(notifyCount).toBe(2);
+    expect(notifyCount).toBe(1);
     expect(await droppedEvents('day_1')).toBe(1);
   });
 
