@@ -1338,6 +1338,10 @@ export class App {
   // real is in the store through services/startup-flow.ts.
   private startupStep: StartupStep = 'start';
   private startupPickedIds = new Set<string>();
+  // Defect 3 fix: when set, the post-startup sign-up-vs-sign-in screen
+  // renders for this trip instead of navigating to Today. Cleared when
+  // the traveler signs in, signs up, or skips.
+  private postStartupTripId: string | null = null;
   private startupFoundCount = 0;
   private startupPasteAttempted = false;
   private startupNote = '';
@@ -1755,6 +1759,8 @@ export class App {
       this.renderTravelerSetup();
     } else if (parts[0] === 'glance') {
       await this.renderGlance();
+    } else if (this.postStartupTripId && parts.length === 0) {
+      await this.renderPostStartupAuth();
     } else if (parts[0] === 'start') {
       await this.renderStartup();
     } else if (parts[0] === 'build') {
@@ -2012,7 +2018,11 @@ export class App {
       const done = await completeStartup(this.repo, current.id, pickIds, AUTHOR);
       this.startupStep = 'start';
       this.startupPickedIds = new Set();
-      location.hash = '#/trip/' + done.trip.id + '/today';
+      // Defect 3 fix: after the trip exists, offer sign up versus sign in
+      // instead of going straight to Today. The user has gotten value
+      // (their trip exists) so now is the right time to offer an account.
+      this.postStartupTripId = done.trip.id;
+      await this.render();
     };
     this.mounts.push(
       mountStartup(el as HTMLElement, {
@@ -2028,6 +2038,9 @@ export class App {
         note: this.startupNote,
         onStart: () => go('add'),
         onSignIn: () => {
+          // Defect 3 fix: sign in is no longer offered before the trip exists.
+          // This callback is kept for interface compatibility but does nothing
+          // during startup. Sign in is offered after the trip is built.
           location.hash = '#/settings';
         },
         onAiImport: () => {
@@ -2093,6 +2106,138 @@ export class App {
         },
       }),
     );
+  }
+
+  // Defect 3 fix: the post-trip sign-up-vs-sign-in screen. Shown after
+  // the startup flow completes and a trip exists. The user has gotten
+  // value (their trip is built); now they are offered the choice to
+  // sign up or sign in. Skipping goes straight to Today.
+  private async renderPostStartupAuth(): Promise<void> {
+    const tripId = this.postStartupTripId;
+    if (!tripId) {
+      await this.renderHome();
+      return;
+    }
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.postStartupTripId = null;
+      await this.renderHome();
+      return;
+    }
+    const account = this.account;
+    // If no account system or already signed in, skip straight to Today.
+    if (!account || account.currentUser()) {
+      this.postStartupTripId = null;
+      location.hash = '#/trip/' + tripId + '/today';
+      return;
+    }
+
+    function esc(text: string): string {
+      return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    this.root.innerHTML =
+      '<main class="post-startup-auth"><section class="card"><h1>Your trip is ready</h1>' +
+      '<p>' + esc(trip.title) + ' is saved on this device.</p>' +
+      '<p>Sign up to sync your trip across devices, or sign in if you already have an account.</p>' +
+      '<div class="post-startup-auth__forms">' +
+      '<form id="post-auth-password" class="password-form"><label>Email ' +
+      '<input name="email" type="email" required /></label>' +
+      '<label>Password <input name="password" type="password" required /></label>' +
+      '<p class="settings-actions"><button type="submit" class="btn-primary" data-signup="1">Sign up</button> ' +
+      '<button type="submit" class="btn-secondary">Sign in</button></p></form>' +
+      '<form id="post-auth-magic" class="magic-link-form"><label>Email ' +
+      '<input name="email" type="email" required /></label>' +
+      '<button type="submit" class="btn-secondary">Email me a sign in link</button></form>' +
+      '<p class="muted">The link signs you in on this device, no password needed.</p>' +
+      '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="post-auth-google">Sign in with Google</button> ' +
+      '<button type="button" class="btn-secondary" data-action="post-auth-apple">Sign in with Apple</button></p>' +
+      '</div>' +
+      '<p id="post-auth-message" class="warn"></p>' +
+      '<p><button type="button" class="btn-tertiary" data-action="post-auth-skip">Not now</button></p>' +
+      '<p class="muted">You can always sign up later in Settings.</p>' +
+      '</section></main>';
+
+    const msgEl = this.root.querySelector('#post-auth-message') as HTMLElement;
+    const goToTrip = (): void => {
+      this.postStartupTripId = null;
+      location.hash = '#/trip/' + tripId + '/today';
+    };
+
+    // Skip: go straight to Today
+    this.root.querySelector('[data-action="post-auth-skip"]')?.addEventListener('click', goToTrip);
+
+    // Password form: sign up is the primary, sign in is the secondary
+    const passwordForm = this.root.querySelector('#post-auth-password') as HTMLFormElement | null;
+    passwordForm?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      void (async () => {
+        const data = new FormData(passwordForm);
+        const email = String(data.get('email') ?? '');
+        const password = String(data.get('password') ?? '');
+        const submitter = (ev as SubmitEvent).submitter as HTMLElement | null;
+        const signUp = submitter?.dataset.signup === '1';
+        try {
+          if (signUp) {
+            await account.signUpWithPassword(email, password);
+            if (account.currentUser()) {
+              goToTrip();
+              return;
+            }
+            msgEl.textContent = 'Account created. Check your email to confirm it, then sign in.';
+          } else {
+            await account.signInWithPassword(email, password);
+            goToTrip();
+          }
+        } catch (e) {
+          msgEl.textContent =
+            e instanceof Error ? e.message : signUp ? 'The account could not be created.' : 'Sign in failed.';
+        }
+      })();
+    });
+
+    // Magic link form
+    const magicForm = this.root.querySelector('#post-auth-magic') as HTMLFormElement | null;
+    magicForm?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      void (async () => {
+        const email = String(new FormData(magicForm).get('email') ?? '');
+        try {
+          await account.signInWithMagicLink(email);
+          msgEl.textContent = 'Check your email for the sign in link.';
+        } catch (e) {
+          msgEl.textContent = e instanceof Error ? e.message : 'The sign in link could not be sent.';
+        }
+      })();
+    });
+
+    // Google
+    this.root.querySelector('[data-action="post-auth-google"]')?.addEventListener('click', () => {
+      void (async () => {
+        try {
+          await account.signInWithGoogle();
+          if (account.currentUser()) goToTrip();
+        } catch (e) {
+          msgEl.textContent = e instanceof Error ? e.message : 'Google sign in could not be started.';
+        }
+      })();
+    });
+
+    // Apple
+    this.root.querySelector('[data-action="post-auth-apple"]')?.addEventListener('click', () => {
+      void (async () => {
+        try {
+          await account.signInWithApple();
+          if (account.currentUser()) goToTrip();
+        } catch (e) {
+          msgEl.textContent = e instanceof Error ? e.message : 'Apple sign in could not be started.';
+        }
+      })();
+    });
   }
 
   private async renderHome(): Promise<void> {
@@ -2726,8 +2871,8 @@ export class App {
             '<form id="password-form" class="password-form"><label>Email ' +
               '<input name="email" type="email" required /></label>' +
               '<label>Password <input name="password" type="password" required /></label>' +
-              '<p class="settings-actions"><button type="submit" class="btn-primary">Sign in</button> ' +
-              '<button type="submit" class="btn-secondary" data-signup="1">Create account</button></p></form>' +
+              '<p class="settings-actions"><button type="submit" class="btn-primary" data-signup="1">Sign up</button> ' +
+              '<button type="submit" class="btn-secondary">Sign in</button></p></form>' +
               '<form id="magic-link-form" class="magic-link-form"><label>Email ' +
               '<input name="email" type="email" required /></label>' +
               '<button type="submit" class="btn-secondary">Email me a sign in link</button></form>' +

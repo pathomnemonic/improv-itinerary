@@ -31,7 +31,6 @@ export const STARTUP_STRINGS = {
   promiseBody:
     'Flights and hotels become your Booked plans. Everything between them stays open, with good ideas ready the moment you want one.',
   startTrip: 'Start a trip',
-  signIn: 'Sign in',
   noForms: 'No forms to start. Bring whatever bookings you already have.',
   addTitle: 'How do you want to start?',
   addBody:
@@ -85,6 +84,10 @@ export const STARTUP_STRINGS = {
     'Step ' + n + ' of ' + STARTUP_TOTAL_STEPS + ' · ' + label,
   stepDots: (n: number) =>
     '●'.repeat(n) + '○'.repeat(Math.max(0, STARTUP_TOTAL_STEPS - n)),
+  postTripSignUp: 'Sign up or sign in',
+  postTripSignUpBody: 'Your trip is saved on this device. Sign up to sync it across devices, or sign in if you already have an account.',
+  postTripSignUpAction: 'Sign up or sign in',
+  postTripSkip: 'Not now',
   otherWaysTitle: 'Other ways to add bookings',
 };
 
@@ -242,8 +245,11 @@ export function mount(container: HTMLElement, options: StartupViewOptions): Star
     strip.appendChild(h('span', 'startup__cap', 'Ideas wait here. Nothing is forced in.'));
     preview.appendChild(strip);
     root.appendChild(preview);
+    // Defect 3 fix: the first screen leads with "Start a trip" only.
+    // No sign in choice is offered before the trip exists.
+    // The user makes the trip first, and only afterwards is offered
+    // the option to sign in.
     root.appendChild(button('startup__btn startup__btn-primary', S.startTrip, () => state.onStart()));
-    root.appendChild(button('startup__btn-quiet', S.signIn, () => state.onSignIn()));
     const micro = h('p', 'startup__micro', S.noForms);
     root.appendChild(micro);
   }
@@ -337,6 +343,8 @@ export function mount(container: HTMLElement, options: StartupViewOptions): Star
     skip.appendChild(button('startup__btn-quiet', S.skipBookings, () => state.onSkipBookings()));
     skip.appendChild(h('p', 'startup__cap', S.skipNote));
     root.appendChild(skip);
+    // Defect 3 fix: no sign in option on the add-bookings screen.
+    // The user has not gotten value yet. Sign in is offered after the trip exists.
   }
 
   function renderAnchors(): void {

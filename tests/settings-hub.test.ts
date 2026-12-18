@@ -155,8 +155,8 @@ describe('Settings page (leg E)', () => {
     // Fleet parity sign in (Nov 30): the password form carries the
     // primary role, and Google and Apple are plain button actions.
     expect(settingsSegment).toContain('id="password-form" class="password-form"');
-    expect(settingsSegment).toContain('<button type="submit" class="btn-primary">Sign in</button>');
-    expect(settingsSegment).toContain('data-signup="1">Create account</button>');
+    expect(settingsSegment).toContain('<button type="submit" class="btn-primary" data-signup="1">Sign up</button>');
+    expect(settingsSegment).toContain('<button type="submit" class="btn-secondary">Sign in</button>');
     expect(settingsSegment).toContain('data-action="sign-in-google">Sign in with Google</button>');
     expect(settingsSegment).toContain('data-action="sign-in-apple">Sign in with Apple</button>');
   });

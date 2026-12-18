@@ -62,13 +62,13 @@ describe('Defect 2: first run AI route leads', () => {
     expect(typeof opts.onAiImport).toBe('function');
   });
 
-  it('no sign in is required before a trip exists (screen 1 offers sign in as secondary only)', () => {
-    // The start screen's primary action is "Start a trip", not sign in.
-    // Sign in is a quiet secondary button, never a gate.
+  it('no sign in is offered before a trip exists (screen 1 leads with Start a trip only)', () => {
+    // Defect 3, settled after this file first landed with Defect 2:
+    // the start screen offers no sign in at all before the trip exists.
+    // Sign in is offered after the trip is built, framed as sign up
+    // versus sign in (see the Defect 3 gate in the follow up bundle).
     expect(STARTUP_STRINGS.startTrip).toBe('Start a trip');
-    expect(STARTUP_STRINGS.signIn).toBe('Sign in');
-    // The sign in label is not the primary action label.
-    expect(STARTUP_STRINGS.startTrip).not.toBe(STARTUP_STRINGS.signIn);
+    expect('signIn' in STARTUP_STRINGS).toBe(false);
   });
 
   it('the add screen heading and body lead with AI, not bookings only', () => {
