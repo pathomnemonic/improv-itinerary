@@ -373,15 +373,46 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
       review.innerHTML = planReviewHtml(plan, !!deps.existing);
       // Into a trip that already has plans: show what would be added, changed
       // and left out before anything is written. Removals are off by default.
-      let diff: PlanDiff | null = null;
+      // The diff promise is awaited before Confirm can write anything.
+      let diffResult: { resolved: true; diff: PlanDiff } | { resolved: true; error: string } | { resolved: false } = { resolved: false };
       if (deps.existing) {
         const tripId = deps.existing.id;
-        void Promise.all([deps.repo.listDays(tripId), deps.repo.listTripItems(tripId)]).then(([days, items]) => {
-          diff = diffPlanAgainstTrip(plan, days, items);
-          const holder = document.createElement('div');
-          holder.innerHTML = diffReviewHtml(diff);
-          review.querySelector('[data-action="plan-import-confirm"]')?.closest('p')?.before(holder);
+        // Disable all confirm buttons until the diff is ready.
+        const confirmBtns = review.querySelectorAll<HTMLButtonElement>('[data-action="plan-import-confirm"]');
+        confirmBtns.forEach((btn) => {
+          btn.disabled = true;
+          btn.textContent = btn.textContent + ' (loading\u2026)';
         });
+        Promise.all([deps.repo.listDays(tripId), deps.repo.listTripItems(tripId)]).then(
+          ([days, items]) => {
+            const diff = diffPlanAgainstTrip(plan, days, items);
+            diffResult = { resolved: true, diff };
+            const holder = document.createElement('div');
+            holder.innerHTML = diffReviewHtml(diff);
+            review.querySelector('[data-action="plan-import-confirm"]')?.closest('p')?.before(holder);
+            // Re-enable the confirm buttons now that the diff is known.
+            confirmBtns.forEach((btn) => {
+              btn.disabled = false;
+              btn.textContent = btn.textContent!.replace(' (loading\u2026)', '');
+            });
+          },
+          (e) => {
+            diffResult = { resolved: true, error: 'Could not read the trip to compare: ' + (e instanceof Error ? e.message : 'unknown error') + '. The import was stopped so nothing is written twice. Go back and try again.' };
+            confirmBtns.forEach((btn) => {
+              btn.disabled = true;
+              btn.textContent = btn.textContent!.replace(' (loading\u2026)', '');
+            });
+            // Show the error in the review area.
+            const errEl = document.createElement('p');
+            errEl.className = 'warn';
+            errEl.setAttribute('role', 'alert');
+            errEl.textContent = diffResult.error;
+            review.querySelector('[data-action="plan-import-confirm"]')?.closest('p')?.before(errEl);
+          },
+        );
+      } else {
+        // No existing trip: no diff needed, mark as resolved with no diff.
+        diffResult = { resolved: true, diff: null as unknown as PlanDiff };
       }
       review.querySelector('[data-copy-rest]')?.addEventListener('click', () => void copyText(continueText(plan.partial ?? '')));
       review.hidden = false;
@@ -413,34 +444,51 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
         }
         showReview(mergeImportPlans(plan, more.plan));
       });
-      review.querySelector('[data-action="plan-import-confirm"]')?.addEventListener('click', (ev) => {
-        (ev.currentTarget as HTMLButtonElement).disabled = true;
-        const ticked = (kind: string): string[] =>
-          Array.from(review.querySelectorAll<HTMLInputElement>('input[data-diff="' + kind + '"]:checked')).map((i) => i.dataset.id ?? '');
-        const toApply = diff ? planAddsOnly(plan, diff) : plan;
-        void applyImportPlan(deps.repo, toApply, deps.author, deps.existing).then(
-          async (res) => {
-            if (diff) {
-              const items = await deps.repo.listTripItems(res.trip.id);
-              for (const id of ticked('change')) {
-                const c = diff.changes.find((x) => x.itemId === id);
-                const it = items.find((x) => x.id === id);
-                if (c && it) await deps.repo.saveItem({ ...it, startMin: c.startMin, endMin: c.endMin });
-              }
-              for (const id of ticked('remove')) {
-                const it = items.find((x) => x.id === id);
-                if (it) await deps.repo.saveItem({ ...it, status: 'dropped' });
-              }
-              // Apply ticked moves.
-              await applyTickedMoves(ticked('move'), diff, deps.repo, res.trip.id);
+      review.querySelectorAll<HTMLElement>('[data-action="plan-import-confirm"]').forEach((btn) => {
+        btn.addEventListener('click', (ev) => {
+          (ev.currentTarget as HTMLButtonElement).disabled = true;
+          // When an existing trip is set, the diff must be resolved before
+          // anything is written. If it failed, show the error and stop.
+          if (deps.existing) {
+            if (!diffResult.resolved) {
+              // Should not happen: buttons are disabled while loading.
+              if (err) err.textContent = 'Still comparing against the trip. Wait a moment and try again.';
+              (ev.currentTarget as HTMLButtonElement).disabled = false;
+              return;
             }
-            deps.onImported(res.trip.id);
-          },
-          (e) => {
-            review.hidden = true;
-            if (err) err.textContent = 'The import failed: ' + (e instanceof Error ? e.message : 'unknown error');
-          },
-        );
+            if ('error' in diffResult) {
+              if (err) err.textContent = diffResult.error;
+              return;
+            }
+          }
+          const diff = diffResult.resolved && 'diff' in diffResult ? diffResult.diff : null;
+          const ticked = (kind: string): string[] =>
+            Array.from(review.querySelectorAll<HTMLInputElement>('input[data-diff="' + kind + '"]:checked')).map((i) => i.dataset.id ?? '');
+          const toApply = diff ? planAddsOnly(plan, diff) : plan;
+          void applyImportPlan(deps.repo, toApply, deps.author, deps.existing).then(
+            async (res) => {
+              if (diff) {
+                const items = await deps.repo.listTripItems(res.trip.id);
+                for (const id of ticked('change')) {
+                  const c = diff.changes.find((x) => x.itemId === id);
+                  const it = items.find((x) => x.id === id);
+                  if (c && it) await deps.repo.saveItem({ ...it, startMin: c.startMin, endMin: c.endMin });
+                }
+                for (const id of ticked('remove')) {
+                  const it = items.find((x) => x.id === id);
+                  if (it) await deps.repo.saveItem({ ...it, status: 'dropped' });
+                }
+                // Apply ticked moves.
+                await applyTickedMoves(ticked('move'), diff, deps.repo, res.trip.id);
+              }
+              deps.onImported(res.trip.id);
+            },
+            (e) => {
+              review.hidden = true;
+              if (err) err.textContent = 'The import failed: ' + (e instanceof Error ? e.message : 'unknown error');
+            },
+          );
+        });
       });
     };
     showReview(result.plan);

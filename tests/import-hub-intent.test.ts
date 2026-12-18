@@ -102,3 +102,58 @@ describe('plan-rest-add truncation routing (Defect 22 remainder)', () => {
     expect(handler).not.toContain('Open a file');
   });
 });
+
+// Defect 27 gate: the confirm path cannot reach applyImportPlan with an
+// unfiltered plan while the diff is outstanding, and a failed diff read
+// surfaces an error instead of importing.
+describe('confirm waits for diff before writing (Defect 27)', () => {
+  it('the confirm handler never falls back to the full plan when a diff is outstanding', () => {
+    const hub = readFileSync(join(process.cwd(), 'src/ui/import-hub.ts'), 'utf8');
+    // Find the showReview function body.
+    const showReviewStart = hub.indexOf('const showReview = (plan: ImportPlan)');
+    expect(showReviewStart).toBeGreaterThan(-1);
+    const body = hub.slice(showReviewStart);
+
+    // The old pattern applied the full plan whenever the diff variable was
+    // still null: "const toApply = diff ? planAddsOnly(plan, diff) : plan;"
+    // with nothing between the click and that line. The fix may only reach
+    // planAddsOnly after the resolved and error state has been checked, so
+    // the error check must appear before the first planAddsOnly call.
+    const errorCheckAt = body.indexOf("'error' in diffResult");
+    const addsOnlyAt = body.indexOf('planAddsOnly(plan, diff)');
+    expect(errorCheckAt).toBeGreaterThan(-1);
+    expect(addsOnlyAt).toBeGreaterThan(errorCheckAt);
+
+    // The diff variable must start as not-resolved (not as null that gets used directly).
+    expect(body).toContain('resolved: false');
+
+    // Confirm buttons must be disabled while loading.
+    expect(body).toContain('btn.disabled = true');
+  });
+
+  it('disables confirm buttons until the diff resolves when an existing trip is set', () => {
+    const hub = readFileSync(join(process.cwd(), 'src/ui/import-hub.ts'), 'utf8');
+    const showReviewStart = hub.indexOf('const showReview = (plan: ImportPlan)');
+    const body = hub.slice(showReviewStart);
+
+    // The diff promise must have an error handler that sets an error state
+    // and keeps the confirm button disabled.
+    expect(body).toContain('Could not read the trip to compare');
+    // The error handler must NOT call applyImportPlan.
+    const errorHandlerStart = body.indexOf('Could not read the trip to compare');
+    const errorHandlerSlice = body.slice(errorHandlerStart - 200, errorHandlerStart + 500);
+    expect(errorHandlerSlice).not.toContain('applyImportPlan');
+  });
+
+  it('the confirm handler checks diffResult.resolved before calling applyImportPlan', () => {
+    const hub = readFileSync(join(process.cwd(), 'src/ui/import-hub.ts'), 'utf8');
+    const confirmHandlerStart = hub.indexOf("data-action=\"plan-import-confirm\"]");
+    expect(confirmHandlerStart).toBeGreaterThan(-1);
+    const handler = hub.slice(confirmHandlerStart);
+
+    // Must check resolved state before proceeding.
+    expect(handler).toContain('diffResult.resolved');
+    // Must check for error in diffResult.
+    expect(handler).toContain("'error' in diffResult");
+  });
+});

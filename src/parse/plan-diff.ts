@@ -185,10 +185,22 @@ export function diffPlanAgainstTrip(plan: ImportPlan, days: readonly Day[], item
 
 /** The plan with everything already on the trip taken out, ready to add. */
 export function planAddsOnly(plan: ImportPlan, diff: PlanDiff): ImportPlan {
-  const keep = (e: PlanEntry): boolean => !('item' in e) || !diff.matchedEntries.has(e.item);
+  const keep = (e: PlanEntry): boolean => {
+    if ('item' in e) return !diff.matchedEntries.has(e.item);
+    // A choice is kept only for the options not already on the trip; a
+    // choice whose options all matched is left out whole.
+    return e.choice.options.some((o) => !diff.matchedEntries.has(o));
+  };
   return {
     ...plan,
-    days: plan.days.map((d) => ({ ...d, entries: d.entries.filter(keep) })),
+    days: plan.days.map((d) => ({
+      ...d,
+      entries: d.entries
+        .filter(keep)
+        .map((e) =>
+          'item' in e ? e : { choice: { ...e.choice, options: e.choice.options.filter((o) => !diff.matchedEntries.has(o)) } },
+        ),
+    })),
     ideas: plan.ideas.filter((i) => !diff.matchedEntries.has(i)),
   };
 }
