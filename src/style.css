@@ -5514,8 +5514,9 @@ input[type="radio"]:focus-visible {
   font-weight: 600;
 }
 
-/* The Today quickbar: Documents and Essentials as a slim pinned
-   bar of real buttons (owner addition, Nov 29, 2026). It sticks to
+/* The Today quickbar: Simple view, the peek button, and live
+   sharing status as a slim pinned bar (Documents and Essentials
+   live on the Kit tab only; one home per feature). It sticks to
    the top of the viewport while the day scrolls under it, styled
    to the dark teal shell; Today only. Its bottom boundary is one
    solid block (iteration 6, set G judging): the old 10px bottom

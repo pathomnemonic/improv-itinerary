@@ -4816,14 +4816,6 @@ export class App {
       esc(aiPromptText(trip)) +
       '</pre></div>' +
       this.icsOffersHtml(trip) +
-      '<p><button class="btn-secondary" data-action="export-calendar" data-trip="' +
-      trip.id +
-      '">Export this trip as a calendar file (.ics)</button></p>' +
-      '<p class="muted">Importing it again updates events instead of duplicating them.</p>' +
-      '<p><button class="btn-secondary" data-action="export-expenses" data-trip="' +
-      trip.id +
-      '">Export shared expenses as CSV</button></p>' +
-      '<p class="muted">One row per person per shared expense.</p>' +
       '</section>' +
       '<section class="card"><h2>' +
       s.connectTitle +
@@ -7184,16 +7176,12 @@ export class App {
       ' <span id="today-forecast"></span></h1>' +
       (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() + ((): string => { const ph = phraseOfDay(cityForDay(day, items)?.city ?? null, day.date); return ph ? '<p class="today-season today-phrase">' + esc(phraseLine(ph)) + '</p>' : ''; })() : '') +
       '<div id="today-moment"></div></header>' +
-      // Documents and Essentials are a permanent pinned bar on
-      // Today, not words in the scrolling header (owner addition,
-      // Nov 29, 2026): the ticket vault is the thing a traveler
-      // needs in one tap at a gate, and Essentials carries the
-      // emergency content, so both stay visible while the day
-      // scrolls under them. The header keeps only its Back link
-      // and the date line; the bar is the one place the two live.
-      // One compact segmented control at caption scale with icons
-      // (iteration 4, item 8): the same three modes, roughly half
-      // the former height. Function unchanged.
+      // The Today quickbar: a compact segmented control at caption
+      // scale with icons (iteration 4, item 8). It carries Simple
+      // view (the Keep it simple toggle for this page), the peek
+      // button (tomorrow or next day), and the live sharing status
+      // when active. Documents and Essentials live on the Kit tab
+      // only: one home per feature, no second entry point here.
       '<nav class="today-quickbar" aria-label="Today options"><button class="today-quickbar__btn" data-action="low-power">' +
       icon('eye') +
       // The button is labeled by what it does (iteration 9,
