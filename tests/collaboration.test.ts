@@ -721,11 +721,15 @@ describe('collaboration service', () => {
 // ---------------------------------------------------------------------
 
 describe('collab panel rendering', () => {
-  it('presence renders nothing for an empty room', () => {
+  it('presence renders nothing for an empty room or a room of one', () => {
     expect(presenceHtml([])).toBe('');
-    expect(presenceHtml([{ userId: EDITOR_ID, label: 'Priya' }])).toContain(
-      'Viewing now: Priya',
-    );
+    expect(presenceHtml([{ userId: EDITOR_ID, label: 'Priya' }])).toBe('');
+    expect(
+      presenceHtml([
+        { userId: EDITOR_ID, label: 'Priya' },
+        { userId: VIEWER_ID, label: 'Marco' },
+      ]),
+    ).toContain('Viewing now: Priya, Marco');
   });
 
   it('comments show delete only where the rules allow and the form only to members', () => {

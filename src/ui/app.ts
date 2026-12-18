@@ -6663,7 +6663,11 @@ export class App {
    *  the day's comment thread, and the trip activity feed, mounted
    *  into the #today-collab slot. Only a trip member with a live
    *  collaboration session gets the section at all; a local only or
-   *  signed out traveler sees the day exactly as before. */
+   *  signed out traveler sees the day exactly as before.
+   *  Context gate: the section renders only when the trip has at
+   *  least one other member. A solo trip (one member: the owner)
+   *  sees no presence line, no comments section, and no activity
+   *  feed, because those surfaces serve shared trips only. */
   private async mountCollabDay(trip: Trip, day: Day, seq: number): Promise<void> {
     const collab = this.collab;
     if (!collab) return;
@@ -6672,6 +6676,14 @@ export class App {
     const role: TripRole | null = await collab.myRole(trip.id);
     if (seq !== this.renderSeq || !el.isConnected) return;
     if (role === null) return;
+    // Context gate: collaboration surfaces serve shared trips only.
+    // A solo trip (one member, the owner themselves) has nobody to
+    // collaborate with, so presence, comments, and activity are
+    // suppressed. This is the same pattern group votes uses
+    // (companions.length > 0).
+    const members = await collab.listMembers(trip.id);
+    if (seq !== this.renderSeq || !el.isConnected) return;
+    if (members.length <= 1) return;
     const user = this.account?.currentUser() ?? null;
     let lastComments: TripComment[] = [];
     let lastPresence: Parameters<typeof presenceHtml>[0] = [];
@@ -6893,6 +6905,14 @@ export class App {
     }
   }
 
+  /** Collaboration on the trip hub (parity build step 1): the
+   *  members list with roles, and the owner's invite link tools,
+   *  mounted into the #hub-collab slot. Members only, as above.
+   *  Context gate: the section renders only when the trip has at
+   *  least one other member. A solo trip owner sees no members
+   *  section, because the members and invite surfaces serve shared
+   *  trips only. The invite link tools remain accessible through
+   *  the section once a second member joins. */
   private async mountCollabMembers(trip: Trip): Promise<void> {
     const collab = this.collab;
     if (!collab) return;
@@ -6906,6 +6926,11 @@ export class App {
     const role = await collab.myRole(trip.id);
     if (!el.isConnected) return;
     if (role === null) return;
+    // Context gate: collaboration members section serves shared
+    // trips only. A solo trip (one member) has nobody to list.
+    const initialMembers = await collab.listMembers(trip.id);
+    if (!el.isConnected) return;
+    if (initialMembers.length <= 1) return;
     const user = this.account?.currentUser() ?? null;
     const renderSection = async (): Promise<void> => {
       const [members, inviteLinks] = await Promise.all([

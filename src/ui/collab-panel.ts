@@ -42,9 +42,11 @@ function initials(label: string): string {
 }
 
 /** Who is viewing the trip now. An empty room renders nothing:
- *  absence of presence is not a fact worth a line of chrome. */
+ *  absence of presence is not a fact worth a line of chrome.
+ *  A room of one (the solo traveler) also renders nothing:
+ *  "Viewing now: You" on a solo trip is noise, not information. */
 export function presenceHtml(members: readonly PresenceMember[]): string {
-  if (members.length === 0) return '';
+  if (members.length <= 1) return '';
   const faces = members
     .map(
       (m) =>
