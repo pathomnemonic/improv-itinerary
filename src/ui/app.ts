@@ -2165,12 +2165,12 @@ export class App {
       '<p>Sign up to sync your trip across devices, or sign in if you already have an account.</p>' +
       '<div class="post-startup-auth__forms">' +
       '<form id="post-auth-password" class="password-form"><label>Email ' +
-      '<input name="email" type="email" required /></label>' +
-      '<label>Password <input name="password" type="password" required /></label>' +
+      '<input name="email" type="email" required autocomplete="email" /></label>' +
+      '<label>Password <input name="password" type="password" required autocomplete="current-password" /></label>' +
       '<p class="settings-actions"><button type="submit" class="btn-primary" data-signup="1">Sign up</button> ' +
       '<button type="submit" class="btn-secondary">Sign in</button></p></form>' +
       '<form id="post-auth-magic" class="magic-link-form"><label>Email ' +
-      '<input name="email" type="email" required /></label>' +
+      '<input name="email" type="email" required autocomplete="email" /></label>' +
       '<button type="submit" class="btn-secondary">Email me a sign in link</button></form>' +
       '<p class="muted">The link signs you in on this device, no password needed.</p>' +
       '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="post-auth-google">Sign in with Google</button> ' +
@@ -2381,16 +2381,16 @@ export class App {
       '</h2><form id="trip-form">' +
       '<label>' +
       s.tripTitle +
-      ' <input name="title" required /></label>' +
+      ' <input name="title" required autocomplete="off" /></label>' +
       '<label>' +
       s.startDate +
-      ' <input name="start" type="date" required /></label>' +
+      ' <input name="start" type="date" required autocomplete="off" /></label>' +
       '<label>' +
       s.endDate +
-      ' <input name="end" type="date" required /></label>' +
+      ' <input name="end" type="date" required autocomplete="off" /></label>' +
       '<label>' +
       s.destinations +
-      ' <input name="destinations" /></label>' +
+      ' <input name="destinations" autocomplete="off" /></label>' +
       '<button type="submit" class="btn-primary">' +
       s.createTrip +
       '</button><p id="trip-form-error" class="warn"></p></form><div class="sheet__template"><p class="muted">Or start from a template</p><p><button type="button" data-action="load-fixture">' +
@@ -3003,12 +3003,12 @@ export class App {
         } else {
           parts.push(
             '<form id="password-form" class="password-form"><label>Email ' +
-              '<input name="email" type="email" required /></label>' +
-              '<label>Password <input name="password" type="password" required /></label>' +
+              '<input name="email" type="email" required autocomplete="email" /></label>' +
+              '<label>Password <input name="password" type="password" required autocomplete="current-password" /></label>' +
               '<p class="settings-actions"><button type="submit" class="btn-primary" data-signup="1">Sign up</button> ' +
               '<button type="submit" class="btn-secondary">Sign in</button></p></form>' +
               '<form id="magic-link-form" class="magic-link-form"><label>Email ' +
-              '<input name="email" type="email" required /></label>' +
+              '<input name="email" type="email" required autocomplete="email" /></label>' +
               '<button type="submit" class="btn-secondary">Email me a sign in link</button></form>' +
               '<p class="muted">The link signs you in on this device, no password needed.</p>' +
               '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="sign-in-google">Sign in with Google</button> ' +
@@ -3081,7 +3081,7 @@ export class App {
       gestureHelpHtml() +
       '<section class="card settings-card settings-card--home"><h2>Where is home?</h2>' +
       '<p class="muted">Trips that stay in your home country skip phrase packs, entry forms and passport reminders. Stored on this device only.</p>' +
-      '<select id="home-country" aria-label="Home country"><option value="">Not set</option>' +
+      '<select id="home-country" aria-label="Home country" autocomplete="off"><option value="">Not set</option>' +
       gazetteerCountries().map((c) => '<option value="' + esc(c) + '"' + (c === getHomeCountry() ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
       '</select></section>' +
       '<section class="card settings-card settings-card--pacing"><h2>Travel pacing</h2>' +
@@ -3472,7 +3472,7 @@ export class App {
       return (
         '<p><label>How ' +
         esc(group.label.toLowerCase()) +
-        ' arrive <select class="push-mode" data-group="' +
+        ' arrive <select class="push-mode" autocomplete="off" data-group="' +
         group.id +
         '"><option value="instant"' +
         (mode === 'instant' ? ' selected' : '') +
@@ -3485,13 +3485,13 @@ export class App {
       '<label class="settings-toggle"><input type="checkbox" class="switch" id="push-quiet-enabled"' +
       (settings.quietHoursEnabled ? ' checked' : '') +
       ' /> Quiet hours</label>' +
-      '<p><label>From <input type="time" id="push-quiet-start" value="' +
+      '<p><label>From <input type="time" id="push-quiet-start" autocomplete="off" value="' +
       esc(settings.quietStart ?? '22:00') +
-      '" /></label> <label>to <input type="time" id="push-quiet-end" value="' +
+      '" /></label> <label>to <input type="time" id="push-quiet-end" autocomplete="off" value="' +
       esc(settings.quietEnd ?? '07:00') +
       '" /></label></p>' +
       '<p class="muted">During quiet hours, notifications are held until the window ends. Safety alerts always come through right away.</p>' +
-      '<p><label>Daily digest time <input type="time" id="push-digest-time" value="' +
+      '<p><label>Daily digest time <input type="time" id="push-digest-time" autocomplete="off" value="' +
       esc(settings.digestTime) +
       '" /></label></p>' +
       '<p class="muted">The digest time only matters for categories set to the daily digest above.</p>';
@@ -3731,9 +3731,9 @@ export class App {
     }
     parts.push(
       '<form id="calsync-add-form" class="calsync-add-form"><label>Name ' +
-        '<input name="label" type="text" placeholder="My calendar" /></label>' +
-        '<label>Feed link <input name="url" type="url" required placeholder="https://…/basic.ics" /></label>' +
-        '<label>Attach to <select name="tripId">' +
+        '<input name="label" type="text" placeholder="My calendar" autocomplete="off" /></label>' +
+        '<label>Feed link <input name="url" type="url" required placeholder="https://…/basic.ics" autocomplete="off" /></label>' +
+        '<label>Attach to <select name="tripId" autocomplete="off">' +
         tripOptions('') +
         '</select></label>' +
         '<p class="settings-actions"><button type="submit" class="btn-primary">Add feed</button></p></form>',
@@ -3782,7 +3782,7 @@ export class App {
                 esc(when) +
                 ' · from ' +
                 esc(entry.feedLabel) +
-                ' <select aria-label="Place this event on a trip" data-calsync-place-trip="' +
+                ' <select aria-label="Place this event on a trip" autocomplete="off" data-calsync-place-trip="' +
                 entry.feedId +
                 ':' +
                 esc(e.uid) +
@@ -3953,7 +3953,7 @@ export class App {
           esc(c.country) +
           '</label> <label class="muted">nights <input type="number" name="nights-' +
           esc(c.city) +
-          '" min="1" max="30" value="2" /></label></p>',
+          '" min="1" max="30" value="2" autocomplete="off" /></label></p>',
       )
       .join('');
     const pickSections = cities
@@ -4008,8 +4008,8 @@ export class App {
       '<form id="builder-form">' +
       '<section class="card builder-step" id="' + BUILDER_STEPS[0].anchorId + '" tabindex="-1">' +
       builderStepHeadingHtml(BUILDER_STEPS[0]) +
-      '<label>Trip title <input name="title" required /></label>' +
-      '<label>Start date <input name="start" type="date" required /></label>' +
+      '<label>Trip title <input name="title" required autocomplete="off" /></label>' +
+      '<label>Start date <input name="start" type="date" required autocomplete="off" /></label>' +
       cityRows +
       builderContinueHtml(BUILDER_STEPS[0]) +
       '</section>' +
@@ -4911,7 +4911,7 @@ export class App {
       '<section class="card parse-review"><h2>' +
       s.pastePrompt +
       '</h2>' +
-      '<textarea id="paste-box" rows="7" placeholder="' +
+      '<textarea id="paste-box" rows="7" autocomplete="off" placeholder="' +
       s.pastePlaceholder +
       '"></textarea>' +
       '<p><button class="btn-secondary" data-action="parse" data-trip="' +
@@ -5404,13 +5404,13 @@ export class App {
           (safetyState.config.enabled ? ' checked' : '') +
           ' /> Alert my safety buddy if I miss a check in</label>' +
           '<p class="muted">Your buddy must be a trip member with an account. If you do not check in by a planned time plus the grace minutes, they get one alert per missed time. Buddies without accounts keep getting the safety buddy edition instead.</p>' +
-          '<p><label>Buddy <select id="safety-buddy"><option value="">Choose a member</option>' +
+          '<p><label>Buddy <select id="safety-buddy" autocomplete="off"><option value="">Choose a member</option>' +
           buddyOptions +
           '</select></label></p>' +
-          '<p><label>Check in times (24h, comma separated) <input id="safety-due" type="text" value="' +
+          '<p><label>Check in times (24h, comma separated) <input id="safety-due" type="text" autocomplete="off" value="' +
           esc(safetyState.config.dueTimes.join(', ')) +
           '" placeholder="21:00" /></label></p>' +
-          '<p><label>Grace minutes <input id="safety-grace" type="number" min="5" max="720" value="' +
+          '<p><label>Grace minutes <input id="safety-grace" type="number" min="5" max="720" autocomplete="off" value="' +
           safetyState.config.graceMin +
           '" /></label></p>' +
           '<p class="settings-actions"><button class="btn-primary" data-action="safety-save" data-trip="' +
@@ -5787,10 +5787,10 @@ export class App {
       '<p class="muted">Add the people on this trip by name so their votes count on the choices in the plan and costs can be split in Money.</p>' +
       '<p class="muted companions-card__privacy">These are names only, kept on this device. Nobody is invited, looked up or searchable, and nothing is sent. When accounts arrive, joining will be by a private link you send, never by searching for people.</p>' +
       (rows ? '<ul class="plain companions-list">' + rows + '</ul>' : '<p class="muted companions-card__empty">No companions yet.</p>') +
-      '<p class="companions-card__acting"><label class="vote-as">Voting and splitting as <select id="vote-as">' +
+      '<p class="companions-card__acting"><label class="vote-as">Voting and splitting as <select id="vote-as" autocomplete="off">' +
       options +
       '</select></label></p>' +
-      '<p class="companion-add"><input id="companion-name" placeholder="Companion name" /> ' +
+      '<p class="companion-add"><input id="companion-name" placeholder="Companion name" autocomplete="off" /> ' +
       '<button class="btn-primary" data-action="companion-add" data-trip="' +
       trip.id +
       '">Add companion</button>' +
@@ -5815,10 +5815,10 @@ export class App {
           return (
             '<li class="emergency-contact-row emergency-contact-row--editing">' +
             '<span class="emergency-contact-form">' +
-            '<label>Name <input id="ec-edit-name" value="' + esc(c.name) + '" /></label> ' +
-            '<label>Relationship <input id="ec-edit-relationship" value="' + esc(c.relationship) + '" /></label> ' +
-            '<label>Phone <input id="ec-edit-phone" value="' + esc(c.phone) + '" /></label> ' +
-            '<label>Email <input id="ec-edit-email" type="email" value="' + esc(c.email ?? '') + '" /></label> ' +
+            '<label>Name <input id="ec-edit-name" autocomplete="off" value="' + esc(c.name) + '" /></label> ' +
+            '<label>Relationship <input id="ec-edit-relationship" autocomplete="off" value="' + esc(c.relationship) + '" /></label> ' +
+            '<label>Phone <input id="ec-edit-phone" autocomplete="off" inputmode="tel" value="' + esc(c.phone) + '" /></label> ' +
+            '<label>Email <input id="ec-edit-email" type="email" autocomplete="off" value="' + esc(c.email ?? '') + '" /></label> ' +
             '<button class="btn-primary" data-action="emergency-contact-save" data-contact="' + c.id + '">Save</button> ' +
             '<button class="btn-tertiary" data-action="emergency-contact-cancel">Cancel</button>' +
             '</span></li>'
@@ -5841,10 +5841,10 @@ export class App {
         ? '<ul class="plain emergency-contacts-list">' + rows + '</ul>'
         : '<p class="muted emergency-contacts-card__empty">No emergency contacts yet. Add the people someone should call if something goes wrong on this trip.</p>') +
       '<p class="emergency-contact-form emergency-contact-add">' +
-      '<label>Name <input id="ec-add-name" placeholder="Full name" /></label> ' +
-      '<label>Relationship <input id="ec-add-relationship" placeholder="Sister, friend…" /></label> ' +
-      '<label>Phone <input id="ec-add-phone" placeholder="+1 520 555 0142" /></label> ' +
-      '<label>Email <input id="ec-add-email" type="email" placeholder="Optional" /></label> ' +
+      '<label>Name <input id="ec-add-name" placeholder="Full name" autocomplete="off" /></label> ' +
+      '<label>Relationship <input id="ec-add-relationship" placeholder="Sister, friend…" autocomplete="off" /></label> ' +
+      '<label>Phone <input id="ec-add-phone" placeholder="+1 520 555 0142" autocomplete="off" inputmode="tel" /></label> ' +
+      '<label>Email <input id="ec-add-email" type="email" autocomplete="off" placeholder="Optional" /></label> ' +
       '<button class="btn-primary" data-action="emergency-contact-add" data-trip="' +
       trip.id +
       '">Add contact</button></p></section>'
@@ -6239,7 +6239,7 @@ export class App {
           : '';
       const promoteForm =
         this.promoteItemId === item.id
-          ? '<span class="promote"><input type="time" id="promote-time" /> <button class="btn-primary" data-action="promote-confirm" data-item="' +
+          ? '<span class="promote"><input type="time" id="promote-time" autocomplete="off" /> <button class="btn-primary" data-action="promote-confirm" data-item="' +
             item.id +
             '">Set</button></span>'
           : '';
@@ -6385,7 +6385,7 @@ export class App {
 
     const anchorForm =
       this.anchorFormDay === day.id
-        ? '<span class="anchor-form"><input type="time" id="anchor-start" /> <input type="time" id="anchor-end" /> <button class="btn-primary" data-action="add-anchor" data-day="' +
+        ? '<span class="anchor-form"><input type="time" id="anchor-start" autocomplete="off" /> <input type="time" id="anchor-end" autocomplete="off" /> <button class="btn-primary" data-action="add-anchor" data-day="' +
           day.id +
           '">Add</button></span>'
         : '';
@@ -6522,7 +6522,7 @@ export class App {
       day.id +
       '" placeholder="' +
       s.addItemTitle +
-      '" value="' +
+      '" autocomplete="off" value="' +
       esc(this.addTitleDrafts.get(day.id) ?? '') +
       '" /> ' +
       '<button class="btn-secondary" data-action="anchor-it" data-day="' +
@@ -10504,7 +10504,7 @@ export class App {
       '<option value="' + esc(c) + '"' + (picked && c === country ? ' selected' : '') + '>' + esc(c) + '</option>';
     const pickerHtml =
       '<p class="essentials-picker"><label class="essentials-picker__label" for="essentials-country">Country</label>' +
-      '<select id="essentials-country" class="essentials-picker__select">' +
+      '<select id="essentials-country" class="essentials-picker__select" autocomplete="off">' +
       '<option value=""' + (picked ? '' : ' selected') + '>This trip' +
       (tripSections.length ? ' (' + tripSections.map((x) => esc(x.content.country)).join(', ') + ')' : '') +
       '</option>' +
@@ -10752,7 +10752,7 @@ export class App {
     ];
     const shareHtml =
       '<div class="share-controls"><label class="share-preset">Who is this for? ' +
-      '<select id="share-preset">' +
+      '<select id="share-preset" autocomplete="off">' +
       sharePresetOptions
         .map(
           (p) =>
@@ -11254,7 +11254,7 @@ export class App {
     let out =
       '<section class="card money__statement"><h2>Import a bank statement</h2>' +
       '<p class="muted">Export a CSV statement from your bank and pick it here. No bank connection is needed: the file is read on this device, spends inside the trip dates are offered below, and nothing is saved until you confirm. Amounts signed negative count as purchases; money in is reported, never imported as a spend.</p>' +
-      '<p><label>Statement currency <select id="statement-currency">' +
+      '<p><label>Statement currency <select id="statement-currency" autocomplete="off">' +
       options
         .map(
           (code) =>
@@ -11620,7 +11620,7 @@ export class App {
           esc(code) +
           ' = <input class="fx-rate-input" data-currency="' +
           esc(code) +
-          '" type="number" step="any" min="0" inputmode="decimal" value="' +
+          '" type="number" step="any" min="0" inputmode="decimal" autocomplete="off" value="' +
           (rate ? esc(String(rate.homePerUnit)) : '') +
           '" /> ' +
           esc(home ?? 'home currency') +
@@ -11642,7 +11642,7 @@ export class App {
       (this.fxRateNotice
         ? '<p class="money__fx-notice">' + esc(this.fxRateNotice) + '</p>'
         : '') +
-      '<p><label>Home currency <input id="fx-home" type="text" size="4" maxlength="3" value="' +
+      '<p><label>Home currency <input id="fx-home" type="text" size="4" maxlength="3" autocomplete="off" value="' +
       esc(home ?? '') +
       '" placeholder="USD" /></label></p>' +
       (rows
@@ -11836,26 +11836,26 @@ export class App {
       out += '<p class="money__expense-error">' + esc(this.expenseError) + '</p>';
     }
     out +=
-      '<p><label>What for <input type="text" id="exp-title" /></label></p>' +
-      '<p><label>Amount <input type="text" id="exp-amount" inputmode="decimal" placeholder="0.00" /></label> ' +
-      '<label>Currency <select id="exp-currency">' +
+      '<p><label>What for <input type="text" id="exp-title" autocomplete="off" /></label></p>' +
+      '<p><label>Amount <input type="text" id="exp-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" /></label> ' +
+      '<label>Currency <select id="exp-currency" autocomplete="off">' +
       currencies.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('') +
       '</select></label></p>' +
-      '<p><label>Date <input type="date" id="exp-date" value="' +
+      '<p><label>Date <input type="date" id="exp-date" autocomplete="off" value="' +
       esc(trip.startDate) +
       '" /></label> ' +
-      '<label>Category <select id="exp-category">' +
+      '<label>Category <select id="exp-category" autocomplete="off">' +
       EXPENSE_CATEGORIES.map(
         (c) =>
           '<option value="' + c + '">' + esc(EXPENSE_CATEGORY_LABELS[c]) + '</option>',
       ).join('') +
       '</select></label> ' +
-      '<label>Paid by <select id="exp-paidby">' +
+      '<label>Paid by <select id="exp-paidby" autocomplete="off">' +
       people
         .map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>')
         .join('') +
       '</select></label></p>' +
-      '<p><label>Split <select id="exp-mode">' +
+      '<p><label>Split <select id="exp-mode" autocomplete="off">' +
       '<option value="equal">Equally</option>' +
       '<option value="custom">By exact amounts</option>' +
       '<option value="percent">By percentage</option>' +
@@ -11870,9 +11870,9 @@ export class App {
             esc(p.name) +
             '</label> <input type="text" name="exp-custom-' +
             esc(p.id) +
-            '" placeholder="Exact share" inputmode="decimal" /> <input type="text" name="exp-percent-' +
+            '" placeholder="Exact share" inputmode="decimal" autocomplete="off" /> <input type="text" name="exp-percent-' +
             esc(p.id) +
-            '" placeholder="%" inputmode="decimal" /></div>',
+            '" placeholder="%" inputmode="decimal" autocomplete="off" /></div>',
         )
         .join('') +
       '</div>' +
@@ -12330,9 +12330,9 @@ export class App {
       '</section>' +
       '<section class="card checks-add"><h2>Add a to-do</h2>' +
       '<label>What needs doing<input id="check-new-title" type="text" autocomplete="off" placeholder="Book the airport transfer"></label>' +
-      '<label>Due<input id="check-new-due" type="date" value="' + esc(trip.startDate) + '" min="' + esc(trip.startDate) + '" max="' + esc(trip.endDate) + '"></label>' +
+      '<label>Due<input id="check-new-due" type="date" autocomplete="off" value="' + esc(trip.startDate) + '" min="' + esc(trip.startDate) + '" max="' + esc(trip.endDate) + '"></label>' +
       '<label class="checks-add__anchor"><input id="check-new-anchor" type="checkbox"> Keep the same distance from the trip start if the dates move</label>' +
-      '<label>Repeat<select id="check-new-repeat"><option value="0">Does not repeat</option><option value="1">Every day</option><option value="2">Every 2 days</option><option value="7">Every week</option></select></label>' +
+      '<label>Repeat<select id="check-new-repeat" autocomplete="off"><option value="0">Does not repeat</option><option value="1">Every day</option><option value="2">Every 2 days</option><option value="7">Every week</option></select></label>' +
       '<p><button class="btn-primary" data-action="check-create" data-trip="' + trip.id + '">Add to-do</button></p></section>' +
       '<section class="card checks-packing-card"><h2>' +
       s.packing +
@@ -12549,7 +12549,7 @@ export class App {
         : '') +
       (content && trips.length && placeIdeaFromShare(content)
         ? '<section class="card share-target__idea"><p>This looks like a place. Save it as an idea and decide the day later.</p>' +
-          '<p><select id="share-idea-trip" aria-label="Trip">' +
+          '<p><select id="share-idea-trip" aria-label="Trip" autocomplete="off">' +
           trips.map((t) => '<option value="' + esc(t.id) + '">' + esc(t.title) + '</option>').join('') +
           '</select> <button class="btn-primary" data-action="share-idea">Save as an idea</button></p></section>'
         : '') +
@@ -12922,7 +12922,7 @@ export class App {
       const current = isDay ? (day?.title ?? '') : (trip?.title ?? '');
       if (isDay ? !day : !trip) return;
       host.innerHTML =
-        '<form class="title-edit__form"><input class="title-edit__input" type="text" maxlength="120" aria-label="' +
+        '<form class="title-edit__form"><input class="title-edit__input" type="text" maxlength="120" autocomplete="off" aria-label="' +
         (isDay ? 'Day name' : 'Trip name') +
         '" value="' + esc(current) + '" /><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-title-cancel>Cancel</button></form>';
       const form = host.querySelector('form') as HTMLFormElement;
@@ -14877,12 +14877,12 @@ export class App {
       const timed = item.startMin !== null;
       host.innerHTML =
         '<form class="stop-edit" novalidate>' +
-        '<label>Name <input class="stop-edit__title" name="title" type="text" maxlength="120" value="' + esc(item.title) + '" /></label>' +
+        '<label>Name <input class="stop-edit__title" name="title" type="text" maxlength="120" autocomplete="off" value="' + esc(item.title) + '" /></label>' +
         (timed
-          ? '<span class="stop-edit__times"><label>Starts <input name="start" type="time" value="' + timeVal(item.startMin) + '" /></label>' +
-            '<label>Ends <input name="end" type="time" value="' + timeVal(item.endMin) + '" /></label></span>'
+          ? '<span class="stop-edit__times"><label>Starts <input name="start" type="time" autocomplete="off" value="' + timeVal(item.startMin) + '" /></label>' +
+            '<label>Ends <input name="end" type="time" autocomplete="off" value="' + timeVal(item.endMin) + '" /></label></span>'
           : '') +
-        '<label>Notes <textarea name="notes" rows="3" maxlength="2000">' + esc(item.notes) + '</textarea></label>' +
+        '<label>Notes <textarea name="notes" rows="3" maxlength="2000" autocomplete="off">' + esc(item.notes) + '</textarea></label>' +
         '<p class="stop-edit__err muted" role="alert" hidden></p>' +
         '<span class="stop-edit__buttons"><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-stop-cancel>Cancel</button></span></form>';
       const form = host.querySelector('form') as HTMLFormElement;

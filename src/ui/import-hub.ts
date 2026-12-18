@@ -25,8 +25,8 @@ function field(name: keyof TripBrief, label: string, placeholder: string, multi 
   return (
     '<label class="import-hub__field" for="' + id + '"><span>' + esc(label) + '</span>' +
     (multi
-      ? '<textarea id="' + id + '" data-brief="' + name + '" rows="' + rows + '" placeholder="' + esc(placeholder) + '"></textarea>'
-      : '<input id="' + id + '" data-brief="' + name + '" type="text" placeholder="' + esc(placeholder) + '" />') +
+      ? '<textarea id="' + id + '" data-brief="' + name + '" rows="' + rows + '" placeholder="' + esc(placeholder) + '" autocomplete="off"></textarea>'
+      : '<input id="' + id + '" data-brief="' + name + '" type="text" placeholder="' + esc(placeholder) + '" autocomplete="off" />') +
     '</label>'
   );
 }
@@ -86,7 +86,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     field('who', 'Who is going', 'Me and my partner, one of us walks slowly') +
     field('passport', 'Passport', 'Canadian, or UK and Irish') +
     field('budget', 'Budget', 'Not too expensive, or about 150 EUR a day each') +
-    '<label class="import-hub__field"><span>Pace</span><select name="pace" data-brief="pace"><option value="">No preference</option><option value="slow">Slow</option><option value="balanced">Balanced</option><option value="packed">Packed</option></select></label>' +
+    '<label class="import-hub__field"><span>Pace</span><select name="pace" data-brief="pace" autocomplete="off"><option value="">No preference</option><option value="slow">Slow</option><option value="balanced">Balanced</option><option value="packed">Packed</option></select></label>' +
     field('loves', 'What you love', 'good food, viewpoints, anything with a view of the water', true) +
     field('avoid', 'What to avoid', 'crowds, early mornings, long drives', true) +
     field('booked', 'Already booked', 'Flight lands Friday morning, hotel booked for 3 nights. Or paste a confirmation email here as is.', true, 4) +
@@ -102,7 +102,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<p class="import-step__nav"><button type="button" class="btn-primary" data-step-go="3">I have my AI\u2019s reply</button></p></section>' +
     '<div class="import-step" data-step="3" hidden><section class="import-hub__paste"><h3 role="heading" aria-level="2">Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
-    '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
+    '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here" autocomplete="off"></textarea>' +
     '<p class="muted">Pasted only the first part? Your AI may have stopped early, or you may want to come back later. <button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button> Paste that into the same chat, then paste the next reply here as well.</p>' +
     '<div class="import-hub__file-alt">' +
     '<p class="muted">Large file? Open it directly instead of pasting.</p>' +
@@ -140,7 +140,7 @@ export function planReviewHtml(plan: ImportPlan, addToTrip = false): string {
         '<p class="warn">It stopped at: ' + esc(plan.partial) + '. Add the rest before you import, so nothing is missing from the trip.</p>' +
         '<ol class="import-rest__steps"><li><button type="button" class="btn-secondary" data-copy-rest>Copy the message that asks for the rest</button></li>' +
         '<li>Paste it into the same chat with your AI.</li>' +
-        '<li>Paste its reply here:<label class="sr-only" for="plan-rest-text">The rest of the trip</label><textarea id="plan-rest-text" rows="5" placeholder="Paste the rest of the trip here"></textarea>' +
+        '<li>Paste its reply here:<label class="sr-only" for="plan-rest-text">The rest of the trip</label><textarea id="plan-rest-text" rows="5" placeholder="Paste the rest of the trip here" autocomplete="off"></textarea>' +
         '<button type="button" class="btn-primary" data-action="plan-rest-add">Add the rest</button><p class="warn" id="plan-rest-error" role="alert"></p></li></ol></div>'
       : '') +
     '<p><strong>' +

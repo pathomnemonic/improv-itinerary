@@ -316,6 +316,7 @@ export function mount(container: HTMLElement, options: StartupViewOptions): Star
     const box = h('textarea', 'startup__paste') as HTMLTextAreaElement;
     box.setAttribute('placeholder', S.pastePlaceholder);
     box.setAttribute('aria-label', S.pasteTitle);
+    box.setAttribute('autocomplete', 'off');
     pb.appendChild(box);
     pb.appendChild(
       button('startup__minibtn', S.pasteAction, () => state.onPaste((box as HTMLTextAreaElement).value ?? '')),

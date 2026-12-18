@@ -41,7 +41,7 @@ export function lodgingBlockHtml(city: string, country: string): string {
     esc(city) +
     '" data-homebase-input="' +
     esc(city) +
-    '" value="' +
+    '" autocomplete="off" value="' +
     esc(suggestion ? suggestion.areaName : '') +
     '" /></label></p>' +
     '<p><a class="builder-lodging__browse" href="' +

@@ -60,7 +60,7 @@ describe('Trip hub: Companions card (leg E)', () => {
     expect(html).toContain('class="btn-tertiary companion-row__remove" data-action="companion-remove"');
     expect(html).toContain('class="btn-primary" data-action="companion-add"');
     // The vote as selector stays, with the owner as the first option.
-    expect(html).toContain('<select id="vote-as">');
+    expect(html).toContain('<select id="vote-as" autocomplete="off">');
     expect(html).toContain('>You</option>');
     expect(html).toContain('>Priya Nair</option>');
   });
