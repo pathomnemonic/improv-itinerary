@@ -244,6 +244,55 @@ export function extractJsonText(raw: string): string | null {
   return stripCommentsAndCommas(best);
 }
 
+// ---------- Truncation detection ----------
+
+/**
+ * Heuristic: the text smells like itinerary JSON that was truncated
+ * (e.g. by Android clipboard limits) rather than a wholly different format.
+ *
+ * Returns true for a tail-truncated itinerary (start intact, end cut off)
+ * and for a mid-document fragment.
+ * Returns false for a complete valid itinerary JSON.
+ * Returns false for a complete or truncated non-itinerary JSON.
+ * Returns false for plain non-JSON text.
+ * Returns false under 200 characters.
+ *
+ * Braces inside string literals are ignored (respecting backslash escapes),
+ * in the spirit of the scanner firstBalancedObject already uses. Square
+ * brackets are also tracked.
+ */
+export function looksLikeTruncatedJson(raw: string): boolean {
+  const t = raw.trim();
+  if (t.length < 200) return false;
+
+  // Must look like JSON content: quoted keys with values.
+  const jsonish = /["']\s*:\s*["'\d\[{]/.test(t);
+  if (!jsonish) return false;
+
+  // Must contain keys that belong to this app's itinerary format.
+  const hasItineraryKeys =
+    (/"type"\s*:/.test(t) || /"title"\s*:/.test(t) || /"date"\s*:/.test(t) || /"booking"\s*:/.test(t) || /"days"\s*:/.test(t));
+  if (!hasItineraryKeys) return false;
+
+  // Count braces and brackets outside string literals (respecting escapes).
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (inStr) {
+      if (esc) { esc = false; continue; }
+      if (c === '\\') { esc = true; continue; }
+      if (c === '"') { inStr = false; }
+      continue;
+    }
+    if (c === '"') { inStr = true; continue; }
+    if (c === '{' || c === '[') depth++;
+    else if (c === '}' || c === ']') depth--;
+  }
+  return depth !== 0;
+}
+
 // ---------- Field readers ----------
 
 type Obj = Record<string, unknown>;

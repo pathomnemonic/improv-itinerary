@@ -18,6 +18,7 @@ import type { ParsedBooking, ParsedTier1Booking } from '../parse/tier1';
 import { tier1BookingDate } from '../parse/tier1';
 import { parseIcs, type IcsEvent } from '../parse/ics';
 import { applyCalendarEvents } from '../parse/apply-ics';
+import { looksLikeTruncatedJson } from '../parse/itinerary-json';
 import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
 import { downloadCalendar, exportTripCalendar } from '../services/calendar-export';
 import {
@@ -2459,6 +2460,15 @@ export class App {
         location.hash = '#/trip/' + tripId;
       },
       onOtherText: (text) => {
+        if (looksLikeTruncatedJson(text)) {
+          const docError = this.root.querySelector('#doc-import-error') as HTMLElement | null;
+          if (docError) {
+            docError.textContent =
+              'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
+              'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
+          }
+          return;
+        }
         const parsed = parseItineraryDocument(text);
         if (!parsed.startDate || !parsed.endDate) {
           // No trip dates, but a single booking confirmation (a saved .eml, a pasted
@@ -10154,9 +10164,17 @@ export class App {
       onImported: (id) => {
         location.hash = '#/trip/' + id;
       },
-      onOtherText: () => {
+      onOtherText: (text) => {
         const e = this.root.querySelector('#doc-import-error') as HTMLElement | null;
-        if (e) e.textContent = 'That is not in the format this app reads. Copy the prompt above into your AI, then paste its reply here.';
+        if (e) {
+          if (looksLikeTruncatedJson(text)) {
+            e.textContent =
+              'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
+              'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
+          } else {
+            e.textContent = 'That is not in the format this app reads. Copy the prompt above into your AI, then paste its reply here.';
+          }
+        }
       },
     });
   }

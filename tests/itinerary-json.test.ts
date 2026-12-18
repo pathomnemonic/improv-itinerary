@@ -6,6 +6,7 @@ import {
   extractJsonText,
   itineraryPromptText,
   looksLikeItineraryJson,
+  looksLikeTruncatedJson,
   normalizeDate,
   normalizeTime,
   parseItineraryJson,
@@ -175,5 +176,60 @@ describe('chores become checks, not itinerary entries', () => {
       { title: 'Final pack to the cabin limit', deadline: '2027-05-14', date: '2027-05-14', notes: 'Weigh the bag.' },
     ]);
     expect(r.plan.days[0].entries).toHaveLength(2);
+  });
+});
+
+describe('looksLikeTruncatedJson', () => {
+  it('returns true for a mid-document fragment of an itinerary', () => {
+    // A fragment starting from the middle of a day, with itinerary keys but unbalanced braces
+    const fragment = '  "type": "anchor",\n  "title": "Airport to Alfama by metro and tram",\n  "start": "13:00",\n  "durationMin": 60,\n  "cost": { "amount": 2, "max": 4, "currency": "EUR" },\n  "notes": "Metro to Baixa, then tram 28 or a short walk."\n},\n{\n  "type": "idea",\n  "title": "Sunset at Miradouro",\n  "daypart": "evening",\n  "durationMin": 60\n}\n]\n}\n]\n}';
+    // Pad to > 200 chars
+    const padded = fragment + ' '.repeat(Math.max(0, 201 - fragment.length));
+    expect(looksLikeTruncatedJson(padded)).toBe(true);
+  });
+
+  it('returns true for a tail-truncated itinerary (beginning intact, end cut off)', () => {
+    const tail = '{\n  "format": "improv-itinerary",\n  "version": 1,\n  "trip": { "title": "Test trip", "startDate": "2027-06-01", "endDate": "2027-06-03" },\n  "days": [\n    { "date": "2027-06-01", "title": "Day one", "items": [\n      { "type": "anchor", "title": "Walk around town", "start": "10:00"';
+    expect(looksLikeTruncatedJson(tail)).toBe(true);
+  });
+
+  it('returns false for a complete valid itinerary JSON', () => {
+    const complete = JSON.stringify({
+      format: 'improv-itinerary',
+      version: 1,
+      trip: { title: 'Test', startDate: '2027-06-01', endDate: '2027-06-02' },
+      days: [{ date: '2027-06-01', title: 'Day 1', items: [{ type: 'anchor', title: 'Walk' }] }],
+    });
+    expect(looksLikeTruncatedJson(complete)).toBe(false);
+  });
+
+  it('returns false for random non-JSON text', () => {
+    expect(looksLikeTruncatedJson('This is just a plain paragraph of text about travel plans and nothing else at all, really quite long though to get past the minimum character count for the heuristic to even consider it.'
+      + ' More filler text to exceed two hundred characters easily without any JSON content.')).toBe(false);
+  });
+
+  it('returns false for a fragment under 200 characters', () => {
+    expect(looksLikeTruncatedJson('{ "title": "Short" }')).toBe(false);
+  });
+
+  it('returns false for a complete non-itinerary JSON object', () => {
+    const obj = JSON.stringify({ name: 'hello', value: 42, nested: { a: 1 }, list: [1, 2, 3], extra: 'padding to exceed two hundred characters easily so the length check passes without any itinerary keys present at all in this object' });
+    expect(looksLikeTruncatedJson(obj)).toBe(false);
+  });
+
+  it('returns false for a truncated non-itinerary JSON (no itinerary keys)', () => {
+    const nonItin = '{ "name": "hello", "value": 42, "nested": { "a": 1, "b": "some long string to pad this out well past two hundred characters so the length gate does not reject it before the key check runs on it completely';
+    expect(looksLikeTruncatedJson(nonItin)).toBe(false);
+  });
+
+  it('ignores braces inside string values when counting depth', () => {
+    // A complete itinerary whose string values contain braces: depth should be 0
+    const withBraces = JSON.stringify({
+      format: 'improv-itinerary',
+      version: 1,
+      trip: { title: 'Test {with} braces', startDate: '2027-06-01', endDate: '2027-06-02' },
+      days: [{ date: '2027-06-01', title: 'Day {1}', items: [{ type: 'anchor', title: 'Walk }{ around' }] }],
+    });
+    expect(looksLikeTruncatedJson(withBraces)).toBe(false);
   });
 });

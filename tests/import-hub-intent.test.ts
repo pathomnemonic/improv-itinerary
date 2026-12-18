@@ -34,3 +34,40 @@ describe('import hub intent question', () => {
     expect(tag(add, 'data-import-prompt="convert"')).not.toContain('hidden');
   });
 });
+
+// Defect 22 routing gate: the file input stands beside the paste box, not
+// buried in a disclosure, and truncated pastes are caught before the
+// document reader ever sees them.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const detailsDepthAt = (html: string, needle: string): number => {
+  const i = html.indexOf(needle);
+  expect(i).toBeGreaterThan(-1);
+  const before = html.slice(0, i);
+  return (before.match(/<details[\s>]/g) ?? []).length - (before.match(/<\/details>/g) ?? []).length;
+};
+
+describe('import hub file input and truncation routing (Defect 22)', () => {
+  for (const [mode, html] of [
+    ['new trip', importHubHtml()],
+    ['add to trip', importHubHtml({ addToTrip: true })],
+  ] as const) {
+    it(`has exactly one file input and it is not inside a details element (${mode})`, () => {
+      expect(html.split('id="doc-import-file"').length - 1).toBe(1);
+      expect(detailsDepthAt(html, 'id="doc-import-file"')).toBe(0);
+      expect(html).toContain('Open a file');
+    });
+  }
+  it('checks for a cut off paste before routing to the document reader', () => {
+    const hub = readFileSync(join(process.cwd(), 'src/ui/import-hub.ts'), 'utf8');
+    const handler = hub.slice(hub.indexOf("querySelector('#doc-import-review')"));
+    expect(handler.indexOf('looksLikeTruncatedJson(raw)')).toBeGreaterThan(-1);
+    expect(handler.indexOf('looksLikeTruncatedJson(raw)')).toBeLessThan(handler.indexOf('deps.onOtherText(raw)'));
+    expect(handler).toContain('The text looks like part of an itinerary file, but it was cut off');
+  });
+  it('both app import screens branch on the truncation check', () => {
+    const app = readFileSync(join(process.cwd(), 'src/ui/app.ts'), 'utf8');
+    expect(app.split('looksLikeTruncatedJson(text)').length - 1).toBe(2);
+  });
+});

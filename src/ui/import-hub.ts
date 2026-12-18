@@ -11,7 +11,7 @@ import { loadProfile, profileService } from './profile';
 import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
 import type { Trip } from '../core/types';
 import { placesToImportJson, readPlacesFile } from '../parse/places-file';
-import { itineraryPromptText, looksLikeItineraryJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
+import { itineraryPromptText, looksLikeItineraryJson, looksLikeTruncatedJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan } from '../parse/apply-plan';
 import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, type PlanDiff } from '../parse/plan-diff';
 import { dateLabel } from '../core/time';
@@ -103,9 +103,12 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
     '<p class="muted">Pasted only the first part? Your AI may have stopped early, or you may want to come back later. <button type="button" class="btn-tertiary" data-import-rest>Copy: ask my AI to send the rest</button> Paste that into the same chat, then paste the next reply here as well.</p>' +
+    '<div class="import-hub__file-alt">' +
+    '<p class="muted">Large file? Open it directly instead of pasting.</p>' +
+    '<p class="import-hub__file"><label class="btn-secondary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
+    '</div>' +
     '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +
     '<p class="muted">Pasting a document, a Google Doc, a Muse page or any itinerary text straight into the box above also works, but it is in beta: it finds dates, bookings and places, and can miss notes and details. For the most complete import, run it through your AI with our prompt first.</p>' +
-    '<p class="import-hub__file"><label class="btn-tertiary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
     '<details class="import-hub__tips"><summary>Where does my itinerary live?</summary><ul class="plain">' +
     '<li><b>Google Docs:</b> File, Download, Plain text (or select all, copy, paste).</li>' +
     '<li><b>A booking email:</b> save it from your mail app (an .eml file) and open it here.</li>' +
@@ -345,6 +348,12 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
       return;
     }
     if (!looksLikeItineraryJson(raw)) {
+      if (looksLikeTruncatedJson(raw)) {
+        if (err) err.textContent =
+          'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
+          'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
+        return;
+      }
       deps.onOtherText(raw);
       return;
     }
