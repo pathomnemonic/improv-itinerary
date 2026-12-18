@@ -39,6 +39,8 @@ import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { safeStatusHtml, currentOnline } from './safe-status';
 import { showUndoBar } from './undo-bar';
+import { chromeIntact, routeExpectsTabBar, RESTORE_DELAY_MS } from './chrome-restore';
+import { registerAppStateChange } from '../services/auth-native';
 import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
@@ -971,6 +973,14 @@ export class App {
   private mounts: { destroy(): void }[] = [];
   private enrichmentService: PlaceEnrichmentService | null = null;
   private renderSeq = 0;
+  // Chrome restoration (defect 7 fix): a debounced render that
+  // fires after any flow that left the main UI returns. Overlapping
+  // resume events (deep link + auth state change + visibility change
+  // + online) coalesce to one render, and the delay gives the
+  // browser a
+  // frame to finish its own resumption housekeeping before the
+  // DOM write.
+  private chromeRestoreTimer: ReturnType<typeof setTimeout> | null = null;
   // The glance republish coalescer: renders arrive in bursts (an
   // edit, its re render, a sync pull's re render), and each one
   // wants the widget payload fresh. One publish in flight at a
@@ -1536,6 +1546,10 @@ export class App {
 
   start(): void {
     mountOfflineChip();
+    // Chrome restoration listeners (defect 7 fix): every flow that
+    // leaves the main UI and returns must restore the full app
+    // chrome. The listeners here cover every documented category.
+    this.wireResumeListeners();
     // A move between screens cross fades with a small rise (View
     // Transitions API, skipped under reduced motion and where the
     // browser lacks it). Data driven re-renders do not animate.
@@ -2740,6 +2754,108 @@ export class App {
     })();
   }
 
+  /**
+   * Schedule a chrome restoration render. Called by every listener
+   * that detects a return to the main UI from an external flow.
+   * Debounced: overlapping calls within RESTORE_DELAY_MS coalesce
+   * to one render, so the storm of events that fires on a sign in
+   * return (deep link, auth state change, visibility change, focus,
+   * online) produces exactly one DOM write.
+   *
+   * The delay also lets the browser finish its own post resume
+   * housekeeping (compositor, layout, style recalc) before the
+   * render writes the DOM, avoiding the timeout abort the
+   * diagnostics log showed.
+   */
+  private restoreChrome(): void {
+    if (this.chromeRestoreTimer !== null) clearTimeout(this.chromeRestoreTimer);
+    this.chromeRestoreTimer = setTimeout(() => {
+      this.chromeRestoreTimer = null;
+      // Only re render if the chrome is actually broken: a return
+      // that left the DOM intact (the common case for file pickers
+      // and permission dialogs) skips the render entirely.
+      if (!chromeIntact(this.root)) {
+        void this.render();
+      } else if (routeExpectsTabBar(location.hash) && !this.root.querySelector('.tab-bar')) {
+        // The route expects a tab bar but it is missing: the
+        // specific defect 7 symptom. Force a render.
+        void this.render();
+      }
+    }, RESTORE_DELAY_MS);
+  }
+
+  /**
+   * Wire every listener that detects a return to the main UI from
+   * an external flow. Each flow that leaves the UI is listed in
+   * the inventory (tests/chrome-restore.test.ts); every listener
+   * category is documented here.
+   *
+   * Category A — app leaves foreground entirely:
+   *   visibilitychange, Capacitor appStateChange, window focus
+   *   Covers: OAuth sign in, magic link, task switcher, contacts
+   *   picker, photo/file pickers on some devices.
+   *
+   * Category B — OS modal overlay:
+   *   visibilitychange (some devices), window focus
+   *   Covers: permission dialogs, keyboard (via resize below).
+   *
+   * Category C — opens external app:
+   *   visibilitychange, window focus
+   *   Covers: share sheet, directions, external browser, WebView.
+   *
+   * Category D — keyboard open/close:
+   *   resize (the viewport changes)
+   *   Covers: soft keyboard show/hide on mobile.
+   */
+  private wireResumeListeners(): void {
+    // 1. Document visibility change — the broadest signal. Fires
+    // when the app moves between foreground and background on every
+    // platform, covering Categories A, B, and C.
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          this.restoreChrome();
+        }
+      });
+    }
+
+    // 2. Window focus — fires when the window regains focus after
+    // a share sheet, permission dialog, or external app. On some
+    // devices this fires instead of or in addition to
+    // visibilitychange.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', () => {
+        this.restoreChrome();
+      });
+    }
+
+    // 3. Capacitor appStateChange — the native signal for
+    // foreground/background transitions. Fires on iOS and Android
+    // when the app becomes active. On web this is a no op (the
+    // visibilitychange listener covers it).
+    const unsubAppState = registerAppStateChange((isActive) => {
+      if (isActive) {
+        this.restoreChrome();
+      }
+    });
+    // The unsubscribe is not needed for the app's lifetime, but
+    // keeping the reference prevents the listener from being
+    // garbage collected on some engines.
+    void unsubAppState;
+
+    // 4. Window resize — fires when the soft keyboard opens or
+    // closes on mobile, changing the viewport height. The chrome
+    // is not removed by the keyboard, but on some devices the
+    // resize triggers a layout that can interact badly with an
+    // in flight render. The restore ensures the final state is
+    // correct.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', () => {
+        this.restoreChrome();
+      });
+    }
+  }
+
   /** Today's glance from the repo, in the trip's own terms: the
    *  same computation the web glance page renders and the widget
    *  bridge publishes for the native widgets. "Today" and the
@@ -3215,6 +3331,12 @@ export class App {
           } catch (e) {
             this.settingsMessage = e instanceof Error ? e.message : fallback;
           }
+          // Chrome restoration (defect 7 fix): the system browser
+          // return can leave the DOM in a partial state from
+          // overlapping renders. The explicit render here, plus the
+          // resume listeners, ensures at least one complete render
+          // writes the full page.
+          this.restoreChrome();
           await this.render();
         })();
       });
