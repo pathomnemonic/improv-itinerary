@@ -2915,8 +2915,37 @@ export class App {
     this.wireProfileSettings();
     wireAvatarPicker(this.root, { avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook, (l) => void profileService().update({ avatar: l.avatar, skin: l.skin }));
     wireBundledModelSettings(this.root, getBundledModelManager());
-    await this.wireCalendarSyncSettings();
-    await this.wirePushShareSettings();
+    // fix/settings-load-failure-class (Defect 8): each async
+    // settings section is wrapped independently so a failure in one
+    // never blocks the others or the synchronous wiring below them.
+    // A failed section renders its own controls with defaults and a
+    // retry button instead of a dead banner.
+    try {
+      await this.wireCalendarSyncSettings();
+    } catch {
+      const calHost = this.root.querySelector('#calendar-sync-body');
+      if (calHost) {
+        calHost.innerHTML =
+          '<p class="muted">Calendar sync settings could not be loaded. Your feeds and events are still on this device.</p>' +
+          '<p><button type="button" class="btn-secondary" data-action-retry="calendar-sync">Try again</button></p>';
+        calHost.querySelector('[data-action-retry="calendar-sync"]')?.addEventListener('click', () => {
+          void this.render();
+        });
+      }
+    }
+    try {
+      await this.wirePushShareSettings();
+    } catch {
+      const pushHost = this.root.querySelector('#push-share-body');
+      if (pushHost) {
+        pushHost.innerHTML =
+          '<p class="muted">Notification settings could not be loaded. You can try again, or the defaults will be used.</p>' +
+          '<p><button type="button" class="btn-secondary" data-action-retry="push-share">Try again</button></p>';
+        pushHost.querySelector('[data-action-retry="push-share"]')?.addEventListener('click', () => {
+          void this.render();
+        });
+      }
+    }
     wireProductSettings(this.root, productDeps);
     wireDataSettings(this.root, {
       backup: {
@@ -3059,6 +3088,12 @@ export class App {
   // even for events already queued) and this device's registration.
   // Without an account there is nothing to register or store, and
   // the card says so plainly.
+  //
+  // fix/settings-load-failure-class (Defect 8): preferences now fall
+  // back to defaults per category on any read failure (the service
+  // itself catches per category), so the toggles always render with
+  // working controls. A notice appears when defaults are in use and
+  // a retry re renders the whole Settings page.
   private async wirePushShareSettings(): Promise<void> {
     const body = this.root.querySelector('#push-share-body');
     if (!body) return;
@@ -3074,15 +3109,29 @@ export class App {
         '<p class="muted">Sign in to use remote notifications. They are how the app reaches you about a disruption on your trip when you are not looking at it. Nothing is sent until you sign in and turn a category on.</p>';
       return;
     }
+    // fix/settings-load-failure-class (Defect 8): preferences fall
+    // back to defaults on failure so the toggles always render. The
+    // service's own per category catch means prefs is always a
+    // complete record when the user is signed in; it is null only
+    // when the gateway or user is genuinely unavailable.
     let prefs: Awaited<ReturnType<PushShareService['preferences']>> = null;
+    let prefsLoadFailed = false;
     try {
       prefs = await svc.preferences();
     } catch {
       prefs = null;
     }
     if (!prefs) {
-      body.innerHTML = '<p class="warn">Notification settings could not be loaded.</p>';
-      return;
+      // Build a full defaults record so the toggles still render.
+      // The traveler sees every category at its compiled default and
+      // a notice that the server values could not be read.
+      prefsLoadFailed = true;
+      prefs = {} as Record<import('../core/push-events').PushCategory, boolean>;
+      for (const group of NOTIFICATION_TOGGLE_GROUPS) {
+        for (const c of group.categories) {
+          (prefs as Record<string, boolean>)[c] = true;
+        }
+      }
     }
     // Customization layer (Dec 3, 2026): delivery modes, quiet hours
     // and digest settings, and per trip mutes. Each load falls back
@@ -3108,6 +3157,13 @@ export class App {
       mutes = null;
     }
     const trips = await this.repo.listTrips().catch(() => []);
+    // fix/settings-load-failure-class (Defect 8): a notice at the
+    // top of the card when the server read failed, with a retry
+    // button that re renders the whole Settings page.
+    const loadFailedNotice = prefsLoadFailed
+      ? '<p class="muted">Notification settings could not be loaded from the server, so the defaults are shown. Changes you make here will still be saved.</p>' +
+        '<p><button type="button" class="btn-secondary" data-action-retry="push-share">Try again</button></p>'
+      : '';
     const groups = NOTIFICATION_TOGGLE_GROUPS.map((group) => {
       const enabled = group.categories.every((c) => prefs[c]);
       return (
@@ -3181,6 +3237,7 @@ export class App {
             })
             .join('');
     body.innerHTML =
+      loadFailedNotice +
       groups +
       modeRows +
       quietBlock +
@@ -3188,6 +3245,10 @@ export class App {
       '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="push-register">Enable notifications on this device</button></p>' +
       '<p class="muted">Notifications carry no booking details on the lock screen. The detail waits inside the app.</p>' +
       (this.pushMessage ? '<p class="warn">' + esc(this.pushMessage) + '</p>' : '');
+    // fix/settings-load-failure-class (Defect 8): retry button wiring.
+    body.querySelector('[data-action-retry="push-share"]')?.addEventListener('click', () => {
+      void this.render();
+    });
     body.querySelectorAll('.push-toggle').forEach((el) => {
       el.addEventListener('change', () => {
         void (async () => {
@@ -3296,16 +3357,37 @@ export class App {
   // sync, the add form, the waiting change reviews, and the calendar
   // inbox. Rendered and wired as its own unit so every action can
   // refresh just this card's contents through a full re render.
+  //
+  // fix/settings-load-failure-class (Defect 8): the initial data
+  // load is wrapped so a failure renders the add form with an empty
+  // feed list and a retry button, instead of an unhandled rejection
+  // that kills the rest of the Settings page wiring.
   private async wireCalendarSyncSettings(): Promise<void> {
     const host = this.root.querySelector('#calendar-sync-body');
     if (!host) return;
     const svc = this.repo.calendarSync();
-    const [feeds, trips, inbox, proposals] = await Promise.all([
-      svc.listFeeds(),
-      this.repo.listTrips(),
-      svc.listInbox(),
-      svc.listProposals(),
-    ]);
+    let feeds: Awaited<ReturnType<typeof svc.listFeeds>> = [];
+    let trips: Awaited<ReturnType<typeof this.repo.listTrips>> = [];
+    let inbox: Awaited<ReturnType<typeof svc.listInbox>> = [];
+    let proposals: Awaited<ReturnType<typeof svc.listProposals>> = [];
+    let calSyncLoadFailed = false;
+    try {
+      [feeds, trips, inbox, proposals] = await Promise.all([
+        svc.listFeeds(),
+        this.repo.listTrips(),
+        svc.listInbox(),
+        svc.listProposals(),
+      ]);
+    } catch {
+      calSyncLoadFailed = true;
+      // Fall back: trips at least come from the local store and
+      // rarely fail on their own, so try them alone.
+      try {
+        trips = await this.repo.listTrips();
+      } catch {
+        trips = [];
+      }
+    }
     const tripName = (id: string | null): string =>
       id === null
         ? 'Any trip the dates fall in'
@@ -3325,12 +3407,20 @@ export class App {
         )
         .join('');
     const parts: string[] = [];
+    // fix/settings-load-failure-class (Defect 8): a notice and retry
+    // when the initial load failed, ahead of the form that always renders.
+    if (calSyncLoadFailed) {
+      parts.push(
+        '<p class="muted">Calendar sync data could not be loaded. Your feeds are still on this device. You can add a new feed or try loading again.</p>' +
+        '<p><button type="button" class="btn-secondary" data-action-retry="calendar-sync">Try again</button></p>',
+      );
+    }
     parts.push(
       '<p class="muted">Attach a calendar feed (the secret ICS link Google Calendar, Apple Calendar, and Outlook each publish) and the app keeps it in step: on every open it checks the feed, and anything new, changed, or removed arrives as a change review on the trip. Nothing lands on a plan without your say. Feeds stay on this device only.</p>',
     );
-    if (feeds.length === 0) {
+    if (feeds.length === 0 && !calSyncLoadFailed) {
       parts.push('<p class="muted">No calendar feeds attached yet.</p>');
-    } else {
+    } else if (feeds.length > 0) {
       parts.push(
         '<ul class="plain">' +
           feeds
@@ -3437,6 +3527,11 @@ export class App {
       );
     }
     host.innerHTML = parts.join('');
+
+    // fix/settings-load-failure-class (Defect 8): retry button wiring.
+    host.querySelector('[data-action-retry="calendar-sync"]')?.addEventListener('click', () => {
+      void this.render();
+    });
 
     const addForm = host.querySelector('#calsync-add-form') as HTMLFormElement | null;
     addForm?.addEventListener('submit', (ev) => {
