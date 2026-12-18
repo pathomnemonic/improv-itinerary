@@ -13,7 +13,7 @@ import type { Trip } from '../core/types';
 import { placesToImportJson, readPlacesFile } from '../parse/places-file';
 import { itineraryPromptText, looksLikeItineraryJson, looksLikeTruncatedJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan } from '../parse/apply-plan';
-import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, type PlanDiff } from '../parse/plan-diff';
+import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, applyTickedMoves, type PlanDiff } from '../parse/plan-diff';
 import { dateLabel } from '../core/time';
 
 function esc(s: string): string {
@@ -431,6 +431,8 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
                 const it = items.find((x) => x.id === id);
                 if (it) await deps.repo.saveItem({ ...it, status: 'dropped' });
               }
+              // Apply ticked moves.
+              await applyTickedMoves(ticked('move'), diff, deps.repo, res.trip.id);
             }
             deps.onImported(res.trip.id);
           },

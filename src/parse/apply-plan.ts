@@ -16,6 +16,7 @@ import { addDays, daysBetween } from '../core/time';
 import { dayForDate } from './apply';
 import { ticketUrlIn } from '../core/ticket-link';
 import type { ImportPlan, PlanItem } from './itinerary-json';
+import { bestSuggestion } from './plan-diff';
 
 export interface PlanImportResult {
   trip: Trip;
@@ -225,13 +226,13 @@ export async function applyImportPlan(
     let order = 1000;
     for (const idea of plan.ideas) {
       order += 10;
-      // An idea lives on the first day it is suggested for; with no
+      // An idea lives on its best ranked suggestion day; with no
       // suggestion it lands on the first day in its city, falling back
       // to the home day only when no city matches.
-      const first = idea.suggest[0];
+      const best = bestSuggestion(idea.suggest);
       let target: Day;
-      if (first) {
-        target = (await findDay(repo, trip, first.date)) ?? home;
+      if (best) {
+        target = (await findDay(repo, trip, best.date)) ?? home;
       } else {
         const city = cityFromPlace(idea.place);
         const matchedDay = city
