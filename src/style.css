@@ -11259,6 +11259,14 @@ a.where-am-i__action {
   margin-top: var(--space-3);
   padding: var(--space-3);
 }
+/* Defect 2 follow up, Item 1: the preview card wrapper on the
+   welcome screen (screen 1). Its children render through their own
+   classes; this rule places the wrapper in the shell's vertical
+   rhythm, matching the mark and the header row above it. Spacing
+   only; no text pairing introduced. */
+.startup__preview {
+  margin-bottom: var(--space-4);
+}
 
 /* --- Startup: the promise headline takes the display face ------------
    The promise screen is the first impression, and its headline is a
@@ -11347,6 +11355,18 @@ a.where-am-i__action {
 .startup__opt-lead {
   border: 2px solid var(--hairline-strong);
   box-shadow: var(--shadow-lift);
+}
+/* Defect 2 follow up, Item 2: the resting state of a place
+   candidate card on the pick screen (screen 4). A quiet hairline
+   border and the standing card shadow mark the unpicked card as a
+   selectable candidate, so the picked state's outline reads as a
+   change from this resting state rather than as the card's only
+   treatment. Inside the cream preservation scope; uses only
+   existing tokens. The border is decorative (hairline against
+   the card ground, not text); no text pairing introduced. */
+.startup__place {
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-card);
 }
 .startup__place-picked {
   outline-color: var(--role-choice);
@@ -12815,8 +12835,8 @@ a.btn-secondary:not(.button) {
    material above it steps down one grade. The connector, the
    Now marker, the stop cards, and the Today header keep their
    settled forms; no geometry the tests pin moves. The utility
-   bar (Documents, Essentials, Simple view) is untouched: its
-   footprint is the owner's decision. */
+   bar (Simple view, the peek button, and live sharing status)
+   is untouched: its footprint is the owner's decision. */
 
 /* Step up: the section heading over the rail outranks the
    section's other headings (title size at full weight, more air
@@ -15795,8 +15815,14 @@ main[data-day-map-sheet='on'] > .day-view__sheet-handle {
   border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 
-/* Documents, Essentials and Simple view float as three pills at the top,
-   over the page and over the map alike. */
+/* Simple view, the peek button, and live sharing status float as
+   paper pills at the top, over the page and over the map alike:
+   the bar's own ground is taken away (transparent background, no
+   backdrop filter, no border, no shadow) and its pointer events
+   are removed, given back to its buttons alone, which become paper
+   pills with a hairline border and a shadow; when the day map
+   sheet is on the bar goes fixed at the viewport top, centered on
+   the app column, over the map. */
 .today-quickbar {
   background: none;
   -webkit-backdrop-filter: none;
