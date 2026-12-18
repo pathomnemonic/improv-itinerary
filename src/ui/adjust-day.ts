@@ -9,10 +9,12 @@ import {
   IMPORTANCE_LABEL,
   TIME_FLEX_LABEL,
   importanceOf,
+  importanceIsOwn,
   skipOrder,
   timeFlexOf,
   type AdjustProposal,
 } from '../core/adjust-day';
+import { hasCutOrderSignal } from '../core/cut-order';
 import { minutesToLabel } from '../core/time';
 
 export type AdjustStep = 'choose' | 'review';
@@ -67,14 +69,19 @@ function timeValue(min: number): string {
 export function adjustChooseHtml(day: Day, items: Item[], nowMin: number, behindMin: number): string {
   const lates = [15, 30, 45, 60, 90];
   const defaultUntil = Math.min(1380, Math.max(nowMin + 120, nowMin + 30));
-  const order = skipOrder(day, items.filter((i) => i.dayId === day.id));
+  const dayItems = items.filter((i) => i.dayId === day.id);
+  const order = skipOrder(day, dayItems);
+  const hasSignal = hasCutOrderSignal(day, dayItems);
   const skipRows = order
     .slice(0, 6)
     .map(
       (i) =>
         '<li><button type="button" class="adjust-skip" data-action="adjust-pick" data-kind="skip" data-item="' + esc(i.id) + '">' +
         '<span class="adjust-skip__title">' + esc(i.title) + '</span>' +
-        '<span class="adjust-skip__meta">' + esc(IMPORTANCE_LABEL[importanceOf(i, day.date)]) + '</span></button></li>',
+        (hasSignal || importanceIsOwn(i)
+          ? '<span class="adjust-skip__meta">' + esc(IMPORTANCE_LABEL[importanceOf(i, day.date)]) + '</span>'
+          : '') +
+        '</button></li>',
     )
     .join('');
   return (
@@ -108,7 +115,10 @@ export function adjustChooseHtml(day: Day, items: Item[], nowMin: number, behind
     '<button type="button" class="btn-secondary" data-action="adjust-pick" data-kind="short">See the plan</button></div></div>' +
     '<div class="adjust-block"><h3>Skip something</h3>' +
     (skipRows
-      ? '<p class="muted">Most skippable first.</p><ul class="plain adjust-skip-list">' + skipRows + '</ul>'
+      ? (hasSignal
+          ? '<p class="muted">Most skippable first.</p>'
+          : '') +
+        '<ul class="plain adjust-skip-list">' + skipRows + '</ul>'
       : '<p class="muted">Everything left today is booked or marked must do.</p>') +
     '</div>' +
     '<p class="adjust-ai"><button type="button" class="btn-tertiary" data-action="adjust-ask-ai" data-day="' + esc(day.id) + '">Ask my AI instead</button> <span class="muted">Copies today\u2019s plan to paste into your own AI chat.</span></p></section>'

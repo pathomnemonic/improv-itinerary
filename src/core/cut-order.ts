@@ -100,3 +100,38 @@ export function moveInCutOrder(day: Day, items: Item[], itemId: string, delta: -
   next.splice(to, 0, moved);
   return { ...day, cutOrder: next };
 }
+
+/**
+ * Whether the day carries real drop order signal: at least one of
+ *   (a) the traveler has ranked the day (cutOrder is non empty),
+ *   (b) at least one droppable item carries its own stored importance
+ *       (the AI or the file wrote a matters/importance value),
+ *   (c) the AI's suggest ranks for the day discriminate among the
+ *       droppable items (at least two ranked, and not all equal).
+ *
+ * Kind defaults alone are not signal. Bench order alone is not signal.
+ * A single rank that orders nothing is not signal.
+ */
+export function hasCutOrderSignal(day: Day, items: Item[]): boolean {
+  // (a) Traveler ranked.
+  if (day.cutOrder && day.cutOrder.length > 0) return true;
+
+  const droppable = items.filter((i) => isDroppable(i, day.id));
+
+  // (b) At least one droppable item has its own stored importance.
+  if (droppable.some((i) => i.importance !== null && i.importance !== undefined)) return true;
+
+  // (c) Suggest ranks discriminate among droppable items for this date.
+  const ranks: number[] = [];
+  for (const i of droppable) {
+    const r = day.date ? i.suggest?.find((s) => s.date === day.date)?.rank : undefined;
+    if (r !== undefined) ranks.push(r);
+  }
+  if (ranks.length >= 2) {
+    for (let k = 1; k < ranks.length; k++) {
+      if (ranks[k] !== ranks[0]) return true;
+    }
+  }
+
+  return false;
+}

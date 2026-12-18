@@ -17191,6 +17191,32 @@ body::before {
   min-width: var(--tap-min);
   min-height: var(--tap-min);
 }
+
+.cut-order-disclosure {
+  margin-top: 0.5rem;
+}
+.cut-order-disclosure > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.cut-order-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.cut-order-disclosure > summary::after {
+  content: '\25B6';
+  font-size: var(--type-micro);
+  transition: transform 0.15s ease;
+}
+.cut-order-disclosure[open] > summary::after {
+  transform: rotate(90deg);
+}
+.cut-order-disclosure > summary > h3 {
+  margin: 0;
+  display: inline;
+}
 .reorder--dragging {
   position: relative;
   z-index: 5;

@@ -460,7 +460,7 @@ import {
   forkOfferGroups,
   undoForkPatches,
 } from '../core/daypart';
-import { cutOrderEntries, moveInCutOrder } from '../core/cut-order';
+import { cutOrderEntries, moveInCutOrder, hasCutOrderSignal } from '../core/cut-order';
 import { benchOverflowLine, benchOverflowSummary, buildItinerary } from '../core/builder';
 import { lodgingBlockHtml } from './builder-lodging';
 import {
@@ -6310,10 +6310,57 @@ export class App {
       );
     };
 
-    // The cut order has no section of its own any more: the AI ranks each
-    // day's ideas (1, 2, 3) and a late day gives up the worst rank first
-    // (core/cut-order.ts); an order the traveler set earlier still applies.
-    const cutHtml = '';
+    // The cut order section: shows the ranked drop priority only when
+    // real signal exists (the traveler ranked, the AI graded, or the
+    // AI's suggest ranks discriminate). On no signal the section is
+    // absent entirely; on signal it rests collapsed as a closed
+    // disclosure so it does not dominate the day card.
+    const cutEntries = hasCutOrderSignal(day, visible) ? cutOrderEntries(day, visible) : [];
+    const allExplicit = (day.cutOrder && day.cutOrder.length > 0) &&
+      cutEntries.every((e) => e.explicit);
+    const cutHtml =
+      cutEntries.length === 0
+        ? ''
+        : '<details class="cut-order-disclosure">' +
+          '<summary><h3>Skip first if late</h3></summary>' +
+          '<p class="muted">If this day runs late, these go first, in this order.</p>' +
+          '<ol class="cut-order">' +
+          cutEntries
+            .map(
+              (e, idx) =>
+                '<li data-trip="' +
+                trip.id +
+                '" data-day="' +
+                day.id +
+                '" data-item="' +
+                e.itemId +
+                '"><span class="cut-order__handle" aria-hidden="true">\u283F</span><span class="cut-order__title">' +
+                esc(e.title) +
+                '</span>' +
+                (allExplicit || e.explicit ? '' : ' <span class="muted">(in the order added)</span>') +
+                ' <span class="actions">' +
+                (idx > 0
+                  ? '<button class="btn-secondary" data-action="cut-up" data-trip="' +
+                    trip.id +
+                    '" data-day="' +
+                    day.id +
+                    '" data-item="' +
+                    e.itemId +
+                    '">Earlier</button> '
+                  : '') +
+                (idx < cutEntries.length - 1
+                  ? '<button class="btn-secondary" data-action="cut-down" data-trip="' +
+                    trip.id +
+                    '" data-day="' +
+                    day.id +
+                    '" data-item="' +
+                    e.itemId +
+                    '">Later</button>'
+                  : '') +
+                '</span></li>',
+            )
+            .join('') +
+          '</ol></details>';
 
     // The fork offer: two or more of the day's loose picks sharing a
     // daypart can become alternatives, on the traveler's word only.
