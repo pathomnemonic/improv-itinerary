@@ -73,7 +73,13 @@ export function closeTour(): void {
 }
 
 /** Start the tour. `go(route)` navigates to a route suffix; `onReal`
- *  runs when the traveler chooses to make it a real trip. */
+ *  runs when the traveler chooses to make it a real trip.
+ *
+ *  Defect 15 fix: startTour no longer calls markOnboardingSeen itself.
+ *  The caller (app.ts startSampleTour) is responsible for marking
+ *  onboarding seen at the right moment, which is when the tour ends
+ *  (close or real), not when it starts. This prevents a stray tap
+ *  from permanently hiding the first run experience. */
 export function startTour(go: (route: string) => void, onReal: () => void): void {
   closeTour();
   let index = 0;

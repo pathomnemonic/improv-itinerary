@@ -206,6 +206,8 @@ import { proUpgradeHtml } from './pro-upgrade';
 import type { ProController } from '../services/pro-controller';
 import {
   markOnboardingSeen,
+  markSampleDeclined,
+  shouldOfferSample,
   shouldShowOnboarding,
   wireOnboarding,
 } from './onboarding';
@@ -2335,7 +2337,7 @@ export class App {
       '<section class="card"><h2>' +
       s.trips +
       '</h2>' +
-      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { showAction: false }) + '<p><button type="button" class="btn-tertiary" data-action="load-fixture">Look around with a sample trip</button></p>') +
+      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { showAction: false }) + (shouldOfferSample() ? '<p><button type="button" class="btn-tertiary" data-action="load-fixture">Look around with a sample trip</button></p>' : '')) +
       // The two ways in differ, and the screen says how (iteration
       // 7, shell leg): New trip opens a short form and starts a
       // blank trip; the step by step path is the guided builder,
@@ -2642,7 +2644,9 @@ export class App {
   // The first run's sample trip: load the demo trip, show its day (even
   // outside its dates), and walk the five tabs with a pointer each.
   private async startSampleTour(): Promise<void> {
-    markOnboardingSeen();
+    // Defect 15 fix: do NOT mark onboarding seen eagerly here.
+    // Mark it only when the tour ends (close or make real), so the
+    // sample cannot be lost by one stray tap.
     const [{ buildDemoFixture }, { importFixture }] = await Promise.all([
       import('../data/fixture-demo'),
       import('../data/import-fixture'),
@@ -2657,6 +2661,8 @@ export class App {
         location.hash = base + route;
       },
       () => {
+        // The tour ended (close or make real): now mark seen.
+        markOnboardingSeen();
         closeTour();
         location.hash = '#/';
       },
@@ -12882,6 +12888,10 @@ export class App {
       ]);
       await importFixture(this.repo, buildDemoFixture());
       await this.render();
+      return;
+    }
+    if (action === 'load-sample-from-settings') {
+      await this.startSampleTour();
       return;
     }
     if (action === 'parse') {

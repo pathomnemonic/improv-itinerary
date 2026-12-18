@@ -45,6 +45,7 @@ export function feedbackSectionHtml(deps: ProductSettingsDeps): string {
     '<h2>Help and feedback</h2>' +
     '<p><a class="settings-link" href="#/glance">Today at a glance<span class="settings-link__arrow" aria-hidden="true">›</span></a></p>' +
     '<p><a class="settings-link" href="#/welcome">Replay the welcome tour<span class="settings-link__arrow" aria-hidden="true">›</span></a></p>' +
+    '<p><button type="button" class="btn-secondary" data-action="load-sample-from-settings">Try the sample trip</button></p>' +
     gate +
     '<form id="feedback-form" class="feedback-form">' +
     '<label>What is this about? ' +

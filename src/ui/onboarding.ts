@@ -132,6 +132,43 @@ export function markOnboardingSeen(storage: StorageLike | null = defaultStorage(
   }
 }
 
+/** Whether the sample trip has been explicitly declined by the
+ *  traveler, as opposed to merely skipped past during the tour.
+ *  Skipping the tour does NOT decline the sample: the sample remains
+ *  available on the home screen and in Settings until the traveler
+ *  either loads it or expressly declines it. This is a separate
+ *  flag from onboarding seen (Defect 15 fix). */
+export const SAMPLE_DECLINED_KEY = 'improv-itinerary.sample-declined';
+
+export function isSampleDeclined(storage: StorageLike | null = defaultStorage()): boolean {
+  if (!storage) return false;
+  try {
+    return storage.getItem(SAMPLE_DECLINED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markSampleDeclined(storage: StorageLike | null = defaultStorage()): void {
+  if (!storage) return;
+  try {
+    storage.setItem(SAMPLE_DECLINED_KEY, '1');
+  } catch {
+    // Nothing to record on a device that refuses storage.
+  }
+}
+
+/** Whether the sample trip entry point should be shown. It shows when
+ *  the traveler has not explicitly declined it. The onboarding seen
+ *  flag is irrelevant: skipping the tour does not decline the sample,
+ *  and the sample button on the home screen and in Settings remains
+ *  until the traveler either loads it or declines it. Once a real
+ *  (non fixture) trip exists, the sample is offered only from
+ *  Settings, never as a home screen interstitial. */
+export function shouldOfferSample(storage: StorageLike | null = defaultStorage()): boolean {
+  return !isSampleDeclined(storage);
+}
+
 function esc(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -188,7 +225,15 @@ export function onboardingSlideHtml(index: number): string {
 
 /** Wire a rendered walkthrough. onFinish runs once, when the
  *  traveler finishes or skips; the caller marks the tour seen and
- *  routes home. */
+ *  routes home. onSample fires when the traveler taps the sample
+ *  trip button on the final slide.
+ *
+ *  Defect 15 fix: Skip the tour marks the slides as seen but does
+ *  NOT mark the sample as declined. The sample remains available
+ *  on the home screen (for empty homes) and in Settings. Only the
+ *  explicit "Start planning" on the final slide, which the traveler
+ *  reaches by reading all four slides, marks the sample as declined
+ *  (the traveler saw the offer and chose to plan instead). */
 export function wireOnboarding(
   root: HTMLElement,
   state: { index: number },
@@ -207,11 +252,21 @@ export function wireOnboarding(
     if (onSample) {
       host.querySelector('[data-onboarding="sample"]')?.addEventListener('click', onSample);
     }
-    for (const action of ['done', 'skip']) {
-      host
-        .querySelector('[data-onboarding="' + action + '"]')
-        ?.addEventListener('click', onFinish);
-    }
+    // "Start planning" on the final slide: the traveler saw the
+    // sample offer and chose to plan instead, so the sample is
+    // declined. Skip on any slide does NOT decline it.
+    host
+      .querySelector('[data-onboarding="done"]')
+      ?.addEventListener('click', () => {
+        markSampleDeclined();
+        onFinish();
+      });
+    // Skip the tour: marks slides as seen (onFinish calls
+    // markOnboardingSeen in the caller) but the sample stays
+    // available because markSampleDeclined is NOT called here.
+    host
+      .querySelector('[data-onboarding="skip"]')
+      ?.addEventListener('click', onFinish);
   };
   render();
 }
