@@ -1506,6 +1506,13 @@ export class App {
     if (!info) return '';
     const when = new Date(info.quarantinedAtISO).toLocaleString();
     const size = info.byteLength + (info.byteLength === 1 ? ' byte' : ' bytes');
+    if (info.reason === 'engine-load-failed') {
+      return (
+        '<section class="card recovery-notice import-notice"><h2>The app could not load the part that reads and saves your trips.</h2>' +
+        '<p>Your saved trips are still on this device and nothing was damaged. The app opened empty for this visit only, and anything you change now will not be saved. Closing and reopening the app usually fixes this.</p>' +
+        '<p><button class="btn-tertiary" data-action="recovery-dismiss">Dismiss</button></p></section>'
+      );
+    }
     if (info.reason === 'persist-failed') {
       return (
         '<section class="card recovery-notice import-notice"><h2>Your trips are safe, but saving ran into a problem.</h2>' +

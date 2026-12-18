@@ -134,6 +134,10 @@ describe('withBootDeadline (pass 3 slice 19)', () => {
   });
 
   it('exports the deadline main.ts boots under', () => {
-    expect(BOOT_DEADLINE_MS).toBe(20_000);
+    // Re pinned for the boot resilience ruling (Defect 35, Item 6):
+    // the single 20 second deadline became a 30 second overall
+    // backstop behind per step deadlines. Same strength: the exact
+    // exported value is pinned.
+    expect(BOOT_DEADLINE_MS).toBe(30_000);
   });
 });
