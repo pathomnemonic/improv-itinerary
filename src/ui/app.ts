@@ -599,7 +599,7 @@ import {
   DayRouteService,
   createDefaultDayRouteService,
 } from '../services/day-route';
-import { planWeatherSwaps } from '../core/weather-swap';
+import { forecastContextWeather, planWeatherSwaps } from '../core/weather-swap';
 import {
   applyWeatherSwap,
   undoWeatherSwap,
@@ -7830,6 +7830,13 @@ export class App {
                   const replanBench = items.filter(
                     (i: Item) => i.kind === 'bench' && i.startMin === null && i.status === 'planned',
                   );
+                  const replanPlace = cityForDay(day, items)?.city ?? null;
+                  const replanForecastRaw = replanPlace
+                    ? await this.forecast.forecastFor(replanPlace, day.date).catch(() => null)
+                    : null;
+                  const replanForecast = replanForecastRaw
+                    ? { rain: forecastContextWeather(replanForecastRaw) === 'rain' }
+                    : null;
                   const replanProposal = proposeReplacement({
                     dropped: target,
                     day,
@@ -7838,7 +7845,7 @@ export class App {
                     gap: replanGap,
                     dayDate: day.date,
                     now,
-                    forecast: null,
+                    forecast: replanForecast,
                     pacing,
                   });
                   if (replanProposal) {
@@ -8498,6 +8505,13 @@ export class App {
               const replanBench = items.filter(
                 (i: Item) => i.kind === 'bench' && i.startMin === null && i.status === 'planned',
               );
+              const replanPlace = cityForDay(day, items)?.city ?? null;
+              const replanForecastRaw = replanPlace
+                ? await this.forecast.forecastFor(replanPlace, day.date).catch(() => null)
+                : null;
+              const replanForecast = replanForecastRaw
+                ? { rain: forecastContextWeather(replanForecastRaw) === 'rain' }
+                : null;
               const replanProposal = proposeReplacement({
                 dropped: it,
                 day,
@@ -8506,7 +8520,7 @@ export class App {
                 gap: replanGap,
                 dayDate: day.date,
                 now,
-                forecast: null,
+                forecast: replanForecast,
                 pacing,
               });
               if (replanProposal) {
