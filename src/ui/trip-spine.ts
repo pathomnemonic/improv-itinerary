@@ -6,7 +6,7 @@ import type { Trip } from '../core/types';
 let el: HTMLElement | null = null;
 
 export function updateSpine(trip: Trip | null): void {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined' || !document.body) return;
   if (!trip) {
     el?.remove();
     el = null;

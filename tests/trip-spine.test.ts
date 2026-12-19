@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { spineFor } from '../src/core/trip-spine';
+import { updateSpine } from '../src/ui/trip-spine';
+import type { Trip } from '../src/core/types';
 
 const t = { startDate: '2027-05-14', endDate: '2027-05-16', destinations: [] as string[] };
 describe('trip spine', () => {
@@ -11,5 +13,97 @@ describe('trip spine', () => {
   });
   it('junk dates do not throw', () => {
     expect(() => spineFor({ startDate: 'x', endDate: 'y', destinations: [] }, 'z')).not.toThrow();
+  });
+});
+
+// A minimal trip shape, enough for spineFor to compute a fraction.
+const sampleTrip: Trip = {
+  id: 'trip-1',
+  title: 'Test trip',
+  startDate: '2027-01-01',
+  endDate: '2027-01-10',
+  destinations: [],
+  createdBy: 'x',
+  createdAtISO: '2027-01-01T00:00:00Z',
+};
+
+describe('updateSpine', () => {
+  let savedDocument: typeof globalThis.document | undefined;
+
+  beforeEach(() => {
+    savedDocument = globalThis.document;
+  });
+
+  afterEach(() => {
+    if (savedDocument !== undefined) {
+      (globalThis as unknown as Record<string, unknown>).document = savedDocument;
+    } else {
+      delete (globalThis as unknown as Record<string, unknown>).document;
+    }
+  });
+
+  it('returns without throwing when document exists but has no body (the navigation-homes fake document shape)', () => {
+    // Install a fake document with no body property, matching the
+    // shape tests/navigation-homes.test.ts installs: createElement,
+    // querySelector, etc., but no body.
+    const elements: Record<string, unknown>[] = [];
+    (globalThis as unknown as Record<string, unknown>).document = {
+      createElement: (tag: string) => {
+        const el = {
+          tagName: tag.toUpperCase(),
+          className: '',
+          style: {} as Record<string, string>,
+          children: [] as unknown[],
+          setAttribute: () => {},
+          appendChild: (child: unknown) => { (el.children as unknown[]).push(child); return child; },
+          remove: () => {},
+          isConnected: false,
+          firstElementChild: null as unknown,
+          title: '',
+        };
+        el.firstElementChild = el;
+        elements.push(el);
+        return el;
+      },
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      activeElement: null,
+      addEventListener: () => {},
+      // Deliberately no `body` property.
+    };
+
+    // With a trip: must not throw, must not create the spine element
+    // on a body-less document.
+    expect(() => updateSpine(sampleTrip)).not.toThrow();
+
+    // With null (the remove path): must not throw either.
+    expect(() => updateSpine(null)).not.toThrow();
+  });
+
+  it('returns without throwing when document.body is explicitly null', () => {
+    (globalThis as unknown as Record<string, unknown>).document = {
+      body: null,
+      createElement: () => ({
+        tagName: 'DIV',
+        className: '',
+        style: {},
+        children: [],
+        setAttribute: () => {},
+        appendChild: () => {},
+        remove: () => {},
+        isConnected: false,
+        firstElementChild: null,
+        title: '',
+      }),
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      activeElement: null,
+      addEventListener: () => {},
+    };
+
+    expect(() => updateSpine(sampleTrip)).not.toThrow();
+    expect(() => updateSpine(null)).not.toThrow();
   });
 });
