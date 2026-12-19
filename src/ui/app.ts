@@ -1413,6 +1413,7 @@ export class App {
     ecbFetcher: EcbFetcher = fetchEcbText,
     recovery: SqliteRecoveryInfo | null = null,
     proController: ProController | null = null,
+    forecast: RoutedForecastProvider | null = null,
   ) {
     this.root = root;
     loadPrefs();
@@ -1442,6 +1443,9 @@ export class App {
     this.ecbFetcher = ecbFetcher;
     this.recoveryNotice = recovery;
     this.proController = proController ?? null;
+    // Forecast provider override (tests inject a mock); when null the
+    // field initializer's routed provider stands, unchanged.
+    if (forecast !== null) this.forecast = forecast;
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
     if (typeof root.addEventListener === 'function') {
