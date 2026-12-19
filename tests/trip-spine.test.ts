@@ -106,4 +106,39 @@ describe('updateSpine', () => {
     expect(() => updateSpine(sampleTrip)).not.toThrow();
     expect(() => updateSpine(null)).not.toThrow();
   });
+
+  it('returns without throwing when document.body exists but elements lack firstElementChild and style (the dedupe-wiring fake document shape)', () => {
+    // Install a fake document whose body exists but whose elements
+    // have no firstElementChild and no style, matching the shape
+    // tests/dedupe-wiring.test.ts installs.
+    const fakeBody = {
+      tagName: 'BODY',
+      appendChild: () => {},
+      removeChild: () => {},
+    };
+    (globalThis as unknown as Record<string, unknown>).document = {
+      body: fakeBody,
+      createElement: (tag: string) => ({
+        tagName: tag.toUpperCase(),
+        className: '',
+        setAttribute: () => {},
+        appendChild: () => {},
+        remove: () => {},
+        isConnected: false,
+        title: '',
+        // Deliberately no firstElementChild, no style.
+      }),
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      activeElement: null,
+      addEventListener: () => {},
+    };
+
+    // With a trip: must not throw despite firstElementChild being undefined.
+    expect(() => updateSpine(sampleTrip)).not.toThrow();
+
+    // With null (the remove path): must not throw either.
+    expect(() => updateSpine(null)).not.toThrow();
+  });
 });
