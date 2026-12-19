@@ -886,14 +886,20 @@ main .card ul.plain li a:hover {
 
 .journey__day-run {
   display: inline-block;
-  background: rgba(0, 0, 0, 0.38);
-  color: var(--ink-shell);
+  background: rgba(0, 0, 0, 0.58);
+  color: #fff;
   font-size: var(--type-label);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   padding: 4px 10px;
   border-radius: 999px;
   margin: 10px 0 0;
+}
+@media (prefers-color-scheme: dark) {
+  .journey__day-run {
+    background: rgba(0, 0, 0, 0.38);
+    color: var(--ink-shell);
+  }
 }
 
 .journey__day-note {
@@ -2376,6 +2382,16 @@ button.expansion__join {
   font-weight: 700;
   color: var(--teal-ink);
   margin: 10px 0 0;
+}
+
+.today-checks-summary {
+  display: block;
+  padding: 8px 12px;
+  font-size: var(--type-body);
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 8px;
+  background: var(--surface-raised, transparent);
 }
 
 /* ---------- Evening recap ---------- */

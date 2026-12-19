@@ -603,6 +603,25 @@ function compositeOver(fg: [number, number, number, number], bg: [number, number
 }
 
 describe('Defect 1c contrast pairings (C1 and C2)', () => {
+  it('C1: .journey__day-run holds at least 4.5:1 for white text on its darkened pill over Sand paper', () => {
+    // The rule must carry white text and a darkened overlay for light schemes.
+    const bgMatch = css.match(/\.journey__day-run\s*\{[^}]*background:\s*rgba\(0,\s*0,\s*0,\s*([\d.]+)\)/);
+    expect(bgMatch).not.toBeNull();
+    const alpha = parseFloat(bgMatch![1]);
+    expect(alpha).toBeGreaterThanOrEqual(0.5);
+
+    const colorMatch = css.match(/\.journey__day-run\s*\{[^}]*color:\s*#fff/);
+    expect(colorMatch).not.toBeNull();
+
+    // Composite: rgba(0,0,0,alpha) over Sand paper #f6ecd8
+    const bg = compositeOver([0, 0, 0, alpha], hexToRgb('#f6ecd8'));
+    const bgLum = srgbLuminance(...bg);
+    // White text
+    const textLum = srgbLuminance(255, 255, 255);
+    const ratio = luminanceContrast(textLum, bgLum);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('C2: .evening-recap__photo-option holds at least 4.5:1 for Sand ink over #574b90 with the fixed opacity', () => {
     const match = css.match(/\.evening-recap__photo-option\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/);
     expect(match).not.toBeNull();

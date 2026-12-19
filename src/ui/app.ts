@@ -199,7 +199,6 @@ import { buildSearchIndex } from '../core/search';
 import { stayPresenceForDay, stayingAtLine, type StayPresence } from '../core/stay-days';
 import { mountSearchView } from './search';
 import { attachOverlayBehavior, type OverlayHandle } from './modal';
-import { mount as mountTodayChecks } from './today-checks';
 import { mount as mountBehindSchedule } from './behind-schedule-card';
 import { planAlerts } from '../core/alerts';
 import { dispatchAlerts } from '../services/alert-dispatch';
@@ -7631,44 +7630,30 @@ export class App {
     if (seq !== this.renderSeq) return;
     const checksEl = this.root.querySelector('#today-checks');
     if (checksEl && !isTripPlaceholder) {
-      // The checks surface takes the trip's whole check list, not just
-      // this day's: it splits them into Before you go and Today itself
-      // (core/checks splitChecks), hides tomorrow's day checks until
-      // tomorrow, and derives cancellation deadline decisions from
-      // the checks plus the trip's items.
-      this.mounts.push(
-        mountTodayChecks(checksEl as HTMLElement, {
-          checks: allChecks,
-          items: tripItems,
-          days,
-          now: new Date().toISOString(),
-          zone: dayZone,
-          limit: 3,
-          allHref: '#/trip/' + trip.id + '/checks',
-          onComplete: async (checkId) => {
-            const c = allChecks.find((x) => x.id === checkId);
-            if (c) {
-              await this.repo.saveCheck({ ...c, done: true });
-              await this.render();
-            }
-          },
-          onCancelBooking: async (itemId, checkId) => {
-            const item = tripItems.find((x) => x.id === itemId);
-            if (item) {
-              await this.repo.saveItem({ ...item, status: 'dropped' });
-              await this.repo.logEvent(
-                trip.id,
-                item.id,
-                'dropped',
-                'Cancellation decision from the checks list',
-              );
-            }
-            const c = allChecks.find((x) => x.id === checkId);
-            if (c) await this.repo.saveCheck({ ...c, done: true });
-            await this.render();
-          },
-        }),
-      );
+      // Checks on Today: a compact summary line showing the count of
+      // open checks and the nearest deadline, tapping through to the
+      // full checks view. When nothing is due, no line renders.
+      const checksNowIso = new Date().toISOString();
+      const openChecks = allChecks.filter((c) => checkIsOpen(c));
+      if (openChecks.length > 0) {
+        const nearest = openChecks
+          .filter((c) => c.deadline)
+          .sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
+        const line = document.createElement('a');
+        line.className = 'today-checks-summary';
+        line.href = '#/trip/' + trip.id + '/checks';
+        const count = openChecks.length;
+        let label = count === 1 ? '1 to do' : count + ' to do';
+        if (nearest) {
+          const nd = new Date(nearest.deadline + 'T00:00:00Z');
+          const deadlineLabel = Number.isNaN(nd.getTime())
+            ? nearest.deadline
+            : nd.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+          label += ', nearest due ' + deadlineLabel;
+        }
+        line.textContent = label;
+        (checksEl as HTMLElement).appendChild(line);
+      }
     }
     // Behind schedule honesty: one mount, gated to the actual
     // today. renderToday falls back to the first day before the
@@ -9495,7 +9480,7 @@ export class App {
       const recap = buildDayRecap({
         day,
         items: tripItems,
-        events,
+        events: [],
         checks: allChecks,
         record: recapRecord,
         photos: dayPhotos,

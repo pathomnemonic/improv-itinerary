@@ -162,3 +162,16 @@ describe('B(c): Day map has no zoom control', () => {
     expect(dayMapSrc).toContain('zoomControl: false');
   });
 });
+
+describe('B(b): Checks on Today are a compact summary, not the full mount', () => {
+  it('the renderToday region does not mount the full checks view on #today-checks', () => {
+    const appSrc = readFileSync(resolve(__dirname, '../src/ui/app.ts'), 'utf-8');
+    // The old pattern: mountTodayChecks(checksEl
+    // After the fix, the summary is built inline and no mountTodayChecks call exists
+    // on the #today-checks element. The mount is still used on the /checks route.
+    // Look for the specific pattern that was removed:
+    expect(appSrc).not.toMatch(/querySelector\('#today-checks'\)[\s\S]{0,500}mountTodayChecks/);
+    // The summary link pattern is present:
+    expect(appSrc).toContain('today-checks-summary');
+  });
+});
