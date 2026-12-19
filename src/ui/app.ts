@@ -1135,6 +1135,7 @@ export class App {
   // names are kept here for the life of the view.
   private shareNativeFiles: File[] = [];
   private anchorFormDay: string | null = null;
+  private addItemOpenDay: string | null = null;
   // What the traveler typed into a day's add box, kept across the re
   // render that opening the anchor form causes, so the title they typed
   // is still there when the form appears.
@@ -6523,6 +6524,7 @@ export class App {
           day.id +
           '">Add</button></span>'
         : '';
+    const addItemOpen = this.addItemOpenDay === day.id;
 
     // The day's place accent, the same hash the journey hero uses, so
     // a place wears the same colors in Plan and in Today.
@@ -6549,7 +6551,15 @@ export class App {
       esc(trip.id) +
       '" aria-label="Rename this day">' +
       icon('pencil', { size: 16 }) +
-      '</button> ' + dayCollapseButtonHtml(day.id) + ' <span id="forecast-' +
+      '</button> ' + dayCollapseButtonHtml(day.id) +
+      (this.pushShare
+        ? ' <button class="btn-secondary btn-compact" data-action="day-share" data-trip="' +
+          trip.id +
+          '" data-day="' +
+          day.id +
+          '">Share this day</button>'
+        : '') +
+      ' <span id="forecast-' +
       day.id +
       '"></span> <span class="holiday-line" id="holiday-' +
       day.id +
@@ -6559,8 +6569,6 @@ export class App {
       day.id +
       '"></div>' +
       '<p class="day-times">' +
-      s.dayTimes +
-      ': ' +
       times +
       '.' +
       '</p>' +
@@ -6569,20 +6577,12 @@ export class App {
       // no booking references, costs, or private items (core
       // /day-snapshot.ts runs the editions' own sanitizer and safety
       // scan), and the link expires in seven days.
-      (this.pushShare
-        ? '<p class="day-share"><button class="btn-secondary" data-action="day-share" data-trip="' +
-          trip.id +
-          '" data-day="' +
+      (this.pushShare && this.dayShareLinks.get(day.id)
+        ? '<p class="day-share"><span class="muted day-share__path">' +
+          esc(this.dayShareLinks.get(day.id)!.path) +
+          '</span> <button class="btn-danger" data-action="day-share-revoke" data-day="' +
           day.id +
-          '">Share this day</button>' +
-          (this.dayShareLinks.get(day.id)
-            ? ' <span class="muted day-share__path">' +
-              esc(this.dayShareLinks.get(day.id)!.path) +
-              '</span> <button class="btn-danger" data-action="day-share-revoke" data-day="' +
-              day.id +
-              '">Revoke</button>'
-            : '') +
-          '</p>'
+          '">Revoke</button></p>'
         : '') +
       // Staying at lines: stays that checked in on an earlier day and
       // still cover this one, named in one slim line each. The full
@@ -6652,24 +6652,29 @@ export class App {
       '</ul>' +
       forkOfferHtml +
       cutHtml +
-      '<div class="add-item"><input id="add-title-' +
-      day.id +
-      '" placeholder="' +
-      s.addItemTitle +
-      '" autocomplete="off" value="' +
-      esc(this.addTitleDrafts.get(day.id) ?? '') +
-      '" /> ' +
-      '<button class="btn-secondary" data-action="anchor-it" data-day="' +
-      day.id +
-      '">' +
-      s.anchorIt +
-      '</button> ' +
-      '<button class="btn-secondary" data-action="bench-it" data-day="' +
-      day.id +
-      '">' +
-      s.benchIt +
-      '</button> ' +
-      anchorForm +
+      '<div class="add-item">' +
+      (addItemOpen
+        ? '<input id="add-title-' +
+          day.id +
+          '" placeholder="' +
+          s.addItemTitle +
+          '" autocomplete="off" value="' +
+          esc(this.addTitleDrafts.get(day.id) ?? '') +
+          '" /> ' +
+          '<button class="btn-secondary" data-action="anchor-it" data-day="' +
+          day.id +
+          '">' +
+          s.anchorIt +
+          '</button> ' +
+          '<button class="btn-secondary" data-action="bench-it" data-day="' +
+          day.id +
+          '">' +
+          s.benchIt +
+          '</button> ' +
+          anchorForm
+        : '<button class="btn-secondary add-item__open" data-action="add-item-open" data-day="' +
+          day.id +
+          '">+ Add</button>') +
       '</div></section>'
     );
   }
@@ -14842,6 +14847,11 @@ export class App {
       await this.render();
       return;
     }
+    if (action === 'add-item-open' && data.day) {
+      this.addItemOpenDay = data.day;
+      await this.render();
+      return;
+    }
     if (action === 'bench-it' && data.day) {
       const input = this.root.querySelector('#add-title-' + data.day) as HTMLInputElement | null;
       const title = input?.value.trim() ?? '';
@@ -14852,6 +14862,7 @@ export class App {
       }
       this.addTitleDrafts.delete(data.day);
       await this.addItem(data.day, 'bench', title, null, null);
+      this.addItemOpenDay = null;
       await this.render();
       return;
     }
@@ -14877,6 +14888,7 @@ export class App {
         return;
       }
       this.anchorFormDay = null;
+      this.addItemOpenDay = null;
       this.addTitleDrafts.delete(data.day);
       await this.addItem(data.day, 'anchor', title, startMin, endMin);
       await this.render();

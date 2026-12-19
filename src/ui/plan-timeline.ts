@@ -67,28 +67,39 @@ export function gapHtml(gap: Gap, cue: DayIdea | null, dayId: string): string {
   const length = gap.endMin - gap.startMin;
   const px = Math.max(28, Math.min(120, Math.round(length * PX_PER_MIN * 0.6)));
   const at = cue ? (cue.startMin ?? gap.startMin) : gap.startMin;
+  if (cue) {
+    // A gap with a cue renders as a details fold: the summary carries
+    // only the duration label and a chevron; the cue button sits inside
+    // the body, so the resting state is compact.
+    return (
+      '<li class="plan-gap" style="--gap-px:' +
+      px +
+      'px"><details class="plan-gap__details"><summary class="plan-gap__summary"><span class="plan-gap__label">' +
+      esc(durationWords(length)) +
+      ' free</span><span class="plan-gap__chev" aria-hidden="true"></span></summary><div class="plan-gap__body">' +
+      '<button type="button" class="plan-gap__cue" data-action="gap-add" data-item="' +
+      esc(cue.item.id) +
+      '" data-trip="' +
+      esc(cue.item.tripId) +
+      '" data-day="' +
+      esc(dayId) +
+      '" data-start="' +
+      at +
+      '"><span aria-hidden="true">+</span> ' +
+      (cue.rank !== Infinity ? '#' + cue.rank + ' idea: ' : 'Idea: ') +
+      esc(cue.item.title) +
+      ' at ' +
+      esc(minutesToLabel(at)) +
+      '</button>' +
+      '</div></details></li>'
+    );
+  }
+  // No cue: the label alone, no fold, no chevron.
   return (
     '<li class="plan-gap" style="--gap-px:' +
     px +
     'px"><span class="plan-gap__label">' +
     esc(durationWords(length)) +
-    ' free</span>' +
-    (cue
-      ? '<button type="button" class="plan-gap__cue" data-action="gap-add" data-item="' +
-        esc(cue.item.id) +
-        '" data-trip="' +
-        esc(cue.item.tripId) +
-        '" data-day="' +
-        esc(dayId) +
-        '" data-start="' +
-        at +
-        '"><span aria-hidden="true">+</span> ' +
-        (cue.rank !== Infinity ? '#' + cue.rank + ' idea: ' : 'Idea: ') +
-        esc(cue.item.title) +
-        ' at ' +
-        esc(minutesToLabel(at)) +
-        '</button>'
-      : '') +
-    '</li>'
+    ' free</span></li>'
   );
 }

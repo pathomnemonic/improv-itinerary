@@ -228,7 +228,7 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
     const L = await import('leaflet');
     await import('leaflet/dist/leaflet.css');
     const map = L.map(canvas, { scrollWheelZoom: false, fadeAnimation: false, zoomControl: false, attributionControl: false });
-    L.control.zoom({ position: 'topright' }).addTo(map);
+    // Zoom control removed: pinch zoom (attachPinchZoom) handles zoom.
     L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
     // Tiles from the trip's offline pack come first, the network after.
     const PackTileLayer = L.TileLayer.extend({

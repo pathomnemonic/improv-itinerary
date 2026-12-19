@@ -318,7 +318,7 @@ describe('app Plan and Money renderers', () => {
   it('drops the derived times note from the day card', async () => {
     const html = await makeRenderers().dayCard(trip, day);
     expect(html).not.toContain('derived from the timed items');
-    expect(html).toContain('Day times:');
+    expect(html).not.toContain('Day times:');
   });
 
   it('makes the split empty state an action to the Trip tab, not a dead end', async () => {

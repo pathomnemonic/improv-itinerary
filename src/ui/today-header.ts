@@ -59,6 +59,7 @@ import {
   protectedSpansOf,
   timedItems,
 } from '../core/derive';
+import { authoredDayOrder } from '../core/day-order';
 import { allInLeaveByBreakdown, type Pacing } from '../core/leaveby';
 import { durationWords, minutesToLabelRelative } from '../core/time';
 import type { Branch, Day, Item } from '../core/types';
@@ -180,21 +181,15 @@ export interface TodayHeaderFacts {
 }
 
 /**
- * The Journey's own stop order (its visibleStops): dropped items
- * are off the day, the rest sort by start then sort order, untimed
- * last. Rebuilt here so the layout the builder reads is the layout
- * the Journey draws.
+ * The Journey's own stop order (its visibleStops uses
+ * authoredDayOrder): dropped items are off the day, and the shared
+ * day order rule applies to the rest. Rebuilt here so the layout
+ * the builder reads is the layout the Journey draws.
  */
 function trackStops(items: readonly Item[]): Item[] {
-  return items
-    .filter((i) => i.status !== 'dropped')
-    .slice()
-    .sort(
-      (a, b) =>
-        (a.startMin ?? Number.POSITIVE_INFINITY) -
-          (b.startMin ?? Number.POSITIVE_INFINITY) ||
-        a.sortOrder - b.sortOrder,
-    );
+  return authoredDayOrder(
+    items.filter((i) => i.status !== 'dropped'),
+  );
 }
 
 export function buildTodayHeader(input: TodayHeaderInput): TodayHeaderFacts {

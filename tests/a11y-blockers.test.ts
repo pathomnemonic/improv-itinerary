@@ -575,3 +575,46 @@ describe('defect 3 remainder: post-startup-auth wrapper rules exist', () => {
     expect(rule).toMatch(/gap:\s*var\(--space-\d\)/);
   });
 });
+
+// Utility: compute luminance of an sRGB hex color.
+function hexToRgb(hex: string): [number, number, number] {
+  const h = hex.replace('#', '');
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+function srgbLuminance(r: number, g: number, b: number): number {
+  const [rs, gs, bs] = [r, g, b].map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
+}
+function luminanceContrast(l1: number, l2: number): number {
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+function compositeOver(fg: [number, number, number, number], bg: [number, number, number]): [number, number, number] {
+  const a = fg[3];
+  return [
+    Math.round(fg[0] * a + bg[0] * (1 - a)),
+    Math.round(fg[1] * a + bg[1] * (1 - a)),
+    Math.round(fg[2] * a + bg[2] * (1 - a)),
+  ];
+}
+
+describe('Defect 1c contrast pairings (C1 and C2)', () => {
+  it('C2: .evening-recap__photo-option holds at least 4.5:1 for Sand ink over #574b90 with the fixed opacity', () => {
+    const match = css.match(/\.evening-recap__photo-option\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*([\d.]+)\)/);
+    expect(match).not.toBeNull();
+    const alpha = parseFloat(match![1]);
+    expect(alpha).toBeGreaterThanOrEqual(0.3); // raised from 0.14
+
+    // Composite: rgba(255,255,255,alpha) over #574b90
+    const bg = compositeOver([255, 255, 255, alpha], hexToRgb('#574b90'));
+    const bgLum = srgbLuminance(...bg);
+    // Sand ink #1f2a2b
+    const inkLum = srgbLuminance(...hexToRgb('#1f2a2b'));
+    const ratio = luminanceContrast(bgLum, inkLum);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+});

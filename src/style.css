@@ -2573,11 +2573,16 @@ button.expansion__join {
   border: 2px solid transparent;
   border-radius: 12px;
   padding: 6px 10px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.38);
   color: var(--ink-shell);
   font-size: var(--type-button);
   font-weight: 700;
   cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  .evening-recap__photo-option {
+    background: rgba(255, 255, 255, 0.14);
+  }
 }
 
 .evening-recap__photo-option.is-picked {

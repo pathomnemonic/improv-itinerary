@@ -1502,8 +1502,8 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
   // so the traveler's focus and scroll never move under the tap.
   let dropArmed = false;
   let dropArmItemId: string | null = null;
-  let overflowOpen = false;
-  let overflowItemId: string | null = null;
+  // (overflow state removed: the More button and its fold are gone;
+  // every action renders in the card's actions area in plain view.)
   // The Done micro interaction's guard: one completion per tap
   // sequence, so a double tap never applies the status twice.
   let completing = false;
@@ -2045,10 +2045,6 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
     if (dropArmItemId !== item.id) {
       dropArmItemId = item.id;
       dropArmed = false;
-    }
-    if (overflowItemId !== item.id) {
-      overflowItemId = item.id;
-      overflowOpen = false;
     }
     if (completingItemId !== item.id) {
       completingItemId = item.id;
@@ -2759,24 +2755,9 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
         actions.appendChild(done);
       }
       if (state.nextAction) {
-        const more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'btn-secondary';
-        more.dataset.action = 'more';
-        more.setAttribute('aria-expanded', overflowOpen ? 'true' : 'false');
-        more.textContent = S.more;
-        more.addEventListener('click', () => {
-          overflowOpen = !overflowOpen;
-          render();
-        });
-        actions.appendChild(more);
-        const overflow = document.createElement('div');
-        overflow.className =
-          'expansion__overflow' + (overflowOpen ? ' expansion__overflow--open' : '');
-        if (attachButton) overflow.appendChild(attachButton);
-        if (findButton) overflow.appendChild(findButton);
-        if (state.onDrop) overflow.appendChild(buildDropButton());
-        actions.appendChild(overflow);
+        if (attachButton) actions.appendChild(attachButton);
+        if (findButton) actions.appendChild(findButton);
+        if (state.onDrop) actions.appendChild(buildDropButton());
       } else if (state.onDrop) {
         actions.appendChild(buildDropButton());
       }
@@ -2796,23 +2777,8 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
     } else if (state.nextAction && (attachButton || findButton)) {
       const actions = document.createElement('div');
       actions.className = 'expansion__actions';
-      const more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'btn-secondary';
-      more.dataset.action = 'more';
-      more.setAttribute('aria-expanded', overflowOpen ? 'true' : 'false');
-      more.textContent = S.more;
-      more.addEventListener('click', () => {
-        overflowOpen = !overflowOpen;
-        render();
-      });
-      actions.appendChild(more);
-      const overflow = document.createElement('div');
-      overflow.className =
-        'expansion__overflow' + (overflowOpen ? ' expansion__overflow--open' : '');
-      if (attachButton) overflow.appendChild(attachButton);
-      if (findButton) overflow.appendChild(findButton);
-      actions.appendChild(overflow);
+      if (attachButton) actions.appendChild(attachButton);
+      if (findButton) actions.appendChild(findButton);
       body.appendChild(actions);
     }
 
