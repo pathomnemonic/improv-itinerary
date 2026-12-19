@@ -587,6 +587,7 @@ import {
   buildWeatherSwapReview,
   type ChangeReview,
 } from '../core/change-review';
+import { proposeReplacement, gapForDropped, type ReplanProposal } from '../core/replan';
 import {
   buildDayStops,
   haversineCostMatrix,
@@ -1036,6 +1037,14 @@ export class App {
     review: ChangeReview;
     target: Item;
     dayItems: Item[];
+  } | null = null;
+  // The replan engine's pending proposal for one dropped or skipped
+  // stop on Today, held until the traveler applies or cancels it.
+  // Session only, like the notice above.
+  private replanProposal: {
+    tripId: string;
+    dayId: string;
+    proposal: ReplanProposal;
   } | null = null;
   // Bookings whose changed confirmation apply is in flight, claimed
   // synchronously at click time so a double click cannot apply the
@@ -7815,6 +7824,27 @@ export class App {
               const target = headerNext;
               void (async () => {
                 await this.repo.saveItem({ ...target, status: 'dropped' });
+                // Replan engine: propose a replacement from the bench.
+                const replanGap = gapForDropped(target);
+                if (replanGap && detailEl) {
+                  const replanBench = items.filter(
+                    (i: Item) => i.kind === 'bench' && i.startMin === null && i.status === 'planned',
+                  );
+                  const replanProposal = proposeReplacement({
+                    dropped: target,
+                    day,
+                    dayItems: visible,
+                    benchIdeas: replanBench,
+                    gap: replanGap,
+                    dayDate: day.date,
+                    now,
+                    forecast: null,
+                    pacing,
+                  });
+                  if (replanProposal) {
+                    this.replanProposal = { tripId: trip.id, dayId: day.id, proposal: replanProposal };
+                  }
+                }
                 await this.render();
               })();
             } else if (action === 'recalculate') {
@@ -8462,6 +8492,27 @@ export class App {
         onDrop: (it: Item) => {
           void (async () => {
             await this.setItemStatus(it.id, 'dropped');
+            // Replan engine: propose a replacement from the bench.
+            const replanGap = gapForDropped(it);
+            if (replanGap && detailEl) {
+              const replanBench = items.filter(
+                (i: Item) => i.kind === 'bench' && i.startMin === null && i.status === 'planned',
+              );
+              const replanProposal = proposeReplacement({
+                dropped: it,
+                day,
+                dayItems: visible,
+                benchIdeas: replanBench,
+                gap: replanGap,
+                dayDate: day.date,
+                now,
+                forecast: null,
+                pacing,
+              });
+              if (replanProposal) {
+                this.replanProposal = { tripId: trip.id, dayId: day.id, proposal: replanProposal };
+              }
+            }
             await this.render();
           })();
         },
@@ -8949,6 +9000,37 @@ export class App {
         // first, whatever the item is.
         upNext: wentWrongItemId === null,
       });
+    }
+    // Mount the replan engine proposal, if any.
+    if (detailEl && this.replanProposal && this.replanProposal.tripId === trip.id && this.replanProposal.dayId === day.id) {
+      const pending = this.replanProposal;
+      const replanBox = document.createElement('div');
+      replanBox.className = 'replan-proposal';
+      detailEl.appendChild(replanBox);
+      replanBox.appendChild(
+        renderChangeReview(pending.proposal.review, {
+          onApply: () => {
+            void (async () => {
+              // Write the placed replacement and any reflowed items.
+              for (const it of pending.proposal.reflowResult.items) {
+                const orig = visible.find((o: Item) => o.id === it.id);
+                if (!orig || orig.startMin !== it.startMin || orig.endMin !== it.endMin || orig.status !== it.status || orig.kind !== it.kind) {
+                  await this.repo.saveItem(it);
+                }
+              }
+              await undoHistory.record(
+                unifiedEntryForReflowUndo(trip.id, 'reflow', 'Bench replacement', pending.proposal.undo),
+              );
+              this.replanProposal = null;
+              await this.render();
+            })();
+          },
+          onCancel: () => {
+            this.replanProposal = null;
+            void this.render();
+          },
+        }),
+      );
     }
     // The day's unplaced bench ideas, derived inside the journey
     // mount below and read again by the decks mount after it: the
