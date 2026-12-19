@@ -31,61 +31,168 @@ function makeItem(overrides: Partial<Item> = {}): Item {
 }
 
 describe('Failure class 1: guide note dedupe must not collapse notes sharing a title across different places', () => {
-  it('guide notes with the same section and title but different places have distinct dedupe keys', () => {
-    // This test verifies the fix by computing the dedupe key the same way
-    // the fixed dedupeImportedItems does, and asserting that per-country
-    // notes produce different keys.
-    function normTitle(t: string): string {
-      return t.toLowerCase().replace(/\s+/g, ' ').trim();
+  // This test calls the real dedupeImportedItems through a real in-memory
+  // repo. On the unfixed code (grouping by section|normTitle only), the
+  // five per-country notes collapse to one and the assertion fails.
+
+  it('guide notes with the same section and title but different places all survive dedupe', async () => {
+    const { dedupeImportedItems } = await import('../src/parse/apply-plan');
+    const { MemoryStore } = await import('../src/services/store');
+    const { Repo } = await import('../src/services/repo');
+
+    const store = new MemoryStore();
+    const repo = new Repo(store);
+
+    // Create a trip and its single day so the repo is valid.
+    const tripId = 'trip-dedupe-1';
+    await repo.saveTrip({
+      id: tripId,
+      title: 'Dedupe test',
+      startDate: '2027-01-01',
+      endDate: '2027-01-10',
+      destinations: [],
+      createdBy: 'test',
+      createdAtISO: '2027-01-01T00:00:00Z',
+    });
+    await repo.saveDay({
+      id: 'day-1',
+      tripId,
+      date: '2027-01-01',
+      title: '',
+      note: '',
+    });
+
+    // Store five guide notes: same section and title, different places.
+    // On the unfixed code these collapse to one (Taiwan); on the fixed
+    // code all five survive because place is part of the dedupe key.
+    const countries = ['Taiwan', 'Thailand', 'Cambodia', 'Vietnam', 'India'];
+    for (let i = 0; i < countries.length; i++) {
+      await repo.saveGuideNote({
+        id: 'gn-' + i,
+        tripId,
+        section: 'emergency',
+        title: 'Emergency numbers',
+        body: 'Emergency info for ' + countries[i],
+        place: countries[i],
+        sortOrder: i * 10,
+        createdBy: 'test',
+        createdAtISO: '2027-01-01T00:00:00Z',
+      });
     }
-    function guideDedupeKey(g: { section: string; title: string; place?: string }): string {
-      return g.section + '|' + normTitle(g.title) + '|' + (g.place ?? '').toLowerCase().trim();
-    }
 
-    const taiwan = { section: 'emergency', title: 'Emergency numbers', place: 'Taiwan' };
-    const thailand = { section: 'emergency', title: 'Emergency numbers', place: 'Thailand' };
-    const cambodia = { section: 'emergency', title: 'Emergency numbers', place: 'Cambodia' };
-    const vietnam = { section: 'emergency', title: 'Emergency numbers', place: 'Vietnam' };
-    const india = { section: 'emergency', title: 'Emergency numbers', place: 'India' };
+    const beforeNotes = await repo.listGuideNotes(tripId);
+    expect(beforeNotes).toHaveLength(5);
 
-    const keys = new Set([
-      guideDedupeKey(taiwan),
-      guideDedupeKey(thailand),
-      guideDedupeKey(cambodia),
-      guideDedupeKey(vietnam),
-      guideDedupeKey(india),
-    ]);
+    const removed = await dedupeImportedItems(repo, tripId);
 
-    // All five must be distinct keys: none should collapse.
-    expect(keys.size).toBe(5);
+    const afterNotes = await repo.listGuideNotes(tripId);
+    // All five must survive: they are distinct notes, not duplicates.
+    expect(afterNotes).toHaveLength(5);
+    expect(removed).toBe(0);
+    // Every country's note is still present.
+    const places = afterNotes.map((n) => n.place).sort();
+    expect(places).toEqual(['Cambodia', 'India', 'Taiwan', 'Thailand', 'Vietnam']);
   });
 
-  it('guide notes with the same section, title, and place still collapse (true duplicates)', () => {
-    function normTitle(t: string): string {
-      return t.toLowerCase().replace(/\s+/g, ' ').trim();
-    }
-    function guideDedupeKey(g: { section: string; title: string; place?: string }): string {
-      return g.section + '|' + normTitle(g.title) + '|' + (g.place ?? '').toLowerCase().trim();
+  it('true duplicates (same section, title, and place) still collapse', async () => {
+    const { dedupeImportedItems } = await import('../src/parse/apply-plan');
+    const { MemoryStore } = await import('../src/services/store');
+    const { Repo } = await import('../src/services/repo');
+
+    const store = new MemoryStore();
+    const repo = new Repo(store);
+
+    const tripId = 'trip-dedupe-2';
+    await repo.saveTrip({
+      id: tripId,
+      title: 'Dedupe test 2',
+      startDate: '2027-01-01',
+      endDate: '2027-01-10',
+      destinations: [],
+      createdBy: 'test',
+      createdAtISO: '2027-01-01T00:00:00Z',
+    });
+    await repo.saveDay({
+      id: 'day-2',
+      tripId,
+      date: '2027-01-01',
+      title: '',
+      note: '',
+    });
+
+    // Two notes with identical section, title, and place: a true duplicate.
+    for (let i = 0; i < 2; i++) {
+      await repo.saveGuideNote({
+        id: 'gn-dup-' + i,
+        tripId,
+        section: 'health',
+        title: 'Health basics',
+        body: 'Health info for Thailand',
+        place: 'Thailand',
+        sortOrder: i * 10,
+        createdBy: 'test',
+        createdAtISO: '2027-01-01T00:00:00Z',
+      });
     }
 
-    const a = { section: 'health', title: 'Health basics', place: 'Thailand' };
-    const b = { section: 'health', title: 'Health basics', place: 'Thailand' };
+    const beforeNotes = await repo.listGuideNotes(tripId);
+    expect(beforeNotes).toHaveLength(2);
 
-    expect(guideDedupeKey(a)).toBe(guideDedupeKey(b));
+    const removed = await dedupeImportedItems(repo, tripId);
+
+    const afterNotes = await repo.listGuideNotes(tripId);
+    // One duplicate removed, one kept.
+    expect(afterNotes).toHaveLength(1);
+    expect(removed).toBeGreaterThanOrEqual(1);
+    expect(afterNotes[0].place).toBe('Thailand');
   });
 
-  it('guide notes with no place still collapse on section and title', () => {
-    function normTitle(t: string): string {
-      return t.toLowerCase().replace(/\s+/g, ' ').trim();
-    }
-    function guideDedupeKey(g: { section: string; title: string; place?: string }): string {
-      return g.section + '|' + normTitle(g.title) + '|' + (g.place ?? '').toLowerCase().trim();
+  it('notes with no place still collapse on section and title', async () => {
+    const { dedupeImportedItems } = await import('../src/parse/apply-plan');
+    const { MemoryStore } = await import('../src/services/store');
+    const { Repo } = await import('../src/services/repo');
+
+    const store = new MemoryStore();
+    const repo = new Repo(store);
+
+    const tripId = 'trip-dedupe-3';
+    await repo.saveTrip({
+      id: tripId,
+      title: 'Dedupe test 3',
+      startDate: '2027-01-01',
+      endDate: '2027-01-10',
+      destinations: [],
+      createdBy: 'test',
+      createdAtISO: '2027-01-01T00:00:00Z',
+    });
+    await repo.saveDay({
+      id: 'day-3',
+      tripId,
+      date: '2027-01-01',
+      title: '',
+      note: '',
+    });
+
+    // Two notes with the same section and title, both with no place.
+    for (let i = 0; i < 2; i++) {
+      await repo.saveGuideNote({
+        id: 'gn-noplace-' + i,
+        tripId,
+        section: 'other',
+        title: 'Assumptions I made',
+        body: 'Some assumptions',
+        place: '',
+        sortOrder: i * 10,
+        createdBy: 'test',
+        createdAtISO: '2027-01-01T00:00:00Z',
+      });
     }
 
-    const a = { section: 'other', title: 'Assumptions I made', place: '' };
-    const b = { section: 'other', title: 'Assumptions I made' };
+    const removed = await dedupeImportedItems(repo, tripId);
 
-    expect(guideDedupeKey(a)).toBe(guideDedupeKey(b));
+    const afterNotes = await repo.listGuideNotes(tripId);
+    expect(afterNotes).toHaveLength(1);
+    expect(removed).toBeGreaterThanOrEqual(1);
   });
 });
 
