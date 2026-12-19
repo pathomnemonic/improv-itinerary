@@ -527,11 +527,13 @@ export async function dedupeImportedItems(repo: Repo, tripId: string): Promise<n
     }
   }
 
-  // Dedupe guide notes by section|normTitle, keeping one per key.
+  // Dedupe guide notes by section|normTitle|place, keeping one per key.
+  // Place is part of the identity: "Emergency numbers" for Taiwan and
+  // "Emergency numbers" for Thailand are distinct notes, not duplicates.
   const allGuide = await repo.listGuideNotes(tripId);
   const guideGroups = new Map<string, GuideNote[]>();
   for (const g of allGuide) {
-    const key = g.section + '|' + normTitle(g.title);
+    const key = g.section + '|' + normTitle(g.title) + '|' + (g.place ?? '').toLowerCase().trim();
     const arr = guideGroups.get(key);
     if (arr) arr.push(g);
     else guideGroups.set(key, [g]);

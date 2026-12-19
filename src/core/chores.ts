@@ -1,13 +1,21 @@
 // Chores that were imported as day entries ("Final pack to the cabin limit")
 // belong on the checklist. This finds them among stored items so an existing
 // trip can be tidied with one tap. Conservative: untimed, unbooked, not in a
-// choice, no price, and a chore verb first.
+// choice, no price, no place, and a chore verb first. The place check reads
+// the "Where: " marker that the import path writes into notes when a plan
+// item carries a place, aligning this test with the parser's own looksLikeTask
+// which exempts placed items.
 
 import type { Check, Item } from './types';
 
 const TASK_START =
   /^\s*(final(?:ly)?\s+|last[ -]minute\s+)?(pack|buy|file|download|print|weigh|charge|renew|install|back ?up|submit|register|order|documents?\s+sweep|set ?up|sort out|top up|refill)\b/i;
 
+/**
+ * True when a stored item looks like a chore (a prep task, not a stop).
+ * An item whose notes begin with "Where: " carries a place from the
+ * import, so it is a stop the traveler plans to visit, not a chore.
+ */
 export function itemIsChore(item: Item): boolean {
   return (
     item.kind === 'anchor' &&
@@ -18,6 +26,7 @@ export function itemIsChore(item: Item): boolean {
     item.endMin === null &&
     (item.daypart ?? null) === null &&
     item.costAmount === null &&
+    !item.notes.startsWith('Where: ') &&
     TASK_START.test(item.title)
   );
 }
