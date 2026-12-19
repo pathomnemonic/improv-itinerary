@@ -510,6 +510,7 @@ import { renderTripSummaryCardPng } from '../services/push-share';
 import { shareBlobFile, shareText } from '../services/push-share/share';
 import { onAppUrlOpen, onNotificationRoute } from '../services/push-share/push';
 import { daySnapshotLines } from '../core/day-snapshot';
+import { trackDistanceKm, trackRecordId } from '../core/day-track';
 import { safetyConfigured } from '../core/push-events';
 import { buildGhostTrail } from '../core/trails';
 import { buildLinePoster } from '../core/line-poster';
@@ -1732,6 +1733,11 @@ export class App {
       })();
     }
     if (!(parts[0] === 'trip' && parts[2] === 'today')) {
+      // Fog of war records only while Today is open: leaving the
+      // route stops any running track recording.
+      void import('../services/track-recording')
+        .then((m) => m.stopRecording())
+        .catch(() => undefined);
       this.dayPreview = null;
       // A look at the day view outside the trip lasts only while you are
       // on Today: leaving it and coming back shows the overview again.
@@ -7443,6 +7449,15 @@ export class App {
     // FIX: check the generation before the first full-path DOM write.
     if (seq !== this.renderSeq) return;
 
+    // Fog of war: this trip's track recording opt in, read before
+    // the quickbar renders so its toggle states the current choice;
+    // the recording start and stop below use the same read.
+    const trackOptInRecord = await this.repo.rawStore().get<{ id: string; enabled?: boolean }>(
+      'settings',
+      'track-recording:' + trip.id,
+    );
+    const trackEnabled = trackOptInRecord?.enabled === true;
+
     // Adjust my day: the hero button, or the open panel (choose, review,
     // or the applied confirmation with its undo).
     let adjustSection = '';
@@ -7496,7 +7511,10 @@ export class App {
       // button (tomorrow or next day), and the live sharing status
       // when active. Documents and Essentials live on the Kit tab
       // only: one home per feature, no second entry point here.
-      '<nav class="today-quickbar" aria-label="Today options"><button class="today-quickbar__btn" data-action="low-power">' +
+      '<nav class="today-quickbar" aria-label="Today options"><button class="today-quickbar__btn" data-action="track-recording" data-trip="' + esc(trip.id) + '">' +
+    icon('plan') +
+    (trackEnabled ? 'Recording walk' : 'Record walk') +
+    '</button><button class="today-quickbar__btn" data-action="low-power">' +
       icon('eye') +
       // The button is labeled by what it does (iteration 9,
       // leg D): one tap switches Today to the simple view (the
@@ -7771,6 +7789,25 @@ export class App {
     const positionQuery = todayPosition
       ? todayPosition.lat + ',' + todayPosition.lng
       : null;
+    // Fog of war: foreground track recording while Today is open.
+    // Starts only when this trip's opt in is on and location is on;
+    // any other state stops a recording left running.
+    if (trackEnabled && locationEnabled()) {
+      const { startRecording, isRecording } = await import('../services/track-recording');
+      if (!isRecording()) {
+        startRecording(this.repo.rawStore(), trip.id, day.id);
+      }
+    } else {
+      const { stopRecording, isRecording } = await import('../services/track-recording');
+      if (isRecording()) stopRecording();
+    }
+    // Load the day's track for rendering on the map and the recap.
+    const dayTrackRecord = await this.repo.rawStore().get<{
+      id: string; points: { lat: number; lng: number; t: number }[];
+    }>('settings', trackRecordId(day.id));
+    const trackPoints: { lat: number; lng: number }[] =
+      dayTrackRecord?.points?.map((p) => ({ lat: p.lat, lng: p.lng })) ?? [];
+    if (seq !== this.renderSeq) return;
     const travelFromHere = async (item: Item): Promise<number | null> => {
       if (!positionQuery) return null;
       const routed = await resolveTravelMin(this.travelTime, positionQuery, placeQueryFor(item));
@@ -9207,6 +9244,8 @@ export class App {
             // The map is always the top of Today when the day has places;
             // the sheet's drag is how a traveler gives it more or less room.
             initialMapOn: true,
+            // Fog of war: the day's walked track as a polyline layer.
+            trackPoints: trackPoints.length > 0 ? trackPoints : undefined,
             live: {
               relation: day.date < todayIso() ? 'past' : day.date > todayIso() ? 'future' : 'today',
               nowMin: new Date().getHours() * 60 + new Date().getMinutes(),
@@ -9795,6 +9834,11 @@ export class App {
             })();
           },
           money: recapMoney,
+          // Fog of war: the day's walked distance from its track.
+          walkedKm:
+            dayTrackRecord && dayTrackRecord.points.length > 1
+              ? trackDistanceKm(dayTrackRecord.points)
+              : undefined,
           tomorrowDecision,
           onSwapTomorrowDecision: swapTomorrowBranch,
           onResolveTomorrowDecision: resolveTomorrowBranch,
@@ -13545,6 +13589,29 @@ export class App {
         await this.repo.logEvent(idea.tripId, idea.id, 'promoted', 'Added to a free stretch of the day');
         await this.render();
       }
+      return;
+    }
+    if (action === 'track-recording' && data.trip) {
+      // Fog of war: flip this trip's track recording opt in. Turning
+      // it off stops a running recording at once; turning it on takes
+      // effect at the render below, which starts the recording when
+      // Today is showing this trip.
+      const tripId = data.trip;
+      const current = await this.repo.rawStore().get<{ id: string; enabled?: boolean }>(
+        'settings',
+        'track-recording:' + tripId,
+      );
+      const enabled = !(current?.enabled === true);
+      await this.repo.rawStore().put('settings', {
+        id: 'track-recording:' + tripId,
+        tripId,
+        enabled,
+      });
+      if (!enabled) {
+        const { stopRecording } = await import('../services/track-recording');
+        stopRecording();
+      }
+      await this.render();
       return;
     }
     if (action === 'low-power') {

@@ -1188,6 +1188,9 @@ export interface DayViewMapOptions {
   onLocate?: () => void;
   /** Overrides the stored map choice for this mount (tests). */
   initialMapOn?: boolean;
+  /** Fog of war: the day's walked track points, drawn on the map
+   *  as a polyline layer. Absent or empty: no track layer. */
+  trackPoints?: readonly LatLng[];
 }
 
 export interface DayViewOptions extends JourneyOptions {
@@ -1296,6 +1299,7 @@ export function mountDayView(
       onSelect: (item: Item) => select(item),
       ...(state.map?.live ? { live: state.map.live } : {}),
       ...(state.map?.onLocate ? { onLocate: state.map.onLocate } : {}),
+      ...(state.map?.trackPoints ? { trackPoints: state.map.trackPoints } : {}),
       ...(state.map?.buildOptimizeProposal
         ? { onOptimize: () => void runOptimize() }
         : {}),

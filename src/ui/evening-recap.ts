@@ -7,6 +7,7 @@
 // built from user content on shared trips.
 
 import { draftJournalLine } from '../core/recap-draft';
+import { formatTrackDistance } from '../core/day-track';
 import { moneyTotalsLabel, type DayRecap, type RecapMoney } from '../core/recap';
 import type { TomorrowBranchPrompt } from '../core/branch-decisions';
 import type { ReadinessNext } from '../core/readiness-next';
@@ -40,6 +41,7 @@ export const EVENING_RECAP_STRINGS = {
   offlineReady: 'Tomorrow is ready offline',
   onDeviceHeading: 'On this device (works with no connection)',
   needsConnectionHeading: 'Needs a connection',
+  walkedToday: 'Walked today',
   spentToday: 'Spent today',
   stillDueTomorrow: 'Still due tomorrow',
   moneyMissingCurrency: (count: number) =>
@@ -107,6 +109,9 @@ export interface EveningRecapOptions {
    *  There is no day plan figure, so no over or under is ever shown.
    *  Omitted or null: no money rows. */
   money?: RecapMoney | null;
+  /** Fog of war: the day's walked distance in kilometres, from the
+   *  day's recorded track. Omitted, null or 0: no walked row. */
+  walkedKm?: number | null;
   /** Tomorrow's first branch decision prompt, precomputed by
    *  firstBranchPrompt in core/branch-decisions.ts. Omitted or null:
    *  no decision section. */
@@ -141,6 +146,7 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
     onDownloadTonight: options.onDownloadTonight,
     offlineBusy: options.offlineBusy ?? false,
     money: options.money ?? null,
+    walkedKm: options.walkedKm ?? null,
     tomorrowDecision: options.tomorrowDecision ?? null,
     onSwapTomorrowDecision: options.onSwapTomorrowDecision,
     onResolveTomorrowDecision: options.onResolveTomorrowDecision,
@@ -534,6 +540,9 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
     counts.appendChild(
       countRow(S.checks, S.checksValue(recap.checksCompleted, recap.checksTotal)),
     );
+    if (state.walkedKm != null && state.walkedKm > 0) {
+      counts.appendChild(countRow(S.walkedToday, formatTrackDistance(state.walkedKm)));
+    }
     body.appendChild(counts);
     renderMoney(body);
     renderJournal(body);
