@@ -21,6 +21,7 @@ import { applyCalendarEvents } from '../parse/apply-ics';
 import { looksLikeTruncatedJson } from '../parse/itinerary-json';
 import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
 import { downloadCalendar, exportTripCalendar } from '../services/calendar-export';
+import { exportTrip } from '../core/trip-export';
 import { downloadFile } from './download-file';
 import {
   defaultStatementCurrency,
@@ -5523,7 +5524,9 @@ export class App {
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
-      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><div class="trip-delete" data-trip-delete="' +
+      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
+      esc(trip.id) +
+      '">Download trip</button></p><div class="trip-delete" data-trip-delete="' +
       esc(trip.id) +
       '"><button type="button" class="btn-tertiary btn-danger" data-action="trip-delete-ask" data-trip="' +
       esc(trip.id) +
@@ -13764,6 +13767,19 @@ export class App {
       if (trip && ics) {
         const ok = downloadCalendar(ics, trip.title);
         if (!ok) flashNotice('The calendar file could not be downloaded. Try again or export from a browser.');
+      }
+      return;
+    }
+    if (action === 'export-trip' && data.trip) {
+      // Structured export: the whole trip as an import format JSON
+      // file (core/trip-export.ts, the reverse of applyImportPlan),
+      // the traveler's own backup and transfer copy.
+      const trip = await this.repo.getTrip(data.trip);
+      if (trip) {
+        const exported = await exportTrip(this.repo, data.trip);
+        const json = JSON.stringify(exported, null, 2);
+        const ok = downloadFile((exported.trip.title || 'trip') + '.json', json, 'application/json');
+        if (!ok) flashNotice('The trip file could not be downloaded. Try again or export from a browser.');
       }
       return;
     }
