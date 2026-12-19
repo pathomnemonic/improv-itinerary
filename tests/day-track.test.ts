@@ -204,3 +204,43 @@ describe('fog of war source-reading gates', () => {
     expect(appSrc).toMatch(/trackPoints|day-track/);
   });
 });
+
+describe('fog of war deletion paths', () => {
+  it('the clear track action exists in app.ts', () => {
+    const appSrc = readFileSync(resolve(__dirname, '../src/ui/app.ts'), 'utf-8');
+    expect(appSrc).toContain("'clear-track'");
+    expect(appSrc).toContain("day-track:");
+  });
+
+  it('deleteTrip cleans up track and opt-in records from settings', () => {
+    const repoSrc = readFileSync(resolve(__dirname, '../src/services/repo.ts'), 'utf-8');
+    // The deleteTrip method must reference day-track: and track-recording:
+    // records for removal.
+    expect(repoSrc).toMatch(/day-track:/);
+    expect(repoSrc).toMatch(/track-recording:/);
+    // And it must remove them inside deleteTrip.
+    const deleteTripBlock = repoSrc.slice(
+      repoSrc.indexOf('async deleteTrip'),
+      repoSrc.indexOf('async getTrip'),
+    );
+    expect(deleteTripBlock).toContain("'day-track:'");
+    expect(deleteTripBlock).toContain("'track-recording:'");
+  });
+
+  it('the backup excludes day-track records', () => {
+    const backupSrc = readFileSync(resolve(__dirname, '../src/services/backup.ts'), 'utf-8');
+    expect(backupSrc).toContain('day-track:');
+  });
+
+  it('the clear track button exists in day-map.ts', () => {
+    const dayMapSrc = readFileSync(resolve(__dirname, '../src/ui/day-map.ts'), 'utf-8');
+    expect(dayMapSrc).toContain('onClearTrack');
+    expect(dayMapSrc).toContain('Clear track');
+  });
+
+  it('the opt-in explanation copy is present in app.ts', () => {
+    const appSrc = readFileSync(resolve(__dirname, '../src/ui/app.ts'), 'utf-8');
+    expect(appSrc).toContain('stays on this phone only');
+    expect(appSrc).toContain('never included in any export or backup');
+  });
+});

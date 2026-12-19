@@ -17392,6 +17392,8 @@ a.readiness-summary .readiness-meter {
 @media (prefers-reduced-motion: reduce) { .day-map-you__ping, .day-view--map-on .day-map .leaflet-overlay-pane svg path.day-map-route--now { animation: none; } }
 .day-map__locate{position:absolute;z-index:600;top:var(--space-3);left:var(--space-3);min-height:var(--tap-min);padding:0 var(--space-4);border-radius:var(--radius-pill);border:0;background:rgb(var(--teal-glass-rgb) / 0.86);color:var(--ink-shell);font:inherit;font-size:var(--type-label);font-weight:700;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .day-map__locate[hidden]{display:none}
+.day-map__clear-track{position:absolute;z-index:600;top:var(--space-3);right:var(--space-3);min-height:var(--tap-min);padding:0 var(--space-4);border-radius:var(--radius-pill);border:0;background:rgb(var(--teal-glass-rgb) / 0.86);color:var(--ink-shell);font:inherit;font-size:var(--type-label);font-weight:700;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.day-map__clear-track[hidden]{display:none}
 .day-map{position:relative}
 .highlights__away{display:block;font-size:var(--type-small);color:var(--muted);margin-top:var(--space-1)}
 

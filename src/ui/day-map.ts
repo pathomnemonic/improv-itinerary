@@ -405,6 +405,10 @@ export interface DayMapOptions {
   /** Fog of war: the day's walked track points for the polyline
    *  layer. Absent: no track layer. */
   trackPoints?: readonly LatLng[];
+  /** Fog of war: present when the day has a recorded track the
+   *  traveler can clear: renders the "Clear track" action. The
+   *  removal itself is the host's; this button only asks. */
+  onClearTrack?: () => void;
 }
 
 export interface DayMapHandle {
@@ -447,9 +451,14 @@ export function mountDayMap(
   locateBtn.className = 'day-map__locate';
   locateBtn.textContent = 'Show where I am';
   locateBtn.addEventListener('click', () => state.onLocate?.());
+  const clearTrackBtn = document.createElement('button');
+  clearTrackBtn.type = 'button';
+  clearTrackBtn.className = 'day-map__clear-track';
+  clearTrackBtn.textContent = 'Clear track';
+  clearTrackBtn.addEventListener('click', () => state.onClearTrack?.());
   const corridorWrap = document.createElement('div');
   corridorWrap.className = 'day-map__corridor';
-  root.append(canvas, locateBtn, fallbackEl, summary, legsList, optimizeBtn, corridorWrap);
+  root.append(canvas, locateBtn, clearTrackBtn, fallbackEl, summary, legsList, optimizeBtn, corridorWrap);
 
   const itemById = (): Map<string, Item> =>
     new Map(state.stops.map((s) => [s.item.id, s.item]));
@@ -491,6 +500,7 @@ export function mountDayMap(
     const movable = state.stops.filter((s) => !s.fixed).length;
     optimizeBtn.hidden = !(state.onOptimize && movable >= 2);
     locateBtn.hidden = !state.onLocate;
+    clearTrackBtn.hidden = !state.onClearTrack;
     corridorWrap.replaceChildren();
     if (state.corridor.length > 0) {
       const heading = document.createElement('h3');

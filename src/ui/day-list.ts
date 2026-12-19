@@ -1191,6 +1191,9 @@ export interface DayViewMapOptions {
   /** Fog of war: the day's walked track points, drawn on the map
    *  as a polyline layer. Absent or empty: no track layer. */
   trackPoints?: readonly LatLng[];
+  /** Fog of war: clears the day's recorded track. Present only
+   *  when the day has one; the map offers the action. */
+  onClearTrack?: () => void;
 }
 
 export interface DayViewOptions extends JourneyOptions {
@@ -1300,6 +1303,7 @@ export function mountDayView(
       ...(state.map?.live ? { live: state.map.live } : {}),
       ...(state.map?.onLocate ? { onLocate: state.map.onLocate } : {}),
       ...(state.map?.trackPoints ? { trackPoints: state.map.trackPoints } : {}),
+      ...(state.map?.onClearTrack ? { onClearTrack: state.map.onClearTrack } : {}),
       ...(state.map?.buildOptimizeProposal
         ? { onOptimize: () => void runOptimize() }
         : {}),

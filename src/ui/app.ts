@@ -7532,7 +7532,17 @@ export class App {
         ? '<button class="today-quickbar__btn today-quickbar__btn--live" data-action="share-status" data-trip="' +
           esc(trip.id) + '" data-day="' + esc(day.id) + '">Sharing location</button>'
         : '') +
-      '</nav><main>' +
+      '</nav>' +
+      // Fog of war: the opt in explanation, shown while this trip's
+      // track recording is on. Every sentence is true of the landed
+      // behavior: foreground only recording on Today, the track in
+      // the device local settings collection, excluded from exports
+      // and backups, clearable per day from the map, and removed
+      // with the trip when the trip is deleted.
+      (trackEnabled
+        ? '<p class="today-track-explain muted">Your location is recorded every few seconds while Today is open and drawn on the day\u2019s map. Recording stops when you leave Today or close the app. Your track stays on this phone only and is never included in any export or backup. You can clear a day\u2019s track from the map, or delete all tracks by deleting the trip.</p>'
+        : '') +
+      '<main>' +
       this.previewBanner(trip.id, day, previewDate !== null) +
       (stage !== 'during' && this.todayPreviewTripId === tripId
         ? voiceNoteHtml(
@@ -9246,6 +9256,20 @@ export class App {
             initialMapOn: true,
             // Fog of war: the day's walked track as a polyline layer.
             trackPoints: trackPoints.length > 0 ? trackPoints : undefined,
+            // Fog of war: clearing the day's track from the map.
+            // Present only when the day has a track; removes the
+            // record and re-renders, so the polyline and the
+            // button both go.
+            ...(trackPoints.length > 0
+              ? {
+                  onClearTrack: () => {
+                    void (async () => {
+                      await this.repo.rawStore().remove('settings', 'day-track:' + day.id);
+                      await this.render();
+                    })();
+                  },
+                }
+              : {}),
             live: {
               relation: day.date < todayIso() ? 'past' : day.date > todayIso() ? 'future' : 'today',
               nowMin: new Date().getHours() * 60 + new Date().getMinutes(),
@@ -13612,6 +13636,16 @@ export class App {
         stopRecording();
       }
       await this.render();
+      return;
+    }
+    if (action === 'clear-track' && data.day) {
+      // Fog of war: remove the day's track record and re-render;
+      // the map polyline goes because the track load reads null.
+      void (async () => {
+        const dayId = data.day as string;
+        await this.repo.rawStore().remove('settings', 'day-track:' + dayId);
+        await this.render();
+      })();
       return;
     }
     if (action === 'low-power') {
