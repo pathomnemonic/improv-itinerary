@@ -8,6 +8,7 @@ import { renderLifelineSvg, type LifelineDimensions } from '../core/lifeline-svg
 
 interface WallpaperPluginApi {
   setLockScreen(options: { svg: string; width: number; height: number }): Promise<void>;
+  cacheSvg(options: { svg: string; width: number; height: number }): Promise<void>;
   enableDaily(options: Record<string, never>): Promise<void>;
   disableDaily(options: Record<string, never>): Promise<void>;
 }
@@ -25,7 +26,8 @@ const plugin = registerPlugin<WallpaperPluginApi>('Wallpaper');
 
 /**
  * Set the device's lock screen wallpaper to the given Lifeline.
- * On Android: rasterizes the SVG and calls WallpaperManager.
+ * On Android: rasterizes the SVG and calls WallpaperManager, then
+ * caches the SVG for the daily background worker.
  * On iOS/web: resolves silently (no-op).
  */
 export async function setWallpaper(
@@ -35,12 +37,15 @@ export async function setWallpaper(
   if (!plugin) return;
   const dims = dimensions ?? { width: 1080, height: 1920, dpr: 1 };
   const svg = renderLifelineSvg(lifeline, dims);
+  const width = dims.width * (dims.dpr ?? 1);
+  const height = dims.height * (dims.dpr ?? 1);
   try {
-    await plugin.setLockScreen({
-      svg,
-      width: dims.width * (dims.dpr ?? 1),
-      height: dims.height * (dims.dpr ?? 1),
-    });
+    await plugin.setLockScreen({ svg, width, height });
+    // Cache the SVG for the background worker so it can set the
+    // wallpaper daily without spinning up the app's WebView bundle.
+    // Best-effort: a cache failure is swallowed and the foreground
+    // set above stands regardless.
+    await plugin.cacheSvg({ svg, width, height }).catch(() => {});
   } catch {
     // Plugin not available on this platform; silent no-op.
   }

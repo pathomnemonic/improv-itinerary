@@ -14,6 +14,7 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
@@ -50,6 +51,30 @@ class WallpaperPlugin : Plugin() {
             } catch (e: Exception) {
                 call.reject("Failed to set wallpaper: ${e.message}")
             }
+        }
+    }
+
+
+    /**
+     * Cache the SVG string and dimensions to internal storage so the
+     * background worker can read them without spinning up the app.
+     * Called by the bridge after every foreground wallpaper set.
+     */
+    @PluginMethod
+    fun cacheSvg(call: PluginCall) {
+        val svg = call.getString("svg")
+        if (svg == null) {
+            call.reject("No SVG provided")
+            return
+        }
+        val width = call.getInt("width", 1080)!!
+        val height = call.getInt("height", 1920)!!
+        try {
+            File(context.filesDir, WallpaperWorker.SVG_CACHE_FILE).writeText(svg)
+            File(context.filesDir, "lifeline-wallpaper-dims.txt").writeText("${width}x${height}")
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject("Failed to cache SVG: ${e.message}")
         }
     }
 
