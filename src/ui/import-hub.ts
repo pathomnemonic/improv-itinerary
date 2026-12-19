@@ -13,6 +13,7 @@ import type { Trip } from '../core/types';
 import { placesToImportJson, readPlacesFile } from '../parse/places-file';
 import { itineraryPromptText, looksLikeItineraryJson, looksLikeTruncatedJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan, dedupeImportedItems } from '../parse/apply-plan';
+import { geocodeImportItems } from '../parse/geocode';
 import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, applyTickedMoves, type PlanDiff } from '../parse/plan-diff';
 import { dateLabel } from '../core/time';
 
@@ -487,6 +488,12 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
               // the import went into, after the import's own writes. If it
               // removed duplicates, tell the App so the notice survives the
               // navigation that onImported performs.
+              // Geocode items whose place was set at import but whose
+              // coords are still null. Runs only on the real import
+              // path, after apply and before the dedupe below. The
+              // geocode pass never throws: its failures leave coords
+              // null, so the import completion is safe here.
+              await geocodeImportItems(deps.repo, res.trip.id);
               try {
                 const dedupeRemoved = await dedupeImportedItems(deps.repo, res.trip.id);
                 if (dedupeRemoved > 0 && deps.onDeduped) {

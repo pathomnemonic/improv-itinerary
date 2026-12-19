@@ -593,6 +593,7 @@ import {
   haversineCostMatrix,
   optimizeDayOrder,
 } from '../core/day-map';
+import { walkingEstimate, walkingLabel } from '../core/place-distance';
 import { editChange } from '../core/edit-undo';
 import { recordEditUndo } from '../services/apply-edit-undo';
 import {
@@ -6647,12 +6648,16 @@ export class App {
         const gaps = gapsBetween(timed);
         const ideas = ideasForDay(this.planAllItems, day.id, day.date);
         const used = new Set<string>();
+        let prevTimedItem: typeof timed[0] | null = null;
         return timed
           .map((it) => {
             const g = gaps.get(it.id);
             let cue = g ? cueForGap(g, ideas.filter((d) => !used.has(d.item.id))) : null;
             if (cue) used.add(cue.item.id);
-            return (g ? gapHtml(g, cue, day.id) : '') + rowFor(it) + openedStandbyHtml(it);
+            const dist = g ? walkingLabel(prevTimedItem?.coords ?? null, it.coords ?? null) : null;
+            const html = (g ? gapHtml(g, cue, day.id, dist) : '') + rowFor(it) + openedStandbyHtml(it);
+            prevTimedItem = it;
+            return html;
           })
           .join('');
       })() +
@@ -7763,10 +7768,19 @@ export class App {
     const positionQuery = todayPosition
       ? todayPosition.lat + ',' + todayPosition.lng
       : null;
-    const travelFromHere = async (item: Item): Promise<number | null> =>
-      positionQuery
-        ? resolveTravelMin(this.travelTime, positionQuery, placeQueryFor(item))
-        : null;
+    const travelFromHere = async (item: Item): Promise<number | null> => {
+      if (!positionQuery) return null;
+      const routed = await resolveTravelMin(this.travelTime, positionQuery, placeQueryFor(item));
+      if (routed !== null) return routed;
+      // Offline fallback: Haversine walking estimate from device
+      // position to stored coords when the travel time seam has no
+      // network. The bench ranking then has a distance signal in
+      // airplane mode.
+      if (todayPosition && item.coords) {
+        return walkingEstimate(todayPosition, item.coords).walkingMin;
+      }
+      return null;
+    };
 
     // Direction D components: the next stop's expansion, the
     // journey day view, and one swap deck per branch on this day.

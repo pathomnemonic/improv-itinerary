@@ -63,7 +63,7 @@ export function cueForGap(gap: Gap, ideas: readonly DayIdea[]): DayIdea | null {
   return null;
 }
 
-export function gapHtml(gap: Gap, cue: DayIdea | null, dayId: string): string {
+export function gapHtml(gap: Gap, cue: DayIdea | null, dayId: string, distance?: string | null): string {
   const length = gap.endMin - gap.startMin;
   const px = Math.max(28, Math.min(120, Math.round(length * PX_PER_MIN * 0.6)));
   const at = cue ? (cue.startMin ?? gap.startMin) : gap.startMin;
@@ -76,7 +76,8 @@ export function gapHtml(gap: Gap, cue: DayIdea | null, dayId: string): string {
       px +
       'px"><details class="plan-gap__details"><summary class="plan-gap__summary"><span class="plan-gap__label">' +
       esc(durationWords(length)) +
-      ' free</span><span class="plan-gap__chev" aria-hidden="true"></span></summary><div class="plan-gap__body">' +
+      ' free' + (distance ? ' · ' + esc(distance) : '') +
+      '</span><span class="plan-gap__chev" aria-hidden="true"></span></summary><div class="plan-gap__body">' +
       '<button type="button" class="plan-gap__cue" data-action="gap-add" data-item="' +
       esc(cue.item.id) +
       '" data-trip="' +
@@ -100,6 +101,7 @@ export function gapHtml(gap: Gap, cue: DayIdea | null, dayId: string): string {
     px +
     'px"><span class="plan-gap__label">' +
     esc(durationWords(length)) +
-    ' free</span></li>'
+    ' free' + (distance ? ' · ' + esc(distance) : '') +
+    '</span></li>'
   );
 }

@@ -175,3 +175,61 @@ describe('B(b): Checks on Today are a compact summary, not the full mount', () =
     expect(appSrc).toContain('today-checks-summary');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Offline maps slice 1: gap distance pins
+// ---------------------------------------------------------------------------
+
+describe('Gap inline distance (offline maps slice 1)', () => {
+  const cueItem = makeItem('idea1', null, null, {
+    kind: 'bench',
+    tripId: 'trip1',
+    durationMin: 60,
+  });
+  const cue: DayIdea = { item: cueItem, rank: 2, startMin: 700 };
+  const gap = { startMin: 660, endMin: 780 };
+
+  it('6. gapHtml with a non-null distance includes the walking label', () => {
+    const html = gapHtml(gap, cue, 'd1', '~15 min walk, 1.2 km');
+    expect(html).toContain('2 hours free');
+    expect(html).toContain('~15 min walk, 1.2 km');
+    // The distance is separated by a middle dot.
+    expect(html).toContain(' · ~15 min walk');
+  });
+
+  it('7. gapHtml with null distance renders duration alone', () => {
+    const html = gapHtml(gap, cue, 'd1', null);
+    expect(html).toContain('2 hours free');
+    expect(html).not.toContain('min walk');
+    expect(html).not.toContain(' · ');
+  });
+
+  it('gapHtml with undefined distance renders duration alone', () => {
+    const html = gapHtml(gap, cue, 'd1');
+    expect(html).toContain('2 hours free');
+    expect(html).not.toContain('min walk');
+  });
+
+  it('no-cue gap with distance includes the walking label', () => {
+    const html = gapHtml(gap, null, 'd1', '~5 min walk, 400 m');
+    expect(html).toContain('2 hours free');
+    expect(html).toContain('~5 min walk, 400 m');
+  });
+
+  it('no-cue gap with null distance renders duration alone', () => {
+    const html = gapHtml(gap, null, 'd1', null);
+    expect(html).toContain('2 hours free');
+    expect(html).not.toContain('min walk');
+  });
+});
+
+describe('Offline maps source-reading gate', () => {
+  it('8. travelFromHere references walkingEstimate (the Haversine fallback)', () => {
+    const appSrc = readFileSync(resolve(__dirname, '../src/ui/app.ts'), 'utf-8');
+    // The travelFromHere function must reference walkingEstimate,
+    // not only resolveTravelMin.
+    expect(appSrc).toContain('walkingEstimate');
+    // And it must still have the original seam.
+    expect(appSrc).toContain('resolveTravelMin');
+  });
+});
