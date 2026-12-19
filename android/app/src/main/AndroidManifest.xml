@@ -88,6 +88,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lock screen wallpaper: WallpaperManager.setBitmap with FLAG_LOCK
+         (WallpaperPlugin). Normal permission, auto granted, no prompt. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Coarse location: approximate position for leave by and near you features -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Fine location: precise position for point me to my stay, where am I,
