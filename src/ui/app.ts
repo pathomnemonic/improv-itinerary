@@ -9948,44 +9948,45 @@ export class App {
           day: lifelineDay,
         }),
       );
-      // Wallpaper controls beside the Lifeline card. Built as a
-      // template string, the codebase's pattern for action controls,
-      // so the data-action literals the design's source-reading gate
-      // pins are present in this file (landing repair, disclosed in
-      // the settlement: the delivery created the controls through
-      // dataset assignments, under which neither literal appears).
-      const wallpaperControls = document.createElement('div');
-      wallpaperControls.className = 'lifeline-wallpaper';
-      wallpaperControls.innerHTML =
-        '<button type="button" class="btn-secondary" data-action="set-wallpaper">Set as wallpaper</button>' +
-        '<label class="lifeline-wallpaper__daily"><input type="checkbox" data-action="wallpaper-daily"> Update my lock screen daily</label>';
-      const setBtn = wallpaperControls.querySelector('[data-action="set-wallpaper"]') as HTMLButtonElement;
-      setBtn.addEventListener('click', () => {
+      // Wallpaper controls beside the Lifeline card, Android only.
+      // On non-Android platforms neither the button nor the toggle
+      // renders: the button would be a silent no-op, and the toggle
+      // would enqueue work that never runs. Capacitor.getPlatform()
+      // is already imported in app.ts.
+      if (Capacitor.getPlatform() === 'android') {
+        const wallpaperControls = document.createElement('div');
+        wallpaperControls.className = 'lifeline-wallpaper';
+        wallpaperControls.innerHTML =
+          '<button type="button" class="btn-secondary" data-action="set-wallpaper">Set as wallpaper</button>' +
+          '<label class="lifeline-wallpaper__daily"><input type="checkbox" data-action="wallpaper-daily"> Update my lock screen daily</label>';
+        const setBtn = wallpaperControls.querySelector('[data-action="set-wallpaper"]') as HTMLButtonElement;
+        setBtn.addEventListener('click', () => {
+          void (async () => {
+            const { setWallpaper } = await import('../services/wallpaper');
+            await setWallpaper(lifelineData);
+          })();
+        });
+        // Daily auto-update toggle.
+        const dailyCheck = wallpaperControls.querySelector('[data-action="wallpaper-daily"]') as HTMLInputElement;
         void (async () => {
-          const { setWallpaper } = await import('../services/wallpaper');
-          await setWallpaper(lifelineData);
+          const record = await this.repo.rawStore().get<{ id: string; enabled?: boolean }>('settings', 'lifeline-wallpaper');
+          dailyCheck.checked = record?.enabled === true;
         })();
-      });
-      // Daily auto-update toggle (Android only; resolves silently elsewhere).
-      const dailyCheck = wallpaperControls.querySelector('[data-action="wallpaper-daily"]') as HTMLInputElement;
-      void (async () => {
-        const record = await this.repo.rawStore().get<{ id: string; enabled?: boolean }>('settings', 'lifeline-wallpaper');
-        dailyCheck.checked = record?.enabled === true;
-      })();
-      dailyCheck.addEventListener('change', () => {
-        void (async () => {
-          const enabled = dailyCheck.checked;
-          await this.repo.rawStore().put('settings', { id: 'lifeline-wallpaper', enabled });
-          if (enabled) {
-            const { enableAutoWallpaper } = await import('../services/wallpaper');
-            await enableAutoWallpaper();
-          } else {
-            const { disableAutoWallpaper } = await import('../services/wallpaper');
-            await disableAutoWallpaper();
-          }
-        })();
-      });
-      (lifelineEl as HTMLElement).appendChild(wallpaperControls);
+        dailyCheck.addEventListener('change', () => {
+          void (async () => {
+            const enabled = dailyCheck.checked;
+            await this.repo.rawStore().put('settings', { id: 'lifeline-wallpaper', enabled });
+            if (enabled) {
+              const { enableAutoWallpaper } = await import('../services/wallpaper');
+              await enableAutoWallpaper();
+            } else {
+              const { disableAutoWallpaper } = await import('../services/wallpaper');
+              await disableAutoWallpaper();
+            }
+          })();
+        });
+        (lifelineEl as HTMLElement).appendChild(wallpaperControls);
+      }
     }
     const compassEl = this.root.querySelector('#today-compass') as HTMLElement | null;
     if (compassEl) {

@@ -45,4 +45,38 @@ describe('backup', () => {
     }
     expect(await b.all('trips')).toHaveLength(0);
   });
+
+  it('restores strip day-track: records from older backups (FV-05)', async () => {
+    // An older backup made before the track filter was added contains
+    // a day-track: record in its settings collection. On restore, that
+    // record must not be written to the store. A normal settings record
+    // from the same backup must still be restored.
+    const backup = JSON.stringify({
+      format: 'improv-itinerary-backup',
+      version: 1,
+      createdISO: '2027-05-01T10:00:00Z',
+      collections: {
+        trips: [{ id: 't1', title: 'Test trip' }],
+        settings: [
+          { id: 'day-track:day-abc', tripId: 't1', dayId: 'day-abc', points: [{ lat: 38.72, lng: -9.14, t: 1000 }], startedAt: '2027-05-01T10:00:00Z', endedAt: null },
+          { id: 'packing-template', labels: ['Passport', 'Charger'] },
+        ],
+      },
+    });
+    const store = new MemoryStore();
+    await store.init();
+    const r = await restoreBackup(store, backup);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // The day-track record must NOT be in the store.
+    expect(await store.get('settings', 'day-track:day-abc')).toBeNull();
+    // The normal settings record must be restored.
+    expect(await store.get('settings', 'packing-template')).not.toBeNull();
+    // The trip must be restored.
+    expect(await store.get('trips', 't1')).not.toBeNull();
+    // The day-track record is counted as neither added nor kept:
+    // the trip (1) + the packing-template (1) = 2 added.
+    expect(r.added).toBe(2);
+    expect(r.kept).toBe(0);
+  });
 });

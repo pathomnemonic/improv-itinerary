@@ -19,7 +19,7 @@ import { downloadFile } from './download-file';
 
 export const LIFELINE_STRINGS = {
   heading: 'Lock screen lifeline',
-  note: 'Your day on one image: the anchors, tonight\u2019s lodging, and the local emergency number. Download it and set it as your lock screen wallpaper yourself, so it is there even at 1 percent battery.',
+  note: 'Your day on one image: the anchors, tonight\u2019s lodging, and the emergency numbers for the country you are in. Download it and set it as your lock screen wallpaper yourself, so it is there even at 1 percent battery.',
   download: 'Download the lifeline (SVG)',
   downloadText: 'Download the lifeline as text (TXT)',
   textNote:

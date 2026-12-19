@@ -52,6 +52,17 @@ describe('lifeline wallpaper wiring (design gates 6 and 7)', () => {
   it('the plugin is registered in MainActivity', () => {
     expect(mainActivitySrc).toContain('registerPlugin(WallpaperPlugin.class);');
   });
+
+  it('FV-26b: the wallpaper controls are platform gated to Android', () => {
+    // The wallpaper controls block must be inside a platform check.
+    // Find the region around the wallpaper controls and assert the
+    // Android gate is present.
+    const setWallpaperIdx = appSrc.indexOf('data-action="set-wallpaper"');
+    expect(setWallpaperIdx).toBeGreaterThan(-1);
+    // Look backwards from the set-wallpaper literal for the platform gate.
+    const regionBefore = appSrc.slice(Math.max(0, setWallpaperIdx - 500), setWallpaperIdx);
+    expect(regionBefore).toContain("Capacitor.getPlatform() === 'android'");
+  });
 });
 
 // Gate for the worker cache contract (delivered with the worker
