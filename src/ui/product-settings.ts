@@ -37,7 +37,7 @@ export function feedbackSectionHtml(deps: ProductSettingsDeps): string {
     (t) => '<option value="' + esc(t) + '">' + esc(t) + '</option>',
   ).join('');
   const gate = !available
-    ? '<p class="muted">Feedback sending is not available in this build.</p>'
+    ? '<p class="muted">Feedback cannot be sent from this device right now.</p>'
     : !signedIn
       ? '<p class="muted">Sign in above to send feedback. What you write goes to the maker of the app, with nothing attached unless you choose it below.</p>'
       : '';
@@ -160,7 +160,7 @@ export function wireProductSettings(root: HTMLElement, deps: ProductSettingsDeps
       const sentMessage = String(data.get('message') ?? '');
       try {
         if (deps.userId() === null) throw new Error('Sign in above to send feedback.');
-        if (!deps.feedback) throw new Error('Feedback is not available in this build.');
+        if (!deps.feedback) throw new Error('Feedback cannot be sent from this device right now.');
         await deps.feedback.submit(
           {
             topic: String(data.get('topic') ?? ''),

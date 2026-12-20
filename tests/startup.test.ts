@@ -511,14 +511,12 @@ describe('startup view', () => {
     }
   });
 
-  it('screen 2 forward card never reports finds: its badge stays Not set up', () => {
-    // foundCount is the paste card's count. Even after a paste found
-    // bookings, the forward card (no inbound receiver in this build)
-    // must still say Not set up; only the paste card may say Found.
+  it('screen 2 shows nothing that is not built: no forwarding card, no "not set up" badge', () => {
     const root = renderView({ step: 'add', foundCount: 2 });
-    expect(root.textContent).toContain('Not set up');
+    expect(root.textContent).not.toContain('Not set up');
+    expect(root.textContent).not.toContain('Forward');
+    expect(root.textContent).not.toContain('in this build');
     expect(root.textContent).toContain('Found 2');
-    expect(root.textContent).toContain('Forwarding is not connected in this build yet.');
   });
 
   it('screen 2 paste badge states: untouched, pasted with nothing recognized, found (slice 12, claim 3)', () => {

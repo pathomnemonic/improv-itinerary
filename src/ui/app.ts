@@ -3103,7 +3103,7 @@ export class App {
     const account = this.account;
     let body: string;
     if (!account) {
-      body = '<p class="muted">Accounts are not available in this build. Everything stays on this device.</p>';
+      body = '<p class="muted">Your trips are kept on this device.</p>';
     } else {
       const enabled = account.isEnabled();
       const user = account.currentUser();
@@ -3525,7 +3525,7 @@ export class App {
     const svc = this.pushShare;
     if (!svc || !svc.available()) {
       body.innerHTML =
-        '<p class="muted">Remote notifications are not available in this build. Everything stays on this device.</p>';
+        '<p class="muted">Reminders are delivered by this device.</p>';
       return;
     }
     const user = this.account?.currentUser() ?? null;
