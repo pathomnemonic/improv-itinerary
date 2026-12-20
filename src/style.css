@@ -9087,7 +9087,9 @@ ul.plain > li.trip-row {
    photo fills the cover under the body's existing bottom scrim, and
    the gradient classes remain only for trips with no photo at all. */
 .trip-row__link {
-  aspect-ratio: 16 / 7;
+  /* Cards share one cover height but grow when a long title or date line
+     needs room, instead of clipping it at the bottom edge. */
+  min-height: 176px;
 }
 .trip-row__cover-img {
   display: block;
@@ -13228,8 +13230,13 @@ section.today-shell > h3:has(+ #today-next-detail) {
   .card h3 {
     overflow-wrap: break-word;
   }
+  /* A long number keeps its own line: the row wraps, the digits do not. */
+  .essentials-safety__call {
+    flex-wrap: wrap;
+  }
   .essentials-safety__number-value {
-    white-space: normal;
+    white-space: nowrap;
+    margin-left: auto;
   }
 }
 
@@ -19557,4 +19564,23 @@ details > summary {
 .today-checks-summary {
   display: flex;
   align-items: center;
+}
+
+/* Exchange rates read as one line each: "1 EUR = [ 1.08 ] USD". */
+.money__fx-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.money__fx-row > label {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.money__fx-row .fx-rate-input {
+  width: 6.5rem;
+  min-width: 0;
 }
