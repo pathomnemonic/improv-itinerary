@@ -9687,7 +9687,6 @@ export class App {
     const recapEl = this.root.querySelector('#today-recap');
     if (recapEl && !isTripPlaceholder) {
       const tripItems = await this.repo.listTripItems(tripId);
-      const events = await this.repo.listEvents(tripId);
       const recapRecord = await this.repo.getRecap(tripId, day.id);
       const dayPhotos = await this.repo.listPhotosForDay(day.id);
       if (seq !== this.renderSeq) return;
