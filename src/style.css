@@ -19759,3 +19759,5 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .seg__opt:hover { background: rgb(var(--ink-shell-rgb) / 0.08); }
 .seg__opt[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(var(--ink-shell-rgb) / 0.25); }
 .seg__opt:focus-visible { outline: 3px solid var(--amber-text); outline-offset: 2px; }
+
+.checks-add__anchor { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--tap-min); }
