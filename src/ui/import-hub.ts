@@ -48,10 +48,13 @@ export function intentShows(who: string | undefined, chosen: string | undefined)
 function stepperHtml(add: boolean): string {
   const labels = add ? ['Ask your AI', 'Paste the reply'] : ['Your goal', 'Ask your AI', 'Paste the reply'];
   const first = add ? 2 : 1;
+  // In add-to-trip mode the hub's Back names its destination to avoid
+  // colliding with the outer step-level Back that returns to the chooser.
+  const backLabel = add ? '\u2039 Back to Ask your AI' : '\u2039 Back';
   return (
     '<ol class="import-steps" aria-label="Import steps">' +
     labels.map((l, n) => '<li data-step-dot="' + (first + n) + '"><span class="import-steps__n">' + (n + 1) + '</span><span class="import-steps__l">' + l + '</span></li>').join('') +
-    '</ol><p class="import-step__back-row"><button type="button" class="btn-tertiary" data-step-go="back" hidden>\u2039 Back</button></p>'
+    '</ol><p class="import-step__back-row"><button type="button" class="btn-tertiary" data-step-go="back" hidden>' + backLabel + '</button></p>'
   );
 }
 
@@ -135,6 +138,9 @@ export function planReviewHtml(plan: ImportPlan, addToTrip = false): string {
   const bookings = plan.days.reduce((n, d) => n + d.entries.filter((e) => 'item' in e && e.item.type === 'booking').length, 0);
   const choices = plan.days.reduce((n, d) => n + d.entries.filter((e) => 'choice' in e).length, 0);
   const li = (n: number, one: string, many: string): string => '<li>' + n + ' ' + (n === 1 ? one : many) + '</li>';
+  // In add-to-trip mode the review Back names its destination to avoid
+  // colliding with the outer step-level Back that returns to the chooser.
+  const reviewBackLabel = addToTrip ? 'Back to paste' : 'Back';
   return (
     '<section class="card doc-import"><h2>' + (plan.partial ? 'Part of your trip is in' : addToTrip ? 'Add this to your trip?' : 'Import this trip?') + '</h2>' +
     (plan.partial
@@ -185,10 +191,10 @@ export function planReviewHtml(plan: ImportPlan, addToTrip = false): string {
       ? '<h3>Check these</h3><ul class="plain doc-import__notes">' + shownWarnings(plan).map((w) => '<li class="muted">' + esc(w) + '</li>').join('') + '</ul>'
       : '') +
     (plan.partial
-      ? '<p><button class="btn-primary" disabled data-action="plan-import-locked">Add the rest to import</button> <button class="btn-secondary" data-action="plan-import-back">Back</button></p>' +
+      ? '<p><button class="btn-primary" disabled data-action="plan-import-locked">Add the rest to import</button> <button class="btn-secondary" data-action="plan-import-back">' + reviewBackLabel + '</button></p>' +
         '<details class="import-rest__skip"><summary>Import only this part</summary><p class="muted">The trip will be missing everything after ' + esc(plan.partial) + '. You can add the rest later from the trip page.</p><p><button class="btn-tertiary" data-action="plan-import-confirm">Import this part anyway</button></p></details>'
       : '<p><button class="btn-primary" data-action="plan-import-confirm">' + (addToTrip ? 'Add to trip' : 'Import ' + esc(plan.title)) +
-        '</button> <button class="btn-secondary" data-action="plan-import-back">Back</button></p>') +
+        '</button> <button class="btn-secondary" data-action="plan-import-back">' + reviewBackLabel + '</button></p>') +
     '</section>'
   );
 }

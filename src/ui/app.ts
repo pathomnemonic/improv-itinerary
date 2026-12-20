@@ -10922,7 +10922,7 @@ export class App {
       '</div>' +
       // --- Route: Use my own AI ---
       '<section class="card add-import-step" data-add-route="ai" hidden>' +
-      '<p class="add-import-step__back"><button type="button" class="btn-tertiary" data-add-route-go="chooser">Back</button></p>' +
+      '<p class="add-import-step__back"><button type="button" class="btn-tertiary" data-add-route-go="chooser">Back to choices</button></p>' +
       importHubHtml({ addToTrip: true }) +
       '</section>' +
       // --- Route: Paste a booking confirmation ---
