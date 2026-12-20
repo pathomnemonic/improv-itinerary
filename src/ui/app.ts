@@ -7054,7 +7054,7 @@ export class App {
       if (!card) {
         const stamp = (await this.stampsForTrip(trip)).find((x) => x.current && x.status === 'earned' && x.startISO === day.date);
         if (stamp) {
-          card = momentCard({ pose: 'cheer', title: 'New stamp: ' + stamp.city, detail: 'Added to your passport on the Trip tab.', stamp, href: '#/trip/' + trip.id + '/trip', hrefLabel: 'See your stamps' });
+          card = momentCard({ pose: 'cheer', title: 'New stamp: ' + stamp.city, detail: 'Added to your passport on the More tab.', stamp, href: '#/trip/' + trip.id + '/trip', hrefLabel: 'See your stamps' });
           puff = 'stamp:' + trip.id + ':' + stamp.city;
         }
       }
@@ -12512,7 +12512,7 @@ export class App {
       '">Add expense</button></p>';
     if (companions.length === 0) {
       out +=
-        '<p class="muted">Add travellers on the Trip tab to split costs.</p>';
+        '<p class="muted">Add travellers on the More tab to split costs.</p>';
     }
     if (expenses.length > 0) {
       out +=

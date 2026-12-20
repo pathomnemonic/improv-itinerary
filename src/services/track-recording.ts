@@ -152,6 +152,7 @@ async function recordPoint(position: { lat: number; lng: number }): Promise<void
   };
 
   const updated = appendTrackPoint(track, point);
+  if (updated === track) return;
 
   await activeStore.put('settings', {
     id: recordId,

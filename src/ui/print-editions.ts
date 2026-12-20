@@ -98,7 +98,7 @@ function lostHtml(i: PrintSheetInput): string {
     : '<p class="ps-empty">No documents are saved in the app yet. Add passports, visas and insurance to the Wallet before you go.</p>';
   const contacts = i.contacts.length
     ? '<ul class="ps-people">' + i.contacts.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>'
-    : '<p class="ps-empty">No emergency contacts saved. Add them in the Trip tab.</p>';
+    : '<p class="ps-empty">No emergency contacts saved. Add them in the More tab.</p>';
   return (
     '<section class="ps-sec ps-sec--lost">' +
     sectionHead('!', 'Keep this page', 'If your phone or documents are lost') +

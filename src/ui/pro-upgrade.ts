@@ -70,14 +70,15 @@ export function proUpgradeHtml(controller: ProController): string {
   }
 
   // Signed in, not Pro: show products.
-  const isNative = Capacitor.isNativePlatform();
+  // Only the iOS app sells Pro for now (see getIap); Android shows the same
+  // plain note as the web instead of a plan list that never loads.
+  const isNative = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
 
   if (!isNative) {
     return (
       '<section class="pro-upgrade"><h2>Improv Pro</h2>' +
       '<p>Unlock cloud reading: when neither the built-in rules nor an on-device model ' +
-      'can read a pasted confirmation, cloud reading sends just that text to a cloud model to try again. ' +
-      'If the server side is not yet configured, the attempt returns no result.</p>' +
+      'can read a pasted confirmation, cloud reading sends just that text to a cloud model to try again.</p>' +
       '<p class="muted">Subscriptions are available on the iOS app.</p>' +
       '<p><button class="pro-restore-btn" data-action="pro-restore">Restore purchases</button></p></section>'
     );
@@ -90,8 +91,7 @@ export function proUpgradeHtml(controller: ProController): string {
   return (
     '<section class="pro-upgrade"><h2>Improv Pro</h2>' +
     '<p>Unlock cloud reading: when neither the built-in rules nor an on-device model ' +
-    'can read a pasted confirmation, cloud reading sends just that text to a cloud model to try again. ' +
-    'If the server side is not yet configured, the attempt returns no result.</p>' +
+    'can read a pasted confirmation, cloud reading sends just that text to a cloud model to try again.</p>' +
     '<div class="pro-products">' + productCards + '</div>' +
     '<p><button class="pro-restore-btn" data-action="pro-restore">Restore purchases</button></p>' +
     '<p class="muted pro-legal">Payment is charged to your Apple ID account at ' +
