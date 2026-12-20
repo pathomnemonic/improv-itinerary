@@ -1699,6 +1699,8 @@ export class App {
   }
 
   private lastTripId: string | null = null;
+  /** Which export cards the traveler has open, kept across the re-renders their choices cause. */
+  private exportsOpen = new Set<string>();
 
   async render(): Promise<void> {
     this.renderSeq++;
@@ -11663,7 +11665,7 @@ export class App {
       '</a><h1>' +
       s.exports +
       '</h1></header><main>' +
-      '<section class="card exports-summary"><h2>At a glance</h2><ul class="plain">' +
+      '<details class="card exports-summary"><summary><h2>At a glance</h2><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><ul class="plain">' +
       exportsSummaryLines({
         family,
         buddy,
@@ -11672,22 +11674,19 @@ export class App {
       })
         .map((line) => '<li class="exports-summary__line">' + esc(line) + '</li>')
         .join('') +
-      '</ul></section>' +
-      '<section class="card export-card export-card--share"><div class="export-card__head"><h2>Share my itinerary</h2>' +
-      '<p class="export-card__audience">Pick exactly what this share carries: for family, friends, a safety buddy, or yourself on another platform.</p></div>' +
+      '</ul></details>' +
+      '<details class="card export-card export-card--share"><summary class="export-card__head"><h2>Share my itinerary</h2><span class="export-card__audience">Pick exactly what this share carries: for family, friends, a safety buddy, or yourself on another platform.</span><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div class="export-card__body">' +
       shareHtml +
       '<p class="muted share-honesty">A copy you download or send cannot be revoked. Only the link can.</p>' +
-      '</section>' +
-      '<section class="card export-card export-card--family"><div class="export-card__head"><h2>Share with family</h2>' +
-      '<p class="export-card__audience">Where you are and when. No money, no references, no addresses beyond the city.</p></div>' +
+      '</div></details>' +
+      '<details class="card export-card export-card--family"><summary class="export-card__head"><h2>Share with family</h2><span class="export-card__audience">Where you are and when. No money, no references, no addresses beyond the city.</span><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div class="export-card__body">' +
       snapshotHtml(family?.snapshot) +
       (familyHtml || '<p class="muted">Nothing to show yet.</p>') +
       editionLinkHtml('family', 'family') +
       familyDocHtml +
-      '</section>' +
+      '</div></details>' +
       this.emergencyContactsCard(trip, contactRecords) +
-      '<section class="card export-card export-card--buddy"><div class="export-card__head"><h2>Share with a trusted contact</h2>' +
-      '<p class="export-card__audience">For the one person who may need to find you: bookings, references and addresses. Still no money.</p></div>' +
+      '<details class="card export-card export-card--buddy"><summary class="export-card__head"><h2>Share with a trusted contact</h2><span class="export-card__audience">For the one person who may need to find you: bookings, references and addresses. Still no money.</span><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div class="export-card__body">' +
       '<label class="share-section buddy-strip"><input type="checkbox" id="buddy-strip-references"' +
       (buddyStrip ? ' checked' : '') +
       '> <span class="share-section__label">Hide booking references</span> ' +
@@ -11704,19 +11703,25 @@ export class App {
       '<p class="muted share-honesty">Sharing your itinerary does not mean anyone is watching it or will respond in an emergency.</p>' +
       editionLinkHtml('buddy', 'trusted contact') +
       buddyDocHtml +
-      '</section>' +
-      '<section class="card export-card export-card--infographic"><div class="export-card__head"><h2>Infographic edition</h2>' +
-      '<p class="export-card__audience">The whole trip on one page, for the family chat or the fridge.</p></div>' +
+      '</div></details>' +
+      '<details class="card export-card export-card--infographic"><summary class="export-card__head"><h2>Infographic edition</h2><span class="export-card__audience">The whole trip on one page, for the family chat or the fridge.</span><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div class="export-card__body">' +
       infographicHtml +
-      '</section>' +
-      '<section class="card export-card export-card--print"><div class="export-card__head"><h2>Print or save as PDF</h2>' +
-      '<p class="export-card__audience">A paper backup with the app\u2019s name on it. Made on demand on this device, never shared by link.</p></div>' +
+      '</div></details>' +
+      '<details class="card export-card export-card--print"><summary class="export-card__head"><h2>Print or save as PDF</h2><span class="export-card__audience">A paper backup with the app\u2019s name on it. Made on demand on this device, never shared by link.</span><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div class="export-card__body">' +
       printPickerHtml(this.printEdition, this.printCustom) +
       '<p><button id="print-essentials" class="export-print-button btn-primary" type="button">Print or save as PDF</button></p>' +
       printSheet +
-      '</section></main>' +
+      '</div></details></main>' +
       this.tabBar(trip.id, 'trip');
     this.bindCommon();
+    this.root.querySelectorAll<HTMLDetailsElement>('details.export-card').forEach((d) => {
+      const key = d.className.replace(/.*export-card--(\w+).*/, '$1');
+      if (this.exportsOpen.has(key)) d.open = true;
+      d.addEventListener('toggle', () => {
+        if (d.open) this.exportsOpen.add(key);
+        else this.exportsOpen.delete(key);
+      });
+    });
     const printButton = this.root.querySelector('#print-essentials');
     printButton?.addEventListener('click', () => window.print());
     this.root.querySelectorAll('input[name="print-edition"]').forEach((r) => {

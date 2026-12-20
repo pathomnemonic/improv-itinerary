@@ -19610,3 +19610,21 @@ details > summary {
 .settings-hub__arrow { font-size: var(--type-title); opacity: 0.5; }
 .settings-head__back { font-weight: 700; }
 .settings-hub > li { border: 0; padding: 0; background: none; box-shadow: none; }
+
+/* Export cards: a row at rest, the preview and controls on open. */
+details.export-card > summary.export-card__head {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); align-items: center;
+  list-style: none; cursor: pointer; min-height: var(--tap-min);
+}
+details.export-card > summary.export-card__head::-webkit-details-marker { display: none; }
+details.export-card > summary h2 { margin: 0; grid-column: 1; }
+details.export-card > summary .export-card__audience { grid-column: 1; margin: 0; }
+details.export-card > summary .settings-link__arrow { grid-column: 2; grid-row: 1 / span 2; transition: transform 160ms ease; }
+details.export-card[open] > summary .settings-link__arrow { transform: rotate(90deg); }
+details.export-card > .export-card__body { margin-top: var(--space-3); }
+details.export-card:not([open]) { padding-bottom: 0; }
+details.export-card:not([open]) > summary.export-card__head { margin-bottom: 0; border-bottom: 0; border-radius: var(--card-head-radius); }
+details.exports-summary > summary { display: flex; align-items: center; justify-content: space-between; list-style: none; cursor: pointer; min-height: var(--tap-min); }
+details.exports-summary > summary::-webkit-details-marker { display: none; }
+details.exports-summary > summary h2 { margin: 0; }
+details.exports-summary[open] > summary .settings-link__arrow { transform: rotate(90deg); }
