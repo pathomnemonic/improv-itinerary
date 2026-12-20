@@ -19761,3 +19761,29 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .seg__opt:focus-visible { outline: 3px solid var(--amber-text); outline-offset: 2px; }
 
 .checks-add__anchor { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--tap-min); }
+
+/* --- Add to trip: chooser and focused step (Defect 10 de-stack) --- */
+.add-import-chooser__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.add-import-chooser__list .plan-tools__entry {
+  width: 100%;
+  border: 1px solid var(--hairline);
+  cursor: pointer;
+}
+.add-import-chooser__connect {
+  margin-top: var(--space-4);
+}
+.add-import-chooser__check {
+  margin-top: var(--space-3);
+}
+.add-import-step__back {
+  margin: 0 0 var(--space-3);
+}
+.add-import-step .ics-offers {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0;
+}

@@ -5265,18 +5265,9 @@ export class App {
         }
       }
     })();
-    const icsInput = this.root.querySelector('#ics-file') as HTMLInputElement | null;
-    icsInput?.addEventListener('change', () => {
-      const file = icsInput.files?.[0];
-      if (!file) return;
-      void file.text().then((text) => {
-        const result = parseIcs(text);
-        this.icsEvents = result.events;
-        this.icsNotes = result.notes;
-        this.icsHandled = new Set();
-        void this.render();
-      });
-    });
+    // Calendar file wiring removed: no #ics-file element renders on the
+    // Plan page (it lives in renderAddImport's calendar step). The
+    // renderAddImport wiring for #ics-file stays.
     // A trip that is under way opens on today, not on day one, and the day chips scroll so
     // today's chip is in view. Only on a fresh arrival: a deliberate jump keeps its own target.
     {
@@ -10918,11 +10909,28 @@ export class App {
 
     this.root.innerHTML =
       '<header><a href="#/trip/' + esc(trip.id) + '/trip">Back to Trip</a><h1>Add to this trip</h1></header>' +
-      '<main><p class="muted">Bring in more of the trip from your AI, paste a booking confirmation, import a calendar file, or add a wallet pass. Everything already on this trip is kept.</p>' +
+      '<main>' +
+      // --- The chooser: one entry per route, nothing else stacked ---
+      '<div class="add-import-chooser" data-add-route="chooser">' +
+      '<div class="add-import-chooser__list">' +
+      '<button type="button" class="plan-tools__entry" data-add-route-go="ai">Use my own AI</button>' +
+      '<button type="button" class="plan-tools__entry" data-add-route-go="paste">Paste a booking confirmation</button>' +
+      '<button type="button" class="plan-tools__entry" data-add-route-go="calendar">Import a calendar file</button>' +
+      '<button type="button" class="plan-tools__entry" data-add-route-go="wallet">Add a wallet pass</button>' +
+      '</div>' +
+      '<p class="muted add-import-chooser__connect">' + esc(s.connectTitle) + ': ' + esc(s.connectNote) + '</p>' +
+      '<p class="add-import-chooser__check"><button type="button" class="btn-secondary" data-action="trip-check-ai" data-trip="' + esc(trip.id) + '">Copy: check my plan</button></p>' +
+      '</div>' +
+      // --- Route: Use my own AI ---
+      '<section class="card add-import-step" data-add-route="ai" hidden>' +
+      '<p class="add-import-step__back"><button type="button" class="btn-tertiary" data-add-route-go="chooser">Back</button></p>' +
       importHubHtml({ addToTrip: true }) +
-      '<section class="card parse-review"><h2>' +
+      '</section>' +
+      // --- Route: Paste a booking confirmation ---
+      '<section class="card parse-review add-import-step" data-add-route="paste" hidden><h2>' +
       s.pastePrompt +
       '</h2>' +
+      '<p class="add-import-step__back"><button type="button" class="btn-tertiary" data-add-route-go="chooser">Back</button></p>' +
       '<textarea id="paste-box" rows="7" autocomplete="off" placeholder="' +
       s.pastePlaceholder +
       '"></textarea>' +
@@ -10930,7 +10938,7 @@ export class App {
       trip.id +
       '">' +
       s.parseButton +
-      '</button> <label class="btn-tertiary pkpass-pick">Add a wallet pass<input type="file" id="pkpass-input" accept=".pkpass,application/vnd.apple.pkpass" class="sr-only" data-trip="' + trip.id + '" /></label></p>' +
+      '</button></p>' +
       '<div id="parse-out">' +
       (this.parseOutcome && (this.parseTripId === null || this.parseTripId === trip.id)
         ? this.parsed.length || this.parsedExtras.length
@@ -10942,26 +10950,31 @@ export class App {
           : '<p class="muted">' + s.noBookingsFound + '</p><p class="muted">' + s.cloudParseNote + '</p>'
         : '<p class="muted">' + s.nothingParsed + '</p>') +
       '</div>' +
-      '<div class="ai-prompt"><h3>' +
-      s.aiPromptTitle +
-      '</h3><p class="muted">' +
-      s.aiPromptNote +
-      '</p><p><button class="btn-secondary" data-action="ai-prompt-copy">' +
-      s.aiPromptCopy +
-      '</button> <button class="btn-tertiary" data-action="ai-prompt-toggle">' +
-      s.aiPromptShow +
-      '</button></p>' +
-      '<p class="muted" id="ai-prompt-copied" hidden>' +
-      s.aiPromptCopied +
-      '</p>' +
-      '<pre id="ai-prompt-text" hidden>' +
-      esc(aiPromptText(trip)) +
-      '</pre></div>' +
+      '</section>' +
+      // --- Route: Import a calendar file ---
+      '<section class="card add-import-step" data-add-route="calendar" hidden>' +
+      '<p class="add-import-step__back"><button type="button" class="btn-tertiary" data-add-route-go="chooser">Back</button></p>' +
       this.icsOffersHtml(trip) +
       '</section>' +
-      '<section class="card" data-step1-only><h2>Have your AI check this trip</h2><p class="muted">Copies your plan as plain text, without booking numbers or prices, for your own AI to review: overlaps, closed days, heavy days, deadlines. It only advises; you change things yourself.</p>' +
-      '<button type="button" class="btn-secondary" data-action="trip-check-ai" data-trip="' + esc(trip.id) + '">Copy: check my plan</button></section>' +
+      // --- Route: Add a wallet pass ---
+      '<section class="card add-import-step" data-add-route="wallet" hidden>' +
+      '<p class="add-import-step__back"><button type="button" class="btn-tertiary" data-add-route-go="chooser">Back</button></p>' +
+      '<h2>Add a wallet pass</h2>' +
+      '<p class="muted">Open a .pkpass file from your airline or booking app. The app reads the flight or event from the pass and adds it to this trip.</p>' +
+      '<p><label class="btn-secondary import-hub__file-label">Choose a wallet pass<input type="file" id="pkpass-input" accept=".pkpass,application/vnd.apple.pkpass" class="sr-only" data-trip="' + trip.id + '" /></label></p>' +
+      '<div id="pkpass-out"></div>' +
+      '</section>' +
       '</main>';
+    // Chooser routing: show one route at a time.
+    const addRoutes = this.root.querySelectorAll<HTMLElement>('[data-add-route]');
+    this.root.querySelectorAll<HTMLElement>('[data-add-route-go]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.addRouteGo!;
+        addRoutes.forEach((el) => {
+          el.hidden = el.dataset.addRoute !== target;
+        });
+      });
+    });
     const icsInput = this.root.querySelector('#ics-file') as HTMLInputElement | null;
     icsInput?.addEventListener('change', () => {
       const file = icsInput.files?.[0];
@@ -13445,7 +13458,10 @@ export class App {
       if (!file) return;
       void (async () => {
         const found = await readPkpass(new Uint8Array(await file.arrayBuffer()));
-        const out = this.root.querySelector('#parse-out');
+        // Wallet pass output lands on the step the traveler is standing on:
+        // #pkpass-out when available (the wallet pass step), falling back to
+        // #parse-out for any surface that still shares the old layout.
+        const out = this.root.querySelector('#pkpass-out') ?? this.root.querySelector('#parse-out');
         if (found.length === 0) {
           if (out) out.textContent = 'That pass has no flight or event this app can read. You can paste its details instead.';
           return;
