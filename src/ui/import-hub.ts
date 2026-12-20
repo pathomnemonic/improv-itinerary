@@ -104,7 +104,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<div class="import-step" data-step="3" hidden><section class="import-hub__paste"><h3 role="heading" aria-level="2">Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here" autocomplete="off"></textarea>' +
-    '<p class="muted">Pasted only the first part? Your AI may have stopped early, or you may want to come back later. <button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button> Paste that into the same chat, then paste the next reply here as well.</p>' +
+    '<p class="muted">Only got part of the reply? <button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button></p>' +
     '<div class="import-hub__file-alt">' +
     '<p class="import-hub__file"><label class="btn-primary import-hub__file-label"><span aria-hidden="true">\u2B06</span> Open the file from your AI<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only"/></label></p>' +
     '<p class="muted">Best for long plans. Ask your AI to save its answer as a .json file, then open it here. A file never gets cut off the way a long paste can.</p>' +
@@ -119,7 +119,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '</ul></details></details></section>' +
     '<p><button type="button" class="btn-primary" id="doc-import-review">Review the import</button></p>' +
     '<p id="doc-import-error" class="warn" role="alert"></p>' +
-    '<div id="doc-import-note" class="import-note" role="status" hidden><b>Only part of the reply came across.</b> That is not a mistake: long replies often do not fit in one copy or one paste. Your plan is fine. Two ways to finish:<ol><li><b>Best:</b> ask your AI to save the answer as a .json file and use the <b>Open the file from your AI</b> button above.</li><li><b>Or paste the rest.</b> Copy the message below into the same chat, then paste the next part <b>straight after</b> what is already in the box (do not replace it) and press Review the import again.<br><button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button></li></ol></div>' +
+    '<div id="doc-import-note" class="import-note" role="status" hidden><b>Only part of the reply came across.</b> Long replies often do not fit in one copy or one paste, so this is usually not a problem with the file. Two ways to finish:<ol><li><b>Best:</b> ask your AI to save the answer as a .json file and use the <b>Open the file from your AI</b> button above.</li><li><b>Or paste the rest.</b> Copy the message below into the same chat, then paste the next part <b>straight after</b> what is already in the box (do not replace it) and press Review the import again.<br><button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button></li></ol></div>' +
     '<div id="import-hub-review" hidden></div></div></div>'
   );
 }

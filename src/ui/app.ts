@@ -7600,10 +7600,11 @@ export class App {
       // Next (ui/today-header.ts), shared by the Journey and List
       // forms below it. Mounted below, after the next stop and its
       // travel time are known.
-      adjustSection +
       (previewDate === null && this.arrivals().active(trip.id) ? (this.arrivalBuzz(trip.id), '') + arrivalBannerHtml(this.arrivals().active(trip.id) as Arrival) : '') +
-      (previewDate === null && !this.adjust && getPrefs().showEnergy ? energyMeterHtml(dayLoad(visible, { pacing }), trip.id, day.id) : '') +
       '<div id="today-header"></div>' +
+      // The answer comes first; the offer to adjust and the Energy meter sit right under it.
+      adjustSection +
+      (previewDate === null && !this.adjust && getPrefs().showEnergy ? energyMeterHtml(dayLoad(visible, { pacing }), trip.id, day.id) : '') +
       // daySkin variant area: 'darkTeal' is the settled default and
       // wears the today-shell skin; another skin registers its own id
       // and takes over here without touching the section's contents.
