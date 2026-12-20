@@ -19787,3 +19787,13 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
   margin-top: 0;
   padding-top: 0;
 }
+
+/* First run, pick your traveler: the page is taller than a phone, so the
+   one action stays pinned to the bottom instead of waiting below the fold. */
+.traveler-setup .onboarding__actions {
+  position: sticky;
+  inset-block-end: 0;
+  margin: 0;
+  padding-block: var(--space-3);
+  background: var(--surface);
+}
