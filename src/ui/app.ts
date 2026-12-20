@@ -203,7 +203,8 @@ import {
 } from '../core/votes';
 import { strings as s } from '../i18n/en';
 import { buildSearchIndex } from '../core/search';
-import { stayPresenceForDay, stayingAtLine, type StayPresence } from '../core/stay-days';
+import { checksDueOn, dueTodayLabel } from '../core/day-context';
+import { stayCheckOutsForDay, stayNightLabel, stayPresenceForDay, stayingAtLine, type StayPresence } from '../core/stay-days';
 import { mountSearchView } from './search';
 import { attachOverlayBehavior, type OverlayHandle } from './modal';
 import { mount as mountBehindSchedule } from './behind-schedule-card';
@@ -4593,6 +4594,7 @@ export class App {
               day,
               stayPresenceForDay(day, days, allItems),
               cityPins.get(day.id) ?? null,
+              stayCheckOutsForDay(day, allItems),
             ),
       );
     }
@@ -5092,6 +5094,7 @@ export class App {
             nowMin: nowMinutes(),
             isToday: day.date === todayIso(),
             stayPresence: stayPresenceForDay(day, days, allItems),
+            stayCheckOuts: stayCheckOutsForDay(day, allItems),
             onSelect: () => {
               setLowPowerEnabled(false);
               void this.render();
@@ -6034,9 +6037,11 @@ export class App {
     day: Day,
     stayPresence: StayPresence[] = [],
     cityPin: CityNotePin | null = null,
+    stayOuts: { item: Item; propertyName: string }[] = [],
   ): Promise<string> {
     let items = await this.repo.listItems(day.id);
     let branches = await this.repo.listBranches(day.id);
+    const dueToday = checksDueOn(day, await this.repo.listChecks(trip.id));
     // The day's weather pivot (core/pivot.ts): evaluate the fork
     // against the forecasts fetched so far, and apply a settled
     // resolution through the ordinary branch machinery before the
@@ -6693,8 +6698,38 @@ export class App {
       // booking card stays on the check in day; nothing is duplicated.
       stayPresence
         .filter((p) => !p.isCheckInDay)
-        .map((p) => '<p class="staying-at">' + esc(stayingAtLine(p)) + '</p>')
+        .map(
+          (p) =>
+            '<p class="staying-at stay-band"><span class="stay-band__label">' +
+            esc(stayNightLabel(p)) +
+            '</span><span class="stay-band__name">' +
+            esc(stayingAtLine(p)) +
+            '</span></p>',
+        )
         .join('') +
+      stayOuts
+        .map(
+          (o) =>
+            '<p class="staying-at stay-band stay-band--out"><span class="stay-band__label">Check out today</span><span class="stay-band__name">' +
+            esc(o.propertyName) +
+            '</span></p>',
+        )
+        .join('') +
+      (dueToday.length
+        ? '<div class="day-due"><p class="day-due__label">' +
+          esc(dueTodayLabel(dueToday)) +
+          '</p><ul class="day-due__list">' +
+          dueToday
+            .map(
+              (d) =>
+                '<li>' +
+                esc(d.check.title) +
+                (d.timeMin !== null ? ' <span class="day-due__time">by ' + esc(minutesToLabel(d.timeMin)) + '</span>' : '') +
+                '</li>',
+            )
+            .join('') +
+          '</ul></div>'
+        : '') +
       (warning ? '<p class="warn">' + esc(warning) + '</p>' : '') +
       (cityPin ? cityNotePinHtml(cityPin, trip.id) : '') +
       // The same exact disruption undo Today offers, on the Plan card

@@ -935,7 +935,7 @@ describe('day list mount and the List / Journey toggle', () => {
     );
     const staying = findByClass(container, 'day-list__staying');
     expect(staying.length).toBe(1);
-    expect(staying[0].textContent).toBe('Staying at Casa Alfama Suites');
+    expect(staying[0].textContent).toContain('Staying at Casa Alfama Suites');
   });
 
   it('makes a lone branch member openable through its option line', () => {

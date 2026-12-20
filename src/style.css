@@ -19847,3 +19847,60 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .card.day ul.plain li.plan-row[data-cat="activity"] .time { background: color-mix(in srgb, var(--cat-activity) 82%, #000); color: #fff; }
 .card.day ul.plain li.plan-row[data-cat="stay"] { background: color-mix(in srgb, var(--cat-stay) 13%, var(--surface)); }
 .card.day ul.plain li.plan-row[data-cat="stay"] .time { background: color-mix(in srgb, var(--cat-stay) 82%, #000); color: #fff; }
+
+/* Lodging is context for the day, not a timed stop: a quiet band with
+   a house glyph, the night count and the property, drawn apart from
+   the timeline cards. The check in booking row wears the same tint. */
+.stay-band {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md, 12px);
+  background: color-mix(in srgb, var(--cat-stay) 12%, var(--surface));
+  opacity: 1;
+}
+.stay-band::before {
+  content: '\1F6CF\FE0E';
+  font-size: var(--type-caption);
+}
+.stay-band__label {
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--cat-stay) 70%, var(--ink));
+  white-space: nowrap;
+}
+.stay-band__name {
+  font-size: var(--type-caption);
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.day-list__row--stay {
+  background: color-mix(in srgb, var(--cat-stay) 12%, var(--surface));
+}
+
+/* To-dos and deadlines that fall due on a day: context beside the
+   timeline, in the same quiet band family as the lodging line. */
+.day-due {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md, 12px);
+  background: color-mix(in srgb, var(--amber-text) 10%, var(--surface));
+}
+.day-due__label {
+  margin: 0;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--amber-text);
+}
+.day-due__list {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--type-caption);
+}
+.day-due__time {
+  color: var(--muted);
+}
