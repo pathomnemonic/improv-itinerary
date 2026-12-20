@@ -80,6 +80,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Improv Itinerary uses the camera only when you choose to photograph a paper itinerary or scan a ticket code. Nothing is saved unless you add it.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Improv Itinerary uses Face ID to unlock your documents and tickets on this device.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

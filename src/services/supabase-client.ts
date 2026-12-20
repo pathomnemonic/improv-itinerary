@@ -39,8 +39,16 @@ const REQUEST_TIMEOUT_MS = 60_000;
  * If the caller already supplies its own signal the two are combined so
  * that either one aborting cancels the request.
  */
+/** AbortSignal.timeout where the WebView has it (iOS 16+), a timer-backed controller where it does not. */
+export function timeoutAfter(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+  const c = new AbortController();
+  setTimeout(() => c.abort(new DOMException('The operation timed out.', 'TimeoutError')), ms);
+  return c.signal;
+}
+
 function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const timeoutSignal = timeoutAfter(REQUEST_TIMEOUT_MS);
 
   // If the caller (the Supabase SDK, or auth internals) already attached a
   // signal, combine it with the timeout so either trigger cancels the fetch.

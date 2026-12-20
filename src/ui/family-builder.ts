@@ -20,10 +20,15 @@ function esc(s: string): string {
 
 const KEY = (tripId: string): string => 'improv-itinerary.family.' + tripId;
 
+/** structuredClone arrived in iOS 15.4; a JSON copy is exact for this plain data. */
+function cloneDefaults(): FamilyOptions {
+  return JSON.parse(JSON.stringify(DEFAULT_FAMILY_OPTIONS)) as FamilyOptions;
+}
+
 export function loadFamilyOptions(tripId: string, s: Pick<Storage, 'getItem'> | null): FamilyOptions {
   try {
     const raw = s?.getItem(KEY(tripId));
-    if (!raw) return structuredClone(DEFAULT_FAMILY_OPTIONS);
+    if (!raw) return cloneDefaults();
     const p = JSON.parse(raw) as Partial<FamilyOptions>;
     const d = DEFAULT_FAMILY_OPTIONS;
     return {
@@ -37,7 +42,7 @@ export function loadFamilyOptions(tripId: string, s: Pick<Storage, 'getItem'> | 
       follow: p.follow !== false,
     };
   } catch {
-    return structuredClone(DEFAULT_FAMILY_OPTIONS);
+    return cloneDefaults();
   }
 }
 
