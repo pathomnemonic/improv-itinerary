@@ -73,6 +73,11 @@ jobs:
           npm --prefix tools/capture install
           cd tools/capture && npx playwright install --with-deps chromium
 
+      - name: Route smoke at phone and desktop width
+        run: |
+          STRICT=1 node tools/route-smoke.mjs
+          STRICT=1 WIDTH=1440 HEIGHT=900 node tools/route-smoke.mjs
+
       - name: Design audit at normal text
         run: STRICT=1 OUT=design-audit-out node tools/design-audit.mjs
 
