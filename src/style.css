@@ -19818,3 +19818,9 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .trip-health__item { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; justify-content: space-between; }
 .trip-health__item--warn { border-inline-start: 3px solid var(--warn, var(--ink)); padding-inline-start: var(--space-2); }
 .trip-health__ok { margin: 0; }
+
+/* Category is never colour alone: each also has its own edge pattern, for colour-blind travellers. */
+.card.day ul.plain li.plan-row[data-cat="food"] { border-left-style: double; border-left-width: 5px; }
+.card.day ul.plain li.plan-row[data-cat="sight"] { border-left-style: dotted; border-left-width: 5px; }
+.card.day ul.plain li.plan-row[data-cat="activity"] { border-left-width: 6px; }
+.card.day ul.plain li.plan-row[data-cat="shopping"] { border-left-style: dotted; border-left-width: 3px; }

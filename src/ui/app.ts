@@ -297,7 +297,7 @@ import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
 import { seasonNote } from '../core/season-note';
-import { categoryOf } from '../core/item-category';
+import { categoryOf, CATEGORY_LABEL } from '../core/item-category';
 import { benchFolded, getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { conflictsFor } from '../core/group-conflicts';
@@ -6502,7 +6502,7 @@ export class App {
         blockPx +
         'px"><span class="plan-row__head"><span class="time">' +
         timeRange(item) +
-        '</span> <span class="title">' +
+        '</span> <span class="title"><span class="sr-only">' + esc(CATEGORY_LABEL[categoryOf(item)]) + ': </span>' +
         esc(item.title) +
         '</span>' +
         branchTag +
