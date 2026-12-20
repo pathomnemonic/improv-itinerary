@@ -22,7 +22,7 @@ export const strings = {
   icsAddButton: 'Add',
   icsSkipButton: 'Dismiss',
   icsAllHandled: 'Every event from that file has been handled.',
-  connectTitle: 'Connect a calendar or email account',
+  connectTitle: 'Calendar and email',
   connectNote:
     'Not connected yet. For now, paste a confirmation or import a calendar file.',
   shareTargetTitle: 'Add to a trip',
@@ -35,13 +35,6 @@ export const strings = {
   noBookingsFound: 'No bookings could be read from that text.',
   cloudParseNote:
     'If this device cannot read text you paste here and your Pro subscription is active, that text may be sent to the cloud for a second attempt.',
-  aiPromptTitle: 'Or plan it with your own AI',
-  aiPromptNote:
-    'Copy this prompt into ChatGPT, Claude, Gemini, or whichever AI chat you use. Plan the trip there; when the plan is settled it hands back a document in this app\'s format. Paste that document into the box above and add its bookings the same way.',
-  aiPromptCopy: 'Copy the AI prompt',
-  aiPromptCopied: 'Copied. Paste it into your AI chat to start planning.',
-  aiPromptShow: 'Show the prompt',
-  aiPromptHide: 'Hide the prompt',
   addItemTitle: 'Add a place or activity',
   anchorIt: 'Keep in the day',
   // The bench destination's one name is "Ideas" (the bench key

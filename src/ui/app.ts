@@ -13758,30 +13758,6 @@ export class App {
       await this.render();
       return;
     }
-    if (action === 'ai-prompt-copy') {
-      // The prompt the traveler gives their own AI (parse/ai-prompt.ts),
-      // rendered into the page by the parse section so the copy is
-      // byte identical to what Show displays. Same clipboard pattern
-      // as the share view's copy button.
-      const pre = this.root.querySelector('#ai-prompt-text');
-      const nav = navigator as Navigator & {
-        clipboard?: { writeText(t: string): Promise<void> };
-      };
-      if (pre && nav.clipboard) {
-        void nav.clipboard.writeText(pre.textContent ?? '').catch(() => undefined);
-        const copied = this.root.querySelector('#ai-prompt-copied') as HTMLElement | null;
-        if (copied) copied.hidden = false;
-      }
-      return;
-    }
-    if (action === 'ai-prompt-toggle') {
-      const pre = this.root.querySelector('#ai-prompt-text') as HTMLElement | null;
-      if (pre) {
-        pre.hidden = !pre.hidden;
-        el.textContent = pre.hidden ? s.aiPromptShow : s.aiPromptHide;
-      }
-      return;
-    }
     if (action === 'parse-add' && data.trip) {
       // Bound parse results (from a paste on one trip's page) are never
       // offered to another trip. Unbound results (the share target
