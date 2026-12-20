@@ -108,7 +108,7 @@ import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
 import { aiPromptText } from '../parse/ai-prompt';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
 import { createBackup, restoreBackup } from '../services/backup';
-import { copyText, importHubHtml, wireImportHub } from './import-hub';
+import { copyText, importHubHtml, showCutOffNote, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
 import { timeOfDayBand } from './today-tint';
@@ -2562,12 +2562,7 @@ export class App {
       },
       onOtherText: (text) => {
         if (looksLikeTruncatedJson(text)) {
-          const docError = this.root.querySelector('#doc-import-error') as HTMLElement | null;
-          if (docError) {
-            docError.textContent =
-              'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
-              'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
-          }
+          showCutOffNote(this.root, this.root.querySelector('#doc-import-text') as HTMLTextAreaElement | null);
           return;
         }
         const parsed = parseItineraryDocument(text);
@@ -10983,9 +10978,7 @@ export class App {
         const e = this.root.querySelector('#doc-import-error') as HTMLElement | null;
         if (e) {
           if (looksLikeTruncatedJson(text)) {
-            e.textContent =
-              'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
-              'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
+            showCutOffNote(this.root, this.root.querySelector('#doc-import-text') as HTMLTextAreaElement | null);
           } else {
             e.textContent = 'That is not in the format this app reads. Copy the prompt above into your AI, then paste its reply here.';
           }

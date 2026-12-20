@@ -18,6 +18,7 @@
 import { addDays, labelToMinutes, monthNumber, validCalendarDate } from '../core/time';
 import type { GuideSection } from '../core/types';
 import { isGuideSection } from '../core/guide';
+import { dayGeographyWarnings } from './day-geography';
 
 export const IMPORT_FORMAT = 'improv-itinerary';
 export const IMPORT_VERSION = 1;
@@ -959,6 +960,8 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
     warnings.push(fixedNoStart + ' fixed items have no start time. A fixed item (a booking, a ticketed entry, a timed reservation) needs a time so the app can place it on the day. You can ask your AI to add a time to each one.');
   }
 
+  warnings.push(...dayGeographyWarnings({ days: merged }));
+
   const plan: ImportPlan = { title, startDate, endDate, destinations, days: merged, ideas, checks, packing, guide, contacts, warnings, partial };
 
   // Resolve substitute links across the fully parsed plan
@@ -1140,7 +1143,7 @@ export const ITINERARY_JSON_EXAMPLE = `{
 const RULES = [
 
   // ── DELIVERY ──────────────────────────────────────────────────────
-  'DELIVERY. Where your chat supports file attachments, send the finished itinerary as a .json file attached to your reply; do not paste it into the chat. Where file attachments are not available, paste it in a single code block marked json. Why: on a phone, a pasted reply can be cut off by the clipboard, and a cut off reply reads to the app as a broken format. Either way, reply with ONE JSON object. No text before or after it (or before or after the attachment). The "complete": false continuation flow works the same way in both cases: if you must split, each part is its own attached .json file (or code block), each with "complete": false and "stoppedAt" except the last.',
+  'DELIVERY. A FILE IS STRONGLY PREFERRED. Create the finished itinerary as a downloadable file named improv-itinerary.json (use your file, canvas, code or document tools if you have them) and give me the file. Where your chat supports file attachments, send the finished itinerary as a .json file attached to your reply; do not paste it into the chat. Where file attachments are not available, paste it in a single code block marked json. Why: on a phone, a pasted reply can be cut off by the clipboard, and a cut off reply reads to the app as a broken format. Either way, reply with ONE JSON object. No text before or after it (or before or after the attachment). The "complete": false continuation flow works the same way in both cases: if you must split, each part is its own attached .json file (or code block), each with "complete": false and "stoppedAt" except the last.',
 
   // ── THE REPLY FORMAT ──────────────────────────────────────────────
   'THE REPLY. The JSON object is the entire reply. Dates are YYYY-MM-DD. Times are 24 hour HH:MM in the local time of the place. Never guess a time. For items whose time is not known, see the TIMES rule below.',
@@ -1158,7 +1161,7 @@ const RULES = [
   + 'Bookings are always "fixed" and "must". Be honest with everything else: most things are not "must". The app uses flex and matters to decide what to move and what to skip first when a day runs late; if they are missing the app cannot help the traveler. Do not use any value other than the three listed for each field. Place "flex" and "matters" at the item top level, next to "type".',
 
   // ── THE DAYS ──────────────────────────────────────────────────────
-  'THE DAYS. Build days a person can actually live: leave breathing room, put real transfers in as anchors ("Airport to the hotel by metro", with duration and a cost range), respect the traveler\'s pace, and keep a first day after a long flight light. Use a day\'s "rest" list ([{"start": "16:30", "end": "18:30", "label": "Nap"}]) for time that should stay deliberately empty. Check every place you schedule against its usual opening days and hours, against public holidays that fall on that date, and against the time it takes to get there. If a thing may be closed, or you are unsure, say so in its notes starting with "Verify:" and do not schedule it at a time you believe it is closed.',
+  'THE DAYS. Build days a person can actually live: leave breathing room, put real transfers in as anchors ("Airport to the hotel by metro", with duration and a cost range), respect the traveler\'s pace, and keep a first day after a long flight light. Every stop must be where the traveler physically is on that date: on a flying day, schedule nothing in a country they have not reached yet, and when a day crosses a border, a flight or train must connect the two sides. Put each stop on the date it happens, not the date it was first mentioned. Use a day\'s "rest" list ([{"start": "16:30", "end": "18:30", "label": "Nap"}]) for time that should stay deliberately empty. Check every place you schedule against its usual opening days and hours, against public holidays that fall on that date, and against the time it takes to get there. If a thing may be closed, or you are unsure, say so in its notes starting with "Verify:" and do not schedule it at a time you believe it is closed.',
 
   // ── THE BENCH (ideas) ─────────────────────────────────────────────
   'THE BENCH. This is where you do real work for the traveler. Find the optional things they will want when a slot opens up, and put each one as "idea" items on the relevant day, or in the top level "ideas" list when it belongs to no particular day. Aim for 5 to 8 ideas per destination (fewer for a short stay, more for a long one), chosen for variety: at least two that suit rain, at least two low effort ones, some free ones, some for the evening, something for a slow morning, something for when energy is high.\n'

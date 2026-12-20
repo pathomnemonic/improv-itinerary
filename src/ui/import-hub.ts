@@ -106,8 +106,8 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here" autocomplete="off"></textarea>' +
     '<p class="muted">Pasted only the first part? Your AI may have stopped early, or you may want to come back later. <button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button> Paste that into the same chat, then paste the next reply here as well.</p>' +
     '<div class="import-hub__file-alt">' +
-    '<p class="muted">Large file? Open it directly instead of pasting.</p>' +
-    '<p class="import-hub__file"><label class="btn-secondary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
+    '<p class="import-hub__file"><label class="btn-primary import-hub__file-label"><span aria-hidden="true">\u2B06</span> Open the file from your AI<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only"/></label></p>' +
+    '<p class="muted">Best for long plans. Ask your AI to save its answer as a .json file, then open it here. A file never gets cut off the way a long paste can.</p>' +
     '</div>' +
     '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +
     '<p class="muted">Pasting a document, a Google Doc, a Muse page or any itinerary text straight into the box above also works, but it is in beta: it finds dates, bookings and places, and can miss notes and details. For the most complete import, run it through your AI with our prompt first.</p>' +
@@ -119,6 +119,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '</ul></details></details></section>' +
     '<p><button type="button" class="btn-primary" id="doc-import-review">Review the import</button></p>' +
     '<p id="doc-import-error" class="warn" role="alert"></p>' +
+    '<div id="doc-import-note" class="import-note" role="status" hidden><b>Only part of the reply came across.</b> That is not a mistake: long replies often do not fit in one copy or one paste. Your plan is fine. Two ways to finish:<ol><li><b>Best:</b> ask your AI to save the answer as a .json file and use the <b>Open the file from your AI</b> button above.</li><li><b>Or paste the rest.</b> Copy the message below into the same chat, then paste the next part <b>straight after</b> what is already in the box (do not replace it) and press Review the import again.<br><button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button></li></ol></div>' +
     '<div id="import-hub-review" hidden></div></div></div>'
   );
 }
@@ -213,6 +214,19 @@ export async function copyText(text: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** The paste stopped early: say so as a note, not an error, and point at the two ways forward. */
+export function showCutOffNote(root: ParentNode, textarea?: HTMLTextAreaElement | null): void {
+  const err = root.querySelector('#doc-import-error') as HTMLElement | null;
+  if (err) err.textContent = '';
+  const note = root.querySelector('#doc-import-note') as HTMLElement | null;
+  if (note) note.hidden = false;
+  if (textarea) {
+    textarea.focus();
+    const n = textarea.value.length;
+    try { textarea.setSelectionRange(n, n); } catch { /* not focusable */ }
   }
 }
 
@@ -347,15 +361,15 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
   root.querySelector('#doc-import-review')?.addEventListener('click', () => {
     const raw = text?.value ?? '';
     if (err) err.textContent = '';
+    const noteEl = root.querySelector('#doc-import-note') as HTMLElement | null;
+    if (noteEl) noteEl.hidden = true;
     if (!raw.trim()) {
       if (err) err.textContent = 'Paste the text first, or open a file.';
       return;
     }
     if (!looksLikeItineraryJson(raw)) {
       if (looksLikeTruncatedJson(raw)) {
-        if (err) err.textContent =
-          'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
-          'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
+        showCutOffNote(root, text);
         return;
       }
       deps.onOtherText(raw);
