@@ -1457,6 +1457,9 @@ export class App {
     if (typeof root.addEventListener === 'function') {
       // A light tick under the thumb when switching tabs (native only).
       root.addEventListener('click', (e) => {
+        // Shared element: the tapped trip's title glides into the trip page header.
+        const tripTitle = (e.target as HTMLElement | null)?.closest?.('.trip-row__link')?.querySelector?.('.trip-row__title');
+        if (tripTitle) (tripTitle as HTMLElement).style.viewTransitionName = 'trip-title';
         if ((e.target as HTMLElement | null)?.closest?.('.tab-bar__link')) void tickHaptic();
       });
     }

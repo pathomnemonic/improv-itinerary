@@ -19683,3 +19683,9 @@ details.exports-summary[open] > summary .settings-link__arrow { transform: rotat
   ul.plain:has(> li.trip-row) > li.trip-row { display: flex; }
   ul.plain:has(> li.trip-row) > li.trip-row > .trip-row__link { flex: 1 1 auto; }
 }
+
+/* Shared element: a trip's title on the Trips home becomes the trip page's title. */
+@media (prefers-reduced-motion: no-preference) {
+  header h1.title-edit { view-transition-name: trip-title; }
+  ::view-transition-group(trip-title) { animation-duration: 320ms; animation-timing-function: var(--spring, ease); }
+}
