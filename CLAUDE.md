@@ -25,6 +25,7 @@ The app is built phone first, but it must work well on tablets and computers too
 - Tests: `npx vitest run` (about 6,159 tests, 541 files, all passing on Dec 7, 2026)
 - Types: `npx tsc --noEmit` (strict, clean)
 - Build: `npm run build`
+- App harness: `tests/helpers/app-harness.ts` mounts the real `App` over an in memory repo seeded with the fictional Lisbon sample, in jsdom (start the test file with `// @vitest-environment jsdom`); `tests/app-mount.test.ts` renders every route and one click through it. Use it for any test that needs the whole shell.
 - Route smoke: `STRICT=1 node tools/route-smoke.mjs` (same build and serve steps as the design audit; loads every route of the seeded app at phone or `WIDTH=1440` and fails on page errors, console errors, empty pages and stray `undefined`, `NaN`, `null` or `[object Object]` text)
 - Privacy scan: `bash scripts/scan-personal.sh` before every push
 
