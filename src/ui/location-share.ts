@@ -157,11 +157,11 @@ export function sheetHtml(ctx: ShareContext, active: ShareSession | null, note: 
         chip('precision', 'area', 'Nearby (about 1 km)', prefs.precision === 'area') +
         chip('precision', 'exact', 'Exactly where I am', prefs.precision === 'exact') +
         '</fieldset>' +
-        '<div class="locsheet__who"><label>For <input type="text" id="locsheet-name" maxlength="60" placeholder="Name (optional)" value="' + esc(prefs.name) + '" /></label>' +
+        '<div class="locsheet__who"><label>For <input type="text" id="locsheet-name" autocomplete="off" maxlength="60" placeholder="Name (optional)" value="' + esc(prefs.name) + '" /></label>' +
         (ctx.contacts.length
-          ? '<label>From your contacts <select id="locsheet-contact"><option value="">Choose</option>' + contactOptions + '</select></label>'
+          ? '<label>From your contacts <select id="locsheet-contact" autocomplete="off"><option value="">Choose</option>' + contactOptions + '</select></label>'
           : '') +
-        '<label>Number for a text <input type="tel" id="locsheet-phone" maxlength="30" placeholder="Optional" value="' + esc(prefs.phone) + '" /></label></div>' +
+        '<label>Number for a text <input type="tel" id="locsheet-phone" autocomplete="off" maxlength="30" placeholder="Optional" value="' + esc(prefs.phone) + '" /></label></div>' +
         '<p class="locsheet__row"><button type="button" class="btn-primary" data-loc-start>Send my location</button></p>' +
         (ctx.statusText
           ? '<p class="locsheet__row"><button type="button" class="btn-tertiary" data-loc-status>Send only a status, no location</button></p>'

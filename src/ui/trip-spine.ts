@@ -6,7 +6,7 @@ import type { Trip } from '../core/types';
 let el: HTMLElement | null = null;
 
 export function updateSpine(trip: Trip | null): void {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined' || !document.body) return;
   if (!trip) {
     el?.remove();
     el = null;
@@ -24,5 +24,8 @@ export function updateSpine(trip: Trip | null): void {
   }
   el.setAttribute('aria-label', trip.title + ': ' + spine.label);
   el.title = spine.label;
-  (el.firstElementChild as HTMLElement).style.transform = 'scaleX(' + spine.fraction + ')';
+  const fill = el.firstElementChild as HTMLElement | null;
+  if (fill && fill.style) {
+    fill.style.transform = 'scaleX(' + spine.fraction + ')';
+  }
 }

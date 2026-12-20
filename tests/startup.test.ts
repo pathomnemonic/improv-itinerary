@@ -191,7 +191,7 @@ describe('startup core', () => {
     expect(STARTUP_STEPS.map((s) => startupStepNumber(s))).toEqual([1, 2, 3, 4]);
     expect(STARTUP_STEPS.map((s) => STARTUP_STEP_LABELS[s])).toEqual([
       'Start',
-      'Add your bookings',
+      'Plan or add your bookings',
       'Booked plans',
       'Pick your places',
     ]);
@@ -455,6 +455,7 @@ describe('startup view', () => {
       note: '',
       onStart: () => {},
       onSignIn: () => {},
+      onAiImport: () => {},
       onPaste: () => {},
       onManual: () => {},
       onSeeAnchors: () => {},
@@ -743,7 +744,7 @@ describe('startup view', () => {
   it('every screen shows its step of 5 with its label and one primary action', () => {
     const expected: Record<StartupStep, { head: string; dots: string; primary: string }> = {
       start: { head: 'Step 1 of 5 · Start', dots: '●○○○○', primary: 'Start a trip' },
-      add: { head: 'Step 2 of 5 · Add your bookings', dots: '●●○○○', primary: 'See my Booked plans' },
+      add: { head: 'Step 2 of 5 · Plan or add your bookings', dots: '●●○○○', primary: 'Use my AI' },
       anchors: { head: 'Step 3 of 5 · Booked plans', dots: '●●●○○', primary: 'Now pick your places' },
       pick: { head: 'Step 4 of 5 · Pick your places', dots: '●●●●○', primary: 'Build my first day' },
     };

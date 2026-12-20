@@ -18,6 +18,7 @@ import {
   LockingVaultService,
   VaultLockedError,
   type BiometricGate,
+  type BiometricStatus,
   type UnlockResult,
 } from '../src/services/vault-lock';
 
@@ -49,6 +50,11 @@ class FakeGate implements BiometricGate {
   unlockCalls = 0;
   async isAvailable(): Promise<boolean> {
     return this.available;
+  }
+  async biometricStatus(): Promise<BiometricStatus> {
+    return this.available
+      ? { state: 'available', biometryType: 'fingerprint', reason: '', code: '' }
+      : { state: 'no_hardware', biometryType: 'none', reason: '', code: '' };
   }
   async unlock(): Promise<UnlockResult> {
     this.unlockCalls++;

@@ -3,6 +3,8 @@
 // and ideas can sort by what is closest. Positions are read when needed and
 // never stored or shared.
 
+import { LOCATION_EXPLANATION } from '../services/locate-capacitor';
+
 export const LOCATION_KEY = 'improv-itinerary.location';
 
 export function locationEnabled(): boolean {
@@ -25,6 +27,9 @@ export function locationCardHtml(enabled: boolean): string {
   return (
     '<section class="card settings-card settings-card--location"><h2>Use my location</h2>' +
     '<p class="muted">Optional, and off until you turn it on. It shows where you are on the map, which stop you are at, and the ideas closest to you. Your position stays on this device: it is never saved or shared.</p>' +
+    '<p class="muted">' +
+    LOCATION_EXPLANATION.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
+    '</p>' +
     '<label class="settings-toggle"><input type="checkbox" id="location-share"' +
     (enabled ? ' checked' : '') +
     ' /> Show where I am</label>' +

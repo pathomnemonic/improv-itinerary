@@ -6,6 +6,7 @@ import {
   extractJsonText,
   itineraryPromptText,
   looksLikeItineraryJson,
+  looksLikeTruncatedJson,
   normalizeDate,
   normalizeTime,
   parseItineraryJson,
@@ -175,5 +176,665 @@ describe('chores become checks, not itinerary entries', () => {
       { title: 'Final pack to the cabin limit', deadline: '2027-05-14', date: '2027-05-14', notes: 'Weigh the bag.' },
     ]);
     expect(r.plan.days[0].entries).toHaveLength(2);
+  });
+});
+
+describe('looksLikeTruncatedJson', () => {
+  it('returns true for a mid-document fragment of an itinerary', () => {
+    // A fragment starting from the middle of a day, with itinerary keys but unbalanced braces
+    const fragment = '  "type": "anchor",\n  "title": "Airport to Alfama by metro and tram",\n  "start": "13:00",\n  "durationMin": 60,\n  "cost": { "amount": 2, "max": 4, "currency": "EUR" },\n  "notes": "Metro to Baixa, then tram 28 or a short walk."\n},\n{\n  "type": "idea",\n  "title": "Sunset at Miradouro",\n  "daypart": "evening",\n  "durationMin": 60\n}\n]\n}\n]\n}';
+    // Pad to > 200 chars
+    const padded = fragment + ' '.repeat(Math.max(0, 201 - fragment.length));
+    expect(looksLikeTruncatedJson(padded)).toBe(true);
+  });
+
+  it('returns true for a tail-truncated itinerary (beginning intact, end cut off)', () => {
+    const tail = '{\n  "format": "improv-itinerary",\n  "version": 1,\n  "trip": { "title": "Test trip", "startDate": "2027-06-01", "endDate": "2027-06-03" },\n  "days": [\n    { "date": "2027-06-01", "title": "Day one", "items": [\n      { "type": "anchor", "title": "Walk around town", "start": "10:00"';
+    expect(looksLikeTruncatedJson(tail)).toBe(true);
+  });
+
+  it('returns false for a complete valid itinerary JSON', () => {
+    const complete = JSON.stringify({
+      format: 'improv-itinerary',
+      version: 1,
+      trip: { title: 'Test', startDate: '2027-06-01', endDate: '2027-06-02' },
+      days: [{ date: '2027-06-01', title: 'Day 1', items: [{ type: 'anchor', title: 'Walk' }] }],
+    });
+    expect(looksLikeTruncatedJson(complete)).toBe(false);
+  });
+
+  it('returns false for random non-JSON text', () => {
+    expect(looksLikeTruncatedJson('This is just a plain paragraph of text about travel plans and nothing else at all, really quite long though to get past the minimum character count for the heuristic to even consider it.'
+      + ' More filler text to exceed two hundred characters easily without any JSON content.')).toBe(false);
+  });
+
+  it('returns false for a fragment under 200 characters', () => {
+    expect(looksLikeTruncatedJson('{ "title": "Short" }')).toBe(false);
+  });
+
+  it('returns false for a complete non-itinerary JSON object', () => {
+    const obj = JSON.stringify({ name: 'hello', value: 42, nested: { a: 1 }, list: [1, 2, 3], extra: 'padding to exceed two hundred characters easily so the length check passes without any itinerary keys present at all in this object' });
+    expect(looksLikeTruncatedJson(obj)).toBe(false);
+  });
+
+  it('returns false for a truncated non-itinerary JSON (no itinerary keys)', () => {
+    const nonItin = '{ "name": "hello", "value": 42, "nested": { "a": 1, "b": "some long string to pad this out well past two hundred characters so the length gate does not reject it before the key check runs on it completely';
+    expect(looksLikeTruncatedJson(nonItin)).toBe(false);
+  });
+
+  it('ignores braces inside string values when counting depth', () => {
+    // A complete itinerary whose string values contain braces: depth should be 0
+    const withBraces = JSON.stringify({
+      format: 'improv-itinerary',
+      version: 1,
+      trip: { title: 'Test {with} braces', startDate: '2027-06-01', endDate: '2027-06-02' },
+      days: [{ date: '2027-06-01', title: 'Day {1}', items: [{ type: 'anchor', title: 'Walk }{ around' }] }],
+    });
+    expect(looksLikeTruncatedJson(withBraces)).toBe(false);
+  });
+});
+
+// ======================================================================
+// Defect 21 gates
+// ======================================================================
+
+describe('Defect 21: prompt and parser agree, and dropped fields warn', () => {
+  // Helper: a minimal valid trip wrapper for test documents.
+  const wrap = (extra: Record<string, unknown>) =>
+    JSON.stringify({
+      trip: { startDate: '2027-06-01', endDate: '2027-06-01' },
+      days: [{ date: '2027-06-01', items: [] }],
+      ...extra,
+    });
+
+  const wrapWithItem = (item: Record<string, unknown>) =>
+    JSON.stringify({
+      trip: { startDate: '2027-06-01', endDate: '2027-06-01' },
+      days: [{ date: '2027-06-01', items: [item] }],
+    });
+
+  const wrapIdea = (idea: Record<string, unknown>) =>
+    wrap({ ideas: [idea] });
+
+  // ---------- Gate 1: round trip ----------
+  describe('Gate 1: the prompt example round trips with no warnings', () => {
+    const result = parseItineraryJson(ITINERARY_JSON_EXAMPLE);
+
+    it('parses ok with no warnings', () => {
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.plan.warnings).toEqual([]);
+    });
+
+    it('every idea item with daypart, weather or energy keeps its value', () => {
+      if (!result.ok) throw new Error('parse failed');
+      // Sunset idea in day 1: daypart evening, weather dry, energy low
+      const dayEntries = result.plan.days[0].entries;
+      const sunset = dayEntries.find((e) => 'item' in e && e.item.title.startsWith('Sunset'));
+      expect(sunset).toBeDefined();
+      if (sunset && 'item' in sunset) {
+        expect(sunset.item.daypart).toBe('evening');
+        expect(sunset.item.weather).toBe('dry');
+        expect(sunset.item.energy).toBe('low');
+      }
+      // Museu idea in day 1: weather rain, energy low
+      const museu = dayEntries.find((e) => 'item' in e && e.item.title.startsWith('Museu'));
+      expect(museu).toBeDefined();
+      if (museu && 'item' in museu) {
+        expect(museu.item.weather).toBe('rain');
+        expect(museu.item.energy).toBe('low');
+      }
+      // Cooking class bench idea: daypart afternoon, weather any, energy low
+      const cooking = result.plan.ideas.find((item) => item.title.startsWith('Cooking'));
+      expect(cooking).toBeDefined();
+      if (cooking) {
+        expect(cooking.daypart).toBe('afternoon');
+        expect(cooking.weather).toBe('any');
+        expect(cooking.energy).toBe('low');
+      }
+    });
+
+    it('every contact in the example appears with its fields intact', () => {
+      if (!result.ok) throw new Error('parse failed');
+      expect(result.plan.contacts).toHaveLength(1);
+      expect(result.plan.contacts[0]).toEqual({
+        name: 'Sample Contact',
+        relationship: 'Sibling',
+        phone: '+351 210 000 000',
+        email: '',
+      });
+    });
+
+    it('the parsed item count matches the source item count', () => {
+      if (!result.ok) throw new Error('parse failed');
+      // Day 1 items in the example: Flight, Check in, Airport transfer, Sintra (dropped), Belem walk, Sunset, Museu, Oceanarium, Choice (2 options)
+      // = 9 entries (8 items plus 1 choice)
+      const dayEntries = result.plan.days[0].entries;
+      // 8 plain items (Flight, Check in, Airport, Sintra, Belem walk, Sunset, Museu, Oceanarium) + 1 choice = 9 entries
+      expect(dayEntries).toHaveLength(9);
+      // 1 bench idea
+      expect(result.plan.ideas).toHaveLength(1);
+    });
+  });
+
+  // ---------- Gate 2: misplaced daypart ----------
+  describe('Gate 2: misplaced daypart is recovered with a warning', () => {
+    const r = parseItineraryJson(
+      wrapIdea({
+        title: 'Evening stroll',
+        daypart: 'evening',
+        idea: { weather: 'dry', energy: 'low' },
+      }),
+    );
+
+    it('parses ok', () => {
+      expect(r.ok).toBe(true);
+    });
+
+    it('keeps the daypart value', () => {
+      if (!r.ok) return;
+      const idea = r.plan.ideas[0];
+      expect(idea.daypart).toBe('evening');
+    });
+
+    it('warns about the placement', () => {
+      if (!r.ok) return;
+      const w = r.plan.warnings.find((w) => w.includes('daypart') && w.includes('inside "idea"'));
+      expect(w).toBeDefined();
+    });
+  });
+
+  // ---------- Gate 3: misplaced weather, energy and bestOn ----------
+  describe('Gate 3: misplaced weather, energy and bestOn are recovered with warnings', () => {
+    it('recovers misplaced weather', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Rainy museum',
+          weather: 'rain',
+          idea: { energy: 'low' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].weather).toBe('rain');
+      expect(r.plan.warnings.some((w) => w.includes('"weather"') && w.includes('inside "idea"'))).toBe(true);
+    });
+
+    it('recovers misplaced energy', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Lazy afternoon',
+          energy: 'high',
+          idea: { weather: 'any' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].energy).toBe('high');
+      expect(r.plan.warnings.some((w) => w.includes('"energy"') && w.includes('inside "idea"'))).toBe(true);
+    });
+
+    it('recovers misplaced bestOn', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Weekend market',
+          bestOn: 'Saturdays only',
+          idea: { weather: 'dry', energy: 'low' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].bestOn).toBe('Saturdays only');
+      expect(r.plan.warnings.some((w) => w.includes('"bestOn"') && w.includes('inside "idea"'))).toBe(true);
+    });
+  });
+
+  // ---------- Gate 4: unlisted enum values ----------
+  describe('Gate 4: unlisted enum values warn and leave the field empty', () => {
+    it('rejects unlisted energy', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Test idea',
+          idea: { energy: 'medium', weather: 'dry' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].energy).toBeNull();
+      const w = r.plan.warnings.find((w) => w.includes('"energy"') && w.includes('"medium"'));
+      expect(w).toBeDefined();
+      expect(w).toContain('low');
+      expect(w).toContain('high');
+      expect(w).toContain('any');
+    });
+
+    it('rejects unlisted weather', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Test idea',
+          idea: { weather: 'cloudy', energy: 'low' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].weather).toBeNull();
+      const w = r.plan.warnings.find((w) => w.includes('"weather"') && w.includes('"cloudy"'));
+      expect(w).toBeDefined();
+      expect(w).toContain('rain');
+      expect(w).toContain('dry');
+      expect(w).toContain('any');
+    });
+
+    it('rejects unlisted daypart', () => {
+      const r = parseItineraryJson(
+        wrapIdea({
+          title: 'Test idea',
+          idea: { daypart: 'night', weather: 'any', energy: 'low' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.ideas[0].daypart).toBeNull();
+      const w = r.plan.warnings.find((w) => w.includes('"daypart"') && w.includes('"night"'));
+      expect(w).toBeDefined();
+      expect(w).toContain('morning');
+      expect(w).toContain('afternoon');
+      expect(w).toContain('evening');
+    });
+
+    it('rejects unlisted flex', () => {
+      const r = parseItineraryJson(
+        wrapWithItem({
+          title: 'Flexible thing',
+          flex: 'maybe',
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const item = r.plan.days[0].entries[0];
+      expect('item' in item && item.item.timeFlex).toBeNull();
+      const w = r.plan.warnings.find((w) => w.includes('"flex"') && w.includes('"maybe"'));
+      expect(w).toBeDefined();
+      expect(w).toContain('fixed');
+      expect(w).toContain('movable');
+      expect(w).toContain('loose');
+    });
+
+    it('rejects unlisted matters', () => {
+      const r = parseItineraryJson(
+        wrapWithItem({
+          title: 'Critical thing',
+          matters: 'critical',
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const item = r.plan.days[0].entries[0];
+      expect('item' in item && item.item.importance).toBeNull();
+      const w = r.plan.warnings.find((w) => w.includes('"matters"') && w.includes('"critical"'));
+      expect(w).toBeDefined();
+      expect(w).toContain('must');
+      expect(w).toContain('want');
+      expect(w).toContain('nice');
+    });
+  });
+
+  // ---------- Gate 5: accepted enum values round trip ----------
+  describe('Gate 5: every accepted enum value survives the parse', () => {
+    it('all daypart values survive', () => {
+      for (const val of ['morning', 'afternoon', 'evening']) {
+        const r = parseItineraryJson(wrapIdea({ title: 'Test', idea: { daypart: val, weather: 'any', energy: 'low' } }));
+        expect(r.ok).toBe(true);
+        if (r.ok) expect(r.plan.ideas[0].daypart).toBe(val);
+      }
+    });
+
+    it('all weather values survive', () => {
+      for (const val of ['rain', 'dry', 'any']) {
+        const r = parseItineraryJson(wrapIdea({ title: 'Test', idea: { weather: val, energy: 'low' } }));
+        expect(r.ok).toBe(true);
+        if (r.ok) expect(r.plan.ideas[0].weather).toBe(val);
+      }
+    });
+
+    it('all energy values survive', () => {
+      for (const val of ['low', 'high', 'any']) {
+        const r = parseItineraryJson(wrapIdea({ title: 'Test', idea: { energy: val, weather: 'any' } }));
+        expect(r.ok).toBe(true);
+        if (r.ok) expect(r.plan.ideas[0].energy).toBe(val);
+      }
+    });
+
+    it('all timeFlex values survive', () => {
+      for (const val of ['fixed', 'movable', 'loose']) {
+        const r = parseItineraryJson(wrapWithItem({ title: 'Test', flex: val }));
+        expect(r.ok).toBe(true);
+        if (r.ok) {
+          const item = r.plan.days[0].entries[0];
+          expect('item' in item && item.item.timeFlex).toBe(val);
+        }
+      }
+    });
+
+    it('all importance values survive', () => {
+      for (const val of ['must', 'want', 'nice']) {
+        const r = parseItineraryJson(wrapWithItem({ title: 'Test', matters: val }));
+        expect(r.ok).toBe(true);
+        if (r.ok) {
+          const item = r.plan.days[0].entries[0];
+          expect('item' in item && item.item.importance).toBe(val);
+        }
+      }
+    });
+  });
+
+  // ---------- Gate 6: contact without a phone ----------
+  describe('Gate 6: a contact without a phone is skipped with a named warning', () => {
+    const r = parseItineraryJson(
+      wrap({
+        contacts: [
+          { name: 'Alice Nomura', email: 'alice@example.com' },
+          { name: 'Bob Ferreira', phone: '+351 210 111 111' },
+        ],
+      }),
+    );
+
+    it('keeps exactly one contact', () => {
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.contacts).toHaveLength(1);
+      expect(r.plan.contacts[0].name).toBe('Bob Ferreira');
+    });
+
+    it('warns with the dropped contact name and what to do', () => {
+      if (!r.ok) return;
+      const w = r.plan.warnings.find((w) => w.includes('Alice Nomura'));
+      expect(w).toBeDefined();
+      expect(w).toContain('phone number');
+      expect(w).toContain('import again');
+    });
+  });
+
+  // ---------- Gate 7: contact kept whole ----------
+  describe('Gate 7: a contact with all four fields is kept whole', () => {
+    const r = parseItineraryJson(
+      wrap({
+        contacts: [
+          { name: 'Carlos Dias', phone: '+351 210 222 222', email: 'carlos@example.com', relationship: 'Friend' },
+        ],
+      }),
+    );
+
+    it('keeps all four fields', () => {
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.contacts).toHaveLength(1);
+      expect(r.plan.contacts[0]).toEqual({
+        name: 'Carlos Dias',
+        phone: '+351 210 222 222',
+        email: 'carlos@example.com',
+        relationship: 'Friend',
+      });
+    });
+  });
+
+  // ---------- Gate 8: booking kind ----------
+  describe('Gate 8: a remapped booking kind warns, an exact kind does not', () => {
+    it('warns for a remapped kind', () => {
+      const r = parseItineraryJson(
+        wrapWithItem({
+          type: 'booking',
+          title: 'Sample Car Rental',
+          booking: { kind: 'rental-car', provider: 'Sample Cars' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const item = r.plan.days[0].entries[0];
+      expect('item' in item && item.item.booking?.subtype).toBe('transport');
+      const w = r.plan.warnings.find((w) => w.includes('rental-car'));
+      expect(w).toBeDefined();
+      expect(w).toContain('transport');
+    });
+
+    it('does not warn for an exact kind', () => {
+      const r = parseItineraryJson(
+        wrapWithItem({
+          type: 'booking',
+          title: 'Sample Flight',
+          booking: { kind: 'flight', provider: 'Sample Air' },
+        }),
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const bookingWarnings = r.plan.warnings.filter((w) => w.includes('booking kind'));
+      expect(bookingWarnings).toHaveLength(0);
+    });
+  });
+});
+
+// ======================================================================
+// Defect 33 gates
+// ======================================================================
+
+// ---------- Item 4c: new prompt pins ----------
+describe('Defect 33 prompt pins', () => {
+  it('plan prompt contains all new rule names', () => {
+    const p = itineraryPromptText('plan');
+    expect(p).toContain('DELIVERY.');
+    expect(p).toContain('TIMES.');
+    expect(p).toContain('FLEX AND MATTERS.');
+    expect(p).toContain('IDEA FIELD PLACEMENT.');
+    expect(p).toContain('ENUM VALUES.');
+    expect(p).toContain('CONTACTS.');
+    expect(p).toContain('BEFORE YOU REPLY, run this check');
+  });
+
+  it('convert prompt contains all new rule names', () => {
+    const p = itineraryPromptText('convert');
+    expect(p).toContain('DELIVERY.');
+    expect(p).toContain('TIMES.');
+    expect(p).toContain('FLEX AND MATTERS.');
+    expect(p).toContain('IDEA FIELD PLACEMENT.');
+    expect(p).toContain('ENUM VALUES.');
+    expect(p).toContain('CONTACTS.');
+    expect(p).toContain('BEFORE YOU REPLY, run this check');
+  });
+
+  it('plan prompt contains self check defining phrases for items 1, 4 and 10', () => {
+    const p = itineraryPromptText('plan');
+    // Self check item 1: fixed item start
+    expect(p).toContain('Every item with "flex": "fixed" has a "start"');
+    // Self check item 4: enum lists including choice scope
+    expect(p).toContain('Every choice "scope" is one of: "day", "evening", "block"');
+    // Self check item 10: file containing only the JSON object
+    expect(p).toContain('the file contains only the JSON object');
+  });
+
+  it('convert mode: CONVERT_RULES sit between THE REPLY and TIMES', () => {
+    const p = itineraryPromptText('convert');
+    const idxReply = p.indexOf('THE REPLY.');
+    const idxSources = p.indexOf('SOURCES.');
+    const idxTimes = p.indexOf('TIMES.');
+    expect(idxSources).toBeGreaterThan(idxReply);
+    expect(idxSources).toBeLessThan(idxTimes);
+  });
+});
+
+// ---------- Item 4d: completeness gates ----------
+describe('Defect 33 completeness warnings', () => {
+  // Helper
+  const wrap = (extra: Record<string, unknown>) =>
+    JSON.stringify({
+      trip: { startDate: '2027-06-01', endDate: '2027-06-03' },
+      days: [{ date: '2027-06-01', items: [] }],
+      ...extra,
+    });
+
+  // Gate A: a file where every item lacks flex/matters, every idea has empty suggest, one booking has no start
+  describe('Gate A: all three completeness warnings fire with correct counts', () => {
+    const gateA = JSON.stringify({
+      trip: { startDate: '2027-06-01', endDate: '2027-06-03' },
+      days: [
+        {
+          date: '2027-06-01',
+          items: [
+            { title: 'Walk around', type: 'anchor' },
+            { title: 'Museum visit', type: 'anchor' },
+            { title: 'Hotel stay', type: 'booking', booking: { kind: 'hotel', provider: 'Sample Hotel' } },
+          ],
+        },
+      ],
+      ideas: [
+        { title: 'Rainy park', idea: { weather: 'rain', energy: 'low' } },
+        { title: 'Evening stroll', idea: { weather: 'dry', energy: 'low' } },
+      ],
+    });
+
+    it('produces all three warnings with correct counts', () => {
+      const r = parseItineraryJson(gateA);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      // flexMattersMissing: Walk (no flex, no matters), Museum (no flex, no matters), Hotel (no flex, no matters),
+      // Rainy park (no flex, no matters), Evening stroll (no flex, no matters) = 5
+      const fmWarning = r.plan.warnings.find((w) => w.includes('items have no flex or matters set'));
+      expect(fmWarning).toBe('5 items have no flex or matters set. The app needs these to work out what to skip first if the day runs late. You can ask your AI to add flex and matters to every item, or set them yourself on each item.');
+
+      // suggestMissing: Rainy park (empty suggest), Evening stroll (empty suggest) = 2
+      const sugWarning = r.plan.warnings.find((w) => w.includes('bench ideas have no suggested days'));
+      expect(sugWarning).toBe('2 bench ideas have no suggested days. The app needs a suggest list to know which days to offer each idea. You can ask your AI to add a suggest list to each idea.');
+
+      // fixedNoStart: Hotel (type booking, startMin null, timeFlex null; booking counts as fixed by scan rule) = 1
+      const fixedWarning = r.plan.warnings.find((w) => w.includes('fixed items have no start time'));
+      expect(fixedWarning).toBe('1 fixed items have no start time. A fixed item (a booking, a ticketed entry, a timed reservation) needs a time so the app can place it on the day. You can ask your AI to add a time to each one.');
+    });
+  });
+
+  // Gate B: a complete file produces none of the three; use the prompt example directly
+  describe('Gate B: the prompt example produces no completeness warnings', () => {
+    it('the new example has zero completeness warnings', () => {
+      const r = parseItineraryJson(ITINERARY_JSON_EXAMPLE);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.warnings).toEqual([]);
+      // Specifically verify none of the three completeness messages appear
+      expect(r.plan.warnings.some((w) => w.includes('items have no flex or matters set'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('bench ideas have no suggested days'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('fixed items have no start time'))).toBe(false);
+    });
+  });
+
+  // Gate C: mixed file with partial counts, and a file missing only one class
+  describe('Gate C: mixed file and single class warnings', () => {
+    it('mixed file produces three warnings with correct partial counts', () => {
+      const mixed = JSON.stringify({
+        trip: { startDate: '2027-06-01', endDate: '2027-06-03' },
+        days: [
+          {
+            date: '2027-06-01',
+            items: [
+              // Complete item: has flex and matters and start
+              { title: 'Morning walk', type: 'anchor', start: '09:00', flex: 'movable', matters: 'want' },
+              // Missing flex/matters
+              { title: 'Lunch spot', type: 'anchor' },
+              // A choice with one complete option and one missing flex/matters
+              { type: 'choice', label: 'Dinner', scope: 'evening', options: [
+                { title: 'Restaurant A', start: '19:00', flex: 'fixed', matters: 'want' },
+                { title: 'Restaurant B', start: '19:30' },
+              ] },
+              // An in-day idea missing suggest
+              { title: 'Quick detour', type: 'idea', flex: 'loose', matters: 'nice', idea: { weather: 'any', energy: 'low' } },
+              // A booking with no start (fixed by default)
+              { title: 'Train to city', type: 'booking', flex: 'fixed', matters: 'must', booking: { kind: 'transport', provider: 'Rail Co' } },
+            ],
+          },
+        ],
+        ideas: [
+          // Complete bench idea
+          { title: 'Museum tour', flex: 'loose', matters: 'nice', idea: { weather: 'rain', energy: 'low' }, suggest: [{ day: '2027-06-01', rank: 1 }] },
+          // Bench idea missing suggest
+          { title: 'Garden visit', flex: 'loose', matters: 'nice', idea: { weather: 'dry', energy: 'low' } },
+        ],
+      });
+
+      const r = parseItineraryJson(mixed);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+
+      // flexMattersMissing: Lunch spot (1) + Restaurant B (1) = 2
+      const fmWarning = r.plan.warnings.find((w) => w.includes('items have no flex or matters set'));
+      expect(fmWarning).toBe('2 items have no flex or matters set. The app needs these to work out what to skip first if the day runs late. You can ask your AI to add flex and matters to every item, or set them yourself on each item.');
+
+      // suggestMissing: Quick detour (in-day idea, empty suggest, 1) + Garden visit (bench, empty suggest, 1) = 2
+      const sugWarning = r.plan.warnings.find((w) => w.includes('bench ideas have no suggested days'));
+      expect(sugWarning).toBe('2 bench ideas have no suggested days. The app needs a suggest list to know which days to offer each idea. You can ask your AI to add a suggest list to each idea.');
+
+      // fixedNoStart: Train to city (booking, no start, timeFlex fixed) = 1
+      const fixedWarning = r.plan.warnings.find((w) => w.includes('fixed items have no start time'));
+      expect(fixedWarning).toBe('1 fixed items have no start time. A fixed item (a booking, a ticketed entry, a timed reservation) needs a time so the app can place it on the day. You can ask your AI to add a time to each one.');
+    });
+
+    it('a file missing only flex/matters produces only that warning', () => {
+      const onlyFM = JSON.stringify({
+        trip: { startDate: '2027-06-01', endDate: '2027-06-01' },
+        days: [
+          {
+            date: '2027-06-01',
+            items: [
+              { title: 'Walk', type: 'anchor', start: '10:00' },
+            ],
+          },
+        ],
+      });
+      const r = parseItineraryJson(onlyFM);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.warnings.some((w) => w.includes('items have no flex or matters set'))).toBe(true);
+      expect(r.plan.warnings.some((w) => w.includes('bench ideas have no suggested days'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('fixed items have no start time'))).toBe(false);
+    });
+
+    it('a file missing only suggest produces only that warning', () => {
+      const onlySuggest = JSON.stringify({
+        trip: { startDate: '2027-06-01', endDate: '2027-06-01' },
+        days: [
+          {
+            date: '2027-06-01',
+            items: [
+              { title: 'Walk', type: 'anchor', start: '10:00', flex: 'movable', matters: 'want' },
+            ],
+          },
+        ],
+        ideas: [
+          { title: 'Side trip', flex: 'loose', matters: 'nice', idea: { weather: 'any', energy: 'low' } },
+        ],
+      });
+      const r = parseItineraryJson(onlySuggest);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.warnings.some((w) => w.includes('items have no flex or matters set'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('bench ideas have no suggested days'))).toBe(true);
+      expect(r.plan.warnings.some((w) => w.includes('fixed items have no start time'))).toBe(false);
+    });
+
+    it('a file missing only fixed start produces only that warning', () => {
+      const onlyFixed = JSON.stringify({
+        trip: { startDate: '2027-06-01', endDate: '2027-06-01' },
+        days: [
+          {
+            date: '2027-06-01',
+            items: [
+              { title: 'Hotel check in', type: 'booking', flex: 'fixed', matters: 'must', booking: { kind: 'hotel', provider: 'Inn' } },
+            ],
+          },
+        ],
+      });
+      const r = parseItineraryJson(onlyFixed);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.warnings.some((w) => w.includes('items have no flex or matters set'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('bench ideas have no suggested days'))).toBe(false);
+      expect(r.plan.warnings.some((w) => w.includes('fixed items have no start time'))).toBe(true);
+    });
   });
 });

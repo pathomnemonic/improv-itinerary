@@ -10,6 +10,7 @@ import {
   LockingVaultService,
   VaultLockedError,
   type BiometricGate,
+  type BiometricStatus,
   type UnlockResult,
 } from '../src/services/vault-lock';
 
@@ -21,6 +22,10 @@ class StubGate implements BiometricGate {
 
   async isAvailable(): Promise<boolean> {
     return true;
+  }
+
+  async biometricStatus(): Promise<BiometricStatus> {
+    return { state: 'available', biometryType: 'fingerprint', reason: '', code: '' };
   }
 
   async unlock(): Promise<UnlockResult> {

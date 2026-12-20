@@ -131,6 +131,7 @@ export function mount(container: HTMLElement, options: PackingOptions): PackingH
       const input = document.createElement('input');
       input.className = 'packing__input';
       input.setAttribute('placeholder', S.addPlaceholder);
+      input.setAttribute('autocomplete', 'off');
       input.value = addDraft;
       input.addEventListener('input', () => {
         addDraft = input.value;

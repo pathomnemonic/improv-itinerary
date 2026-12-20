@@ -58,12 +58,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CollectionName, Store } from './store';
 import { COLLECTIONS } from './store';
-import { decodeRow, encodeRecord, isSyncedCollection, type ColumnRow, type IdSeam } from './sync-columns';
 import type { AuthService } from './auth';
 import type { ShareLink } from '../core/types';
 import { toRemoteId } from './id-map';
 import { isFixtureTripRecord, KNOWN_FIXTURE_TRIP_IDS } from './fixture-trips';
 import { RelationalSync, SupabaseRelationalDb } from './relational-sync';
+import { isSyncedCollection, encodeRecord, decodeRow, type ColumnRow, type IdSeam, type SyncedCollection, COLUMN_MAP } from './sync-columns';
 
 const TABLES: Record<CollectionName, string> = {
   trips: 'trips',
@@ -172,7 +172,20 @@ const APPEND_ONLY: ReadonlySet<CollectionName> = new Set<CollectionName>(['event
  *  tombstone either. */
 export const APPEND_ONLY_COLLECTIONS: ReadonlySet<CollectionName> = APPEND_ONLY;
 
-const SYNC_COLUMNS = 'id,trip_id,payload,updated_at,updated_by,deleted,synced_at';
+const ENVELOPE_COLUMNS = 'id,trip_id,payload,updated_at,updated_by,deleted,synced_at';
+
+/** Phase C: per-table select columns. PostgREST rejects a column name
+ *  that does not exist on the table, so we must name each table's own
+ *  columns only, not a union of all nine tables' columns. The envelope
+ *  columns are shared; the codec columns come from COLUMN_MAP; and
+ *  client_id plus extras are on every table after the additive migration.
+ *  When the migration has not been applied yet, every new column returns
+ *  null and the pull falls back to payload. */
+function syncColumnsFor(collection: CollectionName): string {
+  if (!isSyncedCollection(collection)) return ENVELOPE_COLUMNS;
+  const codecCols = COLUMN_MAP[collection].map((s) => s.col);
+  return ENVELOPE_COLUMNS + ',client_id,extras,' + codecCols.join(',');
+}
 
 const PAGE_SIZE = 500;
 const PUSH_BATCH = 200;
@@ -331,6 +344,12 @@ interface RemoteRow {
   updated_by: string | null;
   deleted: boolean;
   synced_at: string;
+  // Phase C columns (present after the additive migration; null or absent
+  // on pre-migration rows and tombstones). The codec reads them through
+  // the ColumnRow interface cast; listing them here documents the wire shape.
+  client_id?: string | null;
+  extras?: Record<string, unknown> | null;
+  [column: string]: unknown;
 }
 
 /** A deletion journaled while its trip's membership was lost. */
@@ -470,14 +489,6 @@ function isPermanentSyncErrorCode(code: string): boolean {
   );
 }
 
-/** A write refused because the server table lacks a column this client sent. */
-function isUnknownColumnError(error: unknown): boolean {
-  const e = error as { code?: unknown; message?: unknown } | null;
-  const code = e && typeof e.code === 'string' ? e.code : '';
-  const message = e && typeof e.message === 'string' ? e.message : '';
-  return code === 'PGRST204' || code === '42703' || /could not find the .* column|column .* does not exist/i.test(message);
-}
-
 /** Whether a push failure should count toward quarantine. Permanent
  *  server rejections (see isPermanentSyncErrorCode) will not fix
  *  themselves; network failures carry no code and are treated as
@@ -561,10 +572,6 @@ export interface SupabaseStoreOptions {
   debounceMs?: number;
   retryMs?: number;
   persistence?: SyncStatePersistence;
-  /** Phase C of docs/sync-columns-plan.md (decision 0004): also write the typed columns beside the
-   *  payload. Off by default; turn it on only after the additive column migration is applied. If the
-   *  server does not know a column, the store falls back to payload only for the rest of the session. */
-  writeColumns?: boolean;
 }
 
 export class SupabaseStore implements Store {
@@ -575,10 +582,6 @@ export class SupabaseStore implements Store {
   private readonly debounceMs: number;
   private readonly retryMs: number;
   private readonly persistence: SyncStatePersistence;
-  private readonly writeColumns: boolean;
-  /** Set when a push with columns was refused for an unknown column: the migration is not applied here. */
-  private columnsUnsupported = false;
-  private columnStatsValue = { checked: 0, mismatched: 0 };
   private state: SyncState;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -650,7 +653,6 @@ export class SupabaseStore implements Store {
     this.debounceMs = options.debounceMs ?? 250;
     this.retryMs = options.retryMs ?? 15000;
     this.persistence = options.persistence ?? new LocalStorageSyncState();
-    this.writeColumns = options.writeColumns ?? false;
     this.state = emptyState();
   }
 
@@ -1252,6 +1254,18 @@ export class SupabaseStore implements Store {
     void this.save();
   }
 
+  /** Build an IdSeam for the codec, backed by this store's id map. */
+  private codecIds(): IdSeam {
+    return {
+      toRemote: (local: string) => {
+        const r = toRemoteId(local);
+        this.state.idMap[r] = local;
+        return r;
+      },
+      fromRemote: (remote: string) => this.state.idMap[remote] ?? null,
+    };
+  }
+
   // -----------------------------------------------------------------
   // Account partitions (audit findings 1 and 2). The active account's
   // outbox, cursors, quarantine, and trip visibility live at the top
@@ -1767,28 +1781,32 @@ export class SupabaseStore implements Store {
         ? record.id
         : recordTripId(record)
       : (entry.tripId ?? '');
-    const body = {
+    // Phase C dual write: push columns and extras from the codec alongside
+    // the full payload (unchanged). Old clients and pre-migration rows keep
+    // working on payload alone. Tombstones have no record, so their columns
+    // stay null and their payload marker stays { id } only.
+    const payloadValue = record ?? { id: entry.id };
+    let body: Record<string, unknown> = {
       id: remoteId,
       trip_id: localTripId ? toRemoteId(localTripId) : remoteId,
-      // A tombstone carries only the id marker as payload; the reverse
-      // id map in the sync state is what lets a peer apply it.
-      payload: record ?? { id: entry.id },
+      payload: payloadValue,
       updated_at: stamp,
       updated_by: userId,
       deleted: entry.deleted,
     };
-    const send = (b: Record<string, unknown>) =>
-      APPEND_ONLY.has(entry.collection)
-        ? client.from(this.table(entry.collection)).upsert(b, { onConflict: 'id', ignoreDuplicates: true })
-        : client.from(this.table(entry.collection)).upsert(b, { onConflict: 'id' });
-    const withColumns = record && !entry.deleted ? this.columnsFor(entry.collection, record, body) : null;
-    let { error } = await send(withColumns ?? body);
-    if (error && withColumns && isUnknownColumnError(error)) {
-      // The migration is not applied on this server: payload only from now on, and this entry retries
-      // that way at once. Nothing is lost; the payload is still the full record.
-      this.columnsUnsupported = true;
-      ({ error } = await send(body));
+    if (record && !entry.deleted && isSyncedCollection(entry.collection)) {
+      const ids = this.codecIds();
+      const encoded = encodeRecord(entry.collection, record as Record<string, unknown>, ids);
+      // Merge the codec's column values into the body. The codec produces
+      // client_id, trip_id (which we already have), extras, and every
+      // typed column. We spread them so PostgREST sees the column values.
+      // trip_id from the codec is the same as the one we computed above.
+      const { trip_id: _codecTripId, ...columnValues } = encoded;
+      body = { ...body, ...columnValues };
     }
+    const { error } = APPEND_ONLY.has(entry.collection)
+      ? await client.from(this.table(entry.collection)).upsert(body, { onConflict: 'id', ignoreDuplicates: true })
+      : await client.from(this.table(entry.collection)).upsert(body, { onConflict: 'id' });
     if (error) throw error;
     if (this.pushFailures.get(key)?.entry === entry) this.pushFailures.delete(key);
     if (entry.collection === 'trips' && !entry.deleted) {
@@ -1806,39 +1824,6 @@ export class SupabaseStore implements Store {
         tripId: this.state.meta[key]?.tripId ?? entry.tripId,
       };
     }
-  }
-
-  /** The body plus typed columns and extras, or null when columns are off or not supported here. */
-  private columnsFor(
-    collection: CollectionName,
-    record: Record<string, unknown>,
-    body: Record<string, unknown>,
-  ): Record<string, unknown> | null {
-    if (!this.writeColumns || this.columnsUnsupported || !isSyncedCollection(collection)) return null;
-    try {
-      return { ...body, ...encodeRecord(collection, record, this.idSeam()), trip_id: body.trip_id };
-    } catch {
-      return null;
-    }
-  }
-
-  private idSeam(): IdSeam {
-    return { toRemote: toRemoteId, fromRemote: (r) => this.state.idMap[r] ?? null };
-  }
-
-  /** How often the typed columns of a pulled row agreed with its payload (phase C diagnostic). While
-   *  old clients may still write only the payload, the payload stays the truth on read. */
-  columnAgreement(): { checked: number; mismatched: number } {
-    return { ...this.columnStatsValue };
-  }
-
-  private checkColumns(collection: CollectionName, row: RemoteRow, payload: Record<string, unknown> | null): void {
-    if (!this.writeColumns || this.columnsUnsupported || !payload || row.deleted || !isSyncedCollection(collection)) return;
-    const cols = row as unknown as ColumnRow;
-    if (typeof cols.client_id !== 'string') return;
-    this.columnStatsValue.checked += 1;
-    const decoded = decodeRow(collection, cols, this.idSeam());
-    if (!decoded || stableStringify(decoded) !== stableStringify(payload)) this.columnStatsValue.mismatched += 1;
   }
 
   private async remoteStamp(
@@ -1969,7 +1954,7 @@ export class SupabaseStore implements Store {
       const cursor = this.state.cursors[collection];
       let query = client
         .from(this.table(collection))
-        .select(this.writeColumns && !this.columnsUnsupported ? '*' : SYNC_COLUMNS)
+        .select(syncColumnsFor(collection) as '*')
         .order('synced_at', { ascending: true })
         .order('id', { ascending: true })
         .limit(PAGE_SIZE);
@@ -1980,7 +1965,7 @@ export class SupabaseStore implements Store {
       }
       const { data, error } = await query;
       if (error) throw error;
-      const rows = (data ?? []) as unknown as RemoteRow[];
+      const rows = (data ?? []) as RemoteRow[];
       for (const row of rows) {
         if (!this.isRunCurrent(userId)) throw new SyncAbortedError();
         // If applying a row throws, the error propagates and the
@@ -2024,11 +2009,29 @@ export class SupabaseStore implements Store {
     restarted = 0,
   ): Promise<'applied' | 'stale' | 'unresolvable'> {
     const payload = decodePayload(row.payload);
-    this.checkColumns(collection, row, payload);
+    // Phase C id resolution: when the payload lacks an id (a tombstone
+    // from a peer whose reverse map we do not hold), the codec's
+    // client_id column is a second source of the local id. The columns
+    // record is NEVER used as the applied record: during the transition
+    // an older client may update the payload without touching the
+    // columns, so the payload is always the authoritative wire record.
+    // The codec is tried only for id resolution, and only when the
+    // payload path cannot supply one.
+    const rawRow = row as unknown as Record<string, unknown>;
+    if (
+      typeof rawRow.client_id === 'string' &&
+      rawRow.client_id !== ''
+    ) {
+      // Seed the id map from client_id so the reverse lookup below
+      // (and future pulls of child rows that reference this row's
+      // envelope id) can resolve it.
+      this.state.idMap[row.id] = rawRow.client_id as string;
+    }
     // The envelope id is a UUID; the local id comes from the reverse map
-    // (records we pushed) or from the verbatim payload (records a peer
-    // pushed). A tombstone we can resolve neither way cannot be applied;
-    // it is deferred rather than guessed at.
+    // (records we pushed, or seeded from client_id above), from the
+    // verbatim payload (records a peer pushed), or as a last resort from
+    // the client_id column itself. A tombstone we can resolve none of
+    // these ways cannot be applied; it is deferred rather than guessed at.
     const localId =
       this.state.idMap[row.id] ??
       (payload && typeof payload.id === 'string' ? payload.id : null);

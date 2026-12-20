@@ -93,6 +93,9 @@ export interface DayMapModel {
   segments?: { points: LatLng[]; state: LegState }[];
   /** The traveler's position, when they have chosen to share it. */
   you?: { lat: number; lng: number; accuracyM: number } | null;
+  /** Fog of war: the day's walked track, drawn as a polyline layer
+   *  over the route. Absent: no track layer. */
+  trackPoints?: LatLng[];
 }
 
 export interface DayMapLive {
@@ -106,6 +109,7 @@ export function buildDayMapModel(
   route: DayRoute | null,
   selectedItemId: string | null,
   live?: DayMapLive,
+  trackPoints?: readonly LatLng[],
 ): DayMapModel {
   const progress = live ? stopProgress(stops, live.relation, live.nowMin) : null;
   const pins: DayMapPin[] = stops.map((stop, i) => ({
@@ -148,7 +152,7 @@ export function buildDayMapModel(
           return cut.map((points, i) => ({ points, state: st[i] }));
         })()
       : undefined;
-  return { pins, linePoints, legs, degraded, summary, ...(segments ? { segments } : {}), ...(live?.you ? { you: live.you } : {}) };
+  return { pins, linePoints, legs, degraded, summary, ...(segments ? { segments } : {}), ...(live?.you ? { you: live.you } : {}), ...(trackPoints && trackPoints.length > 0 ? { trackPoints: [...trackPoints] } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +232,7 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
     const L = await import('leaflet');
     await import('leaflet/dist/leaflet.css');
     const map = L.map(canvas, { scrollWheelZoom: false, fadeAnimation: false, zoomControl: false, attributionControl: false });
-    L.control.zoom({ position: 'topright' }).addTo(map);
+    // Zoom control removed: pinch zoom (attachPinchZoom) handles zoom.
     L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
     // Tiles from the trip's offline pack come first, the network after.
     const PackTileLayer = L.TileLayer.extend({
@@ -314,6 +318,19 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
           }),
         }).addTo(layer);
       }
+      // Track polyline (fog of war): the walked path in the accent color.
+      if (m.trackPoints && m.trackPoints.length > 1) {
+        const trackPts = m.trackPoints.map((p) => [p.lat, p.lng] as [number, number]);
+        L.polyline(trackPts, {
+          className: 'day-map-track',
+          color: '#ff8a5c',
+          weight: 3,
+          opacity: 0.8,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(layer);
+      }
       for (const pin of m.pins) {
         const marker = L.marker([pin.coords.lat, pin.coords.lng], {
           title: pin.number + '. ' + pin.title,
@@ -385,6 +402,13 @@ export interface DayMapOptions {
   live?: DayMapLive;
   /** Present when location is off: shows the "Show where I am" button. */
   onLocate?: () => void;
+  /** Fog of war: the day's walked track points for the polyline
+   *  layer. Absent: no track layer. */
+  trackPoints?: readonly LatLng[];
+  /** Fog of war: present when the day has a recorded track the
+   *  traveler can clear: renders the "Clear track" action. The
+   *  removal itself is the host's; this button only asks. */
+  onClearTrack?: () => void;
 }
 
 export interface DayMapHandle {
@@ -427,9 +451,14 @@ export function mountDayMap(
   locateBtn.className = 'day-map__locate';
   locateBtn.textContent = 'Show where I am';
   locateBtn.addEventListener('click', () => state.onLocate?.());
+  const clearTrackBtn = document.createElement('button');
+  clearTrackBtn.type = 'button';
+  clearTrackBtn.className = 'day-map__clear-track';
+  clearTrackBtn.textContent = 'Clear track';
+  clearTrackBtn.addEventListener('click', () => state.onClearTrack?.());
   const corridorWrap = document.createElement('div');
   corridorWrap.className = 'day-map__corridor';
-  root.append(canvas, locateBtn, fallbackEl, summary, legsList, optimizeBtn, corridorWrap);
+  root.append(canvas, locateBtn, clearTrackBtn, fallbackEl, summary, legsList, optimizeBtn, corridorWrap);
 
   const itemById = (): Map<string, Item> =>
     new Map(state.stops.map((s) => [s.item.id, s.item]));
@@ -457,7 +486,7 @@ export function mountDayMap(
   }
 
   function render(): void {
-    const model = buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live);
+    const model = buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live, state.trackPoints);
     root.className = 'day-map' + (adapterFailed ? ' day-map--fallback' : '');
     summary.textContent = model.summary;
     legsList.replaceChildren();
@@ -471,6 +500,7 @@ export function mountDayMap(
     const movable = state.stops.filter((s) => !s.fixed).length;
     optimizeBtn.hidden = !(state.onOptimize && movable >= 2);
     locateBtn.hidden = !state.onLocate;
+    clearTrackBtn.hidden = !state.onClearTrack;
     corridorWrap.replaceChildren();
     if (state.corridor.length > 0) {
       const heading = document.createElement('h3');
@@ -509,7 +539,7 @@ export function mountDayMap(
   }
 
   render();
-  void adapterFactory(canvas, buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live), {
+  void adapterFactory(canvas, buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live, state.trackPoints), {
     onPinClick: (itemId) => {
       const item = itemById().get(itemId);
       if (item) state.onSelect?.(item);
@@ -525,7 +555,7 @@ export function mountDayMap(
       adapter = handle;
       adapter.setBottomInset?.(inset);
       fallbackEl.replaceChildren();
-      adapter.update(buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live));
+      adapter.update(buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live, state.trackPoints));
     } else {
       adapterFailed = true;
       render();

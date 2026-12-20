@@ -60,7 +60,7 @@ describe('Trip hub: Companions card (leg E)', () => {
     expect(html).toContain('class="btn-tertiary companion-row__remove" data-action="companion-remove"');
     expect(html).toContain('class="btn-primary" data-action="companion-add"');
     // The vote as selector stays, with the owner as the first option.
-    expect(html).toContain('<select id="vote-as">');
+    expect(html).toContain('<select id="vote-as" autocomplete="off">');
     expect(html).toContain('>You</option>');
     expect(html).toContain('>Priya Nair</option>');
   });
@@ -155,8 +155,8 @@ describe('Settings page (leg E)', () => {
     // Fleet parity sign in (Nov 30): the password form carries the
     // primary role, and Google and Apple are plain button actions.
     expect(settingsSegment).toContain('id="password-form" class="password-form"');
-    expect(settingsSegment).toContain('<button type="submit" class="btn-primary">Sign in</button>');
-    expect(settingsSegment).toContain('data-signup="1">Create account</button>');
+    expect(settingsSegment).toContain('<button type="submit" class="btn-primary" data-signup="1">Sign up</button>');
+    expect(settingsSegment).toContain('<button type="submit" class="btn-secondary">Sign in</button>');
     expect(settingsSegment).toContain('data-action="sign-in-google">Sign in with Google</button>');
     expect(settingsSegment).toContain('data-action="sign-in-apple">Sign in with Apple</button>');
   });

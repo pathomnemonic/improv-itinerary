@@ -145,6 +145,7 @@ export function mountSearchView(
   input.className = 'search__input';
   input.placeholder = s.placeholder;
   input.setAttribute('aria-label', s.label);
+  input.setAttribute('autocomplete', 'off');
   input.value = query;
   label.append(input);
 

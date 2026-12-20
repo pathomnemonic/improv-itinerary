@@ -27,7 +27,7 @@ function esc(s: string): string {
 function select(id: string, label: string, value: string, options: readonly (readonly [string, string])[], help?: string): string {
   return (
     '<label class="tune__row" for="' + id + '"><span class="tune__label">' + esc(label) + '</span>' +
-    '<select id="' + id + '" class="tune__select">' +
+    '<select id="' + id + '" autocomplete="off" class="tune__select">' +
     options.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === value ? ' selected' : '') + '>' + esc(t) + '</option>').join('') +
     '</select></label>' + (help ? '<p class="muted tune__help">' + esc(help) + '</p>' : '')
   );

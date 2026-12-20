@@ -88,8 +88,15 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Coarse location: leave by and near you features only need approximate position -->
+    <!-- Lock screen wallpaper: WallpaperManager.setBitmap with FLAG_LOCK
+         (WallpaperPlugin). Normal permission, auto granted, no prompt. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- Coarse location: approximate position for leave by and near you features -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Fine location: precise position for point me to my stay, where am I,
+         and every feature that needs an accurate fix. Requested at runtime with
+         an in app explanation; approximate is the fallback when the user declines. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Camera: photographing paper itineraries and attaching photos to items -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Photo library read on current Android (API 33+): attaching existing photos to items -->

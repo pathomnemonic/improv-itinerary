@@ -30,6 +30,7 @@ import {
 } from '../core/derive';
 import { cityForDay } from '../core/jit';
 import { DAYPART_LABEL, daypartOfPick, daypartWindow } from '../core/daypart';
+import { authoredDayOrder } from '../core/day-order';
 import { DEFAULT_BENCH_DURATION_MIN } from '../core/bench';
 import { dateLabel, durationWords, minutesToLabel } from '../core/time';
 import { zoneFor, zoneForCity } from '../core/tz';
@@ -1092,6 +1093,10 @@ export interface JourneyOptions {
    * copy of the booking card.
    */
   stayPresence?: readonly { propertyName: string; isCheckInDay: boolean }[];
+  /** Defect 30: standbys by target item id, built by the host. */
+  standbysByTargetId?: ReadonlyMap<string, Item[]>;
+  /** Defect 30: called when a substitute chip is tapped. */
+  onSelectStandby?: (idea: Item, target: Item) => void;
 }
 
 export interface JourneyHandle {
@@ -1268,16 +1273,7 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
     // a branch reading as ordinary sequential stops in the launch
     // capture, frame 2, or hid the alternatives entirely.
     const items = state.items.filter((i) => i.status !== 'dropped');
-    return items
-      .slice()
-      .sort(
-        (a, b) =>
-          // Infinity - Infinity is NaN, which is falsy, so untimed pairs
-          // fall through to sortOrder as intended.
-          (a.startMin ?? Number.POSITIVE_INFINITY) -
-            (b.startMin ?? Number.POSITIVE_INFINITY) ||
-          a.sortOrder - b.sortOrder,
-      );
+    return authoredDayOrder(items);
   }
 
   // The minute the traveler has to leave this stop: see leaveByTargetFor.
@@ -1518,6 +1514,26 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
     body.appendChild(title);
     body.appendChild(head);
 
+    // Defect 30: substitute chips on this stop's card
+    if (item.status !== 'done') {
+      const standbys = state.standbysByTargetId?.get(item.id) ?? [];
+      if (standbys.length > 0) {
+        const past = progressFor(item, state.nowMin).state === 'past';
+        for (const standby of standbys) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'substitute-chip' + (past ? ' substitute-chip--past' : '');
+          chip.textContent = '⤶ ' + standby.title;
+          if (state.onSelectStandby) {
+            const cb = state.onSelectStandby;
+            const tgt = item;
+            chip.addEventListener('click', () => cb(standby, tgt));
+          }
+          body.appendChild(chip);
+        }
+      }
+    }
+
     if (remaining !== null) {
       // The fill, said in words for anyone who cannot read the bar.
       const remainingEl = document.createElement('p');
@@ -1662,6 +1678,26 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       title.textContent = titleText;
     }
     row.appendChild(title);
+
+    // Defect 30: substitute chips on this stop's row (second site)
+    if (item.status !== 'done') {
+      const standbys = state.standbysByTargetId?.get(item.id) ?? [];
+      if (standbys.length > 0) {
+        const past = progressFor(item, state.nowMin).state === 'past';
+        for (const standby of standbys) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'substitute-chip' + (past ? ' substitute-chip--past' : '');
+          chip.textContent = '⤶ ' + standby.title;
+          if (state.onSelectStandby) {
+            const cb = state.onSelectStandby;
+            const tgt = item;
+            chip.addEventListener('click', () => cb(standby, tgt));
+          }
+          row.appendChild(chip);
+        }
+      }
+    }
 
     if (item.status === 'done') {
       const done = document.createElement('span');
@@ -2019,7 +2055,7 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
         // Time scaling: the segment's minutes reach the stylesheet, which gives the segment a
         // height that grows with its span (capped), so a long stop or a long open gap reads as
         // long. The card inside keeps its own content height; the rail carries the difference.
-        if (seg.type !== 'fork') li.style.setProperty('--span-min', String(Math.max(0, seg.endMin - seg.startMin)));
+        li.style.setProperty('--span-min', String(Math.max(0, seg.endMin - seg.startMin)));
         if (seg.type === 'stop') {
           const item = stops[seg.stopIndex];
           if (journeyTreatmentFor(item) === 'transfer') {
@@ -2292,6 +2328,52 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       optionsEl.appendChild(cell);
     }
     group.appendChild(optionsEl);
+
+    // The drawn ribbon split: the rail forks into two paths running
+    // beside the option columns and rejoins below. Selected path is
+    // inked, alternative is pale and dashed; unresolved both breathe pale.
+    const forkSvg = document.createElementNS(SVG_NS, 'svg');
+    forkSvg.setAttribute('class', 'journey__fork-svg');
+    forkSvg.setAttribute('preserveAspectRatio', 'none');
+    forkSvg.setAttribute('aria-hidden', 'true');
+    forkSvg.setAttribute('viewBox', '0 0 384 200');
+    const inked = 'rgb(var(--ink-shell-rgb) / 0.7)';
+    const pale = 'rgb(var(--ink-shell-rgb) / 0.18)';
+    const hasSelection = branch.selectedOptionId !== null;
+    const optionCount = branch.options.length;
+    for (let col = 0; col < Math.min(optionCount, 4); col++) {
+      const option = branch.options[col];
+      const isSelected = hasSelection && option?.id === branch.selectedOptionId;
+      const colFraction = optionCount > 1 ? col / (optionCount - 1) : 0.5;
+      const colX = 60 + colFraction * 264;
+      const spineX = 192;
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d',
+        'M' + spineX + ' 0 ' +
+        'C' + spineX + ' 30 ' + colX + ' 30 ' + colX + ' 50 ' +
+        'L' + colX + ' 150 ' +
+        'C' + colX + ' 170 ' + spineX + ' 170 ' + spineX + ' 200'
+      );
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', isSelected || !hasSelection ? inked : pale);
+      path.setAttribute('stroke-width', '2');
+      if (!isSelected && hasSelection) {
+        path.setAttribute('stroke-dasharray', '6 4');
+      }
+      forkSvg.appendChild(path);
+    }
+
+    // Insert the SVG before the options element. The fake DOM in the
+    // test harness has no insertBefore; guard the same way
+    // src/ui/day-list.ts does. Environments without insertBefore
+    // exist only in tests, so there the fallback appends the SVG
+    // after the options; real browsers always take the guarded path.
+    if (typeof group.insertBefore === 'function') {
+      group.insertBefore(forkSvg, optionsEl);
+    } else {
+      group.appendChild(forkSvg);
+    }
+
     return group;
   }
 

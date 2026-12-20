@@ -49,7 +49,7 @@ export const COLUMN_MAP: Record<SyncedCollection, ColSpec[]> = {
   days: [d('date', 'date'), t('title', 'title'), t('note', 'note'), j('protectedGaps', 'protected_gaps', true), j('cutOrder', 'cut_order', true)],
   branches: [r('dayId', 'day_id'), t('label', 'label'), t('scope', 'scope'), j('options', 'options'), t('selectedOptionId', 'selected_option_id'), t('createdBy', 'created_by_name'), t('origin', 'origin', true)],
   items: [
-    r('dayId', 'day_id'), t('kind', 'kind'), t('title', 'title'), t('notes', 'notes'), r('forCheckId', 'for_check_id', true), t('gloss', 'gloss', true),
+    r('dayId', 'day_id'), t('kind', 'kind'), t('title', 'title'), t('notes', 'notes'), r('forCheckId', 'for_check_id', true), { key: 'substituteForIds', col: 'substitute_for_ids', kind: 'refs', optional: true }, t('gloss', 'gloss', true),
     i('startMin', 'start_min'), i('endMin', 'end_min'), i('durationMin', 'duration_min'), t('daypart', 'daypart', true), j('suggest', 'suggest', true),
     j('coords', 'coords', true), t('timeFlex', 'time_flex', true), t('importance', 'importance', true), i('leaveByBufferMin', 'leave_by_buffer_min'),
     j('conditions', 'conditions'), j('booking', 'booking'), r('branchId', 'branch_id'), t('branchOptionId', 'branch_option_id'), t('status', 'status'),

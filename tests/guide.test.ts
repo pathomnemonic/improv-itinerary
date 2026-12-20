@@ -111,7 +111,7 @@ describe('the prompt asks the AI to do the discovery work', () => {
     const { itineraryPromptText } = await import('../src/parse/itinerary-json');
     for (const mode of ['plan', 'convert'] as const) {
       const t = itineraryPromptText(mode);
-      for (const w of ['THE BENCH', '5 to 8 ideas', 'BACKUP PLANS', 'DECISIONS', 'CHECKS (the readiness list)', 'cutoffs', '"rest"', 'bestOn', 'ASSUMPTIONS', 'Assumptions I made', 'nothing overlaps', 'Verify:'])
+      for (const w of ['THE BENCH', '5 to 8 ideas', 'BACKUP PLANS', 'DECISIONS', 'CHECKS (the readiness list)', 'cutoffs', '"rest"', 'bestOn', 'ASSUMPTIONS', 'Assumptions I made', 'Nothing overlaps', 'Verify:'])
         expect(t).toContain(w);
     }
     expect(itineraryPromptText('convert')).toContain('Suggested:');

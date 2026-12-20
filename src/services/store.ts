@@ -182,6 +182,11 @@ export interface SqliteStoreOptions {
   // Node tests: a function returning the wasm file path on disk.
   locateWasm?: (file: string) => string;
   persist?: boolean; // default true in the browser, set false in tests
+  // Injectable for tests (boot resilience, Item 1): override the
+  // WASM engine loader so a test can force a load failure.
+  initSqlJs?: (options: {
+    locateFile: (file: string) => string;
+  }) => Promise<Awaited<ReturnType<typeof initSqlJs>>>;
 }
 
 /** What init did when the persisted database could not simply be
@@ -193,16 +198,19 @@ export interface SqliteStoreOptions {
  *  instead of being overwritten; 'persist-failed' means the bytes
  *  opened fine but writing the opened database back failed, in
  *  which case the readable database stays active and nothing was
- *  quarantined. */
+ *  quarantined; 'engine-load-failed' means the SQLite WASM engine
+ *  could not be loaded at all and the store is running in memory
+ *  with no persistence for this session. */
 export interface SqliteRecoveryInfo {
   /** Which fallback happened. */
-  reason: 'unreadable-bytes' | 'persist-failed';
+  reason: 'unreadable-bytes' | 'persist-failed' | 'engine-load-failed';
   /** ISO time the fallback happened (for 'unreadable-bytes', when
    *  the bytes were set aside). */
   quarantinedAtISO: string;
   /** For 'unreadable-bytes', how many bytes were set aside. For
    *  'persist-failed', the size of the persisted database that
-   *  stayed active (0 when there was nothing persisted yet). */
+   *  stayed active (0 when there was nothing persisted yet). For
+   *  'engine-load-failed', always 0. */
   byteLength: number;
 }
 
@@ -210,12 +218,17 @@ export class SqliteStore implements Store {
   private db: Database | null = null;
   private options: SqliteStoreOptions;
   private recovery: SqliteRecoveryInfo | null = null;
+  // When true, the store is running on a plain in-memory map because
+  // the WASM engine could not be loaded. The MemoryStore-equivalent
+  // fallback below uses this flag.
+  private memoryFallback = false;
+  private memStore: MemoryStore | null = null;
 
   constructor(options: SqliteStoreOptions = {}) {
     this.options = options;
   }
 
-  /** Non null only when init hit one of the two fallbacks the
+  /** Non null only when init hit one of the fallbacks the
    *  SqliteRecoveryInfo reason names; null on a clean start,
    *  including a first run with nothing persisted yet. */
   recoveryInfo(): SqliteRecoveryInfo | null {
@@ -227,10 +240,35 @@ export class SqliteStore implements Store {
     // inits the local engine it wraps. Persisted bytes are reloaded only
     // on the first init.
     if (this.db) return;
-    const SQL = await initSqlJs({
-      locateFile: (file: string) =>
-        this.options.locateWasm ? this.options.locateWasm(file) : file,
-    });
+    if (this.memoryFallback) return;
+
+    // Boot resilience Item 1: the WASM load is wrapped so a failure
+    // degrades the store to an in-memory session instead of rejecting
+    // init and taking boot down. The error is recorded by the caller
+    // (main.ts or the test) through the error log with the step named.
+    let SQL: Awaited<ReturnType<typeof initSqlJs>>;
+    const loader = this.options.initSqlJs ?? initSqlJs;
+    try {
+      SQL = await loader({
+        locateFile: (file: string) =>
+          this.options.locateWasm ? this.options.locateWasm(file) : file,
+      });
+    } catch {
+      // The WASM engine could not be loaded. Fall back to a
+      // MemoryStore for this session. The recovery signal tells the
+      // app what happened so it can show the traveler an honest
+      // message on the trips home and in Settings.
+      this.memoryFallback = true;
+      this.memStore = new MemoryStore();
+      await this.memStore.init();
+      this.recovery = {
+        reason: 'engine-load-failed',
+        quarantinedAtISO: new Date().toISOString(),
+        byteLength: 0,
+      };
+      return;
+    }
+
     // Startup must never be bricked by the persistence layer (data
     // loss torture suite): bytes SQLite cannot read hold no records
     // SQLite could recover, an IndexedDB that refuses to open is the
@@ -357,6 +395,7 @@ export class SqliteStore implements Store {
   }
 
   async put<T extends { id: string }>(collection: CollectionName, record: T): Promise<void> {
+    if (this.memoryFallback && this.memStore) return this.memStore.put(collection, record);
     if (!this.db) throw new Error('Store is not initialized');
     assertCollection(collection);
     this.db.run('INSERT OR REPLACE INTO ' + collection + ' (id, trip_id, payload) VALUES (?, ?, ?)', [
@@ -368,6 +407,7 @@ export class SqliteStore implements Store {
   }
 
   async get<T extends { id: string }>(collection: CollectionName, id: string): Promise<T | null> {
+    if (this.memoryFallback && this.memStore) return this.memStore.get(collection, id);
     if (!this.db) throw new Error('Store is not initialized');
     assertCollection(collection);
     const rows = this.db.exec('SELECT payload FROM ' + collection + ' WHERE id = ?', [id]);
@@ -376,6 +416,7 @@ export class SqliteStore implements Store {
   }
 
   async all<T extends { id: string }>(collection: CollectionName): Promise<T[]> {
+    if (this.memoryFallback && this.memStore) return this.memStore.all(collection);
     if (!this.db) throw new Error('Store is not initialized');
     assertCollection(collection);
     const rows = this.db.exec('SELECT payload FROM ' + collection);
@@ -384,6 +425,7 @@ export class SqliteStore implements Store {
   }
 
   async allByTrip<T extends { id: string }>(collection: CollectionName, tripId: string): Promise<T[]> {
+    if (this.memoryFallback && this.memStore) return this.memStore.allByTrip(collection, tripId);
     if (!this.db) throw new Error('Store is not initialized');
     const rows = this.db.exec('SELECT payload FROM ' + collection + ' WHERE trip_id = ?', [tripId]);
     if (!rows.length) return [];
@@ -391,6 +433,7 @@ export class SqliteStore implements Store {
   }
 
   async remove(collection: CollectionName, id: string): Promise<void> {
+    if (this.memoryFallback && this.memStore) return this.memStore.remove(collection, id);
     if (!this.db) throw new Error('Store is not initialized');
     assertCollection(collection);
     this.db.run('DELETE FROM ' + collection + ' WHERE id = ?', [id]);

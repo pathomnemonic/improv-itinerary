@@ -283,7 +283,9 @@ export class Repo {
   /** Removes a trip and everything that belongs to it on this device: its
    *  days, plans, branches, checks, photos (and their cached files), vault
    *  documents and every other trip scoped record. Settings are not trip
-   *  scoped and stay. This is local only; a synced copy is not touched. */
+   *  scoped and stay, except this trip's fog of war track and opt in
+   *  records, which are removed with it below. This is local only; a
+   *  synced copy is not touched. */
   async deleteTrip(vault: VaultService, tripId: string): Promise<void> {
     for (const photo of await listPhotosForTrip(this.store, tripId)) {
       try {
@@ -301,6 +303,19 @@ export class Repo {
       if (collection === 'trips' || collection === 'settings') continue;
       for (const row of await this.store.allByTrip<{ id: string }>(collection, tripId)) {
         await this.store.remove(collection, row.id);
+      }
+    }
+    // Clean up fog-of-war track and opt-in records for this trip.
+    // These live in the settings collection, which the loop above
+    // skips (settings holds device-wide records too). Track records
+    // carry tripId, so only this trip's are removed.
+    const allSettings = await this.store.all<{ id: string; tripId?: string }>('settings');
+    for (const record of allSettings) {
+      if (
+        record.tripId === tripId &&
+        (record.id.startsWith('day-track:') || record.id.startsWith('track-recording:'))
+      ) {
+        await this.store.remove('settings', record.id);
       }
     }
     await this.store.remove('trips', tripId);

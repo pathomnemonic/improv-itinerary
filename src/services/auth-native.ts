@@ -118,6 +118,10 @@ interface AppPlugin {
     eventName: 'appUrlOpen',
     listenerFunc: (event: { url: string }) => void,
   ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'appStateChange',
+    listenerFunc: (state: { isActive: boolean }) => void,
+  ): Promise<PluginListenerHandle>;
   getLaunchUrl(): Promise<{ url: string } | undefined>;
 }
 
@@ -154,6 +158,28 @@ export function registerAuthDeepLinks(handler: (url: string) => void): () => voi
       if (!stopped && launch?.url) handler(launch.url);
     })
     .catch(() => {});
+  return () => {
+    stopped = true;
+    void handle?.remove();
+  };
+}
+
+/**
+ * Register a callback for app state changes (foreground / background).
+ * On native, fires when the app moves between foreground and background.
+ * On web, this is a no op (use visibilitychange instead).
+ * Returns an unsubscribe function.
+ */
+export function registerAppStateChange(handler: (isActive: boolean) => void): () => void {
+  if (!isNative()) return () => {};
+  let handle: PluginListenerHandle | null = null;
+  let stopped = false;
+  void AppNative.addListener('appStateChange', (state) => {
+    if (!stopped) handler(state.isActive);
+  }).then((h) => {
+    if (stopped) void h.remove();
+    else handle = h;
+  }).catch(() => {});
   return () => {
     stopped = true;
     void handle?.remove();

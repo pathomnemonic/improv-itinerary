@@ -275,7 +275,7 @@ describe('the button system and home hierarchy in the sources (iteration 8)', ()
     const quiet = css.match(/\.btn-quiet,\s*\.btn-tertiary \{([^}]*)\}/);
     expect(quiet).not.toBeNull();
     expect(quiet?.[1]).toContain('background: none');
-    expect(quiet?.[1]).toContain('border: none');
+    expect(quiet?.[1]).toContain('border: 1px solid transparent');
     expect(quiet?.[1]).toContain('min-height: 44px');
   });
 

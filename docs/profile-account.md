@@ -18,14 +18,15 @@ and home currency (money defaults).
 Columns read and written (change `PROFILE_COLUMNS` if the live names differ):
 `user_id, display_name, passport_country, home_currency, traveler_look, pacing, updated_at` (live shape, Dec 7).
 `traveler_look` is the look as the app serializes it, `{"avatar":"..","skin":".."}`. `updated_at` restamps itself on the
-server, so the client does not send it. An empty home currency is left out of the upsert (the column wants exactly
-3 letters), which means clearing the currency does not reach the account: see the open question in the audit report.
+server, so the client does not send it. Clearing the home currency sends `null` for
+`home_currency`, and clearing the traveler (resetting to default) sends `null` for
+`traveler_look`, so the server column is set to null and other devices see the cleared state.
 
-Trip members cannot read each other's rows (owner only). To show names and looks on shared
-trips the client calls this function and shows only what it returns (name and look, never
-passport, currency or pacing). Until it exists the roster shows "A trip member".
+Trip members see each other's name and traveler look through a server function. The roster
+shows "A trip member" only when the function returns no row for that user.
 
 ```sql
+-- Live since Dec 7, 2026 (2026-12-07-sync-edit-created-by.sql).
 create or replace function daybench.trip_member_faces(p_trip_id uuid)
 returns table (user_id uuid, display_name text, traveler_look text)
 language sql security definer set search_path = daybench, public stable as $$

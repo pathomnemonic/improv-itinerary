@@ -5,6 +5,8 @@ import { LocalProfileCache, ProfileService, type ProfileRemote, type StoredProfi
 /** One shared "database" that several devices talk to. */
 class FakeDb {
   rows = new Map<string, AccountProfile>();
+  /** Raw rows as upserted, before cleaning — to test null propagation. */
+  rawRows = new Map<string, Record<string, unknown>>();
   down = false;
   faces: MemberFace[] = [];
   remote(): ProfileRemote {
@@ -16,6 +18,7 @@ class FakeDb {
       upsert: async (id, p) => {
         if (this.down) throw new Error('offline');
         this.rows.set(id, { ...p });
+        this.rawRows.set(id, profileToRow(id, p));
       },
       memberFaces: async () => {
         if (this.down) throw new Error('offline');
@@ -124,5 +127,70 @@ describe('account profile', () => {
     const mem = { v: JSON.stringify({ name: 'Sam', passport: 'UK' }) };
     const c = new LocalProfileCache('k', { getItem: () => mem.v, setItem: (_k, v) => { mem.v = v; } });
     expect(c.load()?.profile).toMatchObject({ name: 'Sam', passport: 'UK' });
+  });
+
+  // --- New tests for the cleared-field fix (gap 1) ---
+
+  it('clearing home currency sends null to the server row, not omitting the field', async () => {
+    const db = new FakeDb();
+    const d = device(db);
+    await d.svc.update({ homeCurrency: 'EUR' });
+    expect(db.rows.get('u1')?.homeCurrency).toBe('EUR');
+    await d.svc.update({ homeCurrency: '' });
+    // The profile reports empty
+    expect(d.svc.get().homeCurrency).toBe('');
+    // The raw row sent null, not omitted
+    expect(db.rawRows.get('u1')?.home_currency).toBeNull();
+  });
+
+  it('clearing traveler look sends null to the server row', async () => {
+    const db = new FakeDb();
+    const d = device(db);
+    await d.svc.update({ avatar: 'explorer', skin: 'warm' });
+    expect(db.rows.get('u1')?.avatar).toBe('explorer');
+    await d.svc.update({ avatar: '', skin: '' });
+    expect(d.svc.get().avatar).toBe('');
+    expect(db.rawRows.get('u1')?.traveler_look).toBeNull();
+  });
+
+  it('a cleared currency on device A propagates to device B after sync', async () => {
+    const db = new FakeDb();
+    const a = device(db);
+    const b = device(db);
+    await a.svc.update({ homeCurrency: 'USD' });
+    await b.svc.sync();
+    expect(b.svc.get().homeCurrency).toBe('USD');
+    await new Promise((r) => setTimeout(r, 5));
+    await a.svc.update({ homeCurrency: '' });
+    await b.svc.sync();
+    expect(b.svc.get().homeCurrency).toBe('');
+  });
+
+  // --- New test for profileToRow null mapping ---
+
+  it('profileToRow sends null for empty homeCurrency and empty avatar', () => {
+    const row = profileToRow('u1', {
+      name: 'Sam',
+      passport: '',
+      homeCurrency: '',
+      avatar: '',
+      skin: '',
+      pacing: 'balanced',
+      updatedAt: '2026-12-18T00:00:00Z',
+    });
+    expect(row.home_currency).toBeNull();
+    expect(row.traveler_look).toBeNull();
+    // Non-empty values are sent as values
+    const row2 = profileToRow('u1', {
+      name: 'Sam',
+      passport: '',
+      homeCurrency: 'GBP',
+      avatar: 'fox',
+      skin: 'warm',
+      pacing: 'tight',
+      updatedAt: '2026-12-18T00:00:00Z',
+    });
+    expect(row2.home_currency).toBe('GBP');
+    expect(row2.traveler_look).toBe('{"avatar":"fox","skin":"warm"}');
   });
 });

@@ -43,6 +43,45 @@ describe('boot failure surface', () => {
     handlers[0]();
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it('renders with an entry and still contains the reload button (Item 5 re-pin)', () => {
+    const reload = vi.fn();
+    (globalThis as { window?: unknown }).window = { location: { reload } };
+    const elements: Record<string, { addEventListener: (_type: string, fn: () => void) => void }> = {};
+    const retryBtn = {
+      addEventListener: (_type: string, fn: () => void) => {
+        elements['retry'] = { addEventListener: () => {} };
+        (elements['retry'] as { fn?: () => void }).fn = fn;
+      },
+    };
+    const shareBtn = {
+      addEventListener: (_type: string, fn: () => void) => {
+        elements['share'] = { addEventListener: () => {} };
+        (elements['share'] as { fn?: () => void }).fn = fn;
+      },
+    };
+    const root = {
+      innerHTML: '',
+      querySelector: (sel: string) => {
+        if (sel === '[data-boot-retry]') return retryBtn;
+        if (sel === '[data-boot-share]') return shareBtn;
+        return null;
+      },
+    };
+    const entry = {
+      id: 'err-test',
+      atISO: '2026-12-18T00:00:00Z',
+      kind: 'boot' as const,
+      message: 'store.init did not finish within 15000 ms',
+      context: 'store.init',
+      appVersion: '1.0.0',
+    };
+    renderBootFailure(root as unknown as HTMLElement, entry);
+    expect(root.innerHTML).toContain('could not start');
+    expect(root.innerHTML).toContain('store.init did not finish within 15000 ms');
+    expect(root.innerHTML).toContain('Reload the app');
+    expect(root.innerHTML).toContain('Share diagnostics');
+  });
 });
 
 // ---------------------------------------------------------------------
@@ -82,28 +121,34 @@ describe('boot failure logging', () => {
   });
 
   it('the main.ts source passes the error to console.error in the catch', async () => {
-    // Static check: read main.ts and verify the catch accepts an error
-    // parameter and calls console.error before renderBootFailure.
+    // Static check: read main.ts and verify the boot failure handler
+    // accepts an error parameter and calls console.error before
+    // renderBootFailure. Re pinned for the boot resilience shape
+    // (Defect 35): the handler is now bootWithRetry's try/catch, one
+    // catch per attempt, instead of the single .catch( at the foot
+    // of the old main.ts. Same strength: a named error parameter,
+    // the log before the render, and the log referencing the error.
     const { readFileSync } = await import('node:fs');
     const { join, dirname } = await import('node:path');
     const { fileURLToPath } = await import('node:url');
     const root = join(dirname(fileURLToPath(import.meta.url)), '..');
     const src = readFileSync(join(root, 'src/main.ts'), 'utf8');
 
-    // The catch must accept an error parameter (not an empty arg list).
-    const catchMatch = src.match(/\.catch\(\((\w+)/);
+    // The handler must accept an error parameter (not an empty list).
+    const handlerBody = src.slice(src.indexOf('async function bootWithRetry'));
+    expect(handlerBody.length).toBeGreaterThan(0);
+    const catchMatch = handlerBody.match(/catch\s*\(\s*(\w+)\s*:/);
     expect(catchMatch, 'catch should accept a named error parameter').not.toBeNull();
     const paramName = catchMatch![1];
 
-    // console.error must appear before renderBootFailure inside the catch.
-    const catchBody = src.slice(src.indexOf('.catch('));
-    const logPos = catchBody.indexOf('console.error');
-    const renderPos = catchBody.indexOf('renderBootFailure');
+    // console.error must appear before renderBootFailure in the handler.
+    const logPos = handlerBody.indexOf('console.error');
+    const renderPos = handlerBody.indexOf('renderBootFailure');
     expect(logPos).toBeGreaterThanOrEqual(0);
     expect(renderPos).toBeGreaterThan(logPos);
 
     // The logged call must reference the error parameter.
-    expect(catchBody.slice(logPos, logPos + 40)).toContain(paramName);
+    expect(handlerBody.slice(logPos, logPos + 60)).toContain(paramName);
   });
 });
 

@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { PinFallbackGate, PinStore, UnlockCancelled, validPin } from '../src/services/vault-pin';
-import type { BiometricGate } from '../src/services/vault-lock';
+import type { BiometricGate, BiometricStatus } from '../src/services/vault-lock';
+
+const availableStatus: BiometricStatus = { state: 'available', biometryType: 'fingerprint', reason: '', code: '' };
+const noHardwareStatus: BiometricStatus = { state: 'no_hardware', biometryType: 'none', reason: '', code: '' };
 
 function mem() {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 }
-const never: BiometricGate = { isAvailable: async () => true, unlock: () => new Promise(() => undefined) };
-const absent: BiometricGate = { isAvailable: async () => false, unlock: async () => ({ method: 'none' }) };
-const works: BiometricGate = { isAvailable: async () => true, unlock: async () => ({ method: 'biometric' }) };
+const never: BiometricGate = { isAvailable: async () => true, biometricStatus: async () => availableStatus, unlock: () => new Promise(() => undefined) };
+const absent: BiometricGate = { isAvailable: async () => false, biometricStatus: async () => noHardwareStatus, unlock: async () => ({ method: 'none' }) };
+const works: BiometricGate = { isAvailable: async () => true, biometricStatus: async () => availableStatus, unlock: async () => ({ method: 'biometric' }) };
 
 describe('pin store', () => {
   it('validates, hashes, verifies and clears', async () => {

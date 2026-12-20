@@ -30,6 +30,7 @@
 // glyph drops into the existing time marker disc unchanged.
 
 import { avatarDef, readLook, skinColor, type AvatarLook, type HairStyle, type Species } from './avatar';
+import { profileService } from './profile';
 
 export type MascotPose = 'ready' | 'walking' | 'waiting' | 'pivot' | 'finished' | 'cheer' | 'tired';
 
@@ -97,6 +98,14 @@ let SPECIES: Species = 'person';
 let HAIR: HairStyle = 'none';
 let HAIR_COLOR = '#4a3a2a';
 let FUR_LIGHT = '#ffffff';
+
+/** The look the profile service holds, with the device copy as the
+ *  fallback for any field the account has not set. */
+function serviceLook(): AvatarLook {
+  const p = profileService().get();
+  const device = readLook();
+  return { avatar: p.avatar || device.avatar, skin: p.skin || device.skin } as AvatarLook;
+}
 
 /** Load the traveler's chosen look into the drawing colours. */
 function applyLook(look: AvatarLook): void {
@@ -359,7 +368,7 @@ function weatherGear(pose: MascotPose): SVGElement[] {
  *  contract: aria-hidden, with the state always printed in words
  *  by the surface that places him. */
 export function mascotGlyph(pose: MascotPose, look?: AvatarLook): SVGSVGElement {
-  applyLook(look ?? readLook());
+  applyLook(look ?? serviceLook());
   const svg = document.createElementNS(SVG_NS, 'svg') as unknown as SVGSVGElement;
   svg.setAttribute('viewBox', '0 0 40 44');
   svg.setAttribute('width', '36');

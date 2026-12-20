@@ -42,7 +42,8 @@ export type ChangeReviewKind =
   | 'recovery'
   | 'weather-swap'
   | 'calendar-sync'
-  | 'route-optimization';
+  | 'route-optimization'
+  | 'replan';
 
 export interface ChangeReviewEntry {
   itemId: string | null;

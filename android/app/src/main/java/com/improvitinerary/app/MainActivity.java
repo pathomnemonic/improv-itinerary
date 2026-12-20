@@ -23,6 +23,9 @@ public class MainActivity extends BridgeActivity {
         // App local plugin: the drain for the native share inbox
         // (files and images other apps share into this one).
         registerPlugin(ShareInboxPlugin.class);
+        // App local plugin: the lock screen wallpaper setter and
+        // daily refresh via WorkManager.
+        registerPlugin(WallpaperPlugin.class);
         super.onCreate(savedInstanceState);
         // A share that cold started the app: deposit it before the web
         // layer's first drain of the share inbox.

@@ -109,9 +109,11 @@ describe('trails route wiring', () => {
     expect(stops[0].textContent).toContain('Madrid');
     expect(stops[1].textContent).toContain('Lisbon');
     expect(stops[1].textContent).toContain('Days 1 to 3');
-    const links = findAll(container, 'A');
-    expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('download')).toBe('line-you-walked.svg');
+    // Defect 12 remainder: the poster download is a button wired to
+    // the platform download helper, not a blob/data anchor.
+    expect(findAll(container, 'A')).toHaveLength(0);
+    const buttons = findAll(container, 'BUTTON').filter((b) => b.className === 'trails__download');
+    expect(buttons).toHaveLength(1);
     handle.destroy();
     expect(container.children.length).toBe(0);
   });

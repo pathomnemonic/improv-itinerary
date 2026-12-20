@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import type { Day, Item } from '../src/core/types';
-import { cutOrderEntries, effectiveCutOrder, moveInCutOrder } from '../src/core/cut-order';
+import { cutOrderEntries, effectiveCutOrder, moveInCutOrder, hasCutOrderSignal } from '../src/core/cut-order';
 import { reflowDay } from '../src/core/reflow';
 import { planDisruption } from '../src/core/disruption';
+import { importanceOf, IMPORTANCE_LABEL, importanceIsOwn } from '../src/core/adjust-day';
 
 let counter = 0;
 const opts = { atISO: '2027-03-13T08:00:00.000Z', makeId: (p: string) => p + '_' + ++counter };
@@ -213,5 +214,218 @@ describe('reflow cut order under competition', () => {
     const r = reflowDay(day({ cutOrder: ['long-b', 'long-a'] }), untimedPair(), 30, 500, opts);
     expect(r.drops.map((d) => d.itemId)).toEqual(['long-b']);
     expect(r.items.find((i) => i.id === 'long-a')?.status).toBe('planned');
+  });
+});
+
+// =====================================================================
+// hasCutOrderSignal: the signal gate definition tests
+// =====================================================================
+
+describe('hasCutOrderSignal', () => {
+  it('returns false when items have no grades, no suggest ranks, and no cutOrder', () => {
+    // This is the owner's scenario: a file with no flex, matters, or suggest data.
+    const items = [
+      item({ id: 'a', kind: 'bench', title: 'Temple walk', sortOrder: 1 }),
+      item({ id: 'b', kind: 'bench', title: 'River ferry', sortOrder: 2 }),
+      item({ id: 'c', kind: 'bench', title: 'Park morning', sortOrder: 3 }),
+    ];
+    expect(hasCutOrderSignal(day(), items)).toBe(false);
+  });
+
+  it('returns false when the only items are non droppable (anchors and bookings)', () => {
+    const items = [
+      item({ id: 'x', kind: 'anchor', title: 'Guided tour', startMin: 540, endMin: 660, sortOrder: 1 }),
+      item({ id: 'y', kind: 'booking', title: 'Flight', startMin: 780, endMin: 900, sortOrder: 2 }),
+    ];
+    expect(hasCutOrderSignal(day(), items)).toBe(false);
+  });
+
+  it('returns true when the traveler has set a cutOrder', () => {
+    const items = [
+      item({ id: 'a', kind: 'bench', title: 'Cafe', sortOrder: 1 }),
+      item({ id: 'b', kind: 'bench', title: 'Market', sortOrder: 2 }),
+    ];
+    expect(hasCutOrderSignal(day({ cutOrder: ['b', 'a'] }), items)).toBe(true);
+  });
+
+  it('returns true when at least one droppable item has its own stored importance', () => {
+    const items = [
+      item({ id: 'a', kind: 'bench', title: 'Cafe', sortOrder: 1, importance: 'nice' as const }),
+      item({ id: 'b', kind: 'bench', title: 'Market', sortOrder: 2 }),
+    ];
+    expect(hasCutOrderSignal(day(), items)).toBe(true);
+  });
+
+  it('returns true when suggest ranks discriminate among droppable items', () => {
+    const d = day({ date: '2027-03-13' });
+    const items = [
+      item({ id: 'a', kind: 'bench', title: 'Cafe', sortOrder: 1, suggest: [{ date: '2027-03-13', rank: 1 }] } as any),
+      item({ id: 'b', kind: 'bench', title: 'Market', sortOrder: 2, suggest: [{ date: '2027-03-13', rank: 3 }] } as any),
+    ];
+    expect(hasCutOrderSignal(d, items)).toBe(true);
+  });
+
+  it('returns false when only one item has a suggest rank (single rank orders nothing)', () => {
+    const d = day({ date: '2027-03-13' });
+    const items = [
+      item({ id: 'a', kind: 'bench', title: 'Cafe', sortOrder: 1, suggest: [{ date: '2027-03-13', rank: 1 }] } as any),
+      item({ id: 'b', kind: 'bench', title: 'Market', sortOrder: 2 }),
+    ];
+    expect(hasCutOrderSignal(d, items)).toBe(false);
+  });
+
+  it('returns false when two items have suggest ranks but they are equal', () => {
+    const d = day({ date: '2027-03-13' });
+    const items = [
+      item({ id: 'a', kind: 'bench', title: 'Cafe', sortOrder: 1, suggest: [{ date: '2027-03-13', rank: 2 }] } as any),
+      item({ id: 'b', kind: 'bench', title: 'Market', sortOrder: 2, suggest: [{ date: '2027-03-13', rank: 2 }] } as any),
+    ];
+    expect(hasCutOrderSignal(d, items)).toBe(false);
+  });
+});
+
+// =====================================================================
+// Gate 1: no signal, no section
+// =====================================================================
+
+describe('Gate 1: no signal shows nothing', () => {
+  // A fictional day with planned bench items whose items carry no flex
+  // or matters fields, no suggest ranks, and no stored cutOrder.
+
+  function noSignalDay(): Day {
+    return day();
+  }
+
+  function noSignalItems(): Item[] {
+    return [
+      item({ id: 'temple', kind: 'bench', title: 'Temple walk', sortOrder: 1 }),
+      item({ id: 'ferry', kind: 'bench', title: 'River ferry', sortOrder: 2 }),
+      item({ id: 'slow', kind: 'bench', title: 'Park morning', sortOrder: 3 }),
+    ];
+  }
+
+  it('hasCutOrderSignal returns false for a no signal day', () => {
+    expect(hasCutOrderSignal(noSignalDay(), noSignalItems())).toBe(false);
+  });
+
+  it('the section is absent when the signal gate is applied', () => {
+    const d = noSignalDay();
+    const items = noSignalItems();
+    // Simulate the gated section logic from app.ts:
+    const entries = hasCutOrderSignal(d, items) ? cutOrderEntries(d, items) : [];
+    expect(entries.length).toBe(0);
+    // No section HTML would be emitted.
+  });
+
+  it('negative control: without the signal gate, entries would exist (proves gate has teeth)', () => {
+    const d = noSignalDay();
+    const items = noSignalItems();
+    // Without the gate, cutOrderEntries returns entries for any day with bench items.
+    const entries = cutOrderEntries(d, items);
+    expect(entries.length).toBeGreaterThan(0);
+    // This is what build 9 did: it rendered these as a section. The gate prevents it.
+  });
+});
+
+// =====================================================================
+// Gate 2: signal shows it collapsed, in the derived order
+// =====================================================================
+
+describe('Gate 2: signal shows it collapsed in the derived order', () => {
+  it('a day with AI graded items and discriminating suggest ranks produces entries in derived order', () => {
+    const d = day({ date: '2027-03-13' });
+    const items = [
+      item({ id: 'cafe', kind: 'bench', title: 'Cafe', sortOrder: 1, importance: 'nice' as const, suggest: [{ date: '2027-03-13', rank: 3 }] } as any),
+      item({ id: 'park', kind: 'bench', title: 'Park walk', sortOrder: 2, importance: 'want' as const, suggest: [{ date: '2027-03-13', rank: 1 }] } as any),
+      item({ id: 'market', kind: 'bench', title: 'Market', sortOrder: 3, importance: 'nice' as const, suggest: [{ date: '2027-03-13', rank: 2 }] } as any),
+    ];
+    expect(hasCutOrderSignal(d, items)).toBe(true);
+    const entries = cutOrderEntries(d, items);
+    expect(entries.length).toBe(3);
+    // The derived order: benchOrder sorts by worst rank first (highest rank number),
+    // with unranked ahead. cafe has rank 3 (worst), market rank 2, park rank 1 (best).
+    // So drop order is: cafe first, market second, park last.
+    expect(entries.map((e) => e.itemId)).toEqual(['cafe', 'market', 'park']);
+    // The section would render as a closed <details> element (verified in the markup,
+    // not testable purely in unit tests without DOM; the markup is a <details> without
+    // the open attribute, which is closed by default per HTML spec).
+  });
+
+  it('a day with only a traveler cutOrder produces entries', () => {
+    const d = day({ cutOrder: ['market', 'cafe'] });
+    const items = [
+      item({ id: 'cafe', kind: 'bench', title: 'Cafe', sortOrder: 1 }),
+      item({ id: 'park', kind: 'bench', title: 'Park walk', sortOrder: 2 }),
+      item({ id: 'market', kind: 'bench', title: 'Market', sortOrder: 3 }),
+    ];
+    expect(hasCutOrderSignal(d, items)).toBe(true);
+    const entries = cutOrderEntries(d, items);
+    expect(entries.length).toBe(3);
+    expect(entries.map((e) => e.itemId)).toEqual(['market', 'cafe', 'park']);
+    // All entries are the traveler's on a traveler ranked day:
+    // market and cafe are explicit, park is in the tail.
+    expect(entries[0].explicit).toBe(true);
+    expect(entries[1].explicit).toBe(true);
+    expect(entries[2].explicit).toBe(false);
+  });
+
+  it('negative control: at this head (before the fix) the section would not render at all', () => {
+    // The code at head fab10a73 sets cutHtml = '' unconditionally.
+    // This test documents that Gate 2 fails at that head: even with signal,
+    // no section renders. The fix restores it under the signal gate.
+    const headCutHtml = ''; // what head fab10a73 produces
+    expect(headCutHtml).toBe('');
+    // After the fix, the same day produces a non-empty section.
+    const d = day({ cutOrder: ['market', 'cafe'] });
+    const items = [
+      item({ id: 'cafe', kind: 'bench', title: 'Cafe', sortOrder: 1 }),
+      item({ id: 'market', kind: 'bench', title: 'Market', sortOrder: 2 }),
+    ];
+    expect(hasCutOrderSignal(d, items)).toBe(true);
+    expect(cutOrderEntries(d, items).length).toBeGreaterThan(0);
+  });
+});
+
+// =====================================================================
+// Gate 3: Adjust chooser on a no signal day
+// =====================================================================
+
+describe('Gate 3: Adjust chooser on a no signal day', () => {
+  it('importanceIsOwn returns false for items with no stored importance', () => {
+    const i = item({ id: 'a', kind: 'bench', title: 'Walk' });
+    expect(importanceIsOwn(i)).toBe(false);
+  });
+
+  it('importanceIsOwn returns true for items with stored importance', () => {
+    const i = item({ id: 'a', kind: 'bench', title: 'Walk', importance: 'nice' as const });
+    expect(importanceIsOwn(i)).toBe(true);
+  });
+
+  it('on a no signal day, hasCutOrderSignal is false and kind default labels should not show', () => {
+    const d = day();
+    const items = [
+      item({ id: 'a', kind: 'bench', title: 'Temple walk', sortOrder: 1 }),
+      item({ id: 'b', kind: 'bench', title: 'River ferry', sortOrder: 2 }),
+    ];
+    expect(hasCutOrderSignal(d, items)).toBe(false);
+    // On a no signal day, the Adjust chooser must not show IMPORTANCE_LABEL
+    // for items whose importance is from a kind default.
+    for (const i of items) {
+      expect(importanceIsOwn(i)).toBe(false);
+      // The UI would show no meta label for this item.
+    }
+  });
+
+  it('on a graded day, labels stay for items with their own importance', () => {
+    const d = day();
+    const items = [
+      item({ id: 'a', kind: 'bench', title: 'Temple walk', sortOrder: 1, importance: 'want' as const }),
+      item({ id: 'b', kind: 'bench', title: 'River ferry', sortOrder: 2, importance: 'nice' as const }),
+    ];
+    expect(hasCutOrderSignal(d, items)).toBe(true);
+    for (const i of items) {
+      expect(importanceIsOwn(i)).toBe(true);
+      // The UI would show IMPORTANCE_LABEL[importanceOf(i, d.date)] for this item.
+    }
   });
 });

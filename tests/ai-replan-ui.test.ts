@@ -24,6 +24,7 @@ function host(data: unknown, clip: string | null = null) {
   const h: AiReplanHost & { store: Item[]; notices: string[]; renders: number } = {
     service: new ReplanService({ transport }),
     listItems: async () => store.map((i) => ({ ...i })),
+    listChecks: async () => [],
     saveItems: async (its) => { store = store.map((i) => its.find((x) => x.id === i.id) ?? i); h.store = store; },
     copy: async () => true,
     readClipboard: async () => clip,

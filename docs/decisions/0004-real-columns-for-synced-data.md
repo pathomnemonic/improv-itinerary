@@ -8,16 +8,16 @@ authorship in the envelope, membership and share links as server commands.
 
 ## What changes
 - Each synced collection (trips, days, branches, items, checks, item_events, companions, votes,
-  cost_splits; share_links stays a server command) stores every field of its `src/core/types.ts`
-  record in a typed column. `payload jsonb` stays only for small extras: nested values that nobody
-  queries or constrains (for example booking detail blobs, branch option lists, free-form notes) and
-  fields a newer client adds before the schema learns them.
+cost_splits; share_links stays a server command) stores every field of its `src/core/types.ts`
+record in a typed column. `payload jsonb` stays only for small extras: nested values that nobody
+queries or constrains (for example booking detail blobs, branch option lists, free-form notes) and
+fields a newer client adds before the schema learns them.
 - No new model fields. Columns are derived from types.ts as it is; a field that is not in types.ts
-  does not get a column.
+does not get a column.
 - Envelope columns (`id, trip_id, updated_at, updated_by, deleted, synced_at`) and the guard trigger
-  are unchanged. RLS is unchanged.
+are unchanged. RLS is unchanged.
 - undo_entries and field_confirmations already have real columns (their jsonb is a snapshot, which is
-  an allowed extra). profiles already has real columns.
+an allowed extra). profiles already has real columns.
 
 ## Rule for what stays in jsonb
 A field goes in `extras` only if all three hold: it is never filtered, joined, sorted or constrained

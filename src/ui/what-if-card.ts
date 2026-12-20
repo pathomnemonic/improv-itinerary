@@ -37,6 +37,7 @@ export function whatIfCard(items: readonly Item[]): HTMLElement | null {
   const pick = document.createElement('select');
   pick.className = 'what-if__pick';
   pick.setAttribute('aria-label', 'Which stop runs late');
+  pick.setAttribute('autocomplete', 'off');
   for (const s of stops.slice(0, -1)) {
     const o = document.createElement('option');
     o.value = s.id;

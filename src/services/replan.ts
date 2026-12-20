@@ -69,9 +69,14 @@ const VERIFIED_PREFILL: { provider: string; base: string }[] = [
   { provider: 'Claude', base: 'https://claude.ai/new?q=' },
 ];
 
-export function buildHandoff(request: ReplanRequest): HandoffPackage {
+export function buildHandoff(request: ReplanRequest, readinessContext?: string[]): HandoffPackage {
   const { payload } = stripPayload(request);
-  const prompt = buildPrompt(payload);
+  let prompt = buildPrompt(payload);
+  if (readinessContext && readinessContext.length > 0) {
+    prompt +=
+      '\n\nTrip readiness (open items that may change if countries change):\n' +
+      readinessContext.join('\n');
+  }
   const links = VERIFIED_PREFILL.map((p) => ({ provider: p.provider, url: p.base + encodeURIComponent(prompt) }));
   return { prompt, links };
 }
@@ -114,9 +119,9 @@ export function revalidate(request: ReplanRequest, wire: WireProposal): boolean 
 export class ReplanService {
   constructor(private deps: ReplanServiceDeps) {}
 
-  async replan(request: ReplanRequest): Promise<ReplanResult> {
+  async replan(request: ReplanRequest, readinessContext?: string[]): Promise<ReplanResult> {
     const taps = quickTapsFor(request);
-    const handoff = buildHandoff(request);
+    const handoff = buildHandoff(request, readinessContext);
     const online = this.deps.isOnline ? this.deps.isOnline() : true;
     let queueId: string | null = null;
     if (online && this.deps.transport) {

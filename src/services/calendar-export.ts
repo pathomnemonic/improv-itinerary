@@ -9,6 +9,7 @@ import type { Branch, Check, Day, Item, Trip } from '../core/types';
 import { isTimed, leaveByMin, visibleUnderBranch } from '../core/derive';
 import { cityForDay } from '../core/jit';
 import { zoneFor, zoneForCity } from '../core/tz';
+import { downloadFile } from '../ui/download-file';
 
 // A structural match for Repo. The repo's method names are kept exactly,
 // so a Repo can be passed wherever a CalendarSource is expected.
@@ -498,14 +499,6 @@ export function calendarFileName(title: string): string {
   return (slug || 'trip') + '.ics';
 }
 
-export function downloadCalendar(ics: string, title: string): void {
-  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = calendarFileName(title);
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+export function downloadCalendar(ics: string, title: string): boolean {
+  return downloadFile(calendarFileName(title), ics, 'text/calendar;charset=utf-8');
 }

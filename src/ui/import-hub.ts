@@ -7,14 +7,15 @@
 
 import type { Repo } from '../services/repo';
 import { emlToText, looksLikeEml } from '../parse/eml';
-import { loadProfile } from './profile';
+import { loadProfile, profileService } from './profile';
 import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
 import type { Trip } from '../core/types';
 import { placesToImportJson, readPlacesFile } from '../parse/places-file';
-import { itineraryPromptText, looksLikeItineraryJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
-import { applyImportPlan } from '../parse/apply-plan';
-import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, type PlanDiff } from '../parse/plan-diff';
-import { dateLabel, todayIso } from '../core/time';
+import { itineraryPromptText, looksLikeItineraryJson, looksLikeTruncatedJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
+import { applyImportPlan, dedupeImportedItems } from '../parse/apply-plan';
+import { geocodeImportItems } from '../parse/geocode';
+import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, applyTickedMoves, type PlanDiff } from '../parse/plan-diff';
+import { dateLabel } from '../core/time';
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -25,8 +26,8 @@ function field(name: keyof TripBrief, label: string, placeholder: string, multi 
   return (
     '<label class="import-hub__field" for="' + id + '"><span>' + esc(label) + '</span>' +
     (multi
-      ? '<textarea id="' + id + '" data-brief="' + name + '" rows="' + rows + '" placeholder="' + esc(placeholder) + '"></textarea>'
-      : '<input id="' + id + '" data-brief="' + name + '" type="text" placeholder="' + esc(placeholder) + '" />') +
+      ? '<textarea id="' + id + '" data-brief="' + name + '" rows="' + rows + '" placeholder="' + esc(placeholder) + '" autocomplete="off"></textarea>'
+      : '<input id="' + id + '" data-brief="' + name + '" type="text" placeholder="' + esc(placeholder) + '" autocomplete="off" />') +
     '</label>'
   );
 }
@@ -66,8 +67,8 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
         '<button type="button" class="import-hub__intent-btn" data-intent="plan" aria-pressed="false"><b>Start from scratch</b><span>Have your AI plan a new trip with me.</span></button>' +
         '</div></section>') +
     '<section class="import-hub__ai import-step" data-step="2"' + (add ? '' : ' hidden') + '><h3 role="heading" aria-level="2">Use your own AI <span class="import-hub__badge import-hub__badge--best">Recommended \u00B7 most accurate</span></h3>' +
-    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI. Copy our prompt, give it your plan, paste its reply below. Nothing from your old plan is lost.</p>' +
     '<details class="import-hub__tips"' + gate(add, 'any') + '><summary>Which AI, and which settings?</summary>' +
+    '<p class="muted">Works with ChatGPT, Claude, Gemini or any AI. Copy our prompt, give it your plan, paste its reply below. Nothing from your old plan is lost.</p>' +
     '<ul class="import-hub__tip-list">' +
     '<li><b>Use the strongest model you have.</b> Pick the most capable option in the app (often called Thinking, Extended or Pro), not a fast or mini one. This is a long, careful job.</li>' +
     '<li><b>Turn on web search.</b> The AI can then check opening hours and give you real links instead of guessing.</li>' +
@@ -75,7 +76,9 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<li><b>Paid plans give longer replies.</b> If the reply stops early, the app tells you and gives you a message that asks for the rest.</li>' +
     '<li><b>If your AI starts chatting</b> or asking questions instead of sending the file, use the "ask my AI to send the file now" button and paste that in.</li>' +
     '<li><b>Read the warnings.</b> Anything the AI was unsure of is marked, and the app lists what to double check before you rely on it.</li>' +
-    '</ul><p class="muted">This is our current advice. We are still testing which AIs and settings do best.</p></details>' +
+    '</ul><p class="muted">This is our current advice. We are still testing which AIs and settings do best.</p>' +
+    '<p class="muted import-hub__convert-hint"' + gate(add, 'convert') + '><b>Planned it somewhere else?</b> Copy the convert prompt, give your AI everything you have (notes, emails, PDFs, screenshots), then paste its reply below. Your AI reads it all; this app only reads the reply.</p>' +
+    '</details>' +
     (add ? '' : '<details class="import-hub__brief" open' + gate(add, 'plan') + '><summary>Planning a new trip? Tell it the basics <span class="muted">(optional, saved on this device)</span></summary>' +
     '<p class="muted">Write it however you like: loose, short, half finished. Your AI works out the details and builds the whole trip in one reply instead of interviewing you. Anything you leave blank it assumes and tells you.</p>' +
     '<div class="import-hub__fields">' +
@@ -84,28 +87,30 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     field('who', 'Who is going', 'Me and my partner, one of us walks slowly') +
     field('passport', 'Passport', 'Canadian, or UK and Irish') +
     field('budget', 'Budget', 'Not too expensive, or about 150 EUR a day each') +
-    '<label class="import-hub__field"><span>Pace</span><select name="pace" data-brief="pace"><option value="">No preference</option><option value="slow">Slow</option><option value="balanced">Balanced</option><option value="packed">Packed</option></select></label>' +
+    '<label class="import-hub__field"><span>Pace</span><select name="pace" data-brief="pace" autocomplete="off"><option value="">No preference</option><option value="slow">Slow</option><option value="balanced">Balanced</option><option value="packed">Packed</option></select></label>' +
     field('loves', 'What you love', 'good food, viewpoints, anything with a view of the water', true) +
     field('avoid', 'What to avoid', 'crowds, early mornings, long drives', true) +
     field('booked', 'Already booked', 'Flight lands Friday morning, hotel booked for 3 nights. Or paste a confirmation email here as is.', true, 4) +
     field('extra', 'Anything else', 'It is our anniversary, we hate rushing, no seafood', true) +
     '</div></details>') +
-    '<p class="muted import-hub__convert-hint"' + gate(add, 'convert') + '><b>Planned it somewhere else?</b> Copy the convert prompt, give your AI everything you have (notes, emails, PDFs, screenshots), then paste its reply below. Your AI reads it all; this app only reads the reply.</p>' +
         '<div class="import-hub__prompts"' + gate(add, 'any') + '>' +
-    (add ? '' : '<button type="button" class="btn-secondary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
-    '<button type="button" class="btn-secondary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
-    '<button type="button" class="btn-tertiary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
-    '<button type="button" class="btn-tertiary" data-import-rest>Copy: ask my AI to send the rest</button>' +
+    (add ? '' : '<button type="button" class="btn-primary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
+    '<button type="button" class="btn-primary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
+    '<button type="button" class="btn-secondary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
+    '<button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button>' +
     '</div>' +
     '<p class="import-hub__copied muted" id="import-copied" role="status"></p>' +
     '<p class="import-step__nav"><button type="button" class="btn-primary" data-step-go="3">I have my AI\u2019s reply</button></p></section>' +
     '<div class="import-step" data-step="3" hidden><section class="import-hub__paste"><h3 role="heading" aria-level="2">Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
-    '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here"></textarea>' +
-    '<p class="muted">Pasted only the first part? Your AI may have stopped early, or you may want to come back later. <button type="button" class="btn-tertiary" data-import-rest>Copy: ask my AI to send the rest</button> Paste that into the same chat, then paste the next reply here as well.</p>' +
+    '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here" autocomplete="off"></textarea>' +
+    '<p class="muted">Pasted only the first part? Your AI may have stopped early, or you may want to come back later. <button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button> Paste that into the same chat, then paste the next reply here as well.</p>' +
+    '<div class="import-hub__file-alt">' +
+    '<p class="muted">Large file? Open it directly instead of pasting.</p>' +
+    '<p class="import-hub__file"><label class="btn-secondary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
+    '</div>' +
     '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +
     '<p class="muted">Pasting a document, a Google Doc, a Muse page or any itinerary text straight into the box above also works, but it is in beta: it finds dates, bookings and places, and can miss notes and details. For the most complete import, run it through your AI with our prompt first.</p>' +
-    '<p class="import-hub__file"><label class="btn-tertiary import-hub__file-label">Open a file<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only" /></label></p>' +
     '<details class="import-hub__tips"><summary>Where does my itinerary live?</summary><ul class="plain">' +
     '<li><b>Google Docs:</b> File, Download, Plain text (or select all, copy, paste).</li>' +
     '<li><b>A booking email:</b> save it from your mail app (an .eml file) and open it here.</li>' +
@@ -136,7 +141,7 @@ export function planReviewHtml(plan: ImportPlan, addToTrip = false): string {
         '<p class="warn">It stopped at: ' + esc(plan.partial) + '. Add the rest before you import, so nothing is missing from the trip.</p>' +
         '<ol class="import-rest__steps"><li><button type="button" class="btn-secondary" data-copy-rest>Copy the message that asks for the rest</button></li>' +
         '<li>Paste it into the same chat with your AI.</li>' +
-        '<li>Paste its reply here:<label class="sr-only" for="plan-rest-text">The rest of the trip</label><textarea id="plan-rest-text" rows="5" placeholder="Paste the rest of the trip here"></textarea>' +
+        '<li>Paste its reply here:<label class="sr-only" for="plan-rest-text">The rest of the trip</label><textarea id="plan-rest-text" rows="5" placeholder="Paste the rest of the trip here" autocomplete="off"></textarea>' +
         '<button type="button" class="btn-primary" data-action="plan-rest-add">Add the rest</button><p class="warn" id="plan-rest-error" role="alert"></p></li></ol></div>'
       : '') +
     '<p><strong>' +
@@ -194,6 +199,8 @@ export interface ImportHubDeps {
   onOtherText: (text: string) => void;
   // After an import: where to go.
   onImported: (tripId: string) => void;
+  // Called when the post-import dedupe removed duplicates.
+  onDeduped?: (tripId: string, removed: number) => void;
   // Add mode: the reply is merged into this trip; its plans are kept.
   existing?: Trip;
 }
@@ -209,7 +216,7 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
+export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Promise<void> {
   const text = root.querySelector('#doc-import-text') as HTMLTextAreaElement | null;
   const file = root.querySelector('#doc-import-file') as HTMLInputElement | null;
   const err = root.querySelector('#doc-import-error') as HTMLElement | null;
@@ -226,8 +233,10 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
     }
   })();
   const brief: TripBrief = loadBrief(store);
+  // Sync first, then read: the passport below comes from the account profile.
+  try { await profileService().sync(); } catch { /* offline is fine */ }
   // A passport saved in Settings fills the brief until the traveler types one here.
-  if (brief.passport.trim() === '') brief.passport = loadProfile(store).passport;
+  if (brief.passport.trim() === '') brief.passport = profileService().get().passport;
   const briefEls = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-brief]');
   briefEls.forEach((el) => {
     const key = el.dataset.brief as keyof TripBrief;
@@ -331,7 +340,7 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
       // A saved places file (Google Takeout, a list CSV, KML, GPX) becomes
       // the app's own ideas import, so it reviews like any other.
       const places = looksLikeItineraryJson(t) ? null : readPlacesFile(t);
-      if (text) text.value = places ? placesToImportJson(places, todayIso()) : looksLikeEml(t) ? emlToText(t) : t;
+      if (text) text.value = places ? placesToImportJson(places, new Date().toISOString().slice(0, 10)) : looksLikeEml(t) ? emlToText(t) : t;
     });
   });
 
@@ -343,6 +352,12 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
       return;
     }
     if (!looksLikeItineraryJson(raw)) {
+      if (looksLikeTruncatedJson(raw)) {
+        if (err) err.textContent =
+          'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
+          'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
+        return;
+      }
       deps.onOtherText(raw);
       return;
     }
@@ -361,15 +376,46 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
       review.innerHTML = planReviewHtml(plan, !!deps.existing);
       // Into a trip that already has plans: show what would be added, changed
       // and left out before anything is written. Removals are off by default.
-      let diff: PlanDiff | null = null;
+      // The diff promise is awaited before Confirm can write anything.
+      let diffResult: { resolved: true; diff: PlanDiff } | { resolved: true; error: string } | { resolved: false } = { resolved: false };
       if (deps.existing) {
         const tripId = deps.existing.id;
-        void Promise.all([deps.repo.listDays(tripId), deps.repo.listTripItems(tripId)]).then(([days, items]) => {
-          diff = diffPlanAgainstTrip(plan, days, items);
-          const holder = document.createElement('div');
-          holder.innerHTML = diffReviewHtml(diff);
-          review.querySelector('[data-action="plan-import-confirm"]')?.closest('p')?.before(holder);
+        // Disable all confirm buttons until the diff is ready.
+        const confirmBtns = review.querySelectorAll<HTMLButtonElement>('[data-action="plan-import-confirm"]');
+        confirmBtns.forEach((btn) => {
+          btn.disabled = true;
+          btn.textContent = btn.textContent + ' (loading\u2026)';
         });
+        Promise.all([deps.repo.listDays(tripId), deps.repo.listTripItems(tripId)]).then(
+          ([days, items]) => {
+            const diff = diffPlanAgainstTrip(plan, days, items);
+            diffResult = { resolved: true, diff };
+            const holder = document.createElement('div');
+            holder.innerHTML = diffReviewHtml(diff);
+            review.querySelector('[data-action="plan-import-confirm"]')?.closest('p')?.before(holder);
+            // Re-enable the confirm buttons now that the diff is known.
+            confirmBtns.forEach((btn) => {
+              btn.disabled = false;
+              btn.textContent = btn.textContent!.replace(' (loading\u2026)', '');
+            });
+          },
+          (e) => {
+            diffResult = { resolved: true, error: 'Could not read the trip to compare: ' + (e instanceof Error ? e.message : 'unknown error') + '. The import was stopped so nothing is written twice. Go back and try again.' };
+            confirmBtns.forEach((btn) => {
+              btn.disabled = true;
+              btn.textContent = btn.textContent!.replace(' (loading\u2026)', '');
+            });
+            // Show the error in the review area.
+            const errEl = document.createElement('p');
+            errEl.className = 'warn';
+            errEl.setAttribute('role', 'alert');
+            errEl.textContent = diffResult.error;
+            review.querySelector('[data-action="plan-import-confirm"]')?.closest('p')?.before(errEl);
+          },
+        );
+      } else {
+        // No existing trip: no diff needed, mark as resolved with no diff.
+        diffResult = { resolved: true, diff: null as unknown as PlanDiff };
       }
       review.querySelector('[data-copy-rest]')?.addEventListener('click', () => void copyText(continueText(plan.partial ?? '')));
       review.hidden = false;
@@ -385,6 +431,12 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
         const rest = (review.querySelector('#plan-rest-text') as HTMLTextAreaElement | null)?.value ?? '';
         if (restErr) restErr.textContent = '';
         if (!rest.trim() || !looksLikeItineraryJson(rest)) {
+          if (rest.trim() && looksLikeTruncatedJson(rest)) {
+            if (restErr) restErr.textContent =
+              'This looks like part of your AI\'s reply, but it was cut off, probably during the paste, and the end is missing. ' +
+              'Ask your AI for just the part that is missing, or paste the reply in two smaller pieces, then add the rest again.';
+            return;
+          }
           if (restErr) restErr.textContent = 'Paste your AI\'s reply to the message you copied.';
           return;
         }
@@ -395,32 +447,69 @@ export function wireImportHub(root: HTMLElement, deps: ImportHubDeps): void {
         }
         showReview(mergeImportPlans(plan, more.plan));
       });
-      review.querySelector('[data-action="plan-import-confirm"]')?.addEventListener('click', (ev) => {
-        (ev.currentTarget as HTMLButtonElement).disabled = true;
-        const ticked = (kind: string): string[] =>
-          Array.from(review.querySelectorAll<HTMLInputElement>('input[data-diff="' + kind + '"]:checked')).map((i) => i.dataset.id ?? '');
-        const toApply = diff ? planAddsOnly(plan, diff) : plan;
-        void applyImportPlan(deps.repo, toApply, deps.author, deps.existing).then(
-          async (res) => {
-            if (diff) {
-              const items = await deps.repo.listTripItems(res.trip.id);
-              for (const id of ticked('change')) {
-                const c = diff.changes.find((x) => x.itemId === id);
-                const it = items.find((x) => x.id === id);
-                if (c && it) await deps.repo.saveItem({ ...it, startMin: c.startMin, endMin: c.endMin });
-              }
-              for (const id of ticked('remove')) {
-                const it = items.find((x) => x.id === id);
-                if (it) await deps.repo.saveItem({ ...it, status: 'dropped' });
-              }
+      review.querySelectorAll<HTMLElement>('[data-action="plan-import-confirm"]').forEach((btn) => {
+        btn.addEventListener('click', (ev) => {
+          (ev.currentTarget as HTMLButtonElement).disabled = true;
+          // When an existing trip is set, the diff must be resolved before
+          // anything is written. If it failed, show the error and stop.
+          if (deps.existing) {
+            if (!diffResult.resolved) {
+              // Should not happen: buttons are disabled while loading.
+              if (err) err.textContent = 'Still comparing against the trip. Wait a moment and try again.';
+              (ev.currentTarget as HTMLButtonElement).disabled = false;
+              return;
             }
-            deps.onImported(res.trip.id);
-          },
-          (e) => {
-            review.hidden = true;
-            if (err) err.textContent = 'The import failed: ' + (e instanceof Error ? e.message : 'unknown error');
-          },
-        );
+            if ('error' in diffResult) {
+              if (err) err.textContent = diffResult.error;
+              return;
+            }
+          }
+          const diff = diffResult.resolved && 'diff' in diffResult ? diffResult.diff : null;
+          const ticked = (kind: string): string[] =>
+            Array.from(review.querySelectorAll<HTMLInputElement>('input[data-diff="' + kind + '"]:checked')).map((i) => i.dataset.id ?? '');
+          const toApply = diff ? planAddsOnly(plan, diff) : plan;
+          void applyImportPlan(deps.repo, toApply, deps.author, deps.existing).then(
+            async (res) => {
+              if (diff) {
+                const items = await deps.repo.listTripItems(res.trip.id);
+                for (const id of ticked('change')) {
+                  const c = diff.changes.find((x) => x.itemId === id);
+                  const it = items.find((x) => x.id === id);
+                  if (c && it) await deps.repo.saveItem({ ...it, startMin: c.startMin, endMin: c.endMin });
+                }
+                for (const id of ticked('remove')) {
+                  const it = items.find((x) => x.id === id);
+                  if (it) await deps.repo.saveItem({ ...it, status: 'dropped' });
+                }
+                // Apply ticked moves.
+                await applyTickedMoves(ticked('move'), diff, deps.repo, res.trip.id);
+              }
+              // Defect 27 follow up: run the automatic dedupe on the trip
+              // the import went into, after the import's own writes. If it
+              // removed duplicates, tell the App so the notice survives the
+              // navigation that onImported performs.
+              // Geocode items whose place was set at import but whose
+              // coords are still null. Runs only on the real import
+              // path, after apply and before the dedupe below. The
+              // geocode pass never throws: its failures leave coords
+              // null, so the import completion is safe here.
+              await geocodeImportItems(deps.repo, res.trip.id);
+              try {
+                const dedupeRemoved = await dedupeImportedItems(deps.repo, res.trip.id);
+                if (dedupeRemoved > 0 && deps.onDeduped) {
+                  deps.onDeduped(res.trip.id, dedupeRemoved);
+                }
+              } catch {
+                // A cleanup failure never breaks the import completion.
+              }
+              deps.onImported(res.trip.id);
+            },
+            (e) => {
+              review.hidden = true;
+              if (err) err.textContent = 'The import failed: ' + (e instanceof Error ? e.message : 'unknown error');
+            },
+          );
+        });
       });
     };
     showReview(result.plan);

@@ -44,7 +44,7 @@ export function captureSheetHtml(): string {
     S.title +
     '</h2><p class="muted">' +
     S.hint +
-    '</p><textarea class="capture-sheet__text" rows="5" placeholder="' +
+    '</p><textarea class="capture-sheet__text" rows="5" autocomplete="off" placeholder="' +
     S.placeholder +
     '" aria-label="' +
     S.placeholder +

@@ -11,10 +11,10 @@
 // derive, wrap, or otherwise protect the data key (see vault-crypto.ts
 // for what protects the bytes). When no platform authenticator is
 // available, unlock() still succeeds but reports method 'none', and the
-// UI must say plainly that biometric unlock is not available on this
-// device rather than pretend protection exists. Encryption at rest is
-// unaffected either way: the bytes in the store are ciphertext in both
-// cases.
+// UI must say plainly what it knows about why biometric unlock is not
+// running, without a definitive claim it cannot back up. Encryption at
+// rest is unaffected either way: the bytes in the store are ciphertext
+// in both cases.
 //
 // Idle relock: activity stamps are checked on every guarded call; once
 // the idle window passes, the service locks itself before serving the
@@ -58,11 +58,42 @@ export interface UnlockResult {
   method: UnlockMethod;
 }
 
+/**
+ * Defect 14: the structured biometric status the gate reports to the
+ * locking service and from there to the UI. No field is discarded.
+ *
+ * States:
+ *   'available'    — biometrics can run right now.
+ *   'no_hardware'  — the device has no biometric sensor.
+ *   'not_enrolled' — hardware present, nothing enrolled.
+ *   'locked_out'   — too many failures; try again later.
+ *   'unavailable'  — the plugin reported unavailable with an
+ *                     inconclusive code (may be transient).
+ *   'bridge_error' — the bridge threw; the check did not complete.
+ */
+export type BiometricState =
+  | 'available'
+  | 'no_hardware'
+  | 'not_enrolled'
+  | 'locked_out'
+  | 'unavailable'
+  | 'bridge_error';
+
+export interface BiometricStatus {
+  state: BiometricState;
+  biometryType: string;
+  reason: string;
+  code: string;
+}
+
 // The gate is an interface so tests inject a fake; production uses
-// WebAuthnGate below.
+// WebAuthnGate below (web) or NativeBiometricGate (native).
 export interface BiometricGate {
   // True when a platform authenticator check can actually run.
   isAvailable(): Promise<boolean>;
+  // The full biometric status. Gates that do not support it return
+  // a status derived from isAvailable().
+  biometricStatus(): Promise<BiometricStatus>;
   // Resolves after the check passes (or, when unavailable, immediately
   // with method 'none'). Rejects when the user cancels or fails the
   // check, leaving the vault locked.
@@ -72,6 +103,9 @@ export interface BiometricGate {
 export class UnavailableGate implements BiometricGate {
   async isAvailable(): Promise<boolean> {
     return false;
+  }
+  async biometricStatus(): Promise<BiometricStatus> {
+    return { state: 'no_hardware', biometryType: 'none', reason: '', code: '' };
   }
   async unlock(): Promise<UnlockResult> {
     return { method: 'none' };
@@ -150,6 +184,25 @@ export class WebAuthnGate implements BiometricGate {
     return true;
   }
 
+  async biometricStatus(): Promise<BiometricStatus> {
+    try {
+      const available = await this.isAvailable();
+      if (available) {
+        return { state: 'available', biometryType: 'webauthn', reason: '', code: '' };
+      }
+      // WebAuthn cannot distinguish no hardware from not enrolled, so
+      // report the least definitive state.
+      return { state: 'unavailable', biometryType: 'webauthn', reason: 'Platform authenticator not available.', code: 'webauthnUnavailable' };
+    } catch (err) {
+      return {
+        state: 'bridge_error',
+        biometryType: 'webauthn',
+        reason: err instanceof Error ? err.message : 'WebAuthn check failed.',
+        code: 'webauthnException',
+      };
+    }
+  }
+
   async unlock(): Promise<UnlockResult> {
     if (!(await this.isAvailable()) || !this.credentialsApi) {
       return { method: 'none' };
@@ -219,6 +272,8 @@ export interface LockableVaultService extends VaultService {
   unlockMethod(): UnlockMethod | null;
   // Whether the gate can actually run a biometric check.
   biometricAvailable(): Promise<boolean>;
+  // Defect 14: the full biometric status.
+  biometricStatus(): Promise<BiometricStatus>;
 }
 
 export class LockingVaultService implements LockableVaultService {
@@ -276,6 +331,19 @@ export class LockingVaultService implements LockableVaultService {
       return await this.gate.isAvailable();
     } catch {
       return false;
+    }
+  }
+
+  async biometricStatus(): Promise<BiometricStatus> {
+    try {
+      return await this.gate.biometricStatus();
+    } catch {
+      return {
+        state: 'bridge_error',
+        biometryType: 'none',
+        reason: 'The biometric check did not complete.',
+        code: 'gateBridgeError',
+      };
     }
   }
 

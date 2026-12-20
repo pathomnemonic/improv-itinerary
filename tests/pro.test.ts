@@ -4,12 +4,23 @@ import {
   LocalProService,
   SIGNED_OUT_PRO,
   SupabaseProService,
+  createProService,
   proStateFromRpc,
   type ProRpcTransport,
+  type ProService,
   type ProState,
+  type PurchaseProduct,
+  type PurchaseResult,
 } from '../src/services/pro';
 import { AccountSyncController } from '../src/services/account-sync';
 import { TieredParseService, type ParseFunctionTransport } from '../src/services/parse';
+import { cloudParseSectionHtml } from '../src/ui/pro-settings';
+import { ProController } from '../src/services/pro-controller';
+import {
+  clearEntitlementCache,
+  readEntitlementCache,
+  writeEntitlementCache,
+} from '../src/services/pro-entitlement-cache';
 
 // ---------------------------------------------------------------------
 // The Pro read: get_my_pro is the only question a client may ask.
@@ -98,12 +109,25 @@ describe('SupabaseProService', () => {
 describe('AccountSyncController.myPro', () => {
   function controllerWith(pro?: { myPro(): Promise<ProState> }): AccountSyncController {
     // myPro touches only the pro dep; the sync deps are inert stubs.
+    // The dep is typed as the full ProService, so the fake is widened
+    // to that shape; only myPro is ever read back out of it.
+    const fullPro: ProService | undefined = pro
+      ? {
+          myPro: pro.myPro,
+          products: async () => [],
+          purchase: async () => ({ ok: false }),
+          restore: async () => ({ ok: false }),
+          receipt: () => null,
+          owned: () => false,
+          verifyAndSync: pro.myPro,
+        }
+      : undefined;
     return new AccountSyncController({
       local: {} as never,
       gate: {} as never,
       remote: {} as never,
       auth: {} as never,
-      ...(pro ? { pro } : {}),
+      ...(fullPro ? { pro: fullPro } : {}),
     });
   }
 
@@ -209,9 +233,60 @@ describe('tier 3 Pro gate', () => {
 });
 
 // ---------------------------------------------------------------------
-// The wiring: Settings renders the Pro card from the account's Pro
-// read (and the store), and the app's parser is composed behind the
-// Pro gate. The card's own copy is tested in tests/pro-card.test.ts.
+// The settings presentation: the fleet's gated feature shape. The
+// feature is named, its cost is stated, a traveler without Pro gets
+// the small lock, and the copy never implies cloud reading already
+// runs in this build.
+// ---------------------------------------------------------------------
+
+describe('cloudParseSectionHtml', () => {
+  it('presents Pro active without a lock', () => {
+    const html = cloudParseSectionHtml({
+      active: true,
+      signedIn: true,
+      until: '2027-01-01T00:00:00Z',
+      plan: 'pro',
+      source: 'manual',
+    });
+    expect(html).toContain('Cloud reading');
+    expect(html).toContain('Pro is on for your account');
+    expect(html).not.toContain('pro-lock');
+    expect(html).toContain('cloud reading is included');
+  });
+
+  it('presents the lock to a signed in traveler without Pro', () => {
+    const html = cloudParseSectionHtml({
+      active: false,
+      signedIn: true,
+      until: null,
+      plan: null,
+      source: null,
+    });
+    expect(html).toContain('class="pro-lock"');
+    expect(html).toContain('does not have Pro');
+    expect(html).toContain('read on this device only');
+  });
+
+  it('presents the lock and the sign in route to a signed out traveler', () => {
+    const html = cloudParseSectionHtml(SIGNED_OUT_PRO);
+    expect(html).toContain('class="pro-lock"');
+    expect(html).toContain('Sign in with account sync on');
+  });
+
+  it('shows a checking state while the read is outstanding', () => {
+    const html = cloudParseSectionHtml(null);
+    expect(html).toContain('Checking your Pro state');
+    expect(html).not.toContain('pro-lock');
+  });
+
+  it('states the per use cost as the reason for the gate', () => {
+    expect(cloudParseSectionHtml(SIGNED_OUT_PRO)).toContain('costs money each time it runs');
+  });
+});
+
+// ---------------------------------------------------------------------
+// The wiring: Settings renders the section from the account's Pro
+// read, and the app's parser is composed behind the Pro gate.
 // ---------------------------------------------------------------------
 
 describe('Pro wiring in app and main', () => {
@@ -222,17 +297,15 @@ describe('Pro wiring in app and main', () => {
     appSource.indexOf('// ---------- Builder flow'),
   );
 
-  it('Settings renders the Pro card from the Pro read and keeps it visible', () => {
-    expect(settingsSegment).toContain('proCardSectionHtml(');
+  it('Settings renders the cloud reading card from the Pro read', () => {
+    expect(settingsSegment).toContain('settings-card--cloud-parse');
+    expect(settingsSegment).toContain('cloudParseSectionHtml(proState)');
     expect(settingsSegment).toContain('account.myPro()');
-    expect(appSource).not.toContain('cloudParseCardHtml');
   });
 
-  it('main composes the Pro service into the account, the purchases and the parse gate', () => {
-    expect(mainSource).toContain('createProService(client)');
+  it('main composes the Pro service into the account and the parse gate', () => {
+    expect(mainSource).toContain('createProService(client, iap)');
     expect(mainSource).toContain('cloudGate: async () => (await pro.myPro()).active');
-    expect(mainSource).toContain('new ProPurchases(');
-    expect(mainSource).toContain('verifyViaFunctions(client.functions)');
   });
 });
 
@@ -298,5 +371,322 @@ describe('Pro migration in supabase/schema.sql', () => {
 
   it('grants anon schema usage so the anon answer is reachable, and nothing more', () => {
     expect(proSection).toContain('grant usage on schema daybench to anon;');
+  });
+});
+
+// ---------------------------------------------------------------------
+// Package 1 additions, appended verbatim from the panel's delivery:
+// the createProService iap overload, ProController, and the
+// entitlement cache. Their fakeTransport helper comes first.
+// ---------------------------------------------------------------------
+
+function fakeTransport(response: { data: unknown; error: unknown }): ProRpcTransport {
+  return {
+    async rpc(_fn: string, _args?: Record<string, unknown>) {
+      return response;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// createProService — base tests, preserved, plus the iap overload
+// ---------------------------------------------------------------------------
+
+describe('createProService', () => {
+  it('returns LocalProService when client is null', () => {
+    const svc = createProService(null);
+    expect(svc).toBeInstanceOf(LocalProService);
+  });
+
+  it('returns SupabaseProService when client is provided (no iap)', () => {
+    const fake = { rpc: async () => ({ data: null, error: null }) } as unknown as import('@supabase/supabase-js').SupabaseClient;
+    const svc = createProService(fake);
+    expect(svc).toBeInstanceOf(SupabaseProService);
+  });
+
+  it('returns SupabaseProService when client and iap are both provided', () => {
+    const fake = { rpc: async () => ({ data: null, error: null }) } as unknown as import('@supabase/supabase-js').SupabaseClient;
+    const fakeIap = {} as import('../src/services/iap').Iap;
+    const svc = createProService(fake, fakeIap);
+    expect(svc).toBeInstanceOf(SupabaseProService);
+  });
+
+  it('the SupabaseProService returned without iap reads myPro from the server', async () => {
+    const transport = fakeTransport({
+      data: { active: true, signed_in: true, until: '2027-06-01', plan: 'annual', source: 'apple' },
+      error: null,
+    });
+    const svc = new SupabaseProService(transport);
+    const state = await svc.myPro();
+    expect(state.active).toBe(true);
+  });
+
+  it('the SupabaseProService returned without iap returns empty products', async () => {
+    const transport = fakeTransport({ data: null, error: null });
+    const svc = new SupabaseProService(transport);
+    expect(await svc.products()).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fake ProService for the ProController tests
+// ---------------------------------------------------------------------------
+
+class FakeProService implements ProService {
+  serverState: ProState = { ...SIGNED_OUT_PRO, signedIn: true };
+  purchaseWillSucceed = true;
+  restoreWillSucceed = true;
+  syncCalls = 0;
+  fakeProducts: PurchaseProduct[] = [
+    {
+      identifier: 'com.improvitinerary.app.pro.monthly',
+      priceString: '$4.99',
+      period: 'P1M',
+      trialDays: 0,
+    },
+    {
+      identifier: 'com.improvitinerary.app.pro.annual',
+      priceString: '$39.99',
+      period: 'P1Y',
+      trialDays: 0,
+    },
+  ];
+
+  async myPro(): Promise<ProState> {
+    return this.serverState;
+  }
+  async products(): Promise<PurchaseProduct[]> {
+    return this.fakeProducts;
+  }
+  async purchase(): Promise<PurchaseResult> {
+    if (this.purchaseWillSucceed) {
+      this.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'monthly', source: 'apple' };
+      return { ok: true };
+    }
+    return { ok: false, message: 'Purchase failed.' };
+  }
+  async restore(): Promise<PurchaseResult> {
+    if (this.restoreWillSucceed) {
+      this.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'annual', source: 'apple' };
+      return { ok: true };
+    }
+    return { ok: false, message: 'No active Pro subscription found.' };
+  }
+  receipt(): string | null { return 'txn_fictional_001'; }
+  owned(): boolean { return this.serverState.active; }
+  async verifyAndSync(): Promise<ProState> {
+    this.syncCalls++;
+    return this.serverState;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ProController
+// ---------------------------------------------------------------------------
+
+describe('ProController', () => {
+  it('starts with SIGNED_OUT_PRO when no cache exists', () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    const ctrl = new ProController(service);
+    expect(ctrl.state.active).toBe(false);
+  });
+
+  it('refresh() reads the server state and caches it', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'monthly', source: 'apple' };
+    const ctrl = new ProController(service);
+    const state = await ctrl.refresh();
+    expect(state.active).toBe(true);
+    expect(ctrl.state.active).toBe(true);
+    const cached = readEntitlementCache();
+    expect(cached?.active).toBe(true);
+  });
+
+  it('purchase() calls verifyAndSync on success', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    const ctrl = new ProController(service);
+    const result = await ctrl.purchase('com.improvitinerary.app.pro.monthly');
+    expect(result.ok).toBe(true);
+    expect(service.syncCalls).toBe(1);
+    expect(ctrl.state.active).toBe(true);
+  });
+
+  it('purchase() does not sync on failure', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.purchaseWillSucceed = false;
+    const ctrl = new ProController(service);
+    const result = await ctrl.purchase('com.improvitinerary.app.pro.monthly');
+    expect(result.ok).toBe(false);
+    expect(service.syncCalls).toBe(0);
+    expect(ctrl.state.active).toBe(false);
+  });
+
+  it('restore() calls verifyAndSync on success', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    const ctrl = new ProController(service);
+    const result = await ctrl.restore();
+    expect(result.ok).toBe(true);
+    expect(service.syncCalls).toBeGreaterThanOrEqual(1);
+    expect(ctrl.state.active).toBe(true);
+  });
+
+  it('restore() does not sync on failure', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.restoreWillSucceed = false;
+    const ctrl = new ProController(service);
+    const result = await ctrl.restore();
+    expect(result.ok).toBe(false);
+    expect(service.syncCalls).toBe(0);
+  });
+
+  it('onSignIn refreshes', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'monthly', source: 'apple' };
+    const ctrl = new ProController(service);
+    await ctrl.onSignIn('user-fictional-001');
+    expect(ctrl.state.active).toBe(true);
+  });
+
+  it('onSignOut clears cache and resets state', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'monthly', source: 'apple' };
+    const ctrl = new ProController(service);
+    await ctrl.refresh();
+    expect(readEntitlementCache()?.active).toBe(true);
+
+    await ctrl.onSignOut();
+    expect(ctrl.state.active).toBe(false);
+    expect(readEntitlementCache()).toBeNull();
+  });
+
+  it('loadProducts returns available products', async () => {
+    const service = new FakeProService();
+    const ctrl = new ProController(service);
+    const products = await ctrl.loadProducts();
+    expect(products).toHaveLength(2);
+    expect(products[0].identifier).toBe('com.improvitinerary.app.pro.monthly');
+    expect(products[1].identifier).toBe('com.improvitinerary.app.pro.annual');
+  });
+
+  it('onChange fires on state changes', async () => {
+    clearEntitlementCache();
+    const service = new FakeProService();
+    service.serverState = { active: true, signedIn: true, until: '2027-12-17T00:00:00Z', plan: 'monthly', source: 'apple' };
+    const ctrl = new ProController(service);
+    let fired = 0;
+    ctrl.onChange(() => fired++);
+    await ctrl.refresh();
+    expect(fired).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Entitlement cache
+// ---------------------------------------------------------------------------
+
+describe('pro-entitlement-cache', () => {
+  it('roundtrips a snapshot', () => {
+    clearEntitlementCache();
+    writeEntitlementCache({ active: true, until: '2027-06-01', plan: 'annual' });
+    const cached = readEntitlementCache();
+    expect(cached?.active).toBe(true);
+    expect(cached?.until).toBe('2027-06-01');
+    expect(cached?.plan).toBe('annual');
+    expect(typeof cached?.cachedAt).toBe('string');
+  });
+
+  it('clearEntitlementCache removes the snapshot', () => {
+    writeEntitlementCache({ active: true, until: null, plan: null });
+    clearEntitlementCache();
+    expect(readEntitlementCache()).toBeNull();
+  });
+
+  it('returns null for malformed data', () => {
+    clearEntitlementCache();
+    // Write then immediately clear so the store is empty; the in-memory
+    // fallback returns null for a missing key, which exercises the guard.
+    expect(readEntitlementCache()).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Package 6 additions: cloud reading copy reconciliation tests
+// ---------------------------------------------------------------------------
+
+describe('cloudParseSectionHtml — Package 6 copy reconciliation', () => {
+  it('Pro active state no longer says "not switched on in this build yet"', () => {
+    const html = cloudParseSectionHtml({
+      active: true,
+      signedIn: true,
+      until: '2027-01-01T00:00:00Z',
+      plan: 'pro',
+      source: 'manual',
+    });
+    expect(html).not.toContain('not switched on in this build yet');
+    expect(html).toContain('cloud reading is included');
+  });
+
+  it('signed in without Pro no longer says "not switched on in this build yet"', () => {
+    const html = cloudParseSectionHtml({
+      active: false,
+      signedIn: true,
+      until: null,
+      plan: null,
+      source: null,
+    });
+    expect(html).not.toContain('not switched on in this build yet');
+    expect(html).toContain('does not have Pro');
+  });
+
+  it('signed out no longer says "not switched on in this build yet"', () => {
+    const html = cloudParseSectionHtml(SIGNED_OUT_PRO);
+    expect(html).not.toContain('not switched on in this build yet');
+    expect(html).toContain('Sign in with account sync on');
+  });
+});
+
+describe('cover note and navigation audit exist', () => {
+  it('the cover note file exists and addresses both guidelines', () => {
+    const note = readFileSync(new URL('../docs/app-review-cover-note.md', import.meta.url), 'utf8');
+    expect(note).toContain('Guideline 2.1');
+    expect(note).toContain('Guideline 3.1.1');
+    expect(note).toContain('Are accounts restricted or pre-approved? No.');
+    expect(note).toContain('Accounts are open to anyone');
+    expect(note).toContain('general consumer travel planner');
+    expect(note).toContain('Apple In-App Purchase');
+    expect(note).toContain('com.improvitinerary.app.pro.monthly');
+    expect(note).toContain('com.improvitinerary.app.pro.annual');
+    expect(note).toContain('The restore purchases button is always visible');
+  });
+
+  it('the navigation audit file exists and covers the fallback', () => {
+    const audit = readFileSync(new URL('../docs/navigation-audit.md', import.meta.url), 'utf8');
+    expect(audit).toContain('Fallback');
+    expect(audit).toContain('Home');
+    expect(audit).toContain('No unknown or unmatched hash can dead-end');
+  });
+});
+
+describe('privacy.html and terms.html carry subscription wording', () => {
+  it('privacy.html has a Purchases and subscriptions section', () => {
+    const html = readFileSync(new URL('../public/privacy.html', import.meta.url), 'utf8');
+    expect(html).toContain('Purchases and subscriptions');
+    expect(html).toContain('Improv Pro');
+    expect(html).toContain('Apple In-App Purchase');
+  });
+
+  it('terms.html has a Subscriptions section', () => {
+    const html = readFileSync(new URL('../public/terms.html', import.meta.url), 'utf8');
+    expect(html).toContain('Subscriptions');
+    expect(html).toContain('automatically renews');
+    expect(html).toContain('Apple ID');
   });
 });

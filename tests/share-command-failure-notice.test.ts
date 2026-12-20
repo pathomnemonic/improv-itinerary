@@ -419,7 +419,7 @@ describe('share command failure notice: app wiring pins', () => {
   });
 
   it('editionLinkHtml renders the notice beside both the create and revoke controls', () => {
-    const html = segment(appSource, 'const editionLinkHtml', 'const docDownloadHtml');
+    const html = segment(appSource, 'const editionLinkHtml', 'const docButtonHtml');
     expect(html).toContain('edition-share-notice');
     expect(html).toContain('this.editionShareNotice.line');
     // One append for the live link (revoke) branch, one for the

@@ -34,6 +34,7 @@ import { sizedPhotoRef } from '../data/license-ledger';
 import { flightStatusUrl } from './ticket';
 import { resolveVariant } from './variants';
 import { fixedBadgeElement } from './fixed-badge';
+import { linkLabel } from './linked-text';
 
 export const EXPANSION_STRINGS = {
   flight: 'Flight',
@@ -113,6 +114,7 @@ export const EXPANSION_STRINGS = {
   findPhoto: 'Find a photo',
   directions: 'Directions',
   more: 'More',
+  removePhoto: 'Remove photo',
   removePhotoAria: (name: string) => 'Remove photo ' + name,
 };
 
@@ -961,6 +963,8 @@ export function linkifySegments(text: string): LinkifiedSegment[] {
 // text nodes and textContent only, never innerHTML, so markup in a
 // note renders as inert text exactly as before. Text with no URL
 // takes the plain textContent path, unchanged from before.
+// Item 1 (Defect 31): anchor text is a short readable label
+// (linkLabel from linked-text.ts), never the raw URL.
 function setTextWithLinks(el: HTMLElement, text: string): void {
   const segments = linkifySegments(text);
   if (!segments.some((s) => s.kind === 'link')) {
@@ -974,7 +978,8 @@ function setTextWithLinks(el: HTMLElement, text: string): void {
       a.href = segment.url;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
-      a.textContent = segment.url;
+      a.textContent = linkLabel(segment.url);
+      a.setAttribute('aria-label', linkLabel(segment.url) + ' (opens in your browser)');
       el.appendChild(a);
     } else if (segment.text) {
       el.appendChild(document.createTextNode(segment.text));
@@ -1239,6 +1244,40 @@ function benchWhy(item: Item): string {
   return parts.join('. ');
 }
 
+// --- Notes labeled segment splitting for the expansion (Item 2, Defect 31) ---
+// The notes remainder is split into labeled and unlabeled segments
+// using the same noteSegments segmentation this file already owns.
+// Labeled segments become their own rows in the expansion's dl;
+// unlabeled segments stay in a single Notes row. This is the same
+// pattern parseNoteSegments uses in info-tiles.ts for the Plan row.
+
+interface NotesLabeledRow {
+  label: string;
+  value: string;
+}
+
+function splitNotesIntoRows(notesValue: string): { labeled: NotesLabeledRow[]; unlabeled: string } {
+  const segments = noteSegments(notesValue);
+  const labeled: NotesLabeledRow[] = [];
+  const unlabeledParts: string[] = [];
+  for (const segment of segments) {
+    const m = segment.match(/^\s*([^:]{1,40}):\s*(.+)$/);
+    // A value starting '//' means the colon matched was a URL scheme
+    // colon ("Book at https://..."), not a label colon: the segment is
+    // prose, and its link linkifies whole in the Notes row.
+    if (m && !m[2].trim().startsWith('//')) {
+      const value = m[2].trim().replace(/[.!?]+$/, '').trim();
+      if (value) {
+        labeled.push({ label: m[1].trim(), value });
+        continue;
+      }
+    }
+    const trimmed = segment.trim();
+    if (trimmed) unlabeledParts.push(trimmed);
+  }
+  return { labeled, unlabeled: unlabeledParts.join(' ') };
+}
+
 // --- View -------------------------------------------------------------------
 
 export interface OwnPhoto {
@@ -1354,6 +1393,13 @@ export interface ExpansionOptions {
    * host. When provided, every non certain field in the needs check
    * block carries a "Mark as checked" button calling this. */
   onConfirmField?: (item: Item, field: NeedsCheckFieldKind) => void;
+  /** Defect 30, Item 6: the host wires this for a bench item with
+   *  substituteForIds. The expansion renders a primary "Swap in"
+   *  button when this callback is provided. The string is the
+   *  target item's id (the first element of substituteForIds). */
+  onSwapIn?: (item: Item, targetId: string) => void;
+  /** The title of the swap target, shown in the confirmation line. */
+  swapTargetTitle?: string;
   /** Marks the item done, through the host's status path. The Done
    *  and Remove pair closes the card, as in the mockup's expanded card;
    *  it renders only for a planned item, mirroring the Plan rows. */
@@ -1456,8 +1502,8 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
   // so the traveler's focus and scroll never move under the tap.
   let dropArmed = false;
   let dropArmItemId: string | null = null;
-  let overflowOpen = false;
-  let overflowItemId: string | null = null;
+  // (overflow state removed: the More button and its fold are gone;
+  // every action renders in the card's actions area in plain view.)
   // The Done micro interaction's guard: one completion per tap
   // sequence, so a double tap never applies the status twice.
   let completing = false;
@@ -2000,10 +2046,6 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
       dropArmItemId = item.id;
       dropArmed = false;
     }
-    if (overflowItemId !== item.id) {
-      overflowItemId = item.id;
-      overflowOpen = false;
-    }
     if (completingItemId !== item.id) {
       completingItemId = item.id;
       completing = false;
@@ -2079,7 +2121,7 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
           remove.dataset.action = 'remove-photo';
           remove.dataset.photo = photo.id;
           remove.setAttribute('aria-label', S.removePhotoAria(photo.name));
-          remove.textContent = '×';
+          remove.textContent = S.removePhoto;
           figure.appendChild(remove);
         }
         strip.appendChild(figure);
@@ -2191,8 +2233,19 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
     if (state.nextAction) {
       rows = rows.filter((r) => r.label !== S.time);
     }
+    // Item 2 (Defect 31): the notes remainder splits into labeled
+    // segments (one row each in the dl) and an unlabeled remainder
+    // (a single Notes row), instead of one monolithic Notes row.
     const notesValue = notesRowValue(item, !glossFromNotes, gloss);
-    if (notesValue) rows.push({ label: S.notes, value: notesValue });
+    if (notesValue) {
+      const { labeled, unlabeled } = splitNotesIntoRows(notesValue);
+      for (const seg of labeled) {
+        rows.push({ label: seg.label, value: seg.value });
+      }
+      if (unlabeled) {
+        rows.push({ label: S.notes, value: unlabeled });
+      }
+    }
     if (rows.length > 0) {
       const dl = document.createElement('dl');
       dl.className = 'expansion__rows';
@@ -2423,6 +2476,7 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
         input.rows = 2;
         input.maxLength = 2000;
         input.placeholder = 'Say something about this stop';
+        input.setAttribute('autocomplete', 'off');
         const send = document.createElement('button');
         send.type = 'button';
         send.className = 'btn-secondary';
@@ -2620,6 +2674,33 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
       });
       return drop;
     };
+    // Defect 30: Swap in button for a bench idea with substituteForIds.
+    if (item.status === 'planned' && item.kind === 'bench' && state.onSwapIn && (item.substituteForIds ?? []).length > 0) {
+      const swapActions = document.createElement('div');
+      swapActions.className = 'expansion__actions';
+      let swapArmed = false;
+      const swapNote = document.createElement('p');
+      swapNote.className = 'muted';
+      swapNote.style.display = 'none';
+      swapNote.textContent = 'This replaces ' + (state.swapTargetTitle ?? '') + ' and moves it to backup plans';
+      const swapBtn = document.createElement('button');
+      swapBtn.type = 'button';
+      swapBtn.className = 'btn-primary';
+      swapBtn.textContent = 'Swap in';
+      swapBtn.addEventListener('click', () => {
+        if (!swapArmed) {
+          swapArmed = true;
+          swapBtn.textContent = 'Confirm swap';
+          swapNote.style.display = 'block';
+          return;
+        }
+        swapArmed = false;
+        state.onSwapIn!(state.item, (state.item.substituteForIds ?? [])[0]);
+      });
+      swapActions.appendChild(swapNote);
+      swapActions.appendChild(swapBtn);
+      body.appendChild(swapActions);
+    }
     if (item.status === 'planned' && (doneOffered || state.onDrop)) {
       const actions = document.createElement('div');
       actions.className = 'expansion__actions';
@@ -2674,24 +2755,9 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
         actions.appendChild(done);
       }
       if (state.nextAction) {
-        const more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'btn-secondary';
-        more.dataset.action = 'more';
-        more.setAttribute('aria-expanded', overflowOpen ? 'true' : 'false');
-        more.textContent = S.more;
-        more.addEventListener('click', () => {
-          overflowOpen = !overflowOpen;
-          render();
-        });
-        actions.appendChild(more);
-        const overflow = document.createElement('div');
-        overflow.className =
-          'expansion__overflow' + (overflowOpen ? ' expansion__overflow--open' : '');
-        if (attachButton) overflow.appendChild(attachButton);
-        if (findButton) overflow.appendChild(findButton);
-        if (state.onDrop) overflow.appendChild(buildDropButton());
-        actions.appendChild(overflow);
+        if (attachButton) actions.appendChild(attachButton);
+        if (findButton) actions.appendChild(findButton);
+        if (state.onDrop) actions.appendChild(buildDropButton());
       } else if (state.onDrop) {
         actions.appendChild(buildDropButton());
       }
@@ -2711,23 +2777,8 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
     } else if (state.nextAction && (attachButton || findButton)) {
       const actions = document.createElement('div');
       actions.className = 'expansion__actions';
-      const more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'btn-secondary';
-      more.dataset.action = 'more';
-      more.setAttribute('aria-expanded', overflowOpen ? 'true' : 'false');
-      more.textContent = S.more;
-      more.addEventListener('click', () => {
-        overflowOpen = !overflowOpen;
-        render();
-      });
-      actions.appendChild(more);
-      const overflow = document.createElement('div');
-      overflow.className =
-        'expansion__overflow' + (overflowOpen ? ' expansion__overflow--open' : '');
-      if (attachButton) overflow.appendChild(attachButton);
-      if (findButton) overflow.appendChild(findButton);
-      actions.appendChild(overflow);
+      if (attachButton) actions.appendChild(attachButton);
+      if (findButton) actions.appendChild(findButton);
       body.appendChild(actions);
     }
 

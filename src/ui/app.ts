@@ -18,8 +18,11 @@ import type { ParsedBooking, ParsedTier1Booking } from '../parse/tier1';
 import { tier1BookingDate } from '../parse/tier1';
 import { parseIcs, type IcsEvent } from '../parse/ics';
 import { applyCalendarEvents } from '../parse/apply-ics';
+import { looksLikeTruncatedJson } from '../parse/itinerary-json';
 import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
 import { downloadCalendar, exportTripCalendar } from '../services/calendar-export';
+import { exportTrip } from '../core/trip-export';
+import { downloadFile } from './download-file';
 import {
   defaultStatementCurrency,
   parseStatementCsv,
@@ -38,6 +41,8 @@ import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { safeStatusHtml, currentOnline } from './safe-status';
 import { showUndoBar } from './undo-bar';
+import { chromeIntact, routeExpectsTabBar, RESTORE_DELAY_MS } from './chrome-restore';
+import { registerAppStateChange } from '../services/auth-native';
 import { attachSwipe } from './swipe-row';
 import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
@@ -54,6 +59,7 @@ import { mountPointHome } from './point-home';
 import { attachShakeUndo } from './shake-undo';
 import { gestureHelpHtml, showHintOnce, wireGestureHelp } from './gesture-help';
 import { tripPhase } from '../core/trip-phase';
+import { authoredDayOrder } from '../core/day-order';
 import { consequenceOf } from '../core/consequence';
 import { inboxLine, openDecisions } from '../core/decision-inbox';
 import { phraseLine, phraseOfDay } from '../core/phrase-of-day';
@@ -97,14 +103,13 @@ import { buildPrep, tripStage } from '../core/trip-stage';
 import { afterHtml, prepHtml } from './today-stage';
 import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
 import { aiPromptText } from '../parse/ai-prompt';
-import { generateReadinessLayer } from '../core/readiness-layer';
-import { computeReadinessItems, readinessPromptBlock } from '../core/readiness-items';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
 import { createBackup, restoreBackup } from '../services/backup';
 import { copyText, importHubHtml, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
 import { timeOfDayBand } from './today-tint';
+import { isPlaceholderTrip } from '../core/placeholder';
 import { icon, type IconName } from './icons';
 import { emptyStateHtml, mountOfflineChip, paintFirstSkeleton } from './states';
 import { mountTripTint } from './trip-tint-mount';
@@ -179,7 +184,10 @@ import { loadProfile, profileCardHtml, profileStore, profileService, profileStat
 import { toRemoteId } from '../services/id-map';
 import { memberLabel } from '../core/profile';
 import { hydrateVoices, mascotGlyph, voiceNoteHtml } from './mascot';
-const shareFromName = (): string | null => loadProfile(profileStore()).name.trim().split(/\s+/)[0] || null;
+const shareFromName = (): string | null => profileService().get().name.trim().split(/\s+/)[0] || null;
+/** Pacing from the profile service (the account value), falling back to
+ *  the device store for cold starts before the first sync. */
+const currentPacing = (): import('../core/leaveby').Pacing => profileService().get().pacing || readPacing();
 import {
   OWNER_COMPANION_ID,
   branchOptionSubjectId,
@@ -192,7 +200,6 @@ import { buildSearchIndex } from '../core/search';
 import { stayPresenceForDay, stayingAtLine, type StayPresence } from '../core/stay-days';
 import { mountSearchView } from './search';
 import { attachOverlayBehavior, type OverlayHandle } from './modal';
-import { mount as mountTodayChecks } from './today-checks';
 import { mount as mountBehindSchedule } from './behind-schedule-card';
 import { planAlerts } from '../core/alerts';
 import { dispatchAlerts } from '../services/alert-dispatch';
@@ -200,11 +207,13 @@ import { mount as mountVault } from './vault';
 import { mountWallet, walletItemIdsFor } from './wallet-deck';
 import { isWalletDocument } from '../core/wallet';
 import { wireBundledModelSettings } from './bundled-model-settings';
-import { buyMessage, proCardSectionHtml, restoreMessage } from './pro-settings';
-import { planOptions, type PlanOption } from '../core/pro-offer';
-import type { ProPurchases } from '../services/pro-purchases';
+import { cloudParseSectionHtml } from './pro-settings';
+import { proUpgradeHtml } from './pro-upgrade';
+import type { ProController } from '../services/pro-controller';
 import {
   markOnboardingSeen,
+  markSampleDeclined,
+  shouldOfferSample,
   shouldShowOnboarding,
   wireOnboarding,
 } from './onboarding';
@@ -415,6 +424,21 @@ import {
   readinessForCountry,
   type EntryEvent,
 } from '../core/readiness-gen';
+import {
+  generateFamilyReadiness,
+  overallFamilyReadiness,
+  checksForFamily,
+} from '../core/readiness-families-gen';
+import {
+  ALL_FAMILIES,
+  FREE_FAMILIES,
+  FAMILY_LABELS,
+  type ReadinessFamily,
+} from '../data/readiness-rules';
+import { buildReadinessContext } from '../core/replan-readiness-context';
+import { READINESS_RULES } from '../data/readiness-rules';
+
+const READINESS_RULES_IDS_SET = new Set(READINESS_RULES.map((r) => r.id));
 import { mount as mountLegCard } from './leg-card';
 import { cityForDay, evaluateJit, type JitCityNote } from '../core/jit';
 import { mountPhotoFinder } from './photo-finder';
@@ -437,7 +461,7 @@ import {
   forkOfferGroups,
   undoForkPatches,
 } from '../core/daypart';
-import { cutOrderEntries, moveInCutOrder } from '../core/cut-order';
+import { cutOrderEntries, moveInCutOrder, hasCutOrderSignal } from '../core/cut-order';
 import { benchOverflowLine, benchOverflowSummary, buildItinerary } from '../core/builder';
 import { lodgingBlockHtml } from './builder-lodging';
 import {
@@ -486,6 +510,7 @@ import { renderTripSummaryCardPng } from '../services/push-share';
 import { shareBlobFile, shareText } from '../services/push-share/share';
 import { onAppUrlOpen, onNotificationRoute } from '../services/push-share/push';
 import { daySnapshotLines } from '../core/day-snapshot';
+import { trackDistanceKm, trackRecordId } from '../core/day-track';
 import { safetyConfigured } from '../core/push-events';
 import { buildGhostTrail } from '../core/trails';
 import { buildLinePoster } from '../core/line-poster';
@@ -564,18 +589,20 @@ import {
   buildWeatherSwapReview,
   type ChangeReview,
 } from '../core/change-review';
+import { proposeReplacement, gapForDropped, type ReplanProposal } from '../core/replan';
 import {
   buildDayStops,
   haversineCostMatrix,
   optimizeDayOrder,
 } from '../core/day-map';
+import { walkingEstimate, walkingLabel } from '../core/place-distance';
 import { editChange } from '../core/edit-undo';
 import { recordEditUndo } from '../services/apply-edit-undo';
 import {
   DayRouteService,
   createDefaultDayRouteService,
 } from '../services/day-route';
-import { planWeatherSwaps } from '../core/weather-swap';
+import { forecastContextWeather, planWeatherSwaps } from '../core/weather-swap';
 import {
   applyWeatherSwap,
   undoWeatherSwap,
@@ -817,10 +844,12 @@ export function undoSkipNoticeLine(
   );
 }
 
-/** The five tabs: Today, Itinerary (key plan), Wallet, Explore, Trip. */
-type TabKey = 'today' | 'plan' | 'wallet' | 'explore' | 'trip';
+/** The six tabs: Trips (home), Today, Itinerary (key plan), Wallet, Explore, Trip. */
+type TabKey = 'home' | 'today' | 'plan' | 'wallet' | 'explore' | 'trip';
 
-/** A note as safe HTML: text escaped, https links tappable. */
+/** A note as safe HTML: text escaped, https links tappable.
+ *  Item 1 (Defect 31): anchor text is a short readable label
+ *  (linkLabel from linked-text.ts), never the raw URL. */
 function linkifyHtml(text: string): string {
   return linkifySegments(text)
     .map((seg) =>
@@ -930,11 +959,6 @@ export class App {
   private notifyService: NotifyService;
   private vault: VaultService;
   private account: AccountSyncController | null;
-  // Pro purchases (services/pro-purchases.ts). Null when the build has no account service.
-  private purchases: ProPurchases | null;
-  private proMessage = '';
-  private proPlans: PlanOption[] | null = null;
-  private proPlansFailed = false;
   private pushShare: PushShareService | null;
   // The push settings card's last word (a registration result or a
   // preference failure), shown until the next action there.
@@ -951,10 +975,20 @@ export class App {
    *  collaboration sections. */
   private collab: CollaborationService | null;
   private feedback: FeedbackService | null;
+  private proController: ProController | null;
+  private showUpgradeOnSettings = false;
   private settingsMessage = '';
   private mounts: { destroy(): void }[] = [];
   private enrichmentService: PlaceEnrichmentService | null = null;
   private renderSeq = 0;
+  // Chrome restoration (defect 7 fix): a debounced render that
+  // fires after any flow that left the main UI returns. Overlapping
+  // resume events (deep link + auth state change + visibility change
+  // + online) coalesce to one render, and the delay gives the
+  // browser a
+  // frame to finish its own resumption housekeeping before the
+  // DOM write.
+  private chromeRestoreTimer: ReturnType<typeof setTimeout> | null = null;
   // The glance republish coalescer: renders arrive in bursts (an
   // edit, its re render, a sync pull's re render), and each one
   // wants the widget payload fresh. One publish in flight at a
@@ -975,6 +1009,15 @@ export class App {
   // what ties a torn multi booking paste's halves together). In
   // memory only, in the buildBenchNotice style.
   private parseChangedNotice: { tripId: string; line: string; details: string[] } | null = null;
+  // Set by the automatic dedupe (Defect 27 follow up) when duplicate
+  // copies left over from a doubled import are removed on trip open or
+  // after an import into a trip. Session only, in the buildBenchNotice
+  // style: one plain line at the top of the trip's Plan view, dismissed
+  // with "Got it", and a reload simply drops it.
+  private dedupeNotice: { tripId: string; line: string } | null = null;
+  // Trip ids already deduped in this session, so the trip-open cleanup
+  // runs once per opening and not on every render or tab switch.
+  private dedupedTripIds = new Set<string>();
   // The store recovery signal, read once by main.ts right after
   // store.init() and passed in at construction (recoveryInfo caller
   // fix, spec 2.2): non null only when the store started empty
@@ -997,6 +1040,14 @@ export class App {
     review: ChangeReview;
     target: Item;
     dayItems: Item[];
+  } | null = null;
+  // The replan engine's pending proposal for one dropped or skipped
+  // stop on Today, held until the traveler applies or cancels it.
+  // Session only, like the notice above.
+  private replanProposal: {
+    tripId: string;
+    dayId: string;
+    proposal: ReplanProposal;
   } | null = null;
   // Bookings whose changed confirmation apply is in flight, claimed
   // synchronously at click time so a double click cannot apply the
@@ -1065,6 +1116,7 @@ export class App {
   private aiReplan = new AiReplanController({
     service: new ReplanService({ transport: (createReplanClient()?.functions as import('../services/replan').ReplanTransport | undefined) ?? null, isOnline: () => getPrefs().cloudReplan && (typeof navigator === 'undefined' ? true : navigator.onLine !== false) }),
     listItems: (dayId) => this.repo.listItems(dayId),
+    listChecks: (tripId) => this.repo.listChecks(tripId),
     saveItems: async (its) => { for (const it of its) await this.repo.saveItem(it); },
     copy: (t) => copyText(t),
     readClipboard: async () => { try { return (await (navigator as { clipboard?: { readText?: () => Promise<string> } }).clipboard?.readText?.()) ?? null; } catch { return null; } },
@@ -1094,6 +1146,7 @@ export class App {
   // names are kept here for the life of the view.
   private shareNativeFiles: File[] = [];
   private anchorFormDay: string | null = null;
+  private addItemOpenDay: string | null = null;
   // What the traveler typed into a day's add box, kept across the re
   // render that opening the anchor form causes, so the title they typed
   // is still there when the form appears.
@@ -1113,6 +1166,11 @@ export class App {
   private planOpen = new Set<string>();
   // The stop the desktop detail pane is reading; survives a re-render so an armed drop or a promote form stays in view.
   private planDetailSel: string | null = null;
+  // Defect 30: the substitute chip's open state on Plan.
+  private substituteOpenId: string | null = null;
+  private substituteTargetId: string | null = null;
+  // Defect 30: the swap arm on Plan (two-tap confirm, like dropArmId).
+  private swapArmId: string | null = null;
   // Items with a ticket document in the wallet (their ticket tile reads done).
   private walletItemIds = new Set<string>();
   // Every item of the trip being rendered: ideas suggested for a day can live on another.
@@ -1325,6 +1383,10 @@ export class App {
   // real is in the store through services/startup-flow.ts.
   private startupStep: StartupStep = 'start';
   private startupPickedIds = new Set<string>();
+  // Defect 3 fix: when set, the post-startup sign-up-vs-sign-in screen
+  // renders for this trip instead of navigating to Today. Cleared when
+  // the traveler signs in, signs up, or skips.
+  private postStartupTripId: string | null = null;
   private startupFoundCount = 0;
   private startupPasteAttempted = false;
   private startupNote = '';
@@ -1353,10 +1415,10 @@ export class App {
     feedback: FeedbackService | null = null,
     ecbFetcher: EcbFetcher = fetchEcbText,
     recovery: SqliteRecoveryInfo | null = null,
-    purchases: ProPurchases | null = null,
+    proController: ProController | null = null,
+    forecast: RoutedForecastProvider | null = null,
   ) {
     this.root = root;
-    this.purchases = purchases;
     loadPrefs();
     applyDisplayPrefs();
     loadEnergyScale();
@@ -1383,6 +1445,10 @@ export class App {
     this.feedback = feedback;
     this.ecbFetcher = ecbFetcher;
     this.recoveryNotice = recovery;
+    this.proController = proController ?? null;
+    // Forecast provider override (tests inject a mock); when null the
+    // field initializer's routed provider stands, unchanged.
+    if (forecast !== null) this.forecast = forecast;
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
     if (typeof root.addEventListener === 'function') {
@@ -1465,6 +1531,13 @@ export class App {
     if (!info) return '';
     const when = new Date(info.quarantinedAtISO).toLocaleString();
     const size = info.byteLength + (info.byteLength === 1 ? ' byte' : ' bytes');
+    if (info.reason === 'engine-load-failed') {
+      return (
+        '<section class="card recovery-notice import-notice"><h2>The app could not load the part that reads and saves your trips.</h2>' +
+        '<p>Your saved trips are still on this device and nothing was damaged. The app opened empty for this visit only, and anything you change now will not be saved. Closing and reopening the app usually fixes this.</p>' +
+        '<p><button class="btn-tertiary" data-action="recovery-dismiss">Dismiss</button></p></section>'
+      );
+    }
     if (info.reason === 'persist-failed') {
       return (
         '<section class="card recovery-notice import-notice"><h2>Your trips are safe, but saving ran into a problem.</h2>' +
@@ -1515,6 +1588,10 @@ export class App {
 
   start(): void {
     mountOfflineChip();
+    // Chrome restoration listeners (defect 7 fix): every flow that
+    // leaves the main UI and returns must restore the full app
+    // chrome. The listeners here cover every documented category.
+    this.wireResumeListeners();
     // A move between screens cross fades with a small rise (View
     // Transitions API, skipped under reduced motion and where the
     // browser lacks it). Data driven re-renders do not animate.
@@ -1550,7 +1627,6 @@ export class App {
     window.addEventListener('online', () => void this.aiReplan.retryWaiting());
     setInterval(() => void this.aiReplan.retryWaiting(), 60_000);
     this.account?.onAuthStateChange(() => void this.syncProfile());
-    this.startProSync();
     // Push taps and universal links land on in app routes: a day
     // snapshot link (/d/<token>) opens the read only snapshot view, a
     // push data route (/trip/<id>) opens the trip. Native only; the
@@ -1637,7 +1713,31 @@ export class App {
     if (parts[0] === 'trip' && parts[1]) this.mounts.push(mountTripTint(this.root, parts[1]));
     if (parts[0] === 'trip' && parts[1]) void this.repo.getTrip(parts[1]).then((t) => updateSpine(t ?? null), () => undefined);
     else updateSpine(null);
+    if (parts[0] === 'trip' && parts[1] && !this.dedupedTripIds.has(parts[1])) {
+      const tripIdForDedupe = parts[1];
+      this.dedupedTripIds.add(tripIdForDedupe);
+      void (async () => {
+        try {
+          const { dedupeImportedItems } = await import('../parse/apply-plan');
+          const removed = await dedupeImportedItems(this.repo, tripIdForDedupe);
+          if (removed > 0) {
+            this.dedupeNotice = {
+              tripId: tripIdForDedupe,
+              line: 'Removed ' + removed + ' duplicate ' + (removed === 1 ? 'copy' : 'copies') + ' left over from importing the same itinerary more than once.',
+            };
+            await this.render();
+          }
+        } catch {
+          // A cleanup failure never takes the surface down.
+        }
+      })();
+    }
     if (!(parts[0] === 'trip' && parts[2] === 'today')) {
+      // Fog of war records only while Today is open: leaving the
+      // route stops any running track recording.
+      void import('../services/track-recording')
+        .then((m) => m.stopRecording())
+        .catch(() => undefined);
       this.dayPreview = null;
       // A look at the day view outside the trip lasts only while you are
       // on Today: leaving it and coming back shows the overview again.
@@ -1743,6 +1843,8 @@ export class App {
       this.renderTravelerSetup();
     } else if (parts[0] === 'glance') {
       await this.renderGlance();
+    } else if (this.postStartupTripId && parts.length === 0) {
+      await this.renderPostStartupAuth();
     } else if (parts[0] === 'start') {
       await this.renderStartup();
     } else if (parts[0] === 'build') {
@@ -1769,6 +1871,8 @@ export class App {
       await this.renderTripBook(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'wrapped') {
       await this.renderWrapped(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'readiness' && parts[3]) {
+      await this.renderReadinessFamily(parts[1], parts[3] as ReadinessFamily);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'essentials') {
       await this.renderEssentials(parts[1], parts[3] ?? null);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'exports') {
@@ -1895,7 +1999,7 @@ export class App {
       if (!value) return;
       const kind = classifyCapture(value);
       close();
-      location.hash = '#/trip/' + tripId;
+      location.hash = kind === 'booking' ? '#/trip/' + tripId + '/import' : '#/trip/' + tripId;
       this.fillWhenReady(kind === 'booking' ? '#paste-box' : '.search__input', value);
     });
   }
@@ -1998,7 +2102,11 @@ export class App {
       const done = await completeStartup(this.repo, current.id, pickIds, AUTHOR);
       this.startupStep = 'start';
       this.startupPickedIds = new Set();
-      location.hash = '#/trip/' + done.trip.id + '/today';
+      // Defect 3 fix: after the trip exists, offer sign up versus sign in
+      // instead of going straight to Today. The user has gotten value
+      // (their trip exists) so now is the right time to offer an account.
+      this.postStartupTripId = done.trip.id;
+      await this.render();
     };
     this.mounts.push(
       mountStartup(el as HTMLElement, {
@@ -2014,7 +2122,20 @@ export class App {
         note: this.startupNote,
         onStart: () => go('add'),
         onSignIn: () => {
+          // Defect 3 fix: sign in is no longer offered before the trip exists.
+          // This callback is kept for interface compatibility but does nothing
+          // during startup. Sign in is offered after the trip is built.
           location.hash = '#/settings';
+        },
+        onAiImport: () => {
+          // The AI route from the startup flow: ensure a trip exists
+          // (the import hub writes into it), then land on the import
+          // page where the import hub with its AI prompt is the lead.
+          void (async () => {
+            const made = await ensureStartupTrip(this.repo, AUTHOR);
+            this.startupStep = 'start';
+            location.hash = '#/trip/' + made.id + '/import';
+          })();
         },
         onPaste: (text) => {
           void (async () => {
@@ -2069,6 +2190,138 @@ export class App {
         },
       }),
     );
+  }
+
+  // Defect 3 fix: the post-trip sign-up-vs-sign-in screen. Shown after
+  // the startup flow completes and a trip exists. The user has gotten
+  // value (their trip is built); now they are offered the choice to
+  // sign up or sign in. Skipping goes straight to Today.
+  private async renderPostStartupAuth(): Promise<void> {
+    const tripId = this.postStartupTripId;
+    if (!tripId) {
+      await this.renderHome();
+      return;
+    }
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.postStartupTripId = null;
+      await this.renderHome();
+      return;
+    }
+    const account = this.account;
+    // If no account system or already signed in, skip straight to Today.
+    if (!account || account.currentUser()) {
+      this.postStartupTripId = null;
+      location.hash = '#/trip/' + tripId + '/today';
+      return;
+    }
+
+    function esc(text: string): string {
+      return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    this.root.innerHTML =
+      '<main class="post-startup-auth"><section class="card"><h1>Your trip is ready</h1>' +
+      '<p>' + esc(trip.title) + ' is saved on this device.</p>' +
+      '<p>Sign up to sync your trip across devices, or sign in if you already have an account.</p>' +
+      '<div class="post-startup-auth__forms">' +
+      '<form id="post-auth-password" class="password-form"><label>Email ' +
+      '<input name="email" type="email" required autocomplete="email" /></label>' +
+      '<label>Password <input name="password" type="password" required autocomplete="current-password" /></label>' +
+      '<p class="settings-actions"><button type="submit" class="btn-primary" data-signup="1">Sign up</button> ' +
+      '<button type="submit" class="btn-secondary">Sign in</button></p></form>' +
+      '<form id="post-auth-magic" class="magic-link-form"><label>Email ' +
+      '<input name="email" type="email" required autocomplete="email" /></label>' +
+      '<button type="submit" class="btn-secondary">Email me a sign in link</button></form>' +
+      '<p class="muted">The link signs you in on this device, no password needed.</p>' +
+      '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="post-auth-google">Sign in with Google</button> ' +
+      '<button type="button" class="btn-secondary" data-action="post-auth-apple">Sign in with Apple</button></p>' +
+      '</div>' +
+      '<p id="post-auth-message" class="warn"></p>' +
+      '<p><button type="button" class="btn-tertiary" data-action="post-auth-skip">Not now</button></p>' +
+      '<p class="muted">You can always sign up later in Settings.</p>' +
+      '</section></main>';
+
+    const msgEl = this.root.querySelector('#post-auth-message') as HTMLElement;
+    const goToTrip = (): void => {
+      this.postStartupTripId = null;
+      location.hash = '#/trip/' + tripId + '/today';
+    };
+
+    // Skip: go straight to Today
+    this.root.querySelector('[data-action="post-auth-skip"]')?.addEventListener('click', goToTrip);
+
+    // Password form: sign up is the primary, sign in is the secondary
+    const passwordForm = this.root.querySelector('#post-auth-password') as HTMLFormElement | null;
+    passwordForm?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      void (async () => {
+        const data = new FormData(passwordForm);
+        const email = String(data.get('email') ?? '');
+        const password = String(data.get('password') ?? '');
+        const submitter = (ev as SubmitEvent).submitter as HTMLElement | null;
+        const signUp = submitter?.dataset.signup === '1';
+        try {
+          if (signUp) {
+            await account.signUpWithPassword(email, password);
+            if (account.currentUser()) {
+              goToTrip();
+              return;
+            }
+            msgEl.textContent = 'Account created. Check your email to confirm it, then sign in.';
+          } else {
+            await account.signInWithPassword(email, password);
+            goToTrip();
+          }
+        } catch (e) {
+          msgEl.textContent =
+            e instanceof Error ? e.message : signUp ? 'The account could not be created.' : 'Sign in failed.';
+        }
+      })();
+    });
+
+    // Magic link form
+    const magicForm = this.root.querySelector('#post-auth-magic') as HTMLFormElement | null;
+    magicForm?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      void (async () => {
+        const email = String(new FormData(magicForm).get('email') ?? '');
+        try {
+          await account.signInWithMagicLink(email);
+          msgEl.textContent = 'Check your email for the sign in link.';
+        } catch (e) {
+          msgEl.textContent = e instanceof Error ? e.message : 'The sign in link could not be sent.';
+        }
+      })();
+    });
+
+    // Google
+    this.root.querySelector('[data-action="post-auth-google"]')?.addEventListener('click', () => {
+      void (async () => {
+        try {
+          await account.signInWithGoogle();
+          if (account.currentUser()) goToTrip();
+        } catch (e) {
+          msgEl.textContent = e instanceof Error ? e.message : 'Google sign in could not be started.';
+        }
+      })();
+    });
+
+    // Apple
+    this.root.querySelector('[data-action="post-auth-apple"]')?.addEventListener('click', () => {
+      void (async () => {
+        try {
+          await account.signInWithApple();
+          if (account.currentUser()) goToTrip();
+        } catch (e) {
+          msgEl.textContent = e instanceof Error ? e.message : 'Apple sign in could not be started.';
+        }
+      })();
+    });
   }
 
   private async renderHome(): Promise<void> {
@@ -2148,7 +2401,7 @@ export class App {
           esc(t.id) +
           '" aria-label="Delete ' +
           esc(display.title) +
-          '" title="Delete this trip">⋯</button></li>'
+          '" title="Delete this trip">Delete</button></li>'
         );
       }),
     );
@@ -2165,7 +2418,7 @@ export class App {
       '<section class="card"><h2>' +
       s.trips +
       '</h2>' +
-      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { showAction: false }) + '<p><button type="button" class="btn-tertiary" data-action="load-fixture">Look around with a sample trip</button></p>') +
+      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { showAction: false }) + (shouldOfferSample() ? '<p><button type="button" class="btn-tertiary" data-action="load-fixture">Look around with a sample trip</button></p>' : '')) +
       // The two ways in differ, and the screen says how (iteration
       // 7, shell leg): New trip opens a short form and starts a
       // blank trip; the step by step path is the guided builder,
@@ -2193,16 +2446,16 @@ export class App {
       '</h2><form id="trip-form">' +
       '<label>' +
       s.tripTitle +
-      ' <input name="title" required /></label>' +
+      ' <input name="title" required autocomplete="off" /></label>' +
       '<label>' +
       s.startDate +
-      ' <input name="start" type="date" required /></label>' +
+      ' <input name="start" type="date" required autocomplete="off" /></label>' +
       '<label>' +
       s.endDate +
-      ' <input name="end" type="date" required /></label>' +
+      ' <input name="end" type="date" required autocomplete="off" /></label>' +
       '<label>' +
       s.destinations +
-      ' <input name="destinations" /></label>' +
+      ' <input name="destinations" autocomplete="off" /></label>' +
       '<button type="submit" class="btn-primary">' +
       s.createTrip +
       '</button><p id="trip-form-error" class="warn"></p></form><div class="sheet__template"><p class="muted">Or start from a template</p><p><button type="button" data-action="load-fixture">' +
@@ -2285,11 +2538,27 @@ export class App {
     wireImportHub(this.root, {
       repo: this.repo,
       author: AUTHOR,
+      onDeduped: (tripId, removed) => {
+        this.dedupeNotice = {
+          tripId,
+          line: 'Removed ' + removed + ' duplicate ' + (removed === 1 ? 'copy' : 'copies') + ' left over from importing the same itinerary more than once.',
+        };
+      },
       onImported: (tripId) => {
         closeDocSheet();
+        this.dedupedTripIds.add(tripId);
         location.hash = '#/trip/' + tripId;
       },
       onOtherText: (text) => {
+        if (looksLikeTruncatedJson(text)) {
+          const docError = this.root.querySelector('#doc-import-error') as HTMLElement | null;
+          if (docError) {
+            docError.textContent =
+              'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
+              'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
+          }
+          return;
+        }
         const parsed = parseItineraryDocument(text);
         if (!parsed.startDate || !parsed.endDate) {
           // No trip dates, but a single booking confirmation (a saved .eml, a pasted
@@ -2463,7 +2732,9 @@ export class App {
   // The first run's sample trip: load the demo trip, show its day (even
   // outside its dates), and walk the five tabs with a pointer each.
   private async startSampleTour(): Promise<void> {
-    markOnboardingSeen();
+    // Defect 15 fix: do NOT mark onboarding seen eagerly here.
+    // Mark it only when the tour ends (close or make real), so the
+    // sample cannot be lost by one stray tap.
     const [{ buildDemoFixture }, { importFixture }] = await Promise.all([
       import('../data/fixture-demo'),
       import('../data/import-fixture'),
@@ -2478,6 +2749,8 @@ export class App {
         location.hash = base + route;
       },
       () => {
+        // The tour ended (close or make real): now mark seen.
+        markOnboardingSeen();
         closeTour();
         location.hash = '#/';
       },
@@ -2498,7 +2771,6 @@ export class App {
       // Continuing without touching anything keeps the default, and counts as chosen.
       const cur = this.root.querySelector<HTMLInputElement>('input[name="avatar"]:checked')?.value;
       const skin = this.root.querySelector<HTMLInputElement>('input[name="skin"]:checked')?.value;
-      saveLook({ avatar: (cur ?? look.avatar) as typeof look.avatar, skin: skin ?? look.skin });
       void profileService().update({ avatar: cur ?? look.avatar, skin: skin ?? look.skin });
       location.hash = '#/';
     });
@@ -2553,6 +2825,108 @@ export class App {
         this.republishGlance();
       }
     })();
+  }
+
+  /**
+   * Schedule a chrome restoration render. Called by every listener
+   * that detects a return to the main UI from an external flow.
+   * Debounced: overlapping calls within RESTORE_DELAY_MS coalesce
+   * to one render, so the storm of events that fires on a sign in
+   * return (deep link, auth state change, visibility change, focus,
+   * online) produces exactly one DOM write.
+   *
+   * The delay also lets the browser finish its own post resume
+   * housekeeping (compositor, layout, style recalc) before the
+   * render writes the DOM, avoiding the timeout abort the
+   * diagnostics log showed.
+   */
+  private restoreChrome(): void {
+    if (this.chromeRestoreTimer !== null) clearTimeout(this.chromeRestoreTimer);
+    this.chromeRestoreTimer = setTimeout(() => {
+      this.chromeRestoreTimer = null;
+      // Only re render if the chrome is actually broken: a return
+      // that left the DOM intact (the common case for file pickers
+      // and permission dialogs) skips the render entirely.
+      if (!chromeIntact(this.root)) {
+        void this.render();
+      } else if (routeExpectsTabBar(location.hash) && !this.root.querySelector('.tab-bar')) {
+        // The route expects a tab bar but it is missing: the
+        // specific defect 7 symptom. Force a render.
+        void this.render();
+      }
+    }, RESTORE_DELAY_MS);
+  }
+
+  /**
+   * Wire every listener that detects a return to the main UI from
+   * an external flow. Each flow that leaves the UI is listed in
+   * the inventory (tests/chrome-restore.test.ts); every listener
+   * category is documented here.
+   *
+   * Category A — app leaves foreground entirely:
+   *   visibilitychange, Capacitor appStateChange, window focus
+   *   Covers: OAuth sign in, magic link, task switcher, contacts
+   *   picker, photo/file pickers on some devices.
+   *
+   * Category B — OS modal overlay:
+   *   visibilitychange (some devices), window focus
+   *   Covers: permission dialogs, keyboard (via resize below).
+   *
+   * Category C — opens external app:
+   *   visibilitychange, window focus
+   *   Covers: share sheet, directions, external browser, WebView.
+   *
+   * Category D — keyboard open/close:
+   *   resize (the viewport changes)
+   *   Covers: soft keyboard show/hide on mobile.
+   */
+  private wireResumeListeners(): void {
+    // 1. Document visibility change — the broadest signal. Fires
+    // when the app moves between foreground and background on every
+    // platform, covering Categories A, B, and C.
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          this.restoreChrome();
+        }
+      });
+    }
+
+    // 2. Window focus — fires when the window regains focus after
+    // a share sheet, permission dialog, or external app. On some
+    // devices this fires instead of or in addition to
+    // visibilitychange.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', () => {
+        this.restoreChrome();
+      });
+    }
+
+    // 3. Capacitor appStateChange — the native signal for
+    // foreground/background transitions. Fires on iOS and Android
+    // when the app becomes active. On web this is a no op (the
+    // visibilitychange listener covers it).
+    const unsubAppState = registerAppStateChange((isActive) => {
+      if (isActive) {
+        this.restoreChrome();
+      }
+    });
+    // The unsubscribe is not needed for the app's lifetime, but
+    // keeping the reference prevents the listener from being
+    // garbage collected on some engines.
+    void unsubAppState;
+
+    // 4. Window resize — fires when the soft keyboard opens or
+    // closes on mobile, changing the viewport height. The chrome
+    // is not removed by the keyboard, but on some devices the
+    // resize triggers a layout that can interact badly with an
+    // in flight render. The restore ensures the final state is
+    // correct.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', () => {
+        this.restoreChrome();
+      });
+    }
   }
 
   /** Today's glance from the repo, in the trip's own terms: the
@@ -2668,77 +3042,6 @@ export class App {
     }
   }
 
-  // Keep Pro in step with the stores: when the app opens, when someone signs in, when the app comes back
-  // to the front, and when the store reports a renewal or an approved purchase. Quiet by design: a
-  // failed check never removes Pro the server still says is active.
-  private startProSync(): void {
-    const purchases = this.purchases;
-    if (!purchases) return;
-    const run = (force: boolean): void => {
-      void purchases.sync(force).then((state) => {
-        if (state && location.hash.startsWith('#/settings')) void this.render();
-      });
-    };
-    run(true);
-    this.account?.onAuthStateChange(() => run(true));
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') run(false);
-    });
-    purchases.watch(() => {
-      if (location.hash.startsWith('#/settings')) void this.render();
-    });
-  }
-
-  private wireProCard(purchases: ProPurchases | null): void {
-    if (!purchases) return;
-    const card = this.root.querySelector('#pro-card') as HTMLElement | null;
-    if (!card) return;
-    const done = async (message: string): Promise<void> => {
-      this.proMessage = message;
-      await this.render();
-    };
-    const lock = (on: boolean): void => {
-      card.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = on));
-      card.setAttribute('aria-busy', on ? 'true' : 'false');
-    };
-    card.addEventListener('click', (ev) => {
-      const target = (ev.target as Element | null)?.closest?.('[data-action]') as HTMLElement | null;
-      const action = target?.dataset.action;
-      if (!action || !action.startsWith('pro-')) return;
-      void (async () => {
-        if (action === 'pro-reload') {
-          this.proPlans = null;
-          this.proPlansFailed = false;
-          await done('');
-          return;
-        }
-        if (action === 'pro-manage') {
-          try {
-            await purchases.manage();
-          } catch {
-            await done('The store could not open the subscription page. Open your store settings and look under Subscriptions.');
-          }
-          return;
-        }
-        lock(true);
-        try {
-          if (action === 'pro-buy') {
-            const product = (await purchases.products()).find((p) => p.id === target?.dataset.product);
-            if (!product) {
-              await done('That plan is not available right now. Try again.');
-              return;
-            }
-            await done(buyMessage(await purchases.buy(product)));
-          } else if (action === 'pro-restore') {
-            await done(restoreMessage(await purchases.restore(), purchases.platform()));
-          }
-        } catch {
-          await done('Something went wrong with the store. Nothing was charged that you did not confirm.');
-        }
-      })();
-    });
-  }
-
   private async renderSettings(): Promise<void> {
     const tuneSuggestions = await this.learnedSuggestions();
     const account = this.account;
@@ -2772,12 +3075,12 @@ export class App {
         } else {
           parts.push(
             '<form id="password-form" class="password-form"><label>Email ' +
-              '<input name="email" type="email" required /></label>' +
-              '<label>Password <input name="password" type="password" required /></label>' +
-              '<p class="settings-actions"><button type="submit" class="btn-primary">Sign in</button> ' +
-              '<button type="submit" class="btn-secondary" data-signup="1">Create account</button></p></form>' +
+              '<input name="email" type="email" required autocomplete="email" /></label>' +
+              '<label>Password <input name="password" type="password" required autocomplete="current-password" /></label>' +
+              '<p class="settings-actions"><button type="submit" class="btn-primary" data-signup="1">Sign up</button> ' +
+              '<button type="submit" class="btn-secondary">Sign in</button></p></form>' +
               '<form id="magic-link-form" class="magic-link-form"><label>Email ' +
-              '<input name="email" type="email" required /></label>' +
+              '<input name="email" type="email" required autocomplete="email" /></label>' +
               '<button type="submit" class="btn-secondary">Email me a sign in link</button></form>' +
               '<p class="muted">The link signs you in on this device, no password needed.</p>' +
               '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="sign-in-google">Sign in with Google</button> ' +
@@ -2803,21 +3106,12 @@ export class App {
     } else {
       proState = SIGNED_OUT_PRO;
     }
-    const purchases = this.purchases;
-    if (purchases && purchases.canBuy() && this.proPlans === null && !this.proPlansFailed) {
-      try {
-        this.proPlans = planOptions(await purchases.products());
-        this.proPlansFailed = this.proPlans.length === 0;
-      } catch {
-        this.proPlansFailed = true;
-      }
-    }
     const productDeps: ProductSettingsDeps = {
       feedback: this.feedback,
       userId: () => this.account?.currentUser()?.id ?? null,
       errorLog: getErrorLog(),
     };
-    const pacing = readPacing();
+    const pacing = profileService().get().pacing || readPacing();
     const pacingRadios = PACINGS.map(
       (p) =>
         '<label class="settings-toggle pacing-option"><input type="radio" class="pacing-option__radio" name="pacing" value="' +
@@ -2833,8 +3127,8 @@ export class App {
       s.appName +
       '</a><h1>Settings</h1></header><main class="settings-page">' +
       this.safeRecoveryNoticeHtml() +
-      profileCardHtml(loadProfile(profileStore()), (await this.repo.getFxSettings()).homeCurrency, profileService().status()) +
-      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day on the journey view. Part of your profile: it follows your account, and people on your shared trips see it next to your name.</p>' + avatarPickerHtml(readLook()) + '</section>' +
+      profileCardHtml(loadProfile(profileStore()), profileService().get().homeCurrency || null, profileService().status()) +
+      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day on the journey view. Part of your profile: it follows your account, and people on your shared trips see it next to your name.</p>' + avatarPickerHtml({ avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook) + '</section>' +
       '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
       '<p class="muted">Pick the colors that read best where you are. Stored on this device only.</p>' +
       '<div class="theme-options" role="radiogroup" aria-label="Color scheme">' +
@@ -2859,7 +3153,7 @@ export class App {
       gestureHelpHtml() +
       '<section class="card settings-card settings-card--home"><h2>Where is home?</h2>' +
       '<p class="muted">Trips that stay in your home country skip phrase packs, entry forms and passport reminders. Stored on this device only.</p>' +
-      '<select id="home-country" aria-label="Home country"><option value="">Not set</option>' +
+      '<select id="home-country" aria-label="Home country" autocomplete="off"><option value="">Not set</option>' +
       gazetteerCountries().map((c) => '<option value="' + esc(c) + '"' + (c === getHomeCountry() ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
       '</select></section>' +
       '<section class="card settings-card settings-card--pacing"><h2>Travel pacing</h2>' +
@@ -2882,28 +3176,21 @@ export class App {
       ' /> Hide plan titles on the widget</label>' +
       '</section>' +
       '<section class="card settings-card settings-card--bundled-model"><div id="bundled-model-body"></div></section>' +
-      (purchases
-        ? proCardSectionHtml({
-            pro: proState,
-            platform: purchases.platform(),
-            canBuy: purchases.canBuy(),
-            signedIn: !!account?.currentUser(),
-            plans: this.proPlans,
-            plansFailed: this.proPlansFailed,
-            message: this.proMessage,
-          })
-        : '') +
+      '<section class="card settings-card settings-card--cloud-parse">' +
+      cloudParseSectionHtml(proState) +
+      '</section>' +
+      '<div id="pro-upgrade-mount"></div>' +
       '<section class="card settings-card settings-card--calendar-sync"><h2>Calendar sync</h2><div id="calendar-sync-body"><p class="muted">Loading…</p></div></section>' +
       '<section class="card settings-card settings-card--notifications"><h2>Notifications</h2><div id="push-share-body"><p class="muted">Loading…</p></div></section>' +
-      '<section class="card settings-card settings-card--feedback">' +
+      '<section class="card settings-card settings-card--feedback"><details><summary class="settings-link settings-link">Help and feedback<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       feedbackSectionHtml(productDeps) +
-      '</section>' +
-      '<section class="card settings-card settings-card--diagnostics">' +
+      '</div></details></section>' +
+      '<section class="card settings-card settings-card--diagnostics"><details><summary class="settings-link settings-link">Diagnostics<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       diagnosticsSectionHtml(productDeps) +
-      '</section>' +
-      '<section class="card settings-card settings-card--data">' +
+      '</div></details></section>' +
+      '<section class="card settings-card settings-card--data"><details><summary class="settings-link settings-link">Your data<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       dataSectionHtml({ canDeleteServerData: !!account && account.canDeleteMyAppData() }) +
-      '</section>' +
+      '</div></details></section>' +
       '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p><p><a class="settings-link" href="terms.html">Terms of use<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>';
     this.root.querySelectorAll('input[name="theme"]').forEach((el) => {
       el.addEventListener('change', () => {
@@ -2960,7 +3247,6 @@ export class App {
       el.addEventListener('change', () => {
         const value = (el as HTMLInputElement).value;
         if (value === 'plenty' || value === 'balanced' || value === 'tight') {
-          setPacing(value);
           void profileService().update({ pacing: value });
         }
       });
@@ -2978,10 +3264,39 @@ export class App {
       this.republishGlance();
     });
     this.wireProfileSettings();
-    wireAvatarPicker(this.root, readLook(), (l) => void profileService().update({ avatar: l.avatar, skin: l.skin }));
+    wireAvatarPicker(this.root, { avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook, (l) => void profileService().update({ avatar: l.avatar, skin: l.skin }));
     wireBundledModelSettings(this.root, getBundledModelManager());
-    await this.wireCalendarSyncSettings();
-    await this.wirePushShareSettings();
+    // fix/settings-load-failure-class (Defect 8): each async
+    // settings section is wrapped independently so a failure in one
+    // never blocks the others or the synchronous wiring below them.
+    // A failed section renders its own controls with defaults and a
+    // retry button instead of a dead banner.
+    try {
+      await this.wireCalendarSyncSettings();
+    } catch {
+      const calHost = this.root.querySelector('#calendar-sync-body');
+      if (calHost) {
+        calHost.innerHTML =
+          '<p class="muted">Calendar sync settings could not be loaded. Your feeds and events are still on this device.</p>' +
+          '<p><button type="button" class="btn-secondary" data-action-retry="calendar-sync">Try again</button></p>';
+        calHost.querySelector('[data-action-retry="calendar-sync"]')?.addEventListener('click', () => {
+          void this.render();
+        });
+      }
+    }
+    try {
+      await this.wirePushShareSettings();
+    } catch {
+      const pushHost = this.root.querySelector('#push-share-body');
+      if (pushHost) {
+        pushHost.innerHTML =
+          '<p class="muted">Notification settings could not be loaded. You can try again, or the defaults will be used.</p>' +
+          '<p><button type="button" class="btn-secondary" data-action-retry="push-share">Try again</button></p>';
+        pushHost.querySelector('[data-action-retry="push-share"]')?.addEventListener('click', () => {
+          void this.render();
+        });
+      }
+    }
     wireProductSettings(this.root, productDeps);
     wireDataSettings(this.root, {
       backup: {
@@ -2992,14 +3307,8 @@ export class App {
           return r;
         },
         save: async (filename, json) => {
-          const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = filename;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 10_000);
+          const ok = downloadFile(filename, json, 'application/json');
+          if (!ok) throw new Error('Download is not available here.');
         },
       },
       canDeleteServerData: !!account && account.canDeleteMyAppData(),
@@ -3008,7 +3317,21 @@ export class App {
         return account.deleteMyAppData();
       },
     });
-    this.wireProCard(purchases);
+    // Pro upgrade surface: rendered on demand from the show-upgrade action,
+    // or when the proController has products loaded.
+    const upgradeMount = this.root.querySelector('#pro-upgrade-mount');
+    if (upgradeMount && this.proController) {
+      if (this.showUpgradeOnSettings || this.proController.products.length > 0) {
+        this.showUpgradeOnSettings = false;
+        if (this.proController.products.length === 0) {
+          void this.proController.loadProducts().then(() => {
+            const el = this.root.querySelector('#pro-upgrade-mount');
+            if (el && this.proController) el.innerHTML = proUpgradeHtml(this.proController);
+          });
+        }
+        upgradeMount.innerHTML = proUpgradeHtml(this.proController);
+      }
+    }
     if (!account) return;
     const toggle = this.root.querySelector('#sync-toggle') as HTMLInputElement | null;
     toggle?.addEventListener('change', () => {
@@ -3075,6 +3398,12 @@ export class App {
           } catch (e) {
             this.settingsMessage = e instanceof Error ? e.message : fallback;
           }
+          // Chrome restoration (defect 7 fix): the system browser
+          // return can leave the DOM in a partial state from
+          // overlapping renders. The explicit render here, plus the
+          // resume listeners, ensures at least one complete render
+          // writes the full page.
+          this.restoreChrome();
           await this.render();
         })();
       });
@@ -3110,6 +3439,12 @@ export class App {
   // even for events already queued) and this device's registration.
   // Without an account there is nothing to register or store, and
   // the card says so plainly.
+  //
+  // fix/settings-load-failure-class (Defect 8): preferences now fall
+  // back to defaults per category on any read failure (the service
+  // itself catches per category), so the toggles always render with
+  // working controls. A notice appears when defaults are in use and
+  // a retry re renders the whole Settings page.
   private async wirePushShareSettings(): Promise<void> {
     const body = this.root.querySelector('#push-share-body');
     if (!body) return;
@@ -3125,15 +3460,29 @@ export class App {
         '<p class="muted">Sign in to use remote notifications. They are how the app reaches you about a disruption on your trip when you are not looking at it. Nothing is sent until you sign in and turn a category on.</p>';
       return;
     }
+    // fix/settings-load-failure-class (Defect 8): preferences fall
+    // back to defaults on failure so the toggles always render. The
+    // service's own per category catch means prefs is always a
+    // complete record when the user is signed in; it is null only
+    // when the gateway or user is genuinely unavailable.
     let prefs: Awaited<ReturnType<PushShareService['preferences']>> = null;
+    let prefsLoadFailed = false;
     try {
       prefs = await svc.preferences();
     } catch {
       prefs = null;
     }
     if (!prefs) {
-      body.innerHTML = '<p class="warn">Notification settings could not be loaded.</p>';
-      return;
+      // Build a full defaults record so the toggles still render.
+      // The traveler sees every category at its compiled default and
+      // a notice that the server values could not be read.
+      prefsLoadFailed = true;
+      prefs = {} as Record<import('../core/push-events').PushCategory, boolean>;
+      for (const group of NOTIFICATION_TOGGLE_GROUPS) {
+        for (const c of group.categories) {
+          (prefs as Record<string, boolean>)[c] = true;
+        }
+      }
     }
     // Customization layer (Dec 3, 2026): delivery modes, quiet hours
     // and digest settings, and per trip mutes. Each load falls back
@@ -3159,6 +3508,13 @@ export class App {
       mutes = null;
     }
     const trips = await this.repo.listTrips().catch(() => []);
+    // fix/settings-load-failure-class (Defect 8): a notice at the
+    // top of the card when the server read failed, with a retry
+    // button that re renders the whole Settings page.
+    const loadFailedNotice = prefsLoadFailed
+      ? '<p class="muted">Notification settings could not be loaded from the server, so the defaults are shown. Changes you make here will still be saved.</p>' +
+        '<p><button type="button" class="btn-secondary" data-action-retry="push-share">Try again</button></p>'
+      : '';
     const groups = NOTIFICATION_TOGGLE_GROUPS.map((group) => {
       const enabled = group.categories.every((c) => prefs[c]);
       return (
@@ -3188,7 +3544,7 @@ export class App {
       return (
         '<p><label>How ' +
         esc(group.label.toLowerCase()) +
-        ' arrive <select class="push-mode" data-group="' +
+        ' arrive <select class="push-mode" autocomplete="off" data-group="' +
         group.id +
         '"><option value="instant"' +
         (mode === 'instant' ? ' selected' : '') +
@@ -3201,13 +3557,13 @@ export class App {
       '<label class="settings-toggle"><input type="checkbox" class="switch" id="push-quiet-enabled"' +
       (settings.quietHoursEnabled ? ' checked' : '') +
       ' /> Quiet hours</label>' +
-      '<p><label>From <input type="time" id="push-quiet-start" value="' +
+      '<p><label>From <input type="time" id="push-quiet-start" autocomplete="off" value="' +
       esc(settings.quietStart ?? '22:00') +
-      '" /></label> <label>to <input type="time" id="push-quiet-end" value="' +
+      '" /></label> <label>to <input type="time" id="push-quiet-end" autocomplete="off" value="' +
       esc(settings.quietEnd ?? '07:00') +
       '" /></label></p>' +
       '<p class="muted">During quiet hours, notifications are held until the window ends. Safety alerts always come through right away.</p>' +
-      '<p><label>Daily digest time <input type="time" id="push-digest-time" value="' +
+      '<p><label>Daily digest time <input type="time" id="push-digest-time" autocomplete="off" value="' +
       esc(settings.digestTime) +
       '" /></label></p>' +
       '<p class="muted">The digest time only matters for categories set to the daily digest above.</p>';
@@ -3232,6 +3588,7 @@ export class App {
             })
             .join('');
     body.innerHTML =
+      loadFailedNotice +
       groups +
       modeRows +
       quietBlock +
@@ -3239,6 +3596,10 @@ export class App {
       '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="push-register">Enable notifications on this device</button></p>' +
       '<p class="muted">Notifications carry no booking details on the lock screen. The detail waits inside the app.</p>' +
       (this.pushMessage ? '<p class="warn">' + esc(this.pushMessage) + '</p>' : '');
+    // fix/settings-load-failure-class (Defect 8): retry button wiring.
+    body.querySelector('[data-action-retry="push-share"]')?.addEventListener('click', () => {
+      void this.render();
+    });
     body.querySelectorAll('.push-toggle').forEach((el) => {
       el.addEventListener('change', () => {
         void (async () => {
@@ -3347,16 +3708,37 @@ export class App {
   // sync, the add form, the waiting change reviews, and the calendar
   // inbox. Rendered and wired as its own unit so every action can
   // refresh just this card's contents through a full re render.
+  //
+  // fix/settings-load-failure-class (Defect 8): the initial data
+  // load is wrapped so a failure renders the add form with an empty
+  // feed list and a retry button, instead of an unhandled rejection
+  // that kills the rest of the Settings page wiring.
   private async wireCalendarSyncSettings(): Promise<void> {
     const host = this.root.querySelector('#calendar-sync-body');
     if (!host) return;
     const svc = this.repo.calendarSync();
-    const [feeds, trips, inbox, proposals] = await Promise.all([
-      svc.listFeeds(),
-      this.repo.listTrips(),
-      svc.listInbox(),
-      svc.listProposals(),
-    ]);
+    let feeds: Awaited<ReturnType<typeof svc.listFeeds>> = [];
+    let trips: Awaited<ReturnType<typeof this.repo.listTrips>> = [];
+    let inbox: Awaited<ReturnType<typeof svc.listInbox>> = [];
+    let proposals: Awaited<ReturnType<typeof svc.listProposals>> = [];
+    let calSyncLoadFailed = false;
+    try {
+      [feeds, trips, inbox, proposals] = await Promise.all([
+        svc.listFeeds(),
+        this.repo.listTrips(),
+        svc.listInbox(),
+        svc.listProposals(),
+      ]);
+    } catch {
+      calSyncLoadFailed = true;
+      // Fall back: trips at least come from the local store and
+      // rarely fail on their own, so try them alone.
+      try {
+        trips = await this.repo.listTrips();
+      } catch {
+        trips = [];
+      }
+    }
     const tripName = (id: string | null): string =>
       id === null
         ? 'Any trip the dates fall in'
@@ -3376,12 +3758,20 @@ export class App {
         )
         .join('');
     const parts: string[] = [];
+    // fix/settings-load-failure-class (Defect 8): a notice and retry
+    // when the initial load failed, ahead of the form that always renders.
+    if (calSyncLoadFailed) {
+      parts.push(
+        '<p class="muted">Calendar sync data could not be loaded. Your feeds are still on this device. You can add a new feed or try loading again.</p>' +
+        '<p><button type="button" class="btn-secondary" data-action-retry="calendar-sync">Try again</button></p>',
+      );
+    }
     parts.push(
       '<p class="muted">Attach a calendar feed (the secret ICS link Google Calendar, Apple Calendar, and Outlook each publish) and the app keeps it in step: on every open it checks the feed, and anything new, changed, or removed arrives as a change review on the trip. Nothing lands on a plan without your say. Feeds stay on this device only.</p>',
     );
-    if (feeds.length === 0) {
+    if (feeds.length === 0 && !calSyncLoadFailed) {
       parts.push('<p class="muted">No calendar feeds attached yet.</p>');
-    } else {
+    } else if (feeds.length > 0) {
       parts.push(
         '<ul class="plain">' +
           feeds
@@ -3413,9 +3803,9 @@ export class App {
     }
     parts.push(
       '<form id="calsync-add-form" class="calsync-add-form"><label>Name ' +
-        '<input name="label" type="text" placeholder="My calendar" /></label>' +
-        '<label>Feed link <input name="url" type="url" required placeholder="https://…/basic.ics" /></label>' +
-        '<label>Attach to <select name="tripId">' +
+        '<input name="label" type="text" placeholder="My calendar" autocomplete="off" /></label>' +
+        '<label>Feed link <input name="url" type="url" required placeholder="https://…/basic.ics" autocomplete="off" /></label>' +
+        '<label>Attach to <select name="tripId" autocomplete="off">' +
         tripOptions('') +
         '</select></label>' +
         '<p class="settings-actions"><button type="submit" class="btn-primary">Add feed</button></p></form>',
@@ -3464,7 +3854,7 @@ export class App {
                 esc(when) +
                 ' · from ' +
                 esc(entry.feedLabel) +
-                ' <select aria-label="Place this event on a trip" data-calsync-place-trip="' +
+                ' <select aria-label="Place this event on a trip" autocomplete="off" data-calsync-place-trip="' +
                 entry.feedId +
                 ':' +
                 esc(e.uid) +
@@ -3488,6 +3878,11 @@ export class App {
       );
     }
     host.innerHTML = parts.join('');
+
+    // fix/settings-load-failure-class (Defect 8): retry button wiring.
+    host.querySelector('[data-action-retry="calendar-sync"]')?.addEventListener('click', () => {
+      void this.render();
+    });
 
     const addForm = host.querySelector('#calsync-add-form') as HTMLFormElement | null;
     addForm?.addEventListener('submit', (ev) => {
@@ -3630,7 +4025,7 @@ export class App {
           esc(c.country) +
           '</label> <label class="muted">nights <input type="number" name="nights-' +
           esc(c.city) +
-          '" min="1" max="30" value="2" /></label></p>',
+          '" min="1" max="30" value="2" autocomplete="off" /></label></p>',
       )
       .join('');
     const pickSections = cities
@@ -3685,8 +4080,8 @@ export class App {
       '<form id="builder-form">' +
       '<section class="card builder-step" id="' + BUILDER_STEPS[0].anchorId + '" tabindex="-1">' +
       builderStepHeadingHtml(BUILDER_STEPS[0]) +
-      '<label>Trip title <input name="title" required /></label>' +
-      '<label>Start date <input name="start" type="date" required /></label>' +
+      '<label>Trip title <input name="title" required autocomplete="off" /></label>' +
+      '<label>Start date <input name="start" type="date" required autocomplete="off" /></label>' +
       cityRows +
       builderContinueHtml(BUILDER_STEPS[0]) +
       '</section>' +
@@ -3812,6 +4207,7 @@ export class App {
   // Inline SVG in current color, so the active tab's amber carries
   // the icon as well as the word.
   private static readonly TAB_ICONS: Record<TabKey, string> = {
+    home: icon('home', { size: 19 }),
     today: icon('today', { size: 19 }),
     plan: icon('plan', { size: 19 }),
     wallet: icon('wallet', { size: 19 }),
@@ -3849,6 +4245,7 @@ export class App {
           '">+</button>'
         : '') +
       '<nav class="tab-bar" aria-label="Trip sections">' +
+      tab('home', '#/', s.trips) +
       tab('today', '#/trip/' + tripId + '/today', s.today) +
       tab('plan', '#/trip/' + tripId, s.plan) +
       tab('wallet', '#/trip/' + tripId + '/kit', s.wallet) +
@@ -4125,6 +4522,45 @@ export class App {
             ),
       );
     }
+    // ----- Readiness summary card (Package 5) -----
+    const familySummary = overallFamilyReadiness(checks, trip.id);
+    const entryCount = readinessForCountry(checks, '').total === 0
+      ? checks.filter((c) => c.generated === true && c.tripId === trip.id && c.sourceRef !== undefined && !READINESS_RULES_IDS_SET.has(c.sourceRef)).length
+      : 0;
+    if (familySummary.size > 0) {
+      let summaryRows = '';
+      for (const family of ALL_FAMILIES) {
+        const fc = familySummary.get(family);
+        if (!fc) continue;
+        const pctDone = fc.total > 0 ? Math.round((fc.ready / fc.total) * 100) : 100;
+        summaryRows +=
+          '<li class="readiness-family-row">' +
+          '<a class="readiness-family-link" href="#/trip/' + esc(trip.id) + '/readiness/' + esc(family) + '">' +
+          '<span class="readiness-family-label">' + esc(FAMILY_LABELS[family]) + '</span>' +
+          '<span class="readiness-family-count muted">' + fc.ready + ' of ' + fc.total + ' ready</span>' +
+          '<span class="readiness-meter readiness-meter--small" role="progressbar" aria-label="' + esc(FAMILY_LABELS[family]) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pctDone + '">' +
+          '<span class="readiness-meter__fill" style="width:' + pctDone + '%"></span></span>' +
+          '</a></li>';
+      }
+      if (summaryRows) {
+        const totalAll = [...familySummary.values()].reduce((s, v) => s + v.total, 0);
+        const readyAll = [...familySummary.values()].reduce((s, v) => s + v.ready, 0);
+        // Defect 13: suppress the "0 of 0" readiness card when the
+        // trip has no readiness items at all (a placeholder trip or a
+        // trip with no entry rules). A zero total is not a readiness
+        // achievement; it is an empty state.
+        if (totalAll > 0) {
+          cards.push(
+            '<section class="card readiness-summary-card">' +
+            '<h2>Trip Readiness</h2>' +
+            '<p class="muted">' + readyAll + ' of ' + totalAll + ' items ready across all families.</p>' +
+            '<ul class="readiness-family-list plain">' + summaryRows + '</ul>' +
+            '</section>',
+          );
+        }
+      }
+    }
+
     // To-dos that landed in the days (an import, or typed in): offer to
     // move them to the Checklist, where they belong, in one tap.
     const chores = choresIn(allItems);
@@ -4164,6 +4600,12 @@ export class App {
               '</ul>'
             : '') +
           '<p><button class="btn-tertiary" data-action="parse-changed-dismiss">Got it</button></p></section>'
+        : '';
+    const dedupeNotice =
+      this.dedupeNotice && this.dedupeNotice.tripId === trip.id
+        ? '<section class="card dedupe-notice import-notice"><p>' +
+          esc(this.dedupeNotice.line) +
+          '</p><p><button class="btn-tertiary" data-action="dedupe-notice-dismiss">Got it</button></p></section>'
         : '';
     // The replan offer for an applied changed confirmation, mounted
     // as a change review into this placeholder after the HTML lands.
@@ -4535,6 +4977,7 @@ export class App {
       choresNotice +
       benchNotice +
       changedNotice +
+      dedupeNotice +
       changedReplanHtml +
       '<div class="plan-split"><div class="plan-days">' + cards.join('') + '</div>' +
       '<aside class="plan-map-pane" id="plan-map-pane" aria-label="Map of the day" hidden><h2 class="plan-map-pane__title" id="plan-map-title"></h2><div id="plan-map-host"></div><div id="plan-detail-host"></div></aside></div>' +
@@ -4545,60 +4988,7 @@ export class App {
       albumBanner +
       '</div>' +
       offlinePackHtml +
-      '<div class="plan-tools"><h2 class="plan-tools__title">Add to this trip</h2>' +
-      '<section class="card parse-review"><h2>' +
-      s.pastePrompt +
-      '</h2>' +
-      '<textarea id="paste-box" rows="7" placeholder="' +
-      s.pastePlaceholder +
-      '"></textarea>' +
-      '<p><button class="btn-secondary" data-action="parse" data-trip="' +
-      trip.id +
-      '">' +
-      s.parseButton +
-      '</button> <label class="btn-tertiary pkpass-pick">Add a wallet pass<input type="file" id="pkpass-input" accept=".pkpass,application/vnd.apple.pkpass" class="sr-only" data-trip="' + trip.id + '" /></label></p>' +
-      '<div id="parse-out">' +
-      (this.parseOutcome && (this.parseTripId === null || this.parseTripId === trip.id)
-        ? this.parsed.length || this.parsedExtras.length
-          ? '<ul class="plain parse-review__list">' + parsedList + extrasList + '</ul>' +
-            (this.parsed.length
-              ? '<p><button class="btn-primary" data-action="parse-add" data-trip="' + trip.id + '">' + s.addParsedButton + '</button></p>'
-              : '') +
-            '<p class="muted">' + s.cloudParseNote + '</p>'
-          : '<p class="muted">' + s.noBookingsFound + '</p><p class="muted">' + s.cloudParseNote + '</p>'
-        : '<p class="muted">' + s.nothingParsed + '</p>') +
-      '</div>' +
-      '<div class="ai-prompt"><h3>' +
-      s.aiPromptTitle +
-      '</h3><p class="muted">' +
-      s.aiPromptNote +
-      '</p><p><button class="btn-secondary" data-action="ai-prompt-copy">' +
-      s.aiPromptCopy +
-      '</button> <button class="btn-tertiary" data-action="ai-prompt-toggle">' +
-      s.aiPromptShow +
-      '</button></p>' +
-      '<p class="muted" id="ai-prompt-copied" hidden>' +
-      s.aiPromptCopied +
-      '</p>' +
-      '<pre id="ai-prompt-text" hidden>' +
-      esc(aiPromptText(trip, readinessPromptBlock(computeReadinessItems(trip, days, allItems, todayIso())))) +
-      '</pre></div>' +
-      this.icsOffersHtml(trip) +
-      '<p><button class="btn-secondary" data-action="export-calendar" data-trip="' +
-      trip.id +
-      '">Export this trip as a calendar file (.ics)</button></p>' +
-      '<p class="muted">Importing it again updates events instead of duplicating them.</p>' +
-      '<p><button class="btn-secondary" data-action="export-expenses" data-trip="' +
-      trip.id +
-      '">Export shared expenses as CSV</button></p>' +
-      '<p class="muted">One row per person per shared expense.</p>' +
-      '</section>' +
-      '<section class="card"><h2>' +
-      s.connectTitle +
-      '</h2><p class="muted">' +
-      s.connectNote +
-      '</p></section>' +
-      '</div>' +
+      '<div class="plan-tools plan-tools--collapsed"><a class="plan-tools__entry" href="#/trip/' + trip.id + '/import">Add to trip</a></div>' +
       '</main>' +
       this.tabBar(trip.id, 'plan');
     this.bindCommon();
@@ -5050,13 +5440,13 @@ export class App {
           (safetyState.config.enabled ? ' checked' : '') +
           ' /> Alert my safety buddy if I miss a check in</label>' +
           '<p class="muted">Your buddy must be a trip member with an account. If you do not check in by a planned time plus the grace minutes, they get one alert per missed time. Buddies without accounts keep getting the safety buddy edition instead.</p>' +
-          '<p><label>Buddy <select id="safety-buddy"><option value="">Choose a member</option>' +
+          '<p><label>Buddy <select id="safety-buddy" autocomplete="off"><option value="">Choose a member</option>' +
           buddyOptions +
           '</select></label></p>' +
-          '<p><label>Check in times (24h, comma separated) <input id="safety-due" type="text" value="' +
+          '<p><label>Check in times (24h, comma separated) <input id="safety-due" type="text" autocomplete="off" value="' +
           esc(safetyState.config.dueTimes.join(', ')) +
           '" placeholder="21:00" /></label></p>' +
-          '<p><label>Grace minutes <input id="safety-grace" type="number" min="5" max="720" value="' +
+          '<p><label>Grace minutes <input id="safety-grace" type="number" min="5" max="720" autocomplete="off" value="' +
           safetyState.config.graceMin +
           '" /></label></p>' +
           '<p class="settings-actions"><button class="btn-primary" data-action="safety-save" data-trip="' +
@@ -5111,7 +5501,6 @@ export class App {
       ': people, lists, memories and settings.</p></header><main class="trip-hub">' +
       this.safeStatus() +
       this.tripTiles(trip.id) +
-      '<div id="hub-stamps"></div><div id="hub-cities"></div>' +
       '<div class="hub-sec" data-sec="photos" hidden>' + photosCardHtml + galleryCardHtml + '</div>' +
       '<div class="hub-sec" data-sec="people" hidden>' + companionsHtml + votesHtml + '<div id="hub-collab"></div></div>' +
       '<div class="hub-sec" data-sec="safety" hidden>' + safetyHtml + '<div id="hub-passport"></div></div>' +
@@ -5132,7 +5521,7 @@ export class App {
       '<p><a class="button" href="#/trip/' +
       trip.id +
       '/exports">Share my itinerary and exports</a></p></section></div>' +
-      '<div class="hub-sec" data-sec="memories" hidden><section class="card hub-card hub-card--memories"><h2>' +
+      '<div class="hub-sec" data-sec="memories" hidden><div id="hub-stamps"></div><section class="card hub-card hub-card--memories"><h2>' +
       s.memories +
       '</h2><ul class="plain hub-links">' +
       memoryLink('#/trip/' + trip.id + '/album', s.album) +
@@ -5141,7 +5530,9 @@ export class App {
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
-      '<div class="hub-sec" data-sec="manage" hidden><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p class="hub-card__action"><a class="button" href="#/">All trips</a></p><div class="trip-delete" data-trip-delete="' +
+      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
+      esc(trip.id) +
+      '">Download trip</button></p><div class="trip-delete" data-trip-delete="' +
       esc(trip.id) +
       '"><button type="button" class="btn-tertiary btn-danger" data-action="trip-delete-ask" data-trip="' +
       esc(trip.id) +
@@ -5275,7 +5666,7 @@ export class App {
       s.icsPrompt +
       '</h3><p class="muted">' +
       s.icsNote +
-      '</p><p><input type="file" id="ics-file" accept=".ics,text/calendar" aria-label="Choose a calendar file" /></p>';
+      '</p><p><label class="btn-secondary import-hub__file-label">Choose a calendar file<input type="file" id="ics-file" accept=".ics,text/calendar" class="sr-only" /></label></p>';
     for (const note of this.icsNotes) {
       out += '<p class="muted">' + esc(note) + '</p>';
     }
@@ -5354,9 +5745,11 @@ export class App {
     cur?.addEventListener('change', async () => {
       const code = cur.value.trim().toUpperCase();
       if (code !== '' && !/^[A-Z]{3}$/.test(code)) return;
+      say(await profileService().update({ homeCurrency: code }));
+      // The FX record is the adoption mirror: kept in step so money
+      // computations that read it between boots see the latest value.
       const fx = await this.repo.getFxSettings();
       await this.repo.saveFxSettings({ ...fx, homeCurrency: code === '' ? null : code });
-      say(await profileService().update({ homeCurrency: code }));
     });
   }
 
@@ -5431,10 +5824,10 @@ export class App {
       '<p class="muted">Add the people on this trip by name so their votes count on the choices in the plan and costs can be split in Money.</p>' +
       '<p class="muted companions-card__privacy">These are names only, kept on this device. Nobody is invited, looked up or searchable, and nothing is sent. When accounts arrive, joining will be by a private link you send, never by searching for people.</p>' +
       (rows ? '<ul class="plain companions-list">' + rows + '</ul>' : '<p class="muted companions-card__empty">No companions yet.</p>') +
-      '<p class="companions-card__acting"><label class="vote-as">Voting and splitting as <select id="vote-as">' +
+      '<p class="companions-card__acting"><label class="vote-as">Voting and splitting as <select id="vote-as" autocomplete="off">' +
       options +
       '</select></label></p>' +
-      '<p class="companion-add"><input id="companion-name" placeholder="Companion name" /> ' +
+      '<p class="companion-add"><input id="companion-name" placeholder="Companion name" autocomplete="off" /> ' +
       '<button class="btn-primary" data-action="companion-add" data-trip="' +
       trip.id +
       '">Add companion</button>' +
@@ -5459,10 +5852,10 @@ export class App {
           return (
             '<li class="emergency-contact-row emergency-contact-row--editing">' +
             '<span class="emergency-contact-form">' +
-            '<label>Name <input id="ec-edit-name" value="' + esc(c.name) + '" /></label> ' +
-            '<label>Relationship <input id="ec-edit-relationship" value="' + esc(c.relationship) + '" /></label> ' +
-            '<label>Phone <input id="ec-edit-phone" value="' + esc(c.phone) + '" /></label> ' +
-            '<label>Email <input id="ec-edit-email" type="email" value="' + esc(c.email ?? '') + '" /></label> ' +
+            '<label>Name <input id="ec-edit-name" autocomplete="off" value="' + esc(c.name) + '" /></label> ' +
+            '<label>Relationship <input id="ec-edit-relationship" autocomplete="off" value="' + esc(c.relationship) + '" /></label> ' +
+            '<label>Phone <input id="ec-edit-phone" autocomplete="off" inputmode="tel" value="' + esc(c.phone) + '" /></label> ' +
+            '<label>Email <input id="ec-edit-email" type="email" autocomplete="off" value="' + esc(c.email ?? '') + '" /></label> ' +
             '<button class="btn-primary" data-action="emergency-contact-save" data-contact="' + c.id + '">Save</button> ' +
             '<button class="btn-tertiary" data-action="emergency-contact-cancel">Cancel</button>' +
             '</span></li>'
@@ -5485,10 +5878,10 @@ export class App {
         ? '<ul class="plain emergency-contacts-list">' + rows + '</ul>'
         : '<p class="muted emergency-contacts-card__empty">No emergency contacts yet. Add the people someone should call if something goes wrong on this trip.</p>') +
       '<p class="emergency-contact-form emergency-contact-add">' +
-      '<label>Name <input id="ec-add-name" placeholder="Full name" /></label> ' +
-      '<label>Relationship <input id="ec-add-relationship" placeholder="Sister, friend…" /></label> ' +
-      '<label>Phone <input id="ec-add-phone" placeholder="+1 520 555 0142" /></label> ' +
-      '<label>Email <input id="ec-add-email" type="email" placeholder="Optional" /></label> ' +
+      '<label>Name <input id="ec-add-name" placeholder="Full name" autocomplete="off" /></label> ' +
+      '<label>Relationship <input id="ec-add-relationship" placeholder="Sister, friend…" autocomplete="off" /></label> ' +
+      '<label>Phone <input id="ec-add-phone" placeholder="+1 520 555 0142" autocomplete="off" inputmode="tel" /></label> ' +
+      '<label>Email <input id="ec-add-email" type="email" autocomplete="off" placeholder="Optional" /></label> ' +
       '<button class="btn-primary" data-action="emergency-contact-add" data-trip="' +
       trip.id +
       '">Add contact</button></p></section>'
@@ -5813,10 +6206,52 @@ export class App {
       })
       .join('');
 
-    const timed = visible
-      .filter((i) => i.kind !== 'bench')
-      .sort((a, b) => (a.startMin ?? 9999) - (b.startMin ?? 9999) || a.sortOrder - b.sortOrder);
-    const bench = visible.filter((i) => i.kind === 'bench');
+    const timed = authoredDayOrder(visible.filter((i) => i.kind !== 'bench'));
+
+    // Defect 30: build the standby map ONCE in dayCard scope.
+    // standbysByTarget: target item id → bench ideas standing by for it on this card.
+    const standbysByTarget = new Map<string, Item[]>();
+    {
+      const itemsById = new Map<string, Item>();
+      for (const it of this.planAllItems) itemsById.set(it.id, it);
+      const visibleIds = new Set(visible.map((v) => v.id));
+      for (const b of this.planAllItems) {
+        if (b.kind !== 'bench' || b.status !== 'planned') continue;
+        for (const tid of (b.substituteForIds ?? [])) {
+          const t = itemsById.get(tid);
+          if (!t || t.dayId !== day.id || !visibleIds.has(t.id)) continue;
+          const list = standbysByTarget.get(t.id);
+          if (list) list.push(b);
+          else standbysByTarget.set(t.id, [b]);
+        }
+      }
+      for (const list of standbysByTarget.values()) {
+        list.sort((a, b) => a.sortOrder - b.sortOrder);
+      }
+    }
+
+    // Defect 30: a bench item that chips on this card or chips on
+    // another day's card is excluded from the bench section.
+    const chippedOnThisCard = new Set<string>();
+    for (const list of standbysByTarget.values()) {
+      for (const b of list) chippedOnThisCard.add(b.id);
+    }
+    const bench = visible.filter((i) => {
+      if (i.kind !== 'bench') return false;
+      // (a) chips on this card
+      if (chippedOnThisCard.has(i.id)) return false;
+      // (b) chips on another day's card (live target on a different day)
+      if ((i.substituteForIds ?? []).length > 0) {
+        const itemsById = new Map<string, Item>();
+        for (const it of this.planAllItems) itemsById.set(it.id, it);
+        const anyLiveOnOtherDay = (i.substituteForIds ?? []).some((tid) => {
+          const t = itemsById.get(tid);
+          return t !== undefined && t.dayId !== day.id;
+        });
+        if (anyLiveOnOtherDay) return false;
+      }
+      return true;
+    });
 
     const rowFor = (item: Item): string => {
       const branchTag =
@@ -5883,7 +6318,7 @@ export class App {
           : '';
       const promoteForm =
         this.promoteItemId === item.id
-          ? '<span class="promote"><input type="time" id="promote-time" /> <button class="btn-primary" data-action="promote-confirm" data-item="' +
+          ? '<span class="promote"><input type="time" id="promote-time" autocomplete="off" /> <button class="btn-primary" data-action="promote-confirm" data-item="' +
             item.id +
             '">Set</button></span>'
           : '';
@@ -5903,7 +6338,7 @@ export class App {
       // cancels note with it, as its expansion card does.
       const dropConsequence =
         this.dropArmId === item.id
-          ? consequenceOf({ type: 'drop', itemId: item.id }, this.planAllItems.filter((i) => i.dayId === item.dayId), { pacing: readPacing() })
+          ? consequenceOf({ type: 'drop', itemId: item.id }, this.planAllItems.filter((i) => i.dayId === item.dayId), { pacing: currentPacing() })
           : '';
       const dropButton =
         this.dropArmId === item.id
@@ -5924,11 +6359,23 @@ export class App {
         item.status === 'planned'
           ? '<span class="actions plan-row__actions">' +
             (item.kind === 'bench'
-              ? '<button class="bench-place" data-action="item-promote" data-item="' +
-                item.id +
-                '">' +
-                s.promote +
-                '</button>'
+              ? (() => {
+                  const swapTarget = this.substituteOpenId === item.id && this.substituteTargetId
+                    ? (this.planAllItems.find((t) => t.id === this.substituteTargetId) ?? null)
+                    : null;
+                  const swapHtml = swapTarget && (item.substituteForIds ?? []).length > 0 && (item.substituteForIds ?? [])[0] === swapTarget.id
+                    ? (this.swapArmId === item.id
+                        ? '<span class="plan-row__consequence muted" role="status">This replaces ' + esc(swapTarget.title) + ' and moves it to backup plans</span>' +
+                          '<button class="btn-primary" data-action="swap-in-confirm" data-item="' + item.id + '" data-target="' + swapTarget.id + '">Confirm swap</button>'
+                        : '<button class="btn-primary" data-action="swap-in" data-item="' + item.id + '" data-target="' + swapTarget.id + '">Swap in</button>')
+                    : '';
+                  return swapHtml +
+                    '<button class="bench-place" data-action="item-promote" data-item="' +
+                    item.id +
+                    '">' +
+                    s.promote +
+                    '</button>';
+                })()
               : '') +
             '<button type="button" class="btn-secondary plan-row__edit" data-action="item-edit" data-item="' + item.id + '" aria-label="Edit ' + esc(item.title) + '">' + icon('pencil') + ' Edit</button>' +
             this.howItCountsHtml(item, day.date) +
@@ -5960,7 +6407,8 @@ export class App {
         directionsUrl: (q: string) => this.locate.directionsUrl(q),
         inWallet: this.walletItemIds.has(item.id),
       });
-      const preview = noteBullets(tileSet.rest)[0] ?? (whereLine(item.notes) || '');
+      const previewCandidate = noteBullets(tileSet.rest)[0] ?? '';
+      const preview = /https?:\/\//.test(previewCandidate) ? '' : (previewCandidate || whereLine(item.notes) || '');
       const blockPx = blockHeightPx(item);
       const isOpen = this.planOpen.has(item.id) || this.dropArmId === item.id || this.promoteItemId === item.id;
       return (
@@ -5997,14 +6445,79 @@ export class App {
         tilesHtml(tileSet.tiles) +
         notesHtml(tileSet.rest) +
         actions +
-        '</div></details></li>'
+        '</div></details>' +
+        (() => {
+          const standbys = standbysByTarget.get(item.id) ?? [];
+          return standbys.map((standby) =>
+            '<button type="button" class="substitute-chip" data-action="substitute-open" data-item="' + standby.id + '" data-target="' + item.id + '">⤶ ' + esc(standby.title) + '</button>'
+          ).join('');
+        })() +
+        '</li>'
       );
     };
 
-    // The cut order has no section of its own any more: the AI ranks each
-    // day's ideas (1, 2, 3) and a late day gives up the worst rank first
-    // (core/cut-order.ts); an order the traveler set earlier still applies.
-    const cutHtml = '';
+    // Defect 30: when a substitute chip is open on Plan, render the
+    // idea's own row (via rowFor) directly after its target's row.
+    const openedStandbyHtml = (targetItem: Item): string => {
+      if (!this.substituteOpenId || !this.substituteTargetId) return '';
+      if (this.substituteTargetId !== targetItem.id) return '';
+      const standbys = standbysByTarget.get(targetItem.id) ?? [];
+      const idea = standbys.find((b) => b.id === this.substituteOpenId);
+      if (!idea) return '';
+      return rowFor(idea);
+    };
+
+    // The cut order section: shows the ranked drop priority only when
+    // real signal exists (the traveler ranked, the AI graded, or the
+    // AI's suggest ranks discriminate). On no signal the section is
+    // absent entirely; on signal it rests collapsed as a closed
+    // disclosure so it does not dominate the day card.
+    const cutEntries = hasCutOrderSignal(day, visible) ? cutOrderEntries(day, visible) : [];
+    const allExplicit = (day.cutOrder && day.cutOrder.length > 0) &&
+      cutEntries.every((e) => e.explicit);
+    const cutHtml =
+      cutEntries.length === 0
+        ? ''
+        : '<details class="cut-order-disclosure">' +
+          '<summary><h3>Skip first if late</h3></summary>' +
+          '<p class="muted">If this day runs late, these go first, in this order.</p>' +
+          '<ol class="cut-order">' +
+          cutEntries
+            .map(
+              (e, idx) =>
+                '<li data-trip="' +
+                trip.id +
+                '" data-day="' +
+                day.id +
+                '" data-item="' +
+                e.itemId +
+                '"><span class="cut-order__handle" aria-hidden="true">\u283F</span><span class="cut-order__title">' +
+                esc(e.title) +
+                '</span>' +
+                (allExplicit || e.explicit ? '' : ' <span class="muted">(in the order added)</span>') +
+                ' <span class="actions">' +
+                (idx > 0
+                  ? '<button class="btn-secondary" data-action="cut-up" data-trip="' +
+                    trip.id +
+                    '" data-day="' +
+                    day.id +
+                    '" data-item="' +
+                    e.itemId +
+                    '">Earlier</button> '
+                  : '') +
+                (idx < cutEntries.length - 1
+                  ? '<button class="btn-secondary" data-action="cut-down" data-trip="' +
+                    trip.id +
+                    '" data-day="' +
+                    day.id +
+                    '" data-item="' +
+                    e.itemId +
+                    '">Later</button>'
+                  : '') +
+                '</span></li>',
+            )
+            .join('') +
+          '</ol></details>';
 
     // The fork offer: two or more of the day's loose picks sharing a
     // daypart can become alternatives, on the traveler's word only.
@@ -6029,10 +6542,11 @@ export class App {
 
     const anchorForm =
       this.anchorFormDay === day.id
-        ? '<span class="anchor-form"><input type="time" id="anchor-start" /> <input type="time" id="anchor-end" /> <button class="btn-primary" data-action="add-anchor" data-day="' +
+        ? '<span class="anchor-form"><input type="time" id="anchor-start" autocomplete="off" /> <input type="time" id="anchor-end" autocomplete="off" /> <button class="btn-primary" data-action="add-anchor" data-day="' +
           day.id +
           '">Add</button></span>'
         : '';
+    const addItemOpen = this.addItemOpenDay === day.id;
 
     // The day's place accent, the same hash the journey hero uses, so
     // a place wears the same colors in Plan and in Today.
@@ -6040,19 +6554,9 @@ export class App {
     // A photograph leads the day when one of its places has an openly
     // licensed photo; the credit and licence travel with it, as the
     // licence requires. Days with no such photo look as they did.
-    const heroEntry = [...visible]
-      .sort((a, b) => (a.startMin ?? 1e9) - (b.startMin ?? 1e9) || a.sortOrder - b.sortOrder)
-      .map((it) => placePhotoFor(it))
-      .find((e) => e !== null && e.imageRef.startsWith('https://')) ?? null;
-    const heroHtml = heroEntry
-      ? '<figure class="day__hero"><img src="' +
-        esc(sizedPhotoRef(heroEntry.imageRef, 960)) +
-        '" alt="" loading="lazy" decoding="async" /><figcaption class="day__hero-credit">Photo: ' +
-        esc(heroEntry.credit) +
-        ', ' +
-        esc(heroEntry.license) +
-        '</figcaption></figure>'
-      : '';
+    // The Plan day card hero was removed (Package 3 compliance pass,
+    // D10: "No hero box" applies to every card template). The day's
+    // photos are credited in the journey view's disclosure.
     return (
       '<section class="card day day--accent-' +
       heroAccentIndex(dayPlace?.city ?? null) +
@@ -6060,7 +6564,6 @@ export class App {
       '" id="day-' +
       day.id +
       '">' +
-      heroHtml +
       '<h2 class="title-edit"><span class="title-edit__text">' +
       dateLabel(day.date) +
       (day.title ? ' · ' + esc(day.title) : '') +
@@ -6070,7 +6573,15 @@ export class App {
       esc(trip.id) +
       '" aria-label="Rename this day">' +
       icon('pencil', { size: 16 }) +
-      '</button> ' + dayCollapseButtonHtml(day.id) + ' <span id="forecast-' +
+      '</button> ' + dayCollapseButtonHtml(day.id) +
+      (this.pushShare
+        ? ' <button class="btn-secondary btn-compact" data-action="day-share" data-trip="' +
+          trip.id +
+          '" data-day="' +
+          day.id +
+          '">Share this day</button>'
+        : '') +
+      ' <span id="forecast-' +
       day.id +
       '"></span> <span class="holiday-line" id="holiday-' +
       day.id +
@@ -6080,8 +6591,6 @@ export class App {
       day.id +
       '"></div>' +
       '<p class="day-times">' +
-      s.dayTimes +
-      ': ' +
       times +
       '.' +
       '</p>' +
@@ -6090,20 +6599,12 @@ export class App {
       // no booking references, costs, or private items (core
       // /day-snapshot.ts runs the editions' own sanitizer and safety
       // scan), and the link expires in seven days.
-      (this.pushShare
-        ? '<p class="day-share"><button class="btn-secondary" data-action="day-share" data-trip="' +
-          trip.id +
-          '" data-day="' +
+      (this.pushShare && this.dayShareLinks.get(day.id)
+        ? '<p class="day-share"><span class="muted day-share__path">' +
+          esc(this.dayShareLinks.get(day.id)!.path) +
+          '</span> <button class="btn-danger" data-action="day-share-revoke" data-day="' +
           day.id +
-          '">Share this day</button>' +
-          (this.dayShareLinks.get(day.id)
-            ? ' <span class="muted day-share__path">' +
-              esc(this.dayShareLinks.get(day.id)!.path) +
-              '</span> <button class="btn-danger" data-action="day-share-revoke" data-day="' +
-              day.id +
-              '">Revoke</button>'
-            : '') +
-          '</p>'
+          '">Revoke</button></p>'
         : '') +
       // Staying at lines: stays that checked in on an earlier day and
       // still cover this one, named in one slim line each. The full
@@ -6156,12 +6657,16 @@ export class App {
         const gaps = gapsBetween(timed);
         const ideas = ideasForDay(this.planAllItems, day.id, day.date);
         const used = new Set<string>();
+        let prevTimedItem: typeof timed[0] | null = null;
         return timed
           .map((it) => {
             const g = gaps.get(it.id);
             let cue = g ? cueForGap(g, ideas.filter((d) => !used.has(d.item.id))) : null;
             if (cue) used.add(cue.item.id);
-            return (g ? gapHtml(g, cue, day.id) : '') + rowFor(it);
+            const dist = g ? walkingLabel(prevTimedItem?.coords ?? null, it.coords ?? null) : null;
+            const html = (g ? gapHtml(g, cue, day.id, dist) : '') + rowFor(it) + openedStandbyHtml(it);
+            prevTimedItem = it;
+            return html;
           })
           .join('');
       })() +
@@ -6169,28 +6674,33 @@ export class App {
       '<h3>' +
       s.bench +
       '</h3><ul class="plain">' +
-      bench.map(rowFor).join('') +
+      bench.map((it) => rowFor(it) + openedStandbyHtml(it)).join('') +
       '</ul>' +
       forkOfferHtml +
       cutHtml +
-      '<div class="add-item"><input id="add-title-' +
-      day.id +
-      '" placeholder="' +
-      s.addItemTitle +
-      '" value="' +
-      esc(this.addTitleDrafts.get(day.id) ?? '') +
-      '" /> ' +
-      '<button class="btn-secondary" data-action="anchor-it" data-day="' +
-      day.id +
-      '">' +
-      s.anchorIt +
-      '</button> ' +
-      '<button class="btn-secondary" data-action="bench-it" data-day="' +
-      day.id +
-      '">' +
-      s.benchIt +
-      '</button> ' +
-      anchorForm +
+      '<div class="add-item">' +
+      (addItemOpen
+        ? '<input id="add-title-' +
+          day.id +
+          '" placeholder="' +
+          s.addItemTitle +
+          '" autocomplete="off" value="' +
+          esc(this.addTitleDrafts.get(day.id) ?? '') +
+          '" /> ' +
+          '<button class="btn-secondary" data-action="anchor-it" data-day="' +
+          day.id +
+          '">' +
+          s.anchorIt +
+          '</button> ' +
+          '<button class="btn-secondary" data-action="bench-it" data-day="' +
+          day.id +
+          '">' +
+          s.benchIt +
+          '</button> ' +
+          anchorForm
+        : '<button class="btn-secondary add-item__open" data-action="add-item-open" data-day="' +
+          day.id +
+          '">+ Add</button>') +
       '</div></section>'
     );
   }
@@ -6201,17 +6711,36 @@ export class App {
   // checks as they stand afterwards.
   private async ensureReadiness(trip: Trip, days: Day[], items: Item[]): Promise<Check[]> {
     const existing = await this.repo.listChecks(trip.id);
-    const today = todayIso();
-    const plans = [
-      generateReadiness(trip, days, items, existing, ENTRY_RULES, today),
-      generateReadinessLayer(trip, days, items, existing, today),
-    ];
-    const created = plans.flatMap((p) => p.create);
-    for (const check of created) await this.repo.saveCheck(check);
-    const retired = new Set(plans.flatMap((p) => p.retire).map((c) => c.id));
+
+    // Entry-form readiness (existing behaviour, untouched)
+    const plan = generateReadiness(trip, days, items, existing, ENTRY_RULES, todayIso());
+    for (const check of plan.create) await this.repo.saveCheck(check);
+    const retired = new Set(plan.retire.map((c) => c.id));
     for (const id of retired) await this.repo.removeCheck(id);
-    if (created.length === 0 && retired.size === 0) return existing;
-    return [...existing.filter((c) => !retired.has(c.id)), ...created];
+
+    // Family readiness (Package 5): all five families generate for
+    // everyone. These are local features that cost nothing to run, so
+    // the repo's monetization design ("only the surface with a real
+    // per-use cost" is gated) leaves them ungated.
+    const afterEntry =
+      plan.create.length === 0 && retired.size === 0
+        ? existing
+        : [...existing.filter((c) => !retired.has(c.id)), ...plan.create];
+
+    const familyPlan = generateFamilyReadiness(
+      trip,
+      days,
+      items,
+      afterEntry,
+      ALL_FAMILIES,
+      todayIso(),
+    );
+    for (const check of familyPlan.create) await this.repo.saveCheck(check);
+    const familyRetired = new Set(familyPlan.retire.map((c) => c.id));
+    for (const id of familyRetired) await this.repo.removeCheck(id);
+
+    if (familyPlan.create.length === 0 && familyRetired.size === 0) return afterEntry;
+    return [...afterEntry.filter((c) => !familyRetired.has(c.id)), ...familyPlan.create];
   }
 
   // The pinned country review card above the first day in a new country
@@ -6236,13 +6765,74 @@ export class App {
     );
   }
 
+  // ---------- Readiness family drill-down (Package 5) ----------
+
+  private async renderReadinessFamily(tripId: string, family: ReadinessFamily): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const checks = await this.repo.listChecks(tripId);
+    const familyChecks = checksForFamily(checks, tripId, family);
+    const label = FAMILY_LABELS[family] ?? family;
+
+    const done = familyChecks.filter((c) => c.done === true);
+    const open = familyChecks.filter((c) => c.done !== true);
+
+    const renderRow = (c: Check): string => {
+      const isDone = c.done === true;
+      return (
+        '<li class="today-checks__item checks-row' +
+        (isDone ? ' checks-row--done done' : '') +
+        '">' +
+        '<span class="today-checks__title checks-row__title">' + esc(c.title) + '</span>' +
+        (c.notes ? '<span class="today-checks__meta checks-row__meta">' + esc(c.notes) + '</span>' : '') +
+        '<button class="today-checks__complete checks-row__toggle' +
+        (isDone ? ' btn-secondary' : '') +
+        '" data-action="readiness-family-toggle" data-check-id="' + esc(c.id) + '" data-done="' +
+        (isDone ? '0' : '1') +
+        '">' +
+        (isDone ? 'Reopen' : 'Done') +
+        '</button></li>'
+      );
+    };
+
+    const pct = familyChecks.length
+      ? Math.round((done.length / familyChecks.length) * 100)
+      : 100;
+
+    this.root.innerHTML =
+      '<section class="page readiness-family-page">' +
+      '<p><a href="#/trip/' + esc(tripId) + '">&larr; Back to trip</a></p>' +
+      '<h1>' + esc(label) + '</h1>' +
+      '<p class="muted">' + done.length + ' of ' + familyChecks.length + ' ready</p>' +
+      '<span class="readiness-meter" role="progressbar" aria-label="' + esc(label) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">' +
+      '<span class="readiness-meter__fill" style="width:' + pct + '%"></span></span>' +
+      (open.length
+        ? '<ul class="today-checks__list plain">' + open.map(renderRow).join('') + '</ul>'
+        : '') +
+      (done.length
+        ? '<details class="readiness-done"><summary>Completed (' + done.length + ')</summary>' +
+          '<ul class="today-checks__list plain">' + done.map(renderRow).join('') + '</ul></details>'
+        : '') +
+      (familyChecks.length === 0
+        ? '<p class="muted">No items for this family on this trip.</p>'
+        : '') +
+      '</section>';
+  }
+
   // ---------- Today view ----------
 
   /** Collaboration on the day view (parity build step 1): presence,
    *  the day's comment thread, and the trip activity feed, mounted
    *  into the #today-collab slot. Only a trip member with a live
    *  collaboration session gets the section at all; a local only or
-   *  signed out traveler sees the day exactly as before. */
+   *  signed out traveler sees the day exactly as before.
+   *  Context gate: the section renders only when the trip has at
+   *  least one other member. A solo trip (one member: the owner)
+   *  sees no presence line, no comments section, and no activity
+   *  feed, because those surfaces serve shared trips only. */
   private async mountCollabDay(trip: Trip, day: Day, seq: number): Promise<void> {
     const collab = this.collab;
     if (!collab) return;
@@ -6251,6 +6841,14 @@ export class App {
     const role: TripRole | null = await collab.myRole(trip.id);
     if (seq !== this.renderSeq || !el.isConnected) return;
     if (role === null) return;
+    // Context gate: collaboration surfaces serve shared trips only.
+    // A solo trip (one member, the owner themselves) has nobody to
+    // collaborate with, so presence, comments, and activity are
+    // suppressed. This is the same pattern group votes uses
+    // (companions.length > 0).
+    const members = await collab.listMembers(trip.id);
+    if (seq !== this.renderSeq || !el.isConnected) return;
+    if (members.length <= 1) return;
     const user = this.account?.currentUser() ?? null;
     let lastComments: TripComment[] = [];
     let lastPresence: Parameters<typeof presenceHtml>[0] = [];
@@ -6447,7 +7045,7 @@ export class App {
       let puff = '';
       if (isDayFinished(dayItems, nowMin)) {
         const events = await this.repo.listEvents(trip.id);
-        const mood = dayMood(dayItems, events, day.date, dayLoad(dayItems.filter((i) => i.status !== 'dropped'), { pacing: readPacing() }).ratio);
+        const mood = dayMood(dayItems, events, day.date, dayLoad(dayItems.filter((i) => i.status !== 'dropped'), { pacing: currentPacing() }).ratio);
         if (mood) {
           card = momentCard({ pose: mood.pose, title: mood.title, detail: mood.detail, tone: mood.pose === 'tired' || mood.pose === 'pivot' ? 'soft' : 'bright' });
           if (mood.kind === 'great') puff = 'day-done:' + day.id;
@@ -6472,6 +7070,14 @@ export class App {
     }
   }
 
+  /** Collaboration on the trip hub (parity build step 1): the
+   *  members list with roles, and the owner's invite link tools,
+   *  mounted into the #hub-collab slot. Members only, as above.
+   *  Context gate: the section renders only when the trip has at
+   *  least one other member. A solo trip owner sees no members
+   *  section, because the members and invite surfaces serve shared
+   *  trips only. The invite link tools remain accessible through
+   *  the section once a second member joins. */
   private async mountCollabMembers(trip: Trip): Promise<void> {
     const collab = this.collab;
     if (!collab) return;
@@ -6485,6 +7091,11 @@ export class App {
     const role = await collab.myRole(trip.id);
     if (!el.isConnected) return;
     if (role === null) return;
+    // Context gate: collaboration members section serves shared
+    // trips only. A solo trip (one member) has nobody to list.
+    const initialMembers = await collab.listMembers(trip.id);
+    if (!el.isConnected) return;
+    if (initialMembers.length <= 1) return;
     const user = this.account?.currentUser() ?? null;
     const renderSection = async (): Promise<void> => {
       const [members, inviteLinks] = await Promise.all([
@@ -6704,7 +7315,7 @@ export class App {
     const next = nextAnchor(visible, now);
     // Traveler pacing (device local setting, ui/pacing-settings.ts):
     // scales the buffer component of every leave by derived below.
-    const pacing = readPacing();
+    const pacing = currentPacing();
     // Keep it simple (device local setting, ui/now-screen.ts; the
     // grown form of the round 1 low power toggle, round 2 item 6):
     // while it is on, Today renders the Now screen plus the plain
@@ -6838,6 +7449,15 @@ export class App {
     // FIX: check the generation before the first full-path DOM write.
     if (seq !== this.renderSeq) return;
 
+    // Fog of war: this trip's track recording opt in, read before
+    // the quickbar renders so its toggle states the current choice;
+    // the recording start and stop below use the same read.
+    const trackOptInRecord = await this.repo.rawStore().get<{ id: string; enabled?: boolean }>(
+      'settings',
+      'track-recording:' + trip.id,
+    );
+    const trackEnabled = trackOptInRecord?.enabled === true;
+
     // Adjust my day: the hero button, or the open panel (choose, review,
     // or the applied confirmation with its undo).
     let adjustSection = '';
@@ -6866,7 +7486,7 @@ export class App {
           const sit = this.adjustSituation(this.adjust);
           const legMinutes = sit ? await this.routedLegs(day, items, trip) : undefined;
           adjustSection = sit
-            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections, pacing: readPacing(), habits: readHabits(), legMinutes }))
+            ? adjustReviewHtml(proposeAdjustment({ day, items, nowMin: now, situation: sit, branchSelections: selections, pacing: currentPacing(), habits: readHabits(), legMinutes }))
             : adjustChooseHtml(day, visible, now, behindMin);
         }
       } else {
@@ -6885,17 +7505,16 @@ export class App {
       ' <span id="today-forecast"></span></h1>' +
       (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() + ((): string => { const ph = phraseOfDay(cityForDay(day, items)?.city ?? null, day.date); return ph ? '<p class="today-season today-phrase">' + esc(phraseLine(ph)) + '</p>' : ''; })() : '') +
       '<div id="today-moment"></div></header>' +
-      // Documents and Essentials are a permanent pinned bar on
-      // Today, not words in the scrolling header (owner addition,
-      // Nov 29, 2026): the ticket vault is the thing a traveler
-      // needs in one tap at a gate, and Essentials carries the
-      // emergency content, so both stay visible while the day
-      // scrolls under them. The header keeps only its Back link
-      // and the date line; the bar is the one place the two live.
-      // One compact segmented control at caption scale with icons
-      // (iteration 4, item 8): the same three modes, roughly half
-      // the former height. Function unchanged.
-      '<nav class="today-quickbar" aria-label="Today options"><button class="today-quickbar__btn" data-action="low-power">' +
+      // The Today quickbar: a compact segmented control at caption
+      // scale with icons (iteration 4, item 8). It carries Simple
+      // view (the Keep it simple toggle for this page), the peek
+      // button (tomorrow or next day), and the live sharing status
+      // when active. Documents and Essentials live on the Kit tab
+      // only: one home per feature, no second entry point here.
+      '<nav class="today-quickbar" aria-label="Today options"><button class="today-quickbar__btn" data-action="track-recording" data-trip="' + esc(trip.id) + '">' +
+    icon('plan') +
+    (trackEnabled ? 'Recording walk' : 'Record walk') +
+    '</button><button class="today-quickbar__btn" data-action="low-power">' +
       icon('eye') +
       // The button is labeled by what it does (iteration 9,
       // leg D): one tap switches Today to the simple view (the
@@ -6913,7 +7532,17 @@ export class App {
         ? '<button class="today-quickbar__btn today-quickbar__btn--live" data-action="share-status" data-trip="' +
           esc(trip.id) + '" data-day="' + esc(day.id) + '">Sharing location</button>'
         : '') +
-      '</nav><main>' +
+      '</nav>' +
+      // Fog of war: the opt in explanation, shown while this trip's
+      // track recording is on. Every sentence is true of the landed
+      // behavior: foreground only recording on Today, the track in
+      // the device local settings collection, excluded from exports
+      // and backups, clearable per day from the map, and removed
+      // with the trip when the trip is deleted.
+      (trackEnabled
+        ? '<p class="today-track-explain muted">Your location is recorded every few seconds while Today is open and drawn on the day\u2019s map. Recording stops when you leave Today or close the app. Your track stays on this phone only and is never included in any export or backup. You can clear a day\u2019s track from the map, or delete all tracks by deleting the trip.</p>'
+        : '') +
+      '<main>' +
       this.previewBanner(trip.id, day, previewDate !== null) +
       (stage !== 'during' && this.todayPreviewTripId === tripId
         ? voiceNoteHtml(
@@ -7035,51 +7664,45 @@ export class App {
     }
     const allChecks = dedupeChecks(await this.repo.listChecks(tripId));
     const tripItems = await this.repo.listTripItems(tripId);
+    // Defect 13: a placeholder trip (auto-created by the startup
+    // flow, no user content) must not render live trip copy in the
+    // evening section: no recap, no tomorrow pack, no tonight card,
+    // and the checks mount is suppressed because there are no checks
+    // to show. The placeholder detection is strict: it fires only
+    // when the title, single-day span, and zero items all hold, so a
+    // trip the traveler started filling is never suppressed.
+    const isTripPlaceholder = isPlaceholderTrip(trip, tripItems);
     // All branches across every day on this trip, so the multi day
     // disruption preview can pass each following day's own recorded
     // selections into the reflow instead of only the target day's.
     const allTripBranches = (await Promise.all(days.map((d) => this.repo.listBranches(d.id)))).flat();
     if (seq !== this.renderSeq) return;
     const checksEl = this.root.querySelector('#today-checks');
-    if (checksEl) {
-      // The checks surface takes the trip's whole check list, not just
-      // this day's: it splits them into Before you go and Today itself
-      // (core/checks splitChecks), hides tomorrow's day checks until
-      // tomorrow, and derives cancellation deadline decisions from
-      // the checks plus the trip's items.
-      this.mounts.push(
-        mountTodayChecks(checksEl as HTMLElement, {
-          checks: allChecks,
-          items: tripItems,
-          days,
-          now: new Date().toISOString(),
-          zone: dayZone,
-          limit: 3,
-          allHref: '#/trip/' + trip.id + '/checks',
-          onComplete: async (checkId) => {
-            const c = allChecks.find((x) => x.id === checkId);
-            if (c) {
-              await this.repo.saveCheck({ ...c, done: true });
-              await this.render();
-            }
-          },
-          onCancelBooking: async (itemId, checkId) => {
-            const item = tripItems.find((x) => x.id === itemId);
-            if (item) {
-              await this.repo.saveItem({ ...item, status: 'dropped' });
-              await this.repo.logEvent(
-                trip.id,
-                item.id,
-                'dropped',
-                'Cancellation decision from the checks list',
-              );
-            }
-            const c = allChecks.find((x) => x.id === checkId);
-            if (c) await this.repo.saveCheck({ ...c, done: true });
-            await this.render();
-          },
-        }),
-      );
+    if (checksEl && !isTripPlaceholder) {
+      // Checks on Today: a compact summary line showing the count of
+      // open checks and the nearest deadline, tapping through to the
+      // full checks view. When nothing is due, no line renders.
+      const checksNowIso = new Date().toISOString();
+      const openChecks = allChecks.filter((c) => checkIsOpen(c));
+      if (openChecks.length > 0) {
+        const nearest = openChecks
+          .filter((c) => c.deadline)
+          .sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
+        const line = document.createElement('a');
+        line.className = 'today-checks-summary';
+        line.href = '#/trip/' + trip.id + '/checks';
+        const count = openChecks.length;
+        let label = count === 1 ? '1 to do' : count + ' to do';
+        if (nearest) {
+          const nd = new Date(nearest.deadline + 'T00:00:00Z');
+          const deadlineLabel = Number.isNaN(nd.getTime())
+            ? nearest.deadline
+            : nd.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+          label += ', nearest due ' + deadlineLabel;
+        }
+        line.textContent = label;
+        (checksEl as HTMLElement).appendChild(line);
+      }
     }
     // Behind schedule honesty: one mount, gated to the actual
     // today. renderToday falls back to the first day before the
@@ -7176,10 +7799,38 @@ export class App {
     const positionQuery = todayPosition
       ? todayPosition.lat + ',' + todayPosition.lng
       : null;
-    const travelFromHere = async (item: Item): Promise<number | null> =>
-      positionQuery
-        ? resolveTravelMin(this.travelTime, positionQuery, placeQueryFor(item))
-        : null;
+    // Fog of war: foreground track recording while Today is open.
+    // Starts only when this trip's opt in is on and location is on;
+    // any other state stops a recording left running.
+    if (trackEnabled && locationEnabled()) {
+      const { startRecording, isRecording } = await import('../services/track-recording');
+      if (!isRecording()) {
+        startRecording(this.repo.rawStore(), trip.id, day.id);
+      }
+    } else {
+      const { stopRecording, isRecording } = await import('../services/track-recording');
+      if (isRecording()) stopRecording();
+    }
+    // Load the day's track for rendering on the map and the recap.
+    const dayTrackRecord = await this.repo.rawStore().get<{
+      id: string; points: { lat: number; lng: number; t: number }[];
+    }>('settings', trackRecordId(day.id));
+    const trackPoints: { lat: number; lng: number }[] =
+      dayTrackRecord?.points?.map((p) => ({ lat: p.lat, lng: p.lng })) ?? [];
+    if (seq !== this.renderSeq) return;
+    const travelFromHere = async (item: Item): Promise<number | null> => {
+      if (!positionQuery) return null;
+      const routed = await resolveTravelMin(this.travelTime, positionQuery, placeQueryFor(item));
+      if (routed !== null) return routed;
+      // Offline fallback: Haversine walking estimate from device
+      // position to stored coords when the travel time seam has no
+      // network. The bench ranking then has a distance signal in
+      // airplane mode.
+      if (todayPosition && item.coords) {
+        return walkingEstimate(todayPosition, item.coords).walkingMin;
+      }
+      return null;
+    };
 
     // Direction D components: the next stop's expansion, the
     // journey day view, and one swap deck per branch on this day.
@@ -7241,6 +7892,34 @@ export class App {
               const target = headerNext;
               void (async () => {
                 await this.repo.saveItem({ ...target, status: 'dropped' });
+                // Replan engine: propose a replacement from the bench.
+                const replanGap = gapForDropped(target);
+                if (replanGap && detailEl) {
+                  const replanBench = items.filter(
+                    (i: Item) => i.kind === 'bench' && i.startMin === null && i.status === 'planned',
+                  );
+                  const replanPlace = cityForDay(day, items)?.city ?? null;
+                  const replanForecastRaw = replanPlace
+                    ? await this.forecast.forecastFor(replanPlace, day.date).catch(() => null)
+                    : null;
+                  const replanForecast = replanForecastRaw
+                    ? { rain: forecastContextWeather(replanForecastRaw) === 'rain' }
+                    : null;
+                  const replanProposal = proposeReplacement({
+                    dropped: target,
+                    day,
+                    dayItems: visible,
+                    benchIdeas: replanBench,
+                    gap: replanGap,
+                    dayDate: day.date,
+                    now,
+                    forecast: replanForecast,
+                    pacing,
+                  });
+                  if (replanProposal) {
+                    this.replanProposal = { tripId: trip.id, dayId: day.id, proposal: replanProposal };
+                  }
+                }
                 await this.render();
               })();
             } else if (action === 'recalculate') {
@@ -7625,6 +8304,7 @@ export class App {
       delayMin.value = '30';
       delayMin.className = 'disruption__delay-min';
       delayMin.setAttribute('aria-label', 'Delay in minutes');
+      delayMin.setAttribute('autocomplete', 'off');
       const previewWith = (disruption: Disruption): void => {
         // The target day is planned from its branch visible items,
         // exactly as the single day planDisruption call did before:
@@ -7728,7 +8408,7 @@ export class App {
 
     const showDetail = (
       item: Item,
-      opts?: { recoveryFirst?: boolean; upNext?: boolean },
+      opts?: { recoveryFirst?: boolean; upNext?: boolean; swapTarget?: Item },
     ): void => {
       if (!detailEl) return;
       clearDetailMounts();
@@ -7887,9 +8567,43 @@ export class App {
         onDrop: (it: Item) => {
           void (async () => {
             await this.setItemStatus(it.id, 'dropped');
+            // Replan engine: propose a replacement from the bench.
+            const replanGap = gapForDropped(it);
+            if (replanGap && detailEl) {
+              const replanBench = items.filter(
+                (i: Item) => i.kind === 'bench' && i.startMin === null && i.status === 'planned',
+              );
+              const replanPlace = cityForDay(day, items)?.city ?? null;
+              const replanForecastRaw = replanPlace
+                ? await this.forecast.forecastFor(replanPlace, day.date).catch(() => null)
+                : null;
+              const replanForecast = replanForecastRaw
+                ? { rain: forecastContextWeather(replanForecastRaw) === 'rain' }
+                : null;
+              const replanProposal = proposeReplacement({
+                dropped: it,
+                day,
+                dayItems: visible,
+                benchIdeas: replanBench,
+                gap: replanGap,
+                dayDate: day.date,
+                now,
+                forecast: replanForecast,
+                pacing,
+              });
+              if (replanProposal) {
+                this.replanProposal = { tripId: trip.id, dayId: day.id, proposal: replanProposal };
+              }
+            }
             await this.render();
           })();
         },
+        ...(item.kind === 'bench' && opts?.swapTarget && (item.substituteForIds ?? []).length > 0 && (item.substituteForIds ?? [])[0] === opts.swapTarget.id
+          ? {
+              onSwapIn: (_it: Item, _targetId: string) => { void this.performSubstituteSwap(item, opts!.swapTarget as Item); },
+              swapTargetTitle: opts!.swapTarget!.title,
+            }
+          : {}),
         // A booking's expansion carries its Plan B: the fallback built
         // from the trip's own bench, checks, and cutoffs, with the
         // assembled recovery view ahead of its text.
@@ -8069,13 +8783,21 @@ export class App {
       // thread, loaded like the photos and confirmations above and
       // merged into the same options object, so an async arrival
       // never erases another field. No collaboration session
-      // (signed out, local only, or not a member) leaves the options
+      // (signed out, local only, or not a member) and no solo trip
+      // (one member, the owner themselves) leaves the options
       // untouched and the expansion renders no comments block.
       const collabSvc = this.collab;
       if (collabSvc) {
         const loadCollabComments = async (): Promise<void> => {
           const role = await collabSvc.myRole(trip.id);
           if (role === null) return;
+          // Context gate: collaboration surfaces serve shared trips only.
+          // A solo trip (one member, the owner themselves) has nobody to
+          // collaborate with, so item comments are suppressed, matching
+          // mountCollabDay and mountCollabMembers.
+          const members = await collabSvc.listMembers(trip.id);
+          if (seqNow !== this.renderSeq || !detailEl.isConnected) return;
+          if (members.length <= 1) return;
           const user = this.account?.currentUser() ?? null;
           let thread = commentsForItem(
             await collabSvc.listComments(trip.id),
@@ -8361,6 +9083,37 @@ export class App {
         upNext: wentWrongItemId === null,
       });
     }
+    // Mount the replan engine proposal, if any.
+    if (detailEl && this.replanProposal && this.replanProposal.tripId === trip.id && this.replanProposal.dayId === day.id) {
+      const pending = this.replanProposal;
+      const replanBox = document.createElement('div');
+      replanBox.className = 'replan-proposal';
+      detailEl.appendChild(replanBox);
+      replanBox.appendChild(
+        renderChangeReview(pending.proposal.review, {
+          onApply: () => {
+            void (async () => {
+              // Write the placed replacement and any reflowed items.
+              for (const it of pending.proposal.reflowResult.items) {
+                const orig = visible.find((o: Item) => o.id === it.id);
+                if (!orig || orig.startMin !== it.startMin || orig.endMin !== it.endMin || orig.status !== it.status || orig.kind !== it.kind) {
+                  await this.repo.saveItem(it);
+                }
+              }
+              await undoHistory.record(
+                unifiedEntryForReflowUndo(trip.id, 'reflow', 'Bench replacement', pending.proposal.undo),
+              );
+              this.replanProposal = null;
+              await this.render();
+            })();
+          },
+          onCancel: () => {
+            this.replanProposal = null;
+            void this.render();
+          },
+        }),
+      );
+    }
     // The day's unplaced bench ideas, derived inside the journey
     // mount below and read again by the decks mount after it: the
     // bench ideas deck in #today-decks offers the same ideas the
@@ -8470,6 +9223,25 @@ export class App {
             this.root.querySelector('#today-decks')?.scrollIntoView({ behavior: preferredScrollBehavior() });
           },
           onSelect: (item: Item) => showDetail(item),
+          onSelectStandby: (idea: Item, target: Item) => showDetail(idea, { swapTarget: target } as { recoveryFirst?: boolean; upNext?: boolean; swapTarget?: Item }),
+          standbysByTargetId: (() => {
+            const map = new Map<string, Item[]>();
+            const allById = new Map<string, Item>();
+            for (const it of tripItems) allById.set(it.id, it);
+            const visIds = new Set(visible.map((v) => v.id));
+            for (const b of tripItems) {
+              if (b.kind !== 'bench' || b.status !== 'planned') continue;
+              for (const tid of (b.substituteForIds ?? [])) {
+                const t = allById.get(tid);
+                if (!t || t.dayId !== day.id || !visIds.has(t.id)) continue;
+                const list = map.get(t.id);
+                if (list) list.push(b);
+                else map.set(t.id, [b]);
+              }
+            }
+            for (const list of map.values()) list.sort((a, b) => a.sortOrder - b.sortOrder);
+            return map as ReadonlyMap<string, Item[]>;
+          })(),
           // The day map supply (parity build step 2): catalog
           // coordinates through the same resolver the travel time
           // provider uses, the day city's catalog for corridor
@@ -8482,6 +9254,22 @@ export class App {
             // The map is always the top of Today when the day has places;
             // the sheet's drag is how a traveler gives it more or less room.
             initialMapOn: true,
+            // Fog of war: the day's walked track as a polyline layer.
+            trackPoints: trackPoints.length > 0 ? trackPoints : undefined,
+            // Fog of war: clearing the day's track from the map.
+            // Present only when the day has a track; removes the
+            // record and re-renders, so the polyline and the
+            // button both go.
+            ...(trackPoints.length > 0
+              ? {
+                  onClearTrack: () => {
+                    void (async () => {
+                      await this.repo.rawStore().remove('settings', 'day-track:' + day.id);
+                      await this.render();
+                    })();
+                  },
+                }
+              : {}),
             live: {
               relation: day.date < todayIso() ? 'past' : day.date > todayIso() ? 'future' : 'today',
               nowMin: new Date().getHours() * 60 + new Date().getMinutes(),
@@ -8863,7 +9651,7 @@ export class App {
       })();
     };
     const recapEl = this.root.querySelector('#today-recap');
-    if (recapEl) {
+    if (recapEl && !isTripPlaceholder) {
       const tripItems = await this.repo.listTripItems(tripId);
       const events = await this.repo.listEvents(tripId);
       const recapRecord = await this.repo.getRecap(tripId, day.id);
@@ -8872,7 +9660,7 @@ export class App {
       const recap = buildDayRecap({
         day,
         items: tripItems,
-        events,
+        events: [],
         checks: allChecks,
         record: recapRecord,
         photos: dayPhotos,
@@ -9031,10 +9819,9 @@ export class App {
         mountEveningRecap(recapEl as HTMLElement, {
           recap,
           line: recapLine(recap, { inProgress: recapInProgress(recap) }),
-          doneTitles: tripItems
-            .filter((i) => i.dayId === day.id && i.status === 'done')
-            .sort((a, b) => (a.startMin ?? 0) - (b.startMin ?? 0))
-            .map((i) => i.title),
+          doneTitles: authoredDayOrder(
+            tripItems.filter((i) => i.dayId === day.id && i.status === 'done'),
+          ).map((i) => i.title),
           onShare: (text) => {
             void (async () => {
               const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
@@ -9071,6 +9858,11 @@ export class App {
             })();
           },
           money: recapMoney,
+          // Fog of war: the day's walked distance from its track.
+          walkedKm:
+            dayTrackRecord && dayTrackRecord.points.length > 1
+              ? trackDistanceKm(dayTrackRecord.points)
+              : undefined,
           tomorrowDecision,
           onSwapTomorrowDecision: swapTomorrowBranch,
           onResolveTomorrowDecision: resolveTomorrowBranch,
@@ -9102,7 +9894,7 @@ export class App {
       );
     }
     const packEl = this.root.querySelector('#today-pack');
-    if (packEl && nextDay && nextPack && nextBundle) {
+    if (packEl && nextDay && nextPack && nextBundle && !isTripPlaceholder) {
       this.mounts.push(
         mountTomorrowPack(packEl as HTMLElement, {
           pack: nextPack,
@@ -9131,7 +9923,7 @@ export class App {
     // exists: with the shipped empty provider registry it renders
     // nothing, and it renders only candidates that survive the filter.
     const tonightEl = this.root.querySelector('#today-tonight');
-    if (tonightEl) {
+    if (tonightEl && !isTripPlaceholder) {
       this.mounts.push(
         mountTonightCard(tonightEl as HTMLElement, {
           place: cityForDay(day, items)?.city ?? day.title,
@@ -9149,12 +9941,52 @@ export class App {
     const lifelineEl = this.root.querySelector('#today-lifeline');
     if (lifelineEl) {
       const lifelineDay = nextDay ?? day;
+      const lifelineData = buildLifeline({ trip, day: lifelineDay, days, items: tripItems });
       this.mounts.push(
         mountLifeline(lifelineEl as HTMLElement, {
-          lifeline: buildLifeline({ trip, day: lifelineDay, days, items: tripItems }),
+          lifeline: lifelineData,
           day: lifelineDay,
         }),
       );
+      // Wallpaper controls beside the Lifeline card, Android only.
+      // On non-Android platforms neither the button nor the toggle
+      // renders: the button would be a silent no-op, and the toggle
+      // would enqueue work that never runs. Capacitor.getPlatform()
+      // is already imported in app.ts.
+      if (Capacitor.getPlatform() === 'android') {
+        const wallpaperControls = document.createElement('div');
+        wallpaperControls.className = 'lifeline-wallpaper';
+        wallpaperControls.innerHTML =
+          '<button type="button" class="btn-secondary" data-action="set-wallpaper">Set as wallpaper</button>' +
+          '<label class="lifeline-wallpaper__daily"><input type="checkbox" data-action="wallpaper-daily"> Update my lock screen daily</label>';
+        const setBtn = wallpaperControls.querySelector('[data-action="set-wallpaper"]') as HTMLButtonElement;
+        setBtn.addEventListener('click', () => {
+          void (async () => {
+            const { setWallpaper } = await import('../services/wallpaper');
+            await setWallpaper(lifelineData);
+          })();
+        });
+        // Daily auto-update toggle.
+        const dailyCheck = wallpaperControls.querySelector('[data-action="wallpaper-daily"]') as HTMLInputElement;
+        void (async () => {
+          const record = await this.repo.rawStore().get<{ id: string; enabled?: boolean }>('settings', 'lifeline-wallpaper');
+          dailyCheck.checked = record?.enabled === true;
+        })();
+        dailyCheck.addEventListener('change', () => {
+          void (async () => {
+            const enabled = dailyCheck.checked;
+            await this.repo.rawStore().put('settings', { id: 'lifeline-wallpaper', enabled });
+            if (enabled) {
+              const { enableAutoWallpaper } = await import('../services/wallpaper');
+              await enableAutoWallpaper();
+            } else {
+              const { disableAutoWallpaper } = await import('../services/wallpaper');
+              await disableAutoWallpaper();
+            }
+          })();
+        });
+        (lifelineEl as HTMLElement).appendChild(wallpaperControls);
+      }
     }
     const compassEl = this.root.querySelector('#today-compass') as HTMLElement | null;
     if (compassEl) {
@@ -9851,23 +10683,285 @@ export class App {
       this.root.innerHTML = notFoundHtml('trip');
       return;
     }
+    const days = await this.repo.listDays(tripId);
+    const allItems = await this.repo.listTripItems(tripId);
+    // Review flags: what the parser is unsure of, listed under each
+    // booking before the traveler confirms. Information only; the
+    // confirm flow is unchanged.
+    const reviewFlags = reviewFlagsFor(
+      [...this.parsed, ...this.parsedExtras],
+      this.parsedSourceText,
+      {
+        existingItems: allItems,
+        dateByDayId: new Map(days.map((d) => [d.id, d.date])),
+      },
+    );
+    const flagsHtml = (b: ParsedTier1Booking): string => {
+      const own = reviewFlags.filter((f) => f.booking === b);
+      // Parsed versus confirmed (core/needs-check.ts, the shared
+      // derivation the item expansion and the Now gate also use):
+      // one summary line naming the high consequence fields that
+      // still need a check for this booking, labels only.
+      const needs = needsCheckForParsedBooking(b, this.parsedSourceText);
+      const needsHtml = needs.hasNeedsCheck
+        ? '<p class="muted needs-check">Needs a check: ' +
+          esc(needs.fields.map((f) => f.label).join(', ')) +
+          '.</p>'
+        : '';
+      const flagsList = own.length
+        ? '<ul class="plain">' +
+          own
+            .map(
+              (f) =>
+                '<li class="muted">' +
+                esc(f.message) +
+                // The reimport difference lines on a changed
+                // reimport flag (parse/reimport-diff.ts): the
+                // material differences, stored value to new value,
+                // plus the retention line.
+                (f.details?.length
+                  ? '<ul class="plain">' +
+                    f.details.map((line) => '<li>' + esc(line) + '</li>').join('') +
+                    '</ul>'
+                  : '') +
+                // The source excerpt, openable from the disputed
+                // field's flag: the booking's own lines of the
+                // paste, so the reading can be checked against the
+                // words it was read from.
+                (f.sourceExcerpt
+                  ? '<details class="flag-source"><summary>See the source</summary><pre>' +
+                    esc(f.sourceExcerpt) +
+                    '</pre></details>'
+                  : '') +
+                '</li>',
+            )
+            .join('') +
+          '</ul>'
+        : '';
+      return needsHtml + flagsList;
+    };
+    const parsedDateByDayId = new Map(days.map((d) => [d.id, d.date]));
+    const parsedList = this.parsed
+      .map((b, idx) => {
+        // A changed reimport (flagged already-on-trip-changed, its
+        // difference lines rendered by flagsHtml above the button)
+        // offers the explicit apply: the traveler confirms the new
+        // details into the stored booking, in place, instead of the
+        // default keep back. The flag also fires for an identity
+        // matching retime (same date, route, and flight number, new
+        // times), which the duplicate first gate in apply keeps back
+        // as a duplicate and applyChangedConfirmation cannot target:
+        // the button is offered only when a changed target actually
+        // exists, so it never renders as a dead button.
+        const changedApplyBtn =
+          reviewFlags.some(
+            (f) => f.booking === b && f.kind === 'already-on-trip-changed',
+          ) &&
+          findChangedReimportItem(b, allItems, parsedDateByDayId) !== null
+            ? '<p><button class="btn-primary" data-action="parse-apply-changed" data-trip="' +
+              trip.id +
+              '" data-index="' +
+              idx +
+              '">Apply the new times</button></p>'
+            : '';
+        if (b.kind === 'flight') {
+          return (
+            '<li>' +
+            esc(b.flightNumber) +
+            ' ' +
+            esc(b.fromCity) +
+            ' to ' +
+            esc(b.toCity) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            ', ' +
+            minutesToLabel(b.departMin) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            changedApplyBtn +
+            '</li>'
+          );
+        }
+        if (b.kind === 'train' || b.kind === 'transport') {
+          const serviceNumber = b.kind === 'train' ? b.trainNumber : b.serviceNumber;
+          const fromName = b.kind === 'train' ? b.fromStation : b.fromName;
+          const toName = b.kind === 'train' ? b.toStation : b.toName;
+          return (
+            '<li>' +
+            (serviceNumber ? esc(serviceNumber) + ' ' : '') +
+            esc(fromName) +
+            ' to ' +
+            esc(toName) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            ', ' +
+            minutesToLabel(b.departMin) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            changedApplyBtn +
+            '</li>'
+          );
+        }
+        if (b.kind === 'event') {
+          return (
+            '<li>' +
+            esc(b.title) +
+            (b.venue ? ', ' + esc(b.venue) : '') +
+            ', ' +
+            dateLabel(b.dateIso) +
+            ', ' +
+            minutesToLabel(b.startMin) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            changedApplyBtn +
+            '</li>'
+          );
+        }
+        return (
+          '<li>' +
+          esc(b.propertyName) +
+          ', ' +
+          dateLabel(b.checkInDate) +
+          ' to ' +
+          dateLabel(b.checkOutDate) +
+          ', ' +
+          b.nights +
+          ' nights' +
+          (b.reference ? ', ref ' + esc(b.reference) : '') +
+          flagsHtml(b) +
+          changedApplyBtn +
+          '</li>'
+        );
+      })
+      .join('');
+    // Extras render in the same review list with their flags.
+    // Tier 1 readings are all applicable bookings since the
+    // simulated traveler fixes (Nov 30, 2026), so this list is
+    // empty in practice; it stays as the rendering seam for any
+    // future shape apply cannot store yet.
+    const extrasList = this.parsedExtras
+      .map((b) => {
+        if (b.kind === 'train') {
+          return (
+            '<li>' +
+            esc(b.operator) +
+            (b.trainNumber ? ' ' + esc(b.trainNumber) : '') +
+            ' ' +
+            esc(b.fromStation) +
+            ' to ' +
+            esc(b.toStation) +
+            ', ' +
+            dateLabel(b.dateIso) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            '</li>'
+          );
+        }
+        if (b.kind === 'event') {
+          return (
+            '<li>' +
+            esc(b.title) +
+            (b.venue ? ', ' + esc(b.venue) : '') +
+            ', ' +
+            dateLabel(b.dateIso) +
+            (b.reference ? ', ref ' + esc(b.reference) : '') +
+            flagsHtml(b) +
+            '</li>'
+          );
+        }
+        return '';
+      })
+      .join('');
+
     this.root.innerHTML =
       '<header><a href="#/trip/' + esc(trip.id) + '/trip">Back to Trip</a><h1>Add to this trip</h1></header>' +
-      '<main><p class="muted">Bring in more of the trip from your AI: a second source, a missing part, or a booking you made later. Everything already on this trip is kept; the import only adds.</p>' +
+      '<main><p class="muted">Bring in more of the trip from your AI, paste a booking confirmation, import a calendar file, or add a wallet pass. Everything already on this trip is kept.</p>' +
       importHubHtml({ addToTrip: true }) +
+      '<section class="card parse-review"><h2>' +
+      s.pastePrompt +
+      '</h2>' +
+      '<textarea id="paste-box" rows="7" autocomplete="off" placeholder="' +
+      s.pastePlaceholder +
+      '"></textarea>' +
+      '<p><button class="btn-secondary" data-action="parse" data-trip="' +
+      trip.id +
+      '">' +
+      s.parseButton +
+      '</button> <label class="btn-tertiary pkpass-pick">Add a wallet pass<input type="file" id="pkpass-input" accept=".pkpass,application/vnd.apple.pkpass" class="sr-only" data-trip="' + trip.id + '" /></label></p>' +
+      '<div id="parse-out">' +
+      (this.parseOutcome && (this.parseTripId === null || this.parseTripId === trip.id)
+        ? this.parsed.length || this.parsedExtras.length
+          ? '<ul class="plain parse-review__list">' + parsedList + extrasList + '</ul>' +
+            (this.parsed.length
+              ? '<p><button class="btn-primary" data-action="parse-add" data-trip="' + trip.id + '">' + s.addParsedButton + '</button></p>'
+              : '') +
+            '<p class="muted">' + s.cloudParseNote + '</p>'
+          : '<p class="muted">' + s.noBookingsFound + '</p><p class="muted">' + s.cloudParseNote + '</p>'
+        : '<p class="muted">' + s.nothingParsed + '</p>') +
+      '</div>' +
+      '<div class="ai-prompt"><h3>' +
+      s.aiPromptTitle +
+      '</h3><p class="muted">' +
+      s.aiPromptNote +
+      '</p><p><button class="btn-secondary" data-action="ai-prompt-copy">' +
+      s.aiPromptCopy +
+      '</button> <button class="btn-tertiary" data-action="ai-prompt-toggle">' +
+      s.aiPromptShow +
+      '</button></p>' +
+      '<p class="muted" id="ai-prompt-copied" hidden>' +
+      s.aiPromptCopied +
+      '</p>' +
+      '<pre id="ai-prompt-text" hidden>' +
+      esc(aiPromptText(trip)) +
+      '</pre></div>' +
+      this.icsOffersHtml(trip) +
+      '</section>' +
+      '<section class="card"><h2>' +
+      s.connectTitle +
+      '</h2><p class="muted">' +
+      s.connectNote +
+      '</p></section>' +
       '<section class="card" data-step1-only><h2>Have your AI check this trip</h2><p class="muted">Copies your plan as plain text, without booking numbers or prices, for your own AI to review: overlaps, closed days, heavy days, deadlines. It only advises; you change things yourself.</p>' +
       '<button type="button" class="btn-secondary" data-action="trip-check-ai" data-trip="' + esc(trip.id) + '">Copy: check my plan</button></section>' +
       '</main>';
+    const icsInput = this.root.querySelector('#ics-file') as HTMLInputElement | null;
+    icsInput?.addEventListener('change', () => {
+      const file = icsInput.files?.[0];
+      if (!file) return;
+      void file.text().then((text) => {
+        const result = parseIcs(text);
+        this.icsEvents = result.events;
+        this.icsNotes = result.notes;
+        this.icsHandled = new Set();
+        void this.render();
+      });
+    });
+    this.bindCommon();
     wireImportHub(this.root, {
       repo: this.repo,
       author: AUTHOR,
       existing: trip,
+      onDeduped: (tripId, removed) => {
+        this.dedupeNotice = {
+          tripId,
+          line: 'Removed ' + removed + ' duplicate ' + (removed === 1 ? 'copy' : 'copies') + ' left over from importing the same itinerary more than once.',
+        };
+      },
       onImported: (id) => {
+        this.dedupedTripIds.add(id);
         location.hash = '#/trip/' + id;
       },
-      onOtherText: () => {
+      onOtherText: (text) => {
         const e = this.root.querySelector('#doc-import-error') as HTMLElement | null;
-        if (e) e.textContent = 'That is not in the format this app reads. Copy the prompt above into your AI, then paste its reply here.';
+        if (e) {
+          if (looksLikeTruncatedJson(text)) {
+            e.textContent =
+              'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
+              'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
+          } else {
+            e.textContent = 'That is not in the format this app reads. Copy the prompt above into your AI, then paste its reply here.';
+          }
+        }
       },
     });
   }
@@ -10046,7 +11140,7 @@ export class App {
       '<option value="' + esc(c) + '"' + (picked && c === country ? ' selected' : '') + '>' + esc(c) + '</option>';
     const pickerHtml =
       '<p class="essentials-picker"><label class="essentials-picker__label" for="essentials-country">Country</label>' +
-      '<select id="essentials-country" class="essentials-picker__select">' +
+      '<select id="essentials-country" class="essentials-picker__select" autocomplete="off">' +
       '<option value=""' + (picked ? '' : ' selected') + '>This trip' +
       (tripSections.length ? ' (' + tripSections.map((x) => esc(x.content.country)).join(', ') + ')' : '') +
       '</option>' +
@@ -10264,33 +11358,12 @@ export class App {
     } catch (e) {
       infographicError = e instanceof Error ? e.message : 'unavailable';
     }
-    // A download URL for the infographic file: an object URL where the
-    // platform offers one, a data URI elsewhere (the trails idiom).
-    let infographicUrl: string | null = null;
-    let infographicHref = '';
-    if (infographicSvg !== null) {
-      if (
-        typeof Blob !== 'undefined' &&
-        typeof URL !== 'undefined' &&
-        typeof URL.createObjectURL === 'function'
-      ) {
-        infographicUrl = URL.createObjectURL(
-          new Blob([infographicSvg], { type: 'image/svg+xml' }),
-        );
-        infographicHref = infographicUrl;
-      } else {
-        infographicHref =
-          'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(infographicSvg);
-      }
-    }
     const infographicHtml =
       infographicSvg === null
         ? '<p class="muted export-error" role="alert">Withheld for safety: ' + esc(infographicError) + '</p>'
         : '<div class="infographic-panel"><div class="infographic-preview">' +
           infographicSvg +
-          '</div></div><p><a class="button infographic-download" href="' +
-          esc(infographicHref) +
-          '" download="trip-infographic.svg">Download the infographic (SVG)</a></p>';
+          '</div></div><p><button type="button" class="button infographic-download" data-action="download-infographic">Download the infographic (SVG)</button></p>';
 
     // Share my itinerary: the configurable share. The traveler picks a
     // preset or toggles the sections; the preview is the exact text the
@@ -10307,20 +11380,6 @@ export class App {
     } catch (e) {
       shareError = e instanceof Error ? e.message : 'unavailable';
     }
-    let shareUrl: string | null = null;
-    let shareHref = '';
-    if (shareText !== null) {
-      if (
-        typeof Blob !== 'undefined' &&
-        typeof URL !== 'undefined' &&
-        typeof URL.createObjectURL === 'function'
-      ) {
-        shareUrl = URL.createObjectURL(new Blob([shareText], { type: 'text/plain' }));
-        shareHref = shareUrl;
-      } else {
-        shareHref = 'data:text/plain;charset=utf-8,' + encodeURIComponent(shareText);
-      }
-    }
     const sharePresetOptions: { id: SharePresetId; label: string }[] = [
       { id: 'family', label: 'Share with family (simple)' },
       { id: 'buddy', label: 'Share with a trusted contact' },
@@ -10329,7 +11388,7 @@ export class App {
     ];
     const shareHtml =
       '<div class="share-controls"><label class="share-preset">Who is this for? ' +
-      '<select id="share-preset">' +
+      '<select id="share-preset" autocomplete="off">' +
       sharePresetOptions
         .map(
           (p) =>
@@ -10362,9 +11421,7 @@ export class App {
         : '<p class="share-preview__label">What the recipient sees</p><pre class="share-preview" tabindex="0" aria-label="What the recipient sees">' +
           esc(shareText) +
           '</pre>' +
-          '<p><a class="button share-download" href="' +
-          esc(shareHref) +
-          '" download="share-itinerary.txt">Download the text</a> ' + '</p>');
+          '<p><button type="button" class="button share-download" data-action="download-share-text">Download the text</button> ' + '</p>');
 
     const snapshotHtml = (
       label: { readonly lines: readonly string[] } | null | undefined,
@@ -10571,29 +11628,12 @@ export class App {
     // Google Docs files: no Google account is connected, so the offer
     // is a file to open in Docs, never a Drive save. Built from the
     // already built editions above, so their exclusions carry over.
-    const docUrls: string[] = [];
-    const docDownloadHtml = (file: GoogleDocFile): string => {
-      let href: string;
-      if (
-        typeof Blob !== 'undefined' &&
-        typeof URL !== 'undefined' &&
-        typeof URL.createObjectURL === 'function'
-      ) {
-        href = URL.createObjectURL(new Blob([file.content], { type: file.contentType }));
-        docUrls.push(href);
-      } else {
-        href = 'data:' + file.contentType + ';charset=utf-8,' + encodeURIComponent(file.content);
-      }
-      return (
-        '<p><a class="button google-doc-download" href="' +
-        esc(href) +
-        '" download="' +
-        esc(file.filename) +
-        '">Download for Google Docs</a> <span class="muted">A file to open in Google Docs: download it, then open it in Docs. The app does not save it to Drive.</span></p>'
-      );
-    };
-    const familyDocHtml = family ? docDownloadHtml(familyEditionGoogleDoc(family)) : '';
-    const buddyDocHtml = buddy ? docDownloadHtml(safetyBuddyEditionGoogleDoc(buddy)) : '';
+    const familyDocFile = family ? familyEditionGoogleDoc(family) : null;
+    const buddyDocFile = buddy ? safetyBuddyEditionGoogleDoc(buddy) : null;
+    const docButtonHtml = (label: string, actionName: string): string =>
+      '<p><button type="button" class="button google-doc-download" data-action="' + actionName + '">Download for Google Docs</button> <span class="muted">A file to open in Google Docs: download it, then open it in Docs. The app does not save it to Drive.</span></p>';
+    const familyDocHtml = familyDocFile ? docButtonHtml('Download for Google Docs', 'download-family-doc') : '';
+    const buddyDocHtml = buddyDocFile ? docButtonHtml('Download for Google Docs', 'download-buddy-doc') : '';
 
     this.root.innerHTML =
       '<header><a href="#/trip/' +
@@ -10680,6 +11720,43 @@ export class App {
       }
       void this.render();
     });
+    // Wire the Exports view download buttons (Defect 12 remainder).
+    const exportsStatus = this.root.querySelector('.exports-summary');
+    const exportsSay = (msg: string): void => {
+      if (!exportsStatus) return;
+      let line = exportsStatus.querySelector('.exports-status-line') as HTMLElement | null;
+      if (!line) {
+        line = document.createElement('p');
+        line.className = 'exports-status-line';
+        line.setAttribute('role', 'status');
+        exportsStatus.appendChild(line);
+      }
+      line.textContent = msg;
+    };
+    this.root.querySelector('[data-action="download-infographic"]')?.addEventListener('click', () => {
+      if (infographicSvg) {
+        const ok = downloadFile('trip-infographic.svg', infographicSvg, 'image/svg+xml');
+        if (!ok) exportsSay('The download could not start. Try taking a screenshot instead.');
+      }
+    });
+    this.root.querySelector('[data-action="download-share-text"]')?.addEventListener('click', () => {
+      if (shareText) {
+        const ok = downloadFile('share-itinerary.txt', shareText, 'text/plain');
+        if (!ok) exportsSay('The download could not start. Try copying the text instead.');
+      }
+    });
+    this.root.querySelector('[data-action="download-family-doc"]')?.addEventListener('click', () => {
+      if (familyDocFile) {
+        const ok = downloadFile(familyDocFile.filename, familyDocFile.content, familyDocFile.contentType);
+        if (!ok) exportsSay('The download could not start. Try the live link instead.');
+      }
+    });
+    this.root.querySelector('[data-action="download-buddy-doc"]')?.addEventListener('click', () => {
+      if (buddyDocFile) {
+        const ok = downloadFile(buddyDocFile.filename, buddyDocFile.content, buddyDocFile.contentType);
+        if (!ok) exportsSay('The download could not start. Try the live link instead.');
+      }
+    });
     this.root.querySelectorAll('[data-share-section]').forEach((box) => {
       box.addEventListener('change', () => {
         const el = box as HTMLInputElement;
@@ -10697,29 +11774,6 @@ export class App {
       this.buddyStripSelections.set(tripId, buddyStripEl.checked);
       void this.render();
     });
-    if (shareUrl !== null) {
-      const url = shareUrl;
-      this.mounts.push({
-        destroy: () => {
-          URL.revokeObjectURL(url);
-        },
-      });
-    }
-    if (infographicUrl !== null) {
-      const url = infographicUrl;
-      this.mounts.push({
-        destroy: () => {
-          URL.revokeObjectURL(url);
-        },
-      });
-    }
-    for (const url of docUrls) {
-      this.mounts.push({
-        destroy: () => {
-          URL.revokeObjectURL(url);
-        },
-      });
-    }
   }
 
   // ---------- Money view ----------
@@ -10836,7 +11890,7 @@ export class App {
     let out =
       '<section class="card money__statement"><h2>Import a bank statement</h2>' +
       '<p class="muted">Export a CSV statement from your bank and pick it here. No bank connection is needed: the file is read on this device, spends inside the trip dates are offered below, and nothing is saved until you confirm. Amounts signed negative count as purchases; money in is reported, never imported as a spend.</p>' +
-      '<p><label>Statement currency <select id="statement-currency">' +
+      '<p><label>Statement currency <select id="statement-currency" autocomplete="off">' +
       options
         .map(
           (code) =>
@@ -10846,7 +11900,7 @@ export class App {
         )
         .join('') +
       '</select></label></p>' +
-      '<p><input type="file" id="statement-file" accept=".csv,text/csv" aria-label="Choose a statement file" /></p>';
+      '<p><label class="btn-secondary import-hub__file-label">Choose a statement file<input type="file" id="statement-file" accept=".csv,text/csv" class="sr-only" /></label></p>';
     if (this.statementError && this.statementTripId === trip.id) {
       out += '<p class="money__statement-error">' + esc(this.statementError) + '</p>';
     }
@@ -11202,7 +12256,7 @@ export class App {
           esc(code) +
           ' = <input class="fx-rate-input" data-currency="' +
           esc(code) +
-          '" type="number" step="any" min="0" inputmode="decimal" value="' +
+          '" type="number" step="any" min="0" inputmode="decimal" autocomplete="off" value="' +
           (rate ? esc(String(rate.homePerUnit)) : '') +
           '" /> ' +
           esc(home ?? 'home currency') +
@@ -11224,7 +12278,7 @@ export class App {
       (this.fxRateNotice
         ? '<p class="money__fx-notice">' + esc(this.fxRateNotice) + '</p>'
         : '') +
-      '<p><label>Home currency <input id="fx-home" type="text" size="4" maxlength="3" value="' +
+      '<p><label>Home currency <input id="fx-home" type="text" size="4" maxlength="3" autocomplete="off" value="' +
       esc(home ?? '') +
       '" placeholder="USD" /></label></p>' +
       (rows
@@ -11418,26 +12472,26 @@ export class App {
       out += '<p class="money__expense-error">' + esc(this.expenseError) + '</p>';
     }
     out +=
-      '<p><label>What for <input type="text" id="exp-title" /></label></p>' +
-      '<p><label>Amount <input type="text" id="exp-amount" inputmode="decimal" placeholder="0.00" /></label> ' +
-      '<label>Currency <select id="exp-currency">' +
+      '<p><label>What for <input type="text" id="exp-title" autocomplete="off" /></label></p>' +
+      '<p><label>Amount <input type="text" id="exp-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" /></label> ' +
+      '<label>Currency <select id="exp-currency" autocomplete="off">' +
       currencies.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('') +
       '</select></label></p>' +
-      '<p><label>Date <input type="date" id="exp-date" value="' +
+      '<p><label>Date <input type="date" id="exp-date" autocomplete="off" value="' +
       esc(trip.startDate) +
       '" /></label> ' +
-      '<label>Category <select id="exp-category">' +
+      '<label>Category <select id="exp-category" autocomplete="off">' +
       EXPENSE_CATEGORIES.map(
         (c) =>
           '<option value="' + c + '">' + esc(EXPENSE_CATEGORY_LABELS[c]) + '</option>',
       ).join('') +
       '</select></label> ' +
-      '<label>Paid by <select id="exp-paidby">' +
+      '<label>Paid by <select id="exp-paidby" autocomplete="off">' +
       people
         .map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>')
         .join('') +
       '</select></label></p>' +
-      '<p><label>Split <select id="exp-mode">' +
+      '<p><label>Split <select id="exp-mode" autocomplete="off">' +
       '<option value="equal">Equally</option>' +
       '<option value="custom">By exact amounts</option>' +
       '<option value="percent">By percentage</option>' +
@@ -11452,9 +12506,9 @@ export class App {
             esc(p.name) +
             '</label> <input type="text" name="exp-custom-' +
             esc(p.id) +
-            '" placeholder="Exact share" inputmode="decimal" /> <input type="text" name="exp-percent-' +
+            '" placeholder="Exact share" inputmode="decimal" autocomplete="off" /> <input type="text" name="exp-percent-' +
             esc(p.id) +
-            '" placeholder="%" inputmode="decimal" /></div>',
+            '" placeholder="%" inputmode="decimal" autocomplete="off" /></div>',
         )
         .join('') +
       '</div>' +
@@ -11912,9 +12966,9 @@ export class App {
       '</section>' +
       '<section class="card checks-add"><h2>Add a to-do</h2>' +
       '<label>What needs doing<input id="check-new-title" type="text" autocomplete="off" placeholder="Book the airport transfer"></label>' +
-      '<label>Due<input id="check-new-due" type="date" value="' + esc(trip.startDate) + '" min="' + esc(trip.startDate) + '" max="' + esc(trip.endDate) + '"></label>' +
+      '<label>Due<input id="check-new-due" type="date" autocomplete="off" value="' + esc(trip.startDate) + '" min="' + esc(trip.startDate) + '" max="' + esc(trip.endDate) + '"></label>' +
       '<label class="checks-add__anchor"><input id="check-new-anchor" type="checkbox"> Keep the same distance from the trip start if the dates move</label>' +
-      '<label>Repeat<select id="check-new-repeat"><option value="0">Does not repeat</option><option value="1">Every day</option><option value="2">Every 2 days</option><option value="7">Every week</option></select></label>' +
+      '<label>Repeat<select id="check-new-repeat" autocomplete="off"><option value="0">Does not repeat</option><option value="1">Every day</option><option value="2">Every 2 days</option><option value="7">Every week</option></select></label>' +
       '<p><button class="btn-primary" data-action="check-create" data-trip="' + trip.id + '">Add to-do</button></p></section>' +
       '<section class="card checks-packing-card"><h2>' +
       s.packing +
@@ -12131,7 +13185,7 @@ export class App {
         : '') +
       (content && trips.length && placeIdeaFromShare(content)
         ? '<section class="card share-target__idea"><p>This looks like a place. Save it as an idea and decide the day later.</p>' +
-          '<p><select id="share-idea-trip" aria-label="Trip">' +
+          '<p><select id="share-idea-trip" aria-label="Trip" autocomplete="off">' +
           trips.map((t) => '<option value="' + esc(t.id) + '">' + esc(t.title) + '</option>').join('') +
           '</select> <button class="btn-primary" data-action="share-idea">Save as an idea</button></p></section>'
         : '') +
@@ -12406,10 +13460,31 @@ export class App {
       await this.render();
       return;
     }
+    if (action === 'dedupe-notice-dismiss') {
+      this.dedupeNotice = null;
+      await this.render();
+      return;
+    }
     if (action === 'recovery-dismiss') {
       // Session only: the home card clears, the Settings copy stays
       // (it reads the field, not this flag), and nothing is written.
       this.recoveryNoticeDismissed = true;
+      await this.render();
+      return;
+    }
+    if (action === 'show-upgrade') {
+      this.showUpgradeOnSettings = true;
+      if (!this.route().includes('settings')) location.hash = '#/settings';
+      else await this.render();
+      return;
+    }
+    if (action === 'pro-purchase' && data.product && this.proController) {
+      const result = await this.proController.purchase(data.product);
+      if (result.ok || (!result.ok && !result.cancelled)) await this.render();
+      return;
+    }
+    if (action === 'pro-restore' && this.proController) {
+      const result = await this.proController.restore();
       await this.render();
       return;
     }
@@ -12418,6 +13493,8 @@ export class App {
       return;
     }
     if (action === 'share-status' && data.trip && data.day) {
+      // Sync the profile so a name edited on another device is current.
+      try { await profileService().sync(); } catch { /* offline is fine */ }
       const trip = await this.repo.getTrip(data.trip);
       const day = trip ? (await this.repo.listDays(trip.id)).find((d) => d.id === data.day) : undefined;
       if (!trip || !day) return;
@@ -12486,7 +13563,7 @@ export class App {
       const current = isDay ? (day?.title ?? '') : (trip?.title ?? '');
       if (isDay ? !day : !trip) return;
       host.innerHTML =
-        '<form class="title-edit__form"><input class="title-edit__input" type="text" maxlength="120" aria-label="' +
+        '<form class="title-edit__form"><input class="title-edit__input" type="text" maxlength="120" autocomplete="off" aria-label="' +
         (isDay ? 'Day name' : 'Trip name') +
         '" value="' + esc(current) + '" /><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-title-cancel>Cancel</button></form>';
       const form = host.querySelector('form') as HTMLFormElement;
@@ -12539,6 +13616,39 @@ export class App {
       }
       return;
     }
+    if (action === 'track-recording' && data.trip) {
+      // Fog of war: flip this trip's track recording opt in. Turning
+      // it off stops a running recording at once; turning it on takes
+      // effect at the render below, which starts the recording when
+      // Today is showing this trip.
+      const tripId = data.trip;
+      const current = await this.repo.rawStore().get<{ id: string; enabled?: boolean }>(
+        'settings',
+        'track-recording:' + tripId,
+      );
+      const enabled = !(current?.enabled === true);
+      await this.repo.rawStore().put('settings', {
+        id: 'track-recording:' + tripId,
+        tripId,
+        enabled,
+      });
+      if (!enabled) {
+        const { stopRecording } = await import('../services/track-recording');
+        stopRecording();
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'clear-track' && data.day) {
+      // Fog of war: remove the day's track record and re-render;
+      // the map polyline goes because the track load reads null.
+      void (async () => {
+        const dayId = data.day as string;
+        await this.repo.rawStore().remove('settings', 'day-track:' + dayId);
+        await this.render();
+      })();
+      return;
+    }
     if (action === 'low-power') {
       // The Simple view toggle: the persisted device local flag
       // makes the Today route render the Now screen plus the plain
@@ -12569,6 +13679,10 @@ export class App {
       ]);
       await importFixture(this.repo, buildDemoFixture());
       await this.render();
+      return;
+    }
+    if (action === 'load-sample-from-settings') {
+      await this.startSampleTour();
       return;
     }
     if (action === 'parse') {
@@ -12791,7 +13905,23 @@ export class App {
       // a calendar that imports the file twice updates in place.
       const trip = await this.repo.getTrip(data.trip);
       const ics = await exportTripCalendar(this.repo, data.trip, { viewerId: AUTHOR });
-      if (trip && ics) downloadCalendar(ics, trip.title);
+      if (trip && ics) {
+        const ok = downloadCalendar(ics, trip.title);
+        if (!ok) flashNotice('The calendar file could not be downloaded. Try again or export from a browser.');
+      }
+      return;
+    }
+    if (action === 'export-trip' && data.trip) {
+      // Structured export: the whole trip as an import format JSON
+      // file (core/trip-export.ts, the reverse of applyImportPlan),
+      // the traveler's own backup and transfer copy.
+      const trip = await this.repo.getTrip(data.trip);
+      if (trip) {
+        const exported = await exportTrip(this.repo, data.trip);
+        const json = JSON.stringify(exported, null, 2);
+        const ok = downloadFile((exported.trip.title || 'trip') + '.json', json, 'application/json');
+        if (!ok) flashNotice('The trip file could not be downloaded. Try again or export from a browser.');
+      }
       return;
     }
     if (action === 'expense-add' && data.trip) {
@@ -12934,7 +14064,8 @@ export class App {
         homeCurrency: fx.homeCurrency,
         table: ecb.table,
       });
-      downloadExpensesCsv(csv, trip.title);
+      const csvOk = downloadExpensesCsv(csv, trip.title);
+      if (!csvOk) flashNotice('The CSV file could not be downloaded. Try again or export from a browser.');
       return;
     }
     if (action === 'offline-pack-download' && data.trip) {
@@ -12996,6 +14127,26 @@ export class App {
         data.done === '1',
       );
       await this.render();
+      return;
+    }
+    if (action === 'readiness-family-toggle' && data.checkId) {
+      const tripId = this.route()[1] ?? '';
+      const checks = await this.repo.listChecks(tripId);
+      const check = checks.find((c) => c.id === data.checkId);
+      if (check) {
+        const wasOpen = checkIsOpen(check);
+        check.done = wasOpen;
+        delete check.status;
+        if (wasOpen) {
+          check.completedBy = this.account?.currentUser()?.id ?? AUTHOR;
+          check.completedAtISO = new Date().toISOString();
+        } else {
+          delete check.completedBy;
+          delete check.completedAtISO;
+        }
+        await this.repo.saveCheckUndoable(check, wasOpen ? 'To-do done' : 'To-do reopened');
+        await this.render();
+      }
       return;
     }
     if (action === 'statement-confirm' && data.trip) {
@@ -13952,6 +15103,11 @@ export class App {
       await this.render();
       return;
     }
+    if (action === 'add-item-open' && data.day) {
+      this.addItemOpenDay = data.day;
+      await this.render();
+      return;
+    }
     if (action === 'bench-it' && data.day) {
       const input = this.root.querySelector('#add-title-' + data.day) as HTMLInputElement | null;
       const title = input?.value.trim() ?? '';
@@ -13962,6 +15118,7 @@ export class App {
       }
       this.addTitleDrafts.delete(data.day);
       await this.addItem(data.day, 'bench', title, null, null);
+      this.addItemOpenDay = null;
       await this.render();
       return;
     }
@@ -13987,6 +15144,7 @@ export class App {
         return;
       }
       this.anchorFormDay = null;
+      this.addItemOpenDay = null;
       this.addTitleDrafts.delete(data.day);
       await this.addItem(data.day, 'anchor', title, startMin, endMin);
       await this.render();
@@ -14061,6 +15219,31 @@ export class App {
         await this.repo.logEvent(item.tripId, item.id, 'demoted', 'Demoted to the bench');
         await this.render();
       }
+      return;
+    }
+    if (action === 'substitute-open' && data.item && data.target) {
+      this.substituteOpenId = data.item;
+      this.substituteTargetId = data.target;
+      this.planOpen.add(data.item);
+      this.swapArmId = null;
+      await this.render();
+      return;
+    }
+    if (action === 'swap-in' && data.item) {
+      this.swapArmId = data.item;
+      await this.render();
+      return;
+    }
+    if (action === 'swap-in-confirm' && data.item && data.target) {
+      const idea = await this.findItem(data.item);
+      const target = await this.findItem(data.target);
+      if (idea && target) {
+        await this.performSubstituteSwap(idea, target);
+      }
+      this.swapArmId = null;
+      this.substituteOpenId = null;
+      this.substituteTargetId = null;
+      await this.render();
       return;
     }
     if (action === 'item-promote' && data.item) {
@@ -14227,6 +15410,11 @@ export class App {
         // visible list is what is applied, exactly as the stay longer
         // flow applies its preview.
         const visible = visibleUnderBranch(items, selections);
+        // fix/action-feedback-audit: track whether the reflow actually
+        // changed anything. The success message and push notification
+        // must not fire when nothing moved, and when trip or day is
+        // missing the handler returns silently.
+        let reflowChanged = false;
         if (trip && day) {
           const dayZone = dayZoneFor(day, items, trip.destinations);
           const instant = new Date();
@@ -14244,10 +15432,12 @@ export class App {
             branchSelections: selections,
           });
           const origById = new Map(visible.map((i) => [i.id, i] as const));
+          let itemsWritten = 0;
           for (const r of result.items) {
             const o = origById.get(r.id);
             if (o && (o.startMin !== r.startMin || o.endMin !== r.endMin || o.status !== r.status)) {
               await this.repo.saveItem(r);
+              itemsWritten++;
             }
           }
           for (const ev of result.events) {
@@ -14262,11 +15452,17 @@ export class App {
               unifiedEntryForReflowUndo(data.trip, 'reflow', 'Running late', result.undo),
             );
           }
+          reflowChanged = itemsWritten > 0 || result.undo.entries.length > 0;
         }
-        this.lateMessage = s.runningLateDone;
-        this.lateMessageTripId = data.trip;
-        this.lateMessageDayId = data.day;
-        await this.notifyService.notify({ title: s.appName, body: s.runningLateDone });
+        // fix/action-feedback-audit: no success message and no
+        // notification when the reflow changed nothing. When something
+        // did change, the message says what happened in plain words.
+        if (reflowChanged) {
+          this.lateMessage = s.runningLateDone;
+          this.lateMessageTripId = data.trip;
+          this.lateMessageDayId = data.day;
+          await this.notifyService.notify({ title: s.appName, body: s.runningLateDone });
+        }
         await this.render();
       } finally {
         this.runningLateInFlight.delete(data.day);
@@ -14306,7 +15502,7 @@ export class App {
       const dayFound = days.find((d) => d.id === data.day);
       if (!dayFound) return;
       const dayItems = await this.repo.listItems(dayFound.id);
-      openEnergyHelp(dayLoad(dayItems.filter((i) => i.status !== 'dropped'), { pacing: readPacing() }), () => void this.render());
+      openEnergyHelp(dayLoad(dayItems.filter((i) => i.status !== 'dropped'), { pacing: currentPacing() }), () => void this.render());
       return;
     }
     if (action === 'energy-lighten' && data.trip && data.day) {
@@ -14400,12 +15596,12 @@ export class App {
       const timed = item.startMin !== null;
       host.innerHTML =
         '<form class="stop-edit" novalidate>' +
-        '<label>Name <input class="stop-edit__title" name="title" type="text" maxlength="120" value="' + esc(item.title) + '" /></label>' +
+        '<label>Name <input class="stop-edit__title" name="title" type="text" maxlength="120" autocomplete="off" value="' + esc(item.title) + '" /></label>' +
         (timed
-          ? '<span class="stop-edit__times"><label>Starts <input name="start" type="time" value="' + timeVal(item.startMin) + '" /></label>' +
-            '<label>Ends <input name="end" type="time" value="' + timeVal(item.endMin) + '" /></label></span>'
+          ? '<span class="stop-edit__times"><label>Starts <input name="start" type="time" autocomplete="off" value="' + timeVal(item.startMin) + '" /></label>' +
+            '<label>Ends <input name="end" type="time" autocomplete="off" value="' + timeVal(item.endMin) + '" /></label></span>'
           : '') +
-        '<label>Notes <textarea name="notes" rows="3" maxlength="2000">' + esc(item.notes) + '</textarea></label>' +
+        '<label>Notes <textarea name="notes" rows="3" maxlength="2000" autocomplete="off">' + esc(item.notes) + '</textarea></label>' +
         '<p class="stop-edit__err muted" role="alert" hidden></p>' +
         '<span class="stop-edit__buttons"><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-stop-cancel>Cancel</button></span></form>';
       const form = host.querySelector('form') as HTMLFormElement;
@@ -14482,7 +15678,7 @@ export class App {
       const zone = dayZoneFor(day, items, trip.destinations);
       const local = zone ? utcToLocalInZone(zone, new Date()) : null;
       const nowMin = local ? local.minutes : nowMinutes();
-      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections, pacing: readPacing(), habits: readHabits(), legMinutes: await this.routedLegs(day, items, trip) });
+      const proposal = proposeAdjustment({ day, items, nowMin, situation: sit, branchSelections: selections, pacing: currentPacing(), habits: readHabits(), legMinutes: await this.routedLegs(day, items, trip) });
       const orig = new Map(items.map((i) => [i.id, i] as const));
       for (const r of proposal.items) {
         const o = orig.get(r.id);
@@ -14600,6 +15796,62 @@ export class App {
       if (found) return found;
     }
     return null;
+  }
+
+  private async performSubstituteSwap(idea: Item, target: Item): Promise<void> {
+    // Re-read both items fresh
+    const freshIdea = await this.findItem(idea.id);
+    const freshTarget = await this.findItem(target.id);
+    if (!freshIdea || !freshTarget) return;
+    if (!(freshIdea.substituteForIds ?? []).includes(freshTarget.id)) return;
+
+    // 1. Snapshot both before any change
+    const ideaBefore = { ...freshIdea } as unknown as Record<string, unknown> & { id: string };
+    const targetBefore = { ...freshTarget } as unknown as Record<string, unknown> & { id: string };
+
+    // Find the target's day for the swap note
+    const days = await this.repo.listDays(freshTarget.tripId);
+    const targetDay = days.find((d) => d.id === freshTarget.dayId);
+    const targetDayDate = targetDay ? targetDay.date : '';
+
+    // 2. The idea takes the target's slot
+    freshIdea.startMin = freshTarget.startMin;
+    if (freshIdea.durationMin !== null && freshTarget.startMin !== null) {
+      freshIdea.endMin = freshTarget.startMin + freshIdea.durationMin;
+    } else {
+      freshIdea.endMin = freshTarget.endMin;
+    }
+    freshIdea.kind = 'anchor';
+    freshIdea.daypart = null;
+    freshIdea.dayId = freshTarget.dayId;
+    // Remove the swapped target from substituteForIds
+    freshIdea.substituteForIds = (freshIdea.substituteForIds ?? []).filter((id) => id !== freshTarget.id);
+    if (freshIdea.substituteForIds.length === 0) delete freshIdea.substituteForIds;
+    // conditions are NOT touched
+
+    // 3. The target becomes dropped
+    freshTarget.status = 'dropped';
+    freshTarget.notes = (freshTarget.notes ? freshTarget.notes + '\n' : '') +
+      'Swapped out for ' + freshIdea.title + ' on ' + targetDayDate + '.';
+
+    // 4. Save both items and log events
+    await this.repo.saveItem(freshIdea);
+    await this.repo.saveItem(freshTarget);
+    await this.repo.logEvent(freshIdea.tripId, freshIdea.id, 'promoted', 'Swapped in for ' + freshTarget.title);
+    await this.repo.logEvent(freshTarget.tripId, freshTarget.id, 'dropped', 'Swapped out for ' + freshIdea.title);
+
+    // 5. Record the undo as one entry through the edit undo seam
+    const ideaAfter = { ...freshIdea } as unknown as Record<string, unknown> & { id: string };
+    const targetAfter = { ...freshTarget } as unknown as Record<string, unknown> & { id: string };
+    await recordEditUndo(this.repo.undoHistory(), {
+      tripId: freshIdea.tripId,
+      dayId: freshTarget.dayId,
+      label: 'Swapped in ' + freshIdea.title,
+      changes: [
+        editChange('items', ideaBefore, ideaAfter),
+        editChange('items', targetBefore, targetAfter),
+      ],
+    });
   }
 
   private async findItem(itemId: string): Promise<Item | null> {

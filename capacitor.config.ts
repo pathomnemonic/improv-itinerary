@@ -6,6 +6,17 @@ const config: CapacitorConfig = {
   appId: 'com.improvitinerary.app',
   appName: 'Improv Itinerary',
   webDir: 'dist',
+  plugins: {
+    LocalNotifications: {
+      // The drawable name without extension or path prefix, as Android
+      // resource lookup expects. The file lives at
+      // android/app/src/main/res/drawable/ic_notification.xml.
+      smallIcon: 'ic_notification',
+      // Brand teal, used by Android to tint the monochrome icon in the
+      // status bar and on the notification shade.
+      iconColor: '#0E5566',
+    },
+  },
 };
 
 export default config;

@@ -279,7 +279,7 @@ describe('expansion done and drop pair', () => {
     handle3.destroy();
   });
 
-  it('nextAction mode shows Directions, meta, More overflow, and no generic Time row', () => {
+  it('nextAction mode shows Directions, meta, actions in plain view, no More overflow, and no generic Time row', () => {
     installFakeDom();
     const container = new FakeElement('div');
     const handle = mount(container as unknown as HTMLElement, {
@@ -304,37 +304,24 @@ describe('expansion done and drop pair', () => {
     // Generic Time row is absent: no dt with exactly Time.
     const dts = findAll(container, 'dt');
     expect(dts.map((d) => d.textContent)).not.toContain(EXPANSION_STRINGS.time);
+    // No More button, no overflow fold.
     const more = buttonsByAction(container, 'more');
-    expect(more).toHaveLength(1);
-    expect(more[0].textContent).toBe(EXPANSION_STRINGS.more);
-    expect(more[0].getAttribute('aria-expanded')).toBe('false');
+    expect(more).toHaveLength(0);
     const overflows = findAll(container, 'div').filter((d) =>
       d.className.split(' ').includes('expansion__overflow'),
     );
-    expect(overflows).toHaveLength(1);
-    expect(overflows[0].className).not.toContain('expansion__overflow--open');
+    expect(overflows).toHaveLength(0);
+    // Attach, Drop, and Done are present in the actions area in plain view.
     const drop = buttonsByAction(container, 'drop');
     expect(drop).toHaveLength(1);
-    expect(overflows[0].children.includes(drop[0])).toBe(true);
     const attach = buttonsByAction(container, 'attach-photo');
     expect(attach).toHaveLength(1);
-    expect(overflows[0].children.includes(attach[0])).toBe(true);
-    // Done stays in the actions row, outside the overflow.
     const done = buttonsByAction(container, 'done');
     expect(done).toHaveLength(1);
-    expect(overflows[0].children.includes(done[0])).toBe(false);
-    // More opens the overflow.
-    more[0].dispatch('click', {});
-    const opened = findAll(container, 'div').filter((d) =>
-      d.className.split(' ').includes('expansion__overflow'),
-    );
-    expect(opened[0].className).toContain('expansion__overflow--open');
-    const moreAfter = buttonsByAction(container, 'more');
-    expect(moreAfter[0].getAttribute('aria-expanded')).toBe('true');
     handle.destroy();
   });
 
-  it('without nextAction the card renders as before', () => {
+  it('without nextAction the card renders as before, no More or overflow anywhere', () => {
     installFakeDom();
     const container = new FakeElement('div');
     const handle = mount(container as unknown as HTMLElement, {
@@ -351,7 +338,7 @@ describe('expansion done and drop pair', () => {
     expect(findAll(container, 'p').filter((p) => p.className === 'expansion__meta')).toHaveLength(0);
     const dts = findAll(container, 'dt');
     expect(dts.map((d) => d.textContent)).toContain(EXPANSION_STRINGS.time);
-    // Drop and attach are not inside any overflow; attach is a direct body child path.
+    // Drop and attach present in plain view, no overflow.
     expect(buttonsByAction(container, 'drop')).toHaveLength(1);
     expect(buttonsByAction(container, 'attach-photo')).toHaveLength(1);
     handle.destroy();

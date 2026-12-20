@@ -31,8 +31,8 @@ import {
 } from './services/supabase-store';
 import { AccountSyncController, SyncGateStore } from './services/account-sync';
 import { createProService } from './services/pro';
-import { ProPurchases, verifyViaFunctions } from './services/pro-purchases';
-import { createPurchaseService } from './services/purchases';
+import { getIap } from './services/iap';
+import { ProController } from './services/pro-controller';
 import { PushShareService, SupabasePushShareGateway } from './services/push-share';
 import { CollaborationService } from './services/collaboration';
 import { createFeedbackService } from './services/feedback';
@@ -42,7 +42,13 @@ import {
   installErrorCapture,
 } from './services/error-log';
 import { isKeepItSimpleEnabled } from './ui/now-screen';
-import { renderBootFailure, withBootDeadline } from './ui/boot-failure';
+import {
+  renderBootFailure,
+  withBootDeadline,
+  withStepDeadline,
+  STEP_DEADLINE_MS,
+} from './ui/boot-failure';
+import { LazyVaultService } from './services/vault-lazy';
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 
 // The error boundary goes in before anything else can throw: from
@@ -51,7 +57,77 @@ import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 // export them. Nothing is transmitted anywhere.
 installErrorCapture(getErrorLog());
 
-async function boot(): Promise<void> {
+// Boot resilience (Defect 35): the boot steps are injectable so tests
+// can force failures without a device. The BootSteps interface names
+// every awaited operation in boot(); main.ts's shipped wiring passes
+// the real implementations, and the test file injects fakes. This is
+// the factoring seam the gate drives.
+export interface BootSteps {
+  createStore: () => SqliteStore;
+  initStore: (store: SqliteStore) => Promise<void>;
+  createSupabaseClient: () => ReturnType<typeof createSupabaseClient>;
+  createAuthService: (client: ReturnType<typeof createSupabaseClient>) => ReturnType<typeof createAuthService>;
+  initAccount: (account: AccountSyncController) => Promise<void>;
+  initPro: (proController: ProController) => Promise<void>;
+  createVaultEngine: () => Promise<import('./services/vault').VaultEngine>;
+  getAppRoot: () => HTMLElement | null;
+  createApp: (...args: Parameters<typeof buildApp>) => App;
+  startApp: (app: App) => void;
+}
+
+function buildApp(
+  root: HTMLElement,
+  repo: Repo,
+  parseService: TieredParseService,
+  locateService: CapacitorLocateService,
+  notifyService: CapacitorNotifyService,
+  vaultService: LockingVaultService | LazyVaultService,
+  account: AccountSyncController,
+  pushShare: PushShareService | null,
+  collab: CollaborationService | null,
+  feedbackService: ReturnType<typeof createFeedbackService>,
+  ecbFetcher: undefined,
+  recovery: import('./services/store').SqliteRecoveryInfo | null,
+  proController: ProController,
+): App {
+  return new App(
+    root,
+    repo,
+    parseService,
+    locateService,
+    notifyService,
+    vaultService,
+    account,
+    pushShare,
+    collab,
+    feedbackService,
+    ecbFetcher,
+    recovery,
+    proController,
+  );
+}
+
+// The default steps: the real implementations used in production.
+function defaultSteps(): BootSteps {
+  return {
+    createStore: () =>
+      new SqliteStore({
+        locateWasm: () => sqlWasmUrl,
+        persist: true,
+      }),
+    initStore: (store) => store.init(),
+    createSupabaseClient,
+    createAuthService,
+    initAccount: (account) => account.init(),
+    initPro: (proController) => proController.init(),
+    createVaultEngine: () => createVaultEngine(),
+    getAppRoot: () => document.getElementById('app'),
+    createApp: buildApp,
+    startApp: (app) => app.start(),
+  };
+}
+
+export async function boot(steps: BootSteps = defaultSteps()): Promise<void> {
   // On device scoring harness (dev only): ?ondevice-score=1 replaces
   // the app with the round 2 corpus score run against this device's
   // own model. See src/dev/ondevice-score.ts and
@@ -72,25 +148,27 @@ async function boot(): Promise<void> {
     await renderOnDeviceScore();
     return;
   }
-  const store = new SqliteStore({
-    locateWasm: () => sqlWasmUrl,
-    persist: true,
-  });
-  await store.init();
-  // The one read of the store recovery signal (recoveryInfo caller
-  // fix, spec 2.1): held for the rest of boot and passed to the App
-  // at its construction below, so a store that started empty (or
-  // could not write back) can say so on the trips home and in
-  // Settings instead of showing a silent empty app.
+
+  // Item 1: store init with per-step deadline. The WASM load failure
+  // is caught inside SqliteStore.init itself (the initSqlJs seam);
+  // a timeout is the other failure shape.
+  const store = steps.createStore();
+  await withStepDeadline('store.init', steps.initStore(store), STEP_DEADLINE_MS.storeInit);
+
+  // If the WASM load failed, the store recorded it in recoveryInfo
+  // and is running in memory. Log the step for Diagnostics.
   const recovery = store.recoveryInfo();
+  if (recovery && recovery.reason === 'engine-load-failed') {
+    getErrorLog().record('boot', new Error('The database engine could not be loaded. The app is running without saving for this session.'), 'store.init (WASM load)');
+  }
 
   // Account sync wiring (decision 0001). The gate starts with the toggle
   // off, so until the persisted Settings toggle is loaded the repository
   // is local only; the controller loads it before the app starts. When
   // Supabase is not configured for this build, the client is null, the
   // auth service is the local stand in, and sync can never engage.
-  const client = createSupabaseClient();
-  const auth = createAuthService(client);
+  const client = steps.createSupabaseClient();
+  const auth = steps.createAuthService(client);
   const syncStore = new SupabaseStore({
     local: store,
     client,
@@ -98,7 +176,9 @@ async function boot(): Promise<void> {
     persistence: new LocalStorageSyncState(),
   });
   const gate = new SyncGateStore(store, syncStore, auth);
-  const pro = createProService(client);
+  const iap = getIap();
+  const pro = createProService(client, iap);
+  const proController = new ProController(pro, iap);
   const account = new AccountSyncController({
     local: store,
     gate,
@@ -111,7 +191,40 @@ async function boot(): Promise<void> {
   // make its first sync attempt. The app re applies the pause on
   // every render from the same setting.
   syncStore.setSyncPaused(isKeepItSimpleEnabled());
-  await account.init();
+
+  // Item 2: account init failure degrades sync, does not fail boot.
+  // The app opens signed out with sync off, the same state as when
+  // the toggle is off.
+  try {
+    await withStepDeadline('account.init', steps.initAccount(account), STEP_DEADLINE_MS.accountInit);
+  } catch (err: unknown) {
+    getErrorLog().record('boot', err, 'account.init');
+    // The gate stays disabled (its default), so the app is local
+    // only. The auth service clears its cached promise on failure,
+    // so the traveler can sign in later from Settings.
+  }
+
+  // Item 3: pro controller init failure is recorded and boot continues.
+  try {
+    await withStepDeadline('proController.init', steps.initPro(proController), STEP_DEADLINE_MS.proInit);
+  } catch (err: unknown) {
+    getErrorLog().record('boot', err, 'proController.init');
+  }
+
+  // On sign-in, identify the purchaser; on sign-out, reset.
+  auth.onAuthStateChange((user) => {
+    if (user) {
+      void proController.onSignIn(user.id);
+    } else {
+      void proController.onSignOut();
+    }
+  });
+
+  // If already signed in at boot, refresh Pro state.
+  if (account.currentUser()) {
+    void proController.refresh();
+  }
+
   initProfileService(client, () => account.currentUser()?.id ?? null);
 
   // Collaboration foundation (parity build step 1): membership,
@@ -125,11 +238,47 @@ async function boot(): Promise<void> {
   // is unavailable and every push and snapshot surface hides, the
   // same degradation as account sync itself.
   const pushShare = client ? new PushShareService(new SupabasePushShareGateway(client)) : null;
-  const root = document.getElementById('app');
+  const root = steps.getAppRoot();
   if (!root) return;
   installTips();
   startUpdateChecks();
-  const app = new App(
+
+  // Item 4: vault engine creation failure degrades the vault, not the
+  // app. We use a LazyVaultService that defers engine creation to
+  // first vault use, keeping every existing vault behavior and test
+  // intact. If creation fails at first use the vault surfaces show
+  // it as unavailable. The success path engine choice is unchanged.
+  let vaultService: LockingVaultService | LazyVaultService;
+  try {
+    const engine = await withStepDeadline(
+      'createVaultEngine',
+      steps.createVaultEngine(),
+      STEP_DEADLINE_MS.vaultEngine,
+    );
+    vaultService = new LockingVaultService(
+      new EngineVaultService({
+        engine: new EncryptedVaultEngine(engine, new KeyVault()),
+      }),
+      { gate: new PinFallbackGate(isNative() ? new NativeBiometricGate() : new WebAuthnGate(), new PinStore(localStorage), promptPin) },
+    );
+  } catch (err: unknown) {
+    getErrorLog().record('boot', err, 'createVaultEngine');
+    // The vault is unavailable for this session. LazyVaultService
+    // surfaces this to the documents UI the same way push and share
+    // surface absence when there is no client: the vault service
+    // is null-like and vault surfaces can check for it.
+    vaultService = new LazyVaultService(async () => {
+      const engine = await createVaultEngine();
+      return new LockingVaultService(
+        new EngineVaultService({
+          engine: new EncryptedVaultEngine(engine, new KeyVault()),
+        }),
+        { gate: new PinFallbackGate(isNative() ? new NativeBiometricGate() : new WebAuthnGate(), new PinStore(localStorage), promptPin) },
+      );
+    });
+  }
+
+  const app = steps.createApp(
     root,
     repo,
     new TieredParseService({
@@ -140,17 +289,7 @@ async function boot(): Promise<void> {
     }),
     new CapacitorLocateService(),
     new CapacitorNotifyService(),
-    // The documents vault: the engine is picked by vault-native (the
-    // on phone filesystem engine on fresh native installs, IndexedDB
-    // everywhere else and wherever documents already live), encrypted
-    // at rest, and locked until the user unlocks it for the session
-    // (biometrics where available).
-    new LockingVaultService(
-      new EngineVaultService({
-        engine: new EncryptedVaultEngine(await createVaultEngine(), new KeyVault()),
-      }),
-      { gate: new PinFallbackGate(isNative() ? new NativeBiometricGate() : new WebAuthnGate(), new PinStore(localStorage), promptPin) },
-    ),
+    vaultService as never,
     account,
     pushShare,
     collab,
@@ -159,29 +298,42 @@ async function boot(): Promise<void> {
     // recovery signal read once, right after store.init() above.
     undefined,
     recovery,
-    // Pro purchases: the store sells it, the server confirms it with the store, get_my_pro() says
-    // whether it is on. Without a Supabase client there is no account and so no Pro to sell.
-    client
-      ? new ProPurchases({
-          store: createPurchaseService(),
-          verify: verifyViaFunctions(client.functions),
-          pro,
-          accountId: () => account.currentUser()?.id ?? null,
-        })
-      : null,
+    proController,
   );
-  app.start();
+  steps.startApp(app);
 }
 
-// A throw anywhere in boot must not leave a silent blank screen: the
-// failure surface is all the traveler gets, and all there is to give
-// before any app state exists. The error is recorded so a storage,
-// account, or vault engine failure leaves a diagnostic trace. The
-// deadline covers the other failure shape, a hang: an init that
-// never settles never reaches this catch without it.
-void withBootDeadline(boot()).catch((error: unknown) => {
-  console.error('[boot]', error);
-  getErrorLog().record('boot', error, currentContext());
-  const root = document.getElementById('app');
-  if (root) renderBootFailure(root);
-});
+// Item 7: automatic retry. The owner reports that reloading usually
+// fixes it, which is evidence the failures are largely transient. One
+// automatic retry before the failure screen saves the traveler that
+// manual step. The deadline applies per attempt. Both attempts are
+// recorded as separate entries. The code cannot distinguish transient
+// from permanent failures, so both are retried.
+const MAX_BOOT_ATTEMPTS = 2;
+
+async function bootWithRetry(): Promise<void> {
+  for (let attempt = 1; attempt <= MAX_BOOT_ATTEMPTS; attempt++) {
+    try {
+      await withBootDeadline(boot());
+      return; // success
+    } catch (error: unknown) {
+      console.error('[boot] attempt ' + attempt, error);
+      const entry = getErrorLog().record(
+        'boot',
+        error,
+        attempt < MAX_BOOT_ATTEMPTS
+          ? 'boot attempt ' + attempt + ' of ' + MAX_BOOT_ATTEMPTS
+          : 'boot attempt ' + attempt + ' of ' + MAX_BOOT_ATTEMPTS + ' (final)',
+      );
+      if (attempt === MAX_BOOT_ATTEMPTS) {
+        // Both attempts failed. Show the failure screen with the
+        // diagnostics from the final attempt.
+        const root = document.getElementById('app');
+        if (root) renderBootFailure(root, entry);
+      }
+      // Otherwise loop for the automatic retry.
+    }
+  }
+}
+
+void bootWithRetry();

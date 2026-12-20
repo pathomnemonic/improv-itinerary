@@ -318,7 +318,7 @@ describe('app Plan and Money renderers', () => {
   it('drops the derived times note from the day card', async () => {
     const html = await makeRenderers().dayCard(trip, day);
     expect(html).not.toContain('derived from the timed items');
-    expect(html).toContain('Day times:');
+    expect(html).not.toContain('Day times:');
   });
 
   it('makes the split empty state an action to the Trip tab, not a dead end', async () => {
@@ -349,7 +349,7 @@ function makeChrome(): AppChrome {
   ) as unknown as AppChrome;
 }
 
-describe('app navigation chrome (five tabs)', () => {
+describe('app navigation chrome (six tabs)', () => {
   const trip: Trip = {
     id: 'trip_1',
     title: 'Chrome Trip',
@@ -360,16 +360,17 @@ describe('app navigation chrome (five tabs)', () => {
     createdAtISO: '2026-11-01T00:00:00Z',
   };
 
-  it('renders the five tabs: Today, Itinerary, Wallet, Explore, Trip', () => {
+  it('renders the six tabs: Trips, Today, Itinerary, Wallet, Explore, Trip', () => {
     const html = makeChrome().tabBar('trip_1', 'plan');
+    expect(html).toContain('href="#/"');
     expect(html).toContain('href="#/trip/trip_1/today"');
     expect(html).toContain('href="#/trip/trip_1/kit"');
     expect(html).toContain('href="#/trip/trip_1/highlights"');
     expect(html).toContain('href="#/trip/trip_1/trip"');
-    for (const label of ['Today', 'Itinerary', 'Wallet', 'Explore', 'Trip']) {
+    for (const label of ['Trips', 'Today', 'Itinerary', 'Wallet', 'Explore', 'Trip']) {
       expect(html).toContain('>' + label + '</a>');
     }
-    expect(html.match(/class="tab-bar__link/g)).toHaveLength(5);
+    expect(html.match(/class="tab-bar__link/g)).toHaveLength(6);
     // The active tab is marked, and only it.
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toContain('tab-bar__link--active" href="#/trip/trip_1"');

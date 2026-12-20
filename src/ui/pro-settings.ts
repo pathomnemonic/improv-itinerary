@@ -1,168 +1,48 @@
-// The Pro card in Settings: what Pro is, what it costs (the store's own price), how to buy it, restore
-// it, manage it and cancel it. Always visible, never a nag: it is one quiet card the traveler can
-// ignore. Every sentence that matters before paying (what it does, the price and cadence, that it
-// renews, how to cancel) is on the card, next to the buy buttons, as Apple and Google require.
+// Settings section for cloud reading: tier 3 parsing (services/
+// parse.ts), the app's one Pro feature. It is presented the way the
+// fleet's other apps present a gated feature: the feature is named,
+// what it does is stated plainly, and a traveler without Pro gets a
+// small lock and one quiet line, never a banner or a nag.
 //
-// Honesty rules: the card promises only what the build does (see core/pro-offer.ts PRO_BENEFITS);
-// prices come from the store, never from this file; Pro reads as on only when the server says so.
+// Honesty rules for this copy: cloud reading costs real money per
+// use, which is why it is the Pro feature. The client side is wired
+// to invoke the cloud function for a Pro traveler. Whether the
+// server side function is deployed and its model key configured is
+// an owner side step. The copy states this plainly.
 
-import {
-  PRO_BENEFITS,
-  PRO_FREE_NOTE,
-  renewalNote,
-  storeName,
-  type Platform,
-  type PlanOption,
-} from '../core/pro-offer';
 import type { ProState } from '../services/pro';
-import type { BuyResult, RestoreResult } from '../services/pro-purchases';
 
-export interface ProCardModel {
-  /** The server's answer; null while it is being read. */
-  pro: ProState | null;
-  platform: Platform;
-  /** The store can sell Pro here (the installed iPhone or Android app). */
-  canBuy: boolean;
-  signedIn: boolean;
-  /** Store prices; null when not loaded. */
-  plans: PlanOption[] | null;
-  plansFailed: boolean;
-  /** The result of the last tap, in words; empty when none. */
-  message: string;
-}
+const LOCK = '<span class="pro-lock" role="img" aria-label="Pro" title="Pro">🔒</span> ';
 
-const esc = (s: string): string =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-function until(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-}
-
-const LEGAL =
-  '<p class="muted pro-legal"><a href="terms.html">Terms of use</a> · <a href="privacy.html">Privacy policy</a></p>';
-
-function head(): string {
+export function cloudParseSectionHtml(pro: ProState | null): string {
+  const head =
+    '<h2>Cloud reading</h2>' +
+    '<p class="muted">When neither the built in rules nor a model on this device can read a pasted ' +
+    'confirmation, cloud reading sends just that pasted text to a cloud model to try again. ' +
+    'It is the one part of the app that costs money each time it runs, so it is a Pro feature.</p>';
+  if (pro === null) {
+    return head + '<p class="muted">Checking your Pro state…</p>';
+  }
+  if (pro.active) {
+    return (
+      head +
+      '<p>Pro is on for your account, so cloud reading is included.</p>' +
+      '<p class="muted">The app sends your pasted text to the cloud function when the on-device tiers cannot read it. If the server side is not yet configured, the attempt returns no result and nothing is lost.</p>'
+    );
+  }
+  if (pro.signedIn) {
+    return (
+      head +
+      '<p>' +
+      LOCK +
+      'Cloud reading is part of Pro. Your account does not have Pro, so pasted text is read on this device only.</p>' +
+      '<p><button class="pro-inline-upgrade-btn" data-action="show-upgrade">See Pro plans</button></p>'
+    );
+  }
   return (
-    '<h2>Improv Pro</h2><ul class="pro-benefits">' +
-    PRO_BENEFITS.map((b) => '<li>' + esc(b) + '</li>').join('') +
-    '</ul><p class="muted">' + esc(PRO_FREE_NOTE) + '</p>'
+    head +
+    '<p>' +
+    LOCK +
+    'Cloud reading is part of Pro. Sign in with account sync on to use it.</p>'
   );
-}
-
-function note(m: ProCardModel): string {
-  return m.message ? '<p class="pro-message" role="status">' + esc(m.message) + '</p>' : '';
-}
-
-export function proCardHtml(m: ProCardModel): string {
-  if (m.pro === null) return head() + '<p class="muted">Checking your Pro state…</p>';
-
-  if (m.pro.active) {
-    const store = storeName(m.pro.source, m.platform);
-    const date = until(m.pro.until);
-    let manage = '';
-    if (m.canBuy && store !== null && ((m.pro.source === 'apple' && m.platform === 'ios') || (m.pro.source === 'google' && m.platform === 'android'))) {
-      manage = '<button type="button" class="btn-secondary" data-action="pro-manage">Manage subscription</button> ';
-    } else if (store !== null) {
-      manage = '<p class="muted">You subscribed through the ' + esc(store) + '. Manage or cancel it there.</p>';
-    }
-    return (
-      head() +
-      '<p class="pro-status"><strong>Pro is on</strong>' + (date ? ' until ' + esc(date) : '') + '. Cloud reading is included.</p>' +
-      '<p class="settings-actions">' + manage +
-      (m.canBuy ? '<button type="button" class="btn-tertiary" data-action="pro-restore">Restore purchases</button>' : '') +
-      '</p>' + note(m) + (m.canBuy ? LEGAL : '')
-    );
-  }
-
-  if (!m.canBuy) {
-    return (
-      head() +
-      '<p>Pro is bought in the Improv Itinerary app on iPhone or Android. Sign in here with the same account and Pro is on here too.</p>' +
-      note(m)
-    );
-  }
-
-  if (m.plansFailed || m.plans === null || m.plans.length === 0) {
-    return (
-      head() +
-      '<p class="warn">The store could not be reached, so the prices cannot be shown. Check your connection and try again.</p>' +
-      '<p class="settings-actions"><button type="button" class="btn-secondary" data-action="pro-reload">Try again</button> ' +
-      '<button type="button" class="btn-tertiary" data-action="pro-restore">Restore purchases</button></p>' + note(m) + LEGAL
-    );
-  }
-
-  const plans = m.plans
-    .map((p, i) => {
-      const detail = [p.perMonth, p.saving].filter((x): x is string => !!x).join(' · ');
-      return (
-        '<button type="button" class="' + (i === m.plans!.length - 1 ? 'btn-primary' : 'btn-secondary') + ' pro-plan" data-action="pro-buy" data-product="' + esc(p.id) + '">' +
-        '<span class="pro-plan__name">' + esc(p.name) + '</span> ' +
-        '<span class="pro-plan__price">' + esc(p.priceString) + ' per ' + p.cadence + '</span>' +
-        (detail ? '<span class="pro-plan__detail muted"> ' + esc(detail) + '</span>' : '') +
-        '</button>'
-      );
-    })
-    .join(' ');
-  return (
-    head() +
-    (m.signedIn ? '' : '<p class="muted">Pro belongs to your account, so it follows you to every device. Sign in first (Account, above), then choose a plan.</p>') +
-    '<div class="pro-plans">' + plans + '</div>' +
-    '<p class="settings-actions"><button type="button" class="btn-tertiary" data-action="pro-restore">Restore purchases</button></p>' +
-    note(m) +
-    '<p class="muted pro-renewal">' + esc(renewalNote(null, m.platform)) + '</p>' +
-    LEGAL
-  );
-}
-
-/** The whole Settings card. */
-export function proCardSectionHtml(m: ProCardModel): string {
-  return '<section class="card settings-card settings-card--pro" id="pro-card">' + proCardHtml(m) + '</section>';
-}
-
-const ACCOUNT_FIRST =
-  'Sign in first (Account, above). Pro belongs to your account, so it follows you to every device.';
-const UNCONFIRMED =
-  'Your purchase went through, but we could not confirm it with our server yet. Nothing is lost: open Settings again in a moment, or tap Restore purchases.';
-const OTHER_ACCOUNT =
-  'That subscription belongs to a different account. Sign in with the account you subscribed with.';
-
-/** The words for the result of a buy tap. */
-export function buyMessage(r: BuyResult): string {
-  switch (r.kind) {
-    case 'active':
-      return 'Pro is on. Thank you.';
-    case 'needs-account':
-      return ACCOUNT_FIRST;
-    case 'cancelled':
-      return 'No charge was made.';
-    case 'pending':
-      return 'Your purchase is waiting for approval. Pro turns on when it is approved.';
-    case 'paid-unconfirmed':
-      return UNCONFIRMED;
-    case 'other-account':
-      return OTHER_ACCOUNT;
-    case 'failed':
-      return r.message;
-  }
-}
-
-/** The words for the result of a restore tap. */
-export function restoreMessage(r: RestoreResult, platform: Platform): string {
-  switch (r.kind) {
-    case 'active':
-      return 'Pro is back on for this account.';
-    case 'needs-account':
-      return ACCOUNT_FIRST;
-    case 'nothing':
-      return 'No Pro subscription was found for this ' + (platform === 'android' ? 'Google account' : 'Apple ID') + '.';
-    case 'other-account':
-      return OTHER_ACCOUNT;
-    case 'unconfirmed':
-      return UNCONFIRMED;
-    case 'failed':
-      return r.message;
-  }
 }

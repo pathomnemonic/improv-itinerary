@@ -8,6 +8,8 @@ import { minutesToLabel } from '../core/time';
 import { applyReplan, buildReplanRequest, changesFor, type ReplanApplied, type WireProposal } from '../core/replan-apply';
 import type { ReplanReason, ReplanRequest, QuickTap } from '../core/replan-engine';
 import { ReplanService, detectReplanAnswer, type HandoffPackage } from '../services/replan';
+import type { Check } from '../core/types';
+import { buildReadinessContext } from '../core/replan-readiness-context';
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -77,6 +79,7 @@ export function aiReplanHtml(state: AiReplanState, items: readonly Item[]): stri
 export interface AiReplanHost {
   service: ReplanService;
   listItems(dayId: string): Promise<Item[]>;
+  listChecks(tripId: string): Promise<Check[]>;
   saveItems(items: Item[]): Promise<void>;
   copy(text: string): Promise<boolean>;
   readClipboard(): Promise<string | null>;
@@ -100,7 +103,16 @@ export class AiReplanController {
     this.request = buildReplanRequest({ day, items, nowMin, reason, delayMin });
     this.state = { phase: 'working', dayId: day.id };
     await this.host.rerender();
-    const res = await this.host.service.replan(this.request);
+    let readinessCtx: string[] | undefined;
+    try {
+      const tripId = this.day?.tripId ?? '';
+      if (tripId) {
+        const checks = await this.host.listChecks(tripId);
+        const ctx = buildReadinessContext(checks, tripId);
+        if (ctx.lines.length > 0) readinessCtx = ctx.lines;
+      }
+    } catch { /* readiness context is best-effort */ }
+    const res = await this.host.service.replan(this.request, readinessCtx);
     if (!this.state || this.state.phase !== 'working') return; // cancelled meanwhile
     this.state =
       res.kind === 'proposal'

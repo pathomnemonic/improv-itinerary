@@ -74,6 +74,7 @@ export function budgetForecastCard(tripId: string, view: BudgetView, todayISO: s
   input.inputMode = 'decimal';
   input.value = cents ? formatCents(cents) : '';
   input.placeholder = 'For example 2500';
+  input.setAttribute('autocomplete', 'off');
   label.appendChild(input);
   card.appendChild(label);
   input.addEventListener('change', () => {

@@ -200,6 +200,7 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
     const dayLabel = document.createElement('label');
     dayLabel.textContent = S.scheduleDay;
     const daySel = document.createElement('select');
+    daySel.setAttribute('autocomplete', 'off');
     const wanted = entry.item.suggest?.[0]?.date ?? entry.date;
     for (const d of [...state.days].sort((a, b) => (a.date < b.date ? -1 : 1))) {
       const o = document.createElement('option');
@@ -213,6 +214,7 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
     timeLabel.textContent = S.scheduleTime;
     const time = document.createElement('input');
     time.type = 'time';
+    time.setAttribute('autocomplete', 'off');
     const hint = entry.item.suggest?.[0]?.startMin;
     if (hint != null) {
       time.value =

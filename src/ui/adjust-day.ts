@@ -9,10 +9,12 @@ import {
   IMPORTANCE_LABEL,
   TIME_FLEX_LABEL,
   importanceOf,
+  importanceIsOwn,
   skipOrder,
   timeFlexOf,
   type AdjustProposal,
 } from '../core/adjust-day';
+import { hasCutOrderSignal } from '../core/cut-order';
 import { minutesToLabel } from '../core/time';
 
 export type AdjustStep = 'choose' | 'review';
@@ -67,14 +69,19 @@ function timeValue(min: number): string {
 export function adjustChooseHtml(day: Day, items: Item[], nowMin: number, behindMin: number): string {
   const lates = [15, 30, 45, 60, 90];
   const defaultUntil = Math.min(1380, Math.max(nowMin + 120, nowMin + 30));
-  const order = skipOrder(day, items.filter((i) => i.dayId === day.id));
+  const dayItems = items.filter((i) => i.dayId === day.id);
+  const order = skipOrder(day, dayItems);
+  const hasSignal = hasCutOrderSignal(day, dayItems);
   const skipRows = order
     .slice(0, 6)
     .map(
       (i) =>
         '<li><button type="button" class="adjust-skip" data-action="adjust-pick" data-kind="skip" data-item="' + esc(i.id) + '">' +
         '<span class="adjust-skip__title">' + esc(i.title) + '</span>' +
-        '<span class="adjust-skip__meta">' + esc(IMPORTANCE_LABEL[importanceOf(i, day.date)]) + '</span></button></li>',
+        (hasSignal || importanceIsOwn(i)
+          ? '<span class="adjust-skip__meta">' + esc(IMPORTANCE_LABEL[importanceOf(i, day.date)]) + '</span>'
+          : '') +
+        '</button></li>',
     )
     .join('');
   return (
@@ -98,17 +105,20 @@ export function adjustChooseHtml(day: Day, items: Item[], nowMin: number, behind
     '<div class="adjust-add"><label class="sr-only" for="adjust-add-title">What is it</label>' +
     '<input id="adjust-add-title" type="text" maxlength="80" placeholder="What is it?" autocomplete="off" />' +
     '<label class="sr-only" for="adjust-add-time">Start</label>' +
-    '<input id="adjust-add-time" type="time" value="' + timeValue(Math.min(1320, nowMin + 60)) + '" />' +
+    '<input id="adjust-add-time" type="time" autocomplete="off" value="' + timeValue(Math.min(1320, nowMin + 60)) + '" />' +
     '<label class="sr-only" for="adjust-add-dur">How long</label>' +
-    '<select id="adjust-add-dur"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option></select>' +
+    '<select id="adjust-add-dur" autocomplete="off"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option></select>' +
     '<button type="button" class="btn-secondary" data-action="adjust-pick" data-kind="add">See the plan</button></div></div>' +
     '<div class="adjust-block"><h3>I need to be done by</h3>' +
     '<div class="adjust-until"><label class="sr-only" for="adjust-until-time">Done by</label>' +
-    '<input id="adjust-until-time" type="time" value="' + timeValue(defaultUntil) + '" />' +
+    '<input id="adjust-until-time" type="time" autocomplete="off" value="' + timeValue(defaultUntil) + '" />' +
     '<button type="button" class="btn-secondary" data-action="adjust-pick" data-kind="short">See the plan</button></div></div>' +
     '<div class="adjust-block"><h3>Skip something</h3>' +
     (skipRows
-      ? '<p class="muted">Most skippable first.</p><ul class="plain adjust-skip-list">' + skipRows + '</ul>'
+      ? (hasSignal
+          ? '<p class="muted">Most skippable first.</p>'
+          : '') +
+        '<ul class="plain adjust-skip-list">' + skipRows + '</ul>'
       : '<p class="muted">Everything left today is booked or marked must do.</p>') +
     '</div>' +
     '<p class="adjust-ai"><button type="button" class="btn-tertiary" data-action="adjust-ask-ai" data-day="' + esc(day.id) + '">Ask my AI instead</button> <span class="muted">Copies today\u2019s plan to paste into your own AI chat.</span></p></section>'

@@ -82,6 +82,7 @@ import { buildRailModel, mountMapRail } from './map-rail';
 import { buildDayMapModel, mountDayMap, type DayMapHandle, type DayMapLive } from './day-map';
 import { renderChangeReview } from './change-review';
 import { emptyArt } from './states';
+import { authoredDayOrder } from '../core/day-order';
 
 /**
  * A duration spelled in words, the one way this view states a
@@ -253,6 +254,10 @@ export interface DayListOptions {
   stayPresence?: readonly { propertyName: string; isCheckInDay: boolean }[];
   /** When provided, each stop row's content becomes a button that selects it, as in the journey. */
   onSelect?: (item: Item) => void;
+  /** Defect 30: standbys by target item id, built by the host. */
+  standbysByTargetId?: ReadonlyMap<string, Item[]>;
+  /** Defect 30: called when a substitute chip is tapped. */
+  onSelectStandby?: (idea: Item, target: Item) => void;
 }
 
 export type DayListRow =
@@ -275,6 +280,8 @@ export type DayListRow =
       stateText: string;
       context: string;
       text: string;
+      /** Defect 30: standbys for this stop, with their past flag. */
+      standbys: { item: Item; past: boolean }[];
     }
   | {
       type: 'branch';
@@ -357,21 +364,14 @@ export interface DayListData {
 }
 
 /**
- * The day's stops in the journey's own order (journey.visibleStops:
- * dropped items out, timed first by start, then sortOrder). The
- * timed order itself is layoutTrack's; this sort only decides
- * where the untimed stops fall, exactly as the journey decides it.
+ * The day's stops in authored day order (core/day-order
+ * authoredDayOrder): dropped items out, untimed items in their
+ * authored position, timed items placed by time among the timed
+ * slots. All three surfaces (Plan day card, Today Journey, Today
+ * List) share one rule and one implementation.
  */
 function orderedStops(items: readonly Item[]): Item[] {
-  return items
-    .filter((i) => i.status !== 'dropped')
-    .slice()
-    .sort(
-      (a, b) =>
-        (a.startMin ?? Number.POSITIVE_INFINITY) -
-          (b.startMin ?? Number.POSITIVE_INFINITY) ||
-        a.sortOrder - b.sortOrder,
-    );
+  return authoredDayOrder(items.filter((i) => i.status !== 'dropped'));
 }
 
 /** The one line of context the journey card carries for a stop: its notes, flattened to one line. */
@@ -478,6 +478,18 @@ export function buildDayList(input: DayListOptions): DayListData {
     // No "Upcoming": a future stop's time and title already say
     // where it sits, and the word sat on nearly every row. The
     // states that carry something stay: done, ended, in progress.
+    // Defect 30: standbys for this stop row
+    const rowStandbys: { item: Item; past: boolean }[] = [];
+    if (item.status !== 'done') {
+      const standbys = input.standbysByTargetId?.get(item.id) ?? [];
+      if (standbys.length > 0) {
+        const isPast = progress.state === 'past';
+        for (const sb of standbys) {
+          rowStandbys.push({ item: sb, past: isPast });
+        }
+      }
+    }
+
     const stateText =
       item.status === 'done'
         ? J.done
@@ -503,6 +515,7 @@ export function buildDayList(input: DayListOptions): DayListData {
       fixed: item.kind !== 'bench',
       stateText,
       context,
+      standbys: rowStandbys,
       text:
         timeText +
         '. ' +
@@ -959,6 +972,27 @@ export function mount(container: HTMLElement, options: DayListOptions): DayListH
         } else {
           appendParts(li, content);
         }
+        // Defect 30: substitute chips on this stop's row
+        if (row.standbys.length > 0) {
+          for (const sb of row.standbys) {
+            if (state.onSelectStandby) {
+              const chip = document.createElement('button');
+              chip.type = 'button';
+              chip.className = 'substitute-chip' + (sb.past ? ' substitute-chip--past' : '');
+              chip.textContent = '⤶ ' + sb.item.title;
+              const cb = state.onSelectStandby;
+              const target = row.item;
+              const idea = sb.item;
+              chip.addEventListener('click', () => cb(idea, target));
+              li.appendChild(chip);
+            } else {
+              const chip = document.createElement('span');
+              chip.className = 'substitute-chip' + (sb.past ? ' substitute-chip--past' : '');
+              chip.textContent = '⤶ ' + sb.item.title;
+              li.appendChild(chip);
+            }
+          }
+        }
       } else if (row.type === 'branch') {
         appendParts(li, [
           mainLine(row.timeText, J.choiceTag + ': ' + row.branch.label, true),
@@ -1154,6 +1188,12 @@ export interface DayViewMapOptions {
   onLocate?: () => void;
   /** Overrides the stored map choice for this mount (tests). */
   initialMapOn?: boolean;
+  /** Fog of war: the day's walked track points, drawn on the map
+   *  as a polyline layer. Absent or empty: no track layer. */
+  trackPoints?: readonly LatLng[];
+  /** Fog of war: clears the day's recorded track. Present only
+   *  when the day has one; the map offers the action. */
+  onClearTrack?: () => void;
 }
 
 export interface DayViewOptions extends JourneyOptions {
@@ -1262,6 +1302,8 @@ export function mountDayView(
       onSelect: (item: Item) => select(item),
       ...(state.map?.live ? { live: state.map.live } : {}),
       ...(state.map?.onLocate ? { onLocate: state.map.onLocate } : {}),
+      ...(state.map?.trackPoints ? { trackPoints: state.map.trackPoints } : {}),
+      ...(state.map?.onClearTrack ? { onClearTrack: state.map.onClearTrack } : {}),
       ...(state.map?.buildOptimizeProposal
         ? { onOptimize: () => void runOptimize() }
         : {}),

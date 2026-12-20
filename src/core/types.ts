@@ -221,6 +221,8 @@ export interface Item {
   notes: string;
   // Back reference: this item is time reserved for the check with this id (Check.reservedItemId).
   forCheckId?: string;
+  /** IDs of the items this bench idea substitutes for. */
+  substituteForIds?: string[];
   // The gloss: a one or two line, model written and human editable
   // line saying what this thing is, for someone who may not remember
   // booking it (UI-SPEC.md, "Expansion: tap any block"). Optional:

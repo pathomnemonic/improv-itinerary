@@ -397,15 +397,27 @@ export class PushShareService {
     }
   }
 
-  /** Every category's effective state for the signed in user. */
+  /**
+   * Every category's effective state for the signed in user.
+   * fix/settings-load-failure-class (Defect 8): each category is
+   * read independently with its own catch; a failed read falls back
+   * to the category's compiled default so the caller always receives
+   * a complete record and can render every toggle. A total failure
+   * (no gateway, no user) still returns null so the caller knows
+   * the section is genuinely unavailable, not merely defaulted.
+   */
   async preferences(): Promise<Record<PushCategory, boolean> | null> {
     if (!this.gateway) return null;
     const userId = await this.userId();
     if (!userId) return null;
     const out = {} as Record<PushCategory, boolean>;
     for (const category of PUSH_CATEGORIES) {
-      const stored = await this.gateway.getPreference(userId, category);
-      out[category] = stored ?? pushCategoryDefault(category);
+      try {
+        const stored = await this.gateway.getPreference(userId, category);
+        out[category] = stored ?? pushCategoryDefault(category);
+      } catch {
+        out[category] = pushCategoryDefault(category);
+      }
     }
     return out;
   }

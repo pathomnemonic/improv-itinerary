@@ -33,7 +33,7 @@ import type { Day, Importance, Item, ItemEvent, TimeFlex } from './types';
 import { newId } from './types';
 import { isTimed, visibleUnderBranch } from './derive';
 import { reflowDay, type ReflowUndo, type ReflowUndoEntry } from './reflow';
-import { effectiveCutOrder } from './cut-order';
+import { effectiveCutOrder, hasCutOrderSignal } from './cut-order';
 import { scaleBufferMinutes, type Pacing } from './leaveby';
 import { minutesToLabel } from './time';
 import { closedOnDate } from './closed-days';
@@ -75,6 +75,11 @@ export function importanceOf(item: Item, date?: string): Importance {
   if (item.kind === 'anchor') return 'want';
   const rank = date ? item.suggest?.find((s) => s.date === date)?.rank : undefined;
   return rank === 1 ? 'want' : 'nice';
+}
+
+/** True when the item's importance comes from its own stored field, not a kind default. */
+export function importanceIsOwn(item: Item): boolean {
+  return item.importance !== null && item.importance !== undefined;
 }
 
 const IMPORTANCE_ORDER: Record<Importance, number> = { nice: 0, want: 1, must: 2 };

@@ -24,7 +24,7 @@ export const STARTUP_TOTAL_STEPS = 5;
 
 export const STARTUP_STEP_LABELS: Record<StartupStep, string> = {
   start: 'Start',
-  add: 'Add your bookings',
+  add: 'Plan or add your bookings',
   anchors: 'Booked plans',
   pick: 'Pick your places',
 };

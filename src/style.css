@@ -483,7 +483,10 @@ button:active {
 button:disabled {
   /* Full contrast (iteration 5 accessibility pass): a disabled
      button's label still names what cannot be done yet, so it
-     quiets by color alone. --muted on paper computes 5.71 to 1. */
+     quiets by color alone. --muted resolves per scope: on the
+     dark grounds it is #a9c6c6 (5.14 to 1 on surface), and
+     inside the cream preservation scopes it is #635844 (6.74
+     to 1 on cream). Both clear the 4.5 floor. */
   color: var(--muted);
   cursor: default;
   box-shadow: none;
@@ -863,93 +866,6 @@ main .card ul.plain li a:hover {
    stop is dark enough for white text at 5 to 1 or better, in the
    spirit of the pinned hero contrast test, and the scrim's deep end
    keeps the title legible over any photograph. */
-.journey__hero {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: 158px;
-  background: linear-gradient(120deg, #9c4416 0%, #b3541e 52%, #5d7247 135%);
-  border-radius: 24px;
-  padding: 20px;
-  box-shadow: 0 14px 30px rgba(122, 46, 20, 0.35);
-}
-
-.journey__hero--accent-1 {
-  background: linear-gradient(120deg, #14586b 0%, #1d6a7a 52%, #2f5d3a 135%);
-}
-
-.journey__hero--accent-2 {
-  background: linear-gradient(120deg, #5b21b6 0%, #7e2a5a 52%, #9c4416 135%);
-}
-
-.journey__hero--accent-3 {
-  background: linear-gradient(120deg, #33572e 0%, #6b4a16 52%, #8a3b12 135%);
-}
-
-.journey__hero--photo {
-  min-height: 216px;
-}
-
-.journey__hero-photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.journey__hero-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(31, 13, 19, 0.3) 0%,
-    rgba(31, 13, 19, 0.05) 34%,
-    rgba(31, 13, 19, 0.52) 70%,
-    rgba(31, 13, 19, 0.84) 100%
-  );
-}
-
-.journey__hero-art {
-  position: absolute;
-  right: 16px;
-  bottom: 12px;
-  opacity: 0.95;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
-}
-
-/* The place stamp, finished like a sticker on the photo: sunny,
-   tilted, lifted off the surface. */
-.journey__hero-stamp {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 2;
-  background: #ffd23f;
-  color: #6b4e00;
-  font-size: var(--type-micro);
-  font-weight: 800;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  padding: 5px 11px;
-  border-radius: 999px;
-  transform: rotate(4deg);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
-}
-
-.journey__hero-body {
-  position: relative;
-  z-index: 1;
-}
-
-.journey__hero-credit {
-  font-size: var(--type-micro);
-  font-weight: 700;
-  opacity: 0.85;
-  margin: 8px 0 0;
-}
 
 .journey__day-title {
   font-size: var(--type-screen);
@@ -970,14 +886,20 @@ main .card ul.plain li a:hover {
 
 .journey__day-run {
   display: inline-block;
-  background: rgba(0, 0, 0, 0.38);
-  color: var(--ink-shell);
+  background: rgba(0, 0, 0, 0.58);
+  color: #fff;
   font-size: var(--type-label);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   padding: 4px 10px;
   border-radius: 999px;
   margin: 10px 0 0;
+}
+@media (prefers-color-scheme: dark) {
+  .journey__day-run {
+    background: rgba(0, 0, 0, 0.38);
+    color: var(--ink-shell);
+  }
 }
 
 .journey__day-note {
@@ -1140,7 +1062,12 @@ main .card ul.plain li a:hover {
   font-weight: 800;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: var(--amber-dark);
+  /* Defect 1 remainder, item 2: --amber-dark (#ffb84d in Lagoon) on
+     --amber-tint (#ffd37a) measured 1.22 to 1. --amber-ink (#4a3200)
+     is the standing dark-on-amber pairing at 7.41 to 1 on the same
+     ground, used by .tag and .swap-deck__badge. Pinned in
+     tests/a11y-blockers.test.ts. */
+  color: var(--amber-ink);
   background: var(--amber-tint);
   border: 1px solid #e8c877;
   padding: 2px 8px;
@@ -1472,7 +1399,10 @@ main .card ul.plain li a:hover {
   font-weight: 700;
   line-height: 1.25;
   background: #ffc857;
-  color: #7a5a10;
+  /* Defect 1 remainder, item 2: #7a5a10 on #ffc857 was 4.14 to 1.
+     #4a3200 (amber-ink) passes at 6.72 to 1 on the same ground.
+     Pinned in tests/a11y-blockers.test.ts. */
+  color: #4a3200;
   border: 1.5px solid #e8c877;
   border-top: none;
   border-radius: 0 0 14px 14px;
@@ -1507,7 +1437,10 @@ main .card ul.plain li a:hover {
   align-items: flex-start;
   padding-top: 8px;
   background: #efe7d6;
-  color: #8a7a5c;
+  /* Defect 1 remainder, item 2: #8a7a5c on #efe7d6 was 3.40 to 1.
+     #635844 (the cream scope muted) passes at 5.07 to 1 on the
+     same ground. Pinned in tests/a11y-blockers.test.ts. */
+  color: #635844;
   border: 1.5px solid #ddd2ba;
   border-bottom: none;
   border-radius: 14px 14px 0 0;
@@ -1615,10 +1548,10 @@ main .card ul.plain li a:hover {
 .swap-deck__button--place {
   background: var(--amber);
   border-color: #c77c00;
-  /* Foreground only: the label keeps the old paper value via
-     --paper-light (iteration 16), so its ratio on amber is
-     exactly what it was before the paper ladder deepened. */
-  color: var(--paper-light);
+  /* Defect 1 remainder, item 2: --paper-light (#fff8f1) on
+     --amber (#e08e00) was 2.48 to 1. #241a08 passes at 6.56.
+     Pinned in tests/a11y-blockers.test.ts. */
+  color: #241a08;
   font-weight: 800;
   box-shadow: 0 6px 14px rgba(224, 142, 0, 0.35);
 }
@@ -2451,6 +2384,16 @@ button.expansion__join {
   margin: 10px 0 0;
 }
 
+.today-checks-summary {
+  display: block;
+  padding: 8px 12px;
+  font-size: var(--type-body);
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 8px;
+  background: var(--surface-raised, transparent);
+}
+
 /* ---------- Evening recap ---------- */
 
 .evening-recap {
@@ -2646,11 +2589,16 @@ button.expansion__join {
   border: 2px solid transparent;
   border-radius: 12px;
   padding: 6px 10px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.38);
   color: var(--ink-shell);
   font-size: var(--type-button);
   font-weight: 700;
   cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  .evening-recap__photo-option {
+    background: rgba(255, 255, 255, 0.14);
+  }
 }
 
 .evening-recap__photo-option.is-picked {
@@ -3075,7 +3023,12 @@ button.expansion__join {
   display: block;
   width: 100%;
   text-align: start;
-  background: var(--paper);
+  /* Defect 1 remainder, item 2: --paper is #0e323d in Lagoon,
+     so #000 on #0e323d was 1.75 to 1 (dark on dark). The reply
+     rows are read across a counter by another person: they need a
+     fixed light ground. #f7efdb (cream) with #000 is 16.3 to 1.
+     Pinned in tests/a11y-blockers.test.ts. */
+  background: #f7efdb;
   color: #000;
   border: none;
   border-radius: 14px;
@@ -3703,16 +3656,17 @@ a.button {
   position: absolute;
   top: 4px;
   right: 4px;
-  width: 26px;
-  height: 26px;
-  min-height: 26px;
-  padding: 0;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 4px 12px;
   border-radius: 999px;
   border: none;
   background: rgba(31, 26, 46, 0.72);
   color: var(--ink-shell);
   font-size: var(--type-body);
   line-height: 1;
+  white-space: nowrap;
 }
 
 .expansion__attach {
@@ -5582,8 +5536,9 @@ input[type="radio"]:focus-visible {
   font-weight: 600;
 }
 
-/* The Today quickbar: Documents and Essentials as a slim pinned
-   bar of real buttons (owner addition, Nov 29, 2026). It sticks to
+/* The Today quickbar: Simple view, the peek button, and live
+   sharing status as a slim pinned bar (Documents and Essentials
+   live on the Kit tab only; one home per feature). It sticks to
    the top of the viewport while the day scrolls under it, styled
    to the dark teal shell; Today only. Its bottom boundary is one
    solid block (iteration 6, set G judging): the old 10px bottom
@@ -7239,20 +7194,13 @@ section.today-shell > h3 {
 
 .journey__fork-svg {
   position: absolute;
-  /* Spans the whole track width (the segments column starts 70px
-     in). Its viewBox is the track's 384px design width in real
-     pixels, the mockup forkpath's construction; the renderer sets
-     the height inline to the segment's height plus FORK_TAIL_PX
-     (48px), so the rejoin arc can land on the spine inside the
-     next segment. When the fork is the track's last segment, the
-     layout's drawingBottomPx grows the track box by the same run,
-     so the photo credit below the track never sits across it. */
-  left: -70px;
+  left: -60px;
   top: 0;
-  width: calc(100% + 70px);
+  width: calc(100% + 60px);
   height: 100%;
   z-index: 0;
   pointer-events: none;
+  overflow: visible;
 }
 
 .journey__fork-kick {
@@ -8371,12 +8319,11 @@ h1,
 }
 .btn-tertiary {
   background: none;
-  border: none;
+  border: 1.5px solid transparent;
   box-shadow: none;
   color: var(--muted);
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
   padding: 6px 8px;
   min-height: 36px;
   cursor: pointer;
@@ -8384,6 +8331,10 @@ h1,
 .btn-tertiary:hover {
   color: var(--ink);
   background: none;
+  border-color: var(--hairline-strong);
+}
+.btn-tertiary:focus-visible {
+  border-color: var(--hairline-strong);
 }
 
 /* --- Time pills: one token across views ------------------------------- */
@@ -8441,12 +8392,10 @@ h1,
 }
 
 /* --- Journey: the sequence track ---------------------------------------
-   The day is a sequence now, not a time scale drawing. Cards are
-   content sized in normal flow; a single 2px rail runs the track's
-   full height; each stop row carries one small node on the rail;
-   the current position is one marker row in the sequence, never a
-   clamped overlay. Nothing in the track takes a height from a
-   duration again. */
+   The time-scaled sequence track: a single 2px rail runs the full
+   height; each segment's min-height grows with its minutes (set as
+   --span-min by ui/journey.ts); stops carry nodes on the rail; the
+   now marker stands at the elapsed fraction of its segment. */
 .journey__track {
   position: relative;
   height: auto;
@@ -8595,10 +8544,11 @@ h1,
   margin: 0;
   flex: none;
 }
-/* Forks stand in the flow at their content height; the choice is
-   carried by the kick row and the two option cards. */
+/* Forks are time-scaled like every other segment (Package 3
+   compliance pass); the kick row and option cards fill their
+   proportional height. */
 .journey__fork {
-  height: auto;
+  height: 100%;
 }
 /* Photo credits close the day view as their own quiet section,
    out of the timeline's flow: a "Photo credits" disclosure whose
@@ -8652,7 +8602,7 @@ h1,
 ul.plain > li.trip-row {
   padding: 0;
   overflow: hidden;
-  border-radius: var(--radius-control);
+  border-radius: 16px;
 }
 .trip-row__link {
   display: flex;
@@ -9610,7 +9560,14 @@ main.trip-hub .card ul.plain.hub-links li a::after {
   letter-spacing: 0.04em;
   padding: var(--space-1) var(--space-3);
   background: var(--role-fixed-tint);
-  color: var(--role-fixed);
+  /* Defect 1 remainder, item 1: in Lagoon --role-fixed resolves to
+     --leaf-strong #95cf87, which on --role-fixed-tint (#e9f3e7) is
+     1.60 to 1. The dark leaf (#2a7030) passes at 4.78 on the same
+     ground and is the value the light palettes already carry. The
+     light palettes override --leaf-strong to #2a7030, so the
+     hardcoded value here is a no-op there. Pinned in
+     tests/a11y-blockers.test.ts. */
+  color: #2a7030;
 }
 .vault-status.is-not-persisted {
   background: var(--role-choice-tint);
@@ -9640,19 +9597,20 @@ main.trip-hub .card ul.plain.hub-links li a::after {
 /* Lock is a quiet utility: the tertiary text role. */
 .vault-lock {
   background: none;
-  border: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   box-shadow: none;
   color: var(--role-muted);
   font-size: var(--type-button);
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
   padding: var(--space-1) var(--space-2);
   min-height: 36px;
 }
 .vault-lock:hover {
   background: none;
   color: var(--role-ink);
+  border-color: var(--hairline-strong);
 }
 .vault-locked {
   padding: var(--space-3) 0 var(--space-1);
@@ -9785,7 +9743,12 @@ main.trip-hub .card ul.plain.hub-links li a::after {
   padding: 9px 16px;
   border: 1.5px solid var(--role-booking);
   border-radius: 999px;
-  background: var(--role-booking);
+  /* Defect 1 remainder, item 2: --role-booking resolves to
+     --violet #a894f5, the brightened text accent. Cream
+     (#eaf5f4) on that fill is 2.24 to 1. The deep violet
+     fill #6c4fd8 (the same fill the ticket and join buttons
+     use) gives 4.92 to 1. Pinned in tests/a11y-blockers.test.ts. */
+  background: #6c4fd8;
   color: var(--ink-shell);
   font-size: var(--type-button);
   font-weight: 800;
@@ -10045,9 +10008,23 @@ main.trip-hub .card ul.plain.hub-links li a::after {
 }
 .lifeline__download,
 .lifeline__download-text {
-  display: inline-block;
-  padding: 12px 0;
-  margin: -12px 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min, 44px);
+  padding: 9px 16px;
+  border: 1.5px solid var(--hairline-strong);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--type-button);
+  font-weight: 700;
+  text-decoration: none;
+  margin: var(--space-2, 8px) var(--space-2, 8px) var(--space-2, 8px) 0;
+}
+.lifeline__download:hover,
+.lifeline__download-text:hover {
+  background: var(--paper);
 }
 .city-note-pin__more a {
   display: inline-block;
@@ -10312,7 +10289,12 @@ main.trip-hub .card ul.plain.hub-links li a::after {
 }
 .entry-card--open .entry-card__window {
   background: var(--role-fixed-tint);
-  color: var(--role-fixed);
+  /* Defect 1 remainder, item 2: same failure class as .vault-status.
+     --role-fixed resolves to --leaf-strong #95cf87 in Lagoon, 1.60
+     to 1 on the tint. #2a7030 passes at 4.78. Light palettes already
+     carry #2a7030 as --leaf-strong, so the value is unchanged there.
+     Pinned in tests/a11y-blockers.test.ts. */
+  color: #2a7030;
 }
 .entry-card--overdue .entry-card__window {
   background: #fae5e3;
@@ -10807,7 +10789,12 @@ a.where-am-i__action {
   border-radius: 12px;
   padding: var(--space-3) var(--space-4);
   font-weight: 700;
-  color: var(--role-ink);
+  /* Defect 1 remainder, item 2: --role-ink (#eaf5f4 in Lagoon)
+     on --role-review-tint (#ddeeed) was 1.05 to 1, cream on
+     cream. --teal-ink (#053d3b) passes at 10.1 to 1 on the
+     tint and reads correctly in every light palette too.
+     Pinned in tests/a11y-blockers.test.ts. */
+  color: var(--teal-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -11120,7 +11107,12 @@ a.where-am-i__action {
    naming its family. */
 .export-print-button {
   border-color: var(--hairline-strong);
-  color: var(--teal-ink);
+  /* Defect 1 remainder, item 2: --teal-ink (#053d3b) on
+     --surface (#123a46) was 1.01 to 1 in Lagoon. --teal
+     (#3cbfae) passes at 5.39. Light palettes carry #0f766e
+     for --teal, which also passes. Pinned in
+     tests/a11y-blockers.test.ts. */
+  color: var(--teal);
   font-size: var(--type-button);
 }
 .export-print-button:hover {
@@ -11289,6 +11281,14 @@ a.where-am-i__action {
   margin-top: var(--space-3);
   padding: var(--space-3);
 }
+/* Defect 2 follow up, Item 1: the preview card wrapper on the
+   welcome screen (screen 1). Its children render through their own
+   classes; this rule places the wrapper in the shell's vertical
+   rhythm, matching the mark and the header row above it. Spacing
+   only; no text pairing introduced. */
+.startup__preview {
+  margin-bottom: var(--space-4);
+}
 
 /* --- Startup: the promise headline takes the display face ------------
    The promise screen is the first impression, and its headline is a
@@ -11332,13 +11332,80 @@ a.where-am-i__action {
   background: var(--role-choice-tint);
   color: var(--role-choice-ink);
 }
+
+/* Defect 3 remainder: the post startup auth screen's wrapper classes.
+   .post-startup-auth takes the startup shell treatment (padding from
+   the spacing grid, shell text color) so the screen sits on the
+   shell ground like the startup screens it follows.
+   .post-startup-auth__forms spaces its stacked children with the
+   startup flow's own gap token. */
+.post-startup-auth {
+  color: var(--ink-shell);
+  padding: var(--space-1) var(--space-1) var(--space-6);
+}
+
+.post-startup-auth__forms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* Defect 2 remainder: the Recommended badge on the AI import card.
+   Booking violet family, distinct from the review role (teal, base
+   badge) and the choice tint (amber, badge-none). Inside the cream
+   preservation scope --role-booking-strong resolves to #5f3df5 and
+   --paper resolves to #faeed9; the pairing measures 5.31 to 1,
+   pinned in tests/defect2-remainder.test.ts. */
+.startup__badge-best {
+  background: var(--role-booking-strong);
+  color: var(--paper);
+}
 .startup__paste {
   border-color: var(--hairline-strong);
+}
+/* Defect 2 remainder: the "Other ways to add bookings" heading on
+   the startup add screen. Sits on the dark teal shell ground, NOT
+   inside a cream card. Matches the shell's own small heading
+   language (.startup__kick, .startup__daylabel): label scale type,
+   weight 800, uppercase, letter spacing. --amber-text on the teal
+   panel (#0e323d) measures 7.97 to 1, pinned in
+   tests/defect2-remainder.test.ts. Margins use the shell's spacing
+   grid; the demoted cards below carry .startup__opt's margin, so
+   the heading uses space-4 above and space-2 below to avoid
+   doubling the gap. */
+.startup__alt-heading {
+  font-size: var(--type-label);
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--amber-text);
+  margin: var(--space-4) 0 var(--space-2);
 }
 .startup__minibtn,
 .startup__pickbtn {
   border-color: var(--hairline-strong);
   color: var(--role-ink);
+}
+/* Defect 2 remainder: the AI import lead card on the startup add
+   screen. A stronger edge and lifted shadow mark it as visually
+   primary over the three demoted alternative cards. Works inside
+   the cream preservation scope; uses only existing tokens.
+   The border is decorative (hairline-strong against the card
+   ground, not text). */
+.startup__opt-lead {
+  border: 2px solid var(--hairline-strong);
+  box-shadow: var(--shadow-lift);
+}
+/* Defect 2 follow up, Item 2: the resting state of a place
+   candidate card on the pick screen (screen 4). A quiet hairline
+   border and the standing card shadow mark the unpicked card as a
+   selectable candidate, so the picked state's outline reads as a
+   change from this resting state rather than as the card's only
+   treatment. Inside the cream preservation scope; uses only
+   existing tokens. The border is decorative (hairline against
+   the card ground, not text); no text pairing introduced. */
+.startup__place {
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-card);
 }
 .startup__place-picked {
   outline-color: var(--role-choice);
@@ -11354,6 +11421,21 @@ a.where-am-i__action {
    ground. Small actions are the secondary outline role. */
 .startup__btn-primary {
   background: var(--btn-primary-bg);
+}
+/* Class sweep (Defect 2 remainder): startup__btn-secondary had no
+   rule. It is the secondary action on the add screen ("See my
+   Booked plans"), styled as the quiet outline pill in the shell's
+   amber soft ink, matching the startup ground's secondary dress. */
+.startup__btn-secondary {
+  display: block;
+  width: 100%;
+  background: transparent;
+  color: var(--amber-soft-text);
+  border: 1.5px solid var(--amber-soft);
+  border-radius: 999px;
+  min-height: 44px;
+  font-family: inherit;
+  cursor: pointer;
 }
 .startup__btn-quiet {
   color: var(--amber-soft-text);
@@ -11969,19 +12051,20 @@ a.where-am-i__action {
 }
 .highlights__promote {
   background: none;
-  border: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   box-shadow: none;
   color: var(--muted);
   font-size: var(--type-button);
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  padding: 6px 8px;
+  text-decoration: none;
+  padding: 6px 12px;
   min-height: var(--tap-min);
 }
 .highlights__promote:hover {
   color: var(--ink);
   background: none;
+  border-color: var(--hairline-strong);
 }
 .highlights__empty-action {
   display: inline-flex;
@@ -12550,20 +12633,30 @@ a.btn-secondary:not(.button) {
 .btn-quiet,
 .btn-tertiary {
   background: none;
-  border: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   box-shadow: none;
   color: var(--muted);
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  padding: 6px 8px;
+  text-decoration: none;
+  padding: 6px 12px;
   min-height: 44px;
   cursor: pointer;
+  transition: border-color var(--motion-fast, 120ms) ease, color var(--motion-fast, 120ms) ease;
 }
 .btn-quiet:hover,
 .btn-tertiary:hover {
   color: var(--ink);
   background: none;
+  border-color: var(--hairline-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.btn-quiet:focus-visible,
+.btn-tertiary:focus-visible {
+  border-color: var(--hairline-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .btn-drop:not(.btn-drop--armed) {
   background: transparent;
@@ -12781,8 +12874,8 @@ a.btn-secondary:not(.button) {
    material above it steps down one grade. The connector, the
    Now marker, the stop cards, and the Today header keep their
    settled forms; no geometry the tests pin moves. The utility
-   bar (Documents, Essentials, Simple view) is untouched: its
-   footprint is the owner's decision. */
+   bar (Simple view, the peek button, and live sharing status)
+   is untouched: its footprint is the owner's decision. */
 
 /* Step up: the section heading over the rail outranks the
    section's other headings (title size at full weight, more air
@@ -13432,7 +13525,8 @@ input.switch::after {
 .today-shell .stay-longer,
 .today-shell .jit-card,
 .pivot-card__peek,
-.export-card {
+.export-card,
+.startup__card {
   --paper: #faeed9;
   --paper-deep: #f2e1c2;
   --surface: #f7e9d0;
@@ -15147,10 +15241,6 @@ img {
 .today-shell .evening-recap {
   box-shadow: none;
 }
-.journey__hero {
-  box-shadow: none;
-  border-radius: var(--radius-card);
-}
 
 /* The quickbar is a strip with one hairline under it. */
 .today-quickbar {
@@ -15764,8 +15854,14 @@ main[data-day-map-sheet='on'] > .day-view__sheet-handle {
   border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 
-/* Documents, Essentials and Simple view float as three pills at the top,
-   over the page and over the map alike. */
+/* Simple view, the peek button, and live sharing status float as
+   paper pills at the top, over the page and over the map alike:
+   the bar's own ground is taken away (transparent background, no
+   backdrop filter, no border, no shadow) and its pointer events
+   are removed, given back to its buttons alone, which become paper
+   pills with a hairline border and a shadow; when the day map
+   sheet is on the bar goes fixed at the viewport top, centered on
+   the app column, over the map. */
 .today-quickbar {
   background: none;
   -webkit-backdrop-filter: none;
@@ -15988,7 +16084,8 @@ ul.plain > li.trip-row { position: relative; }
   position: absolute;
   top: 6px;
   left: 8px;
-  width: var(--tap-min);
+  min-width: var(--tap-min);
+  padding: 0 var(--space-2);
   height: var(--tap-min);
   display: grid;
   place-items: center;
@@ -16003,7 +16100,7 @@ ul.plain > li.trip-row { position: relative; }
 .trip-delete__ask { padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--hairline); }
 .trip-delete__ask p { margin: 0 0 var(--space-2); }
 .btn-danger { background: var(--danger, #b3261e); color: #fff; border-color: transparent; }
-.btn-tertiary.btn-danger { background: transparent; color: var(--danger, #b3261e); text-decoration: underline; }
+.btn-tertiary.btn-danger { background: transparent; color: var(--danger, #b3261e); text-decoration: none; }
 .back-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-weight: 700; }
 ul.plain > li.trip-row .trip-row__more { color: #fff; background: rgba(20, 12, 6, 0.55); }
 ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
@@ -16175,12 +16272,6 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
   color: var(--amber-text);
   font-weight: 600;
 }
-.checks-row__notes a {
-  /* A 44px hit area around an inline link without moving the text. */
-  display: inline-block;
-  padding: 12px var(--space-1);
-  margin: -12px 0;
-}
 .checks-row__notes p {
   margin: 0 0 var(--space-2);
   white-space: pre-line;
@@ -16261,8 +16352,7 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 .change-review,
 .swap-deck__peek,
 .pivot-card__peek,
-.tomorrow-pack__total,
-.startup__card {
+.tomorrow-pack__total {
   background: var(--teal-card);
   color: var(--ink-shell);
   border: 1px solid var(--hairline-strong) !important;
@@ -16505,8 +16595,13 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
   margin: var(--space-3) 0;
 }
 .free-time__chip--on {
-  background: var(--amber-text);
-  color: var(--ink);
+  /* Defect 1 remainder, item 2: --amber-text is #ffb84d in Lagoon
+     and --ink is #eaf5f4, a light-on-light pair at 1.54. The chip
+     follows the day view toggle's settled treatment: bright amber
+     fill with near-black words. #241a08 on #ffb84d is 9.96 to 1.
+     Pinned in tests/a11y-blockers.test.ts. */
+  background: var(--amber-bright, var(--amber-text));
+  color: #241a08;
 }
 .free-time__pick {
   display: grid;
@@ -17075,7 +17170,11 @@ body::before {
   border-radius: var(--radius-pill);
   border: 0;
   background: var(--amber-bright);
-  color: var(--ink);
+  /* Defect 1 remainder, item 2: --ink is #eaf5f4 in Lagoon,
+     light on the bright amber at 1.54 to 1. The FAB follows
+     the day view toggle: dark words on bright amber at 9.96.
+     Pinned in tests/a11y-blockers.test.ts. */
+  color: #241a08;
   font-size: var(--type-screen);
   font-weight: 800;
   line-height: 1;
@@ -17131,6 +17230,32 @@ body::before {
   justify-content: center;
   min-width: var(--tap-min);
   min-height: var(--tap-min);
+}
+
+.cut-order-disclosure {
+  margin-top: 0.5rem;
+}
+.cut-order-disclosure > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.cut-order-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.cut-order-disclosure > summary::after {
+  content: '\25B6';
+  font-size: var(--type-micro);
+  transition: transform 0.15s ease;
+}
+.cut-order-disclosure[open] > summary::after {
+  transform: rotate(90deg);
+}
+.cut-order-disclosure > summary > h3 {
+  margin: 0;
+  display: inline;
 }
 .reorder--dragging {
   position: relative;
@@ -17236,40 +17361,6 @@ a.readiness-summary .readiness-meter {
 
 /* Itinerary day cards open with a photograph when one of the day's places
    has an openly licensed one (Dec 5). The credit stays on the photo. */
-.day__hero {
-  position: relative;
-  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-3);
-  aspect-ratio: 16 / 7;
-  overflow: hidden;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background: var(--teal-card);
-}
-.day__hero img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.day__hero::after {
-  content: '';
-  position: absolute;
-  inset: 45% 0 0;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.55), transparent);
-  pointer-events: none;
-}
-.day__hero-credit {
-  position: absolute;
-  left: var(--space-3);
-  bottom: var(--space-2);
-  z-index: 1;
-  max-width: calc(100% - var(--space-6));
-  font-size: var(--type-micro);
-  color: #fff4e2;
-  background: rgba(16, 24, 26, 0.72);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-control);
-  overflow-wrap: anywhere;
-}
 
 /* Ideas: sort, ranks, add to plan */
 .highlights__sort{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-3) 0}
@@ -17301,6 +17392,8 @@ a.readiness-summary .readiness-meter {
 @media (prefers-reduced-motion: reduce) { .day-map-you__ping, .day-view--map-on .day-map .leaflet-overlay-pane svg path.day-map-route--now { animation: none; } }
 .day-map__locate{position:absolute;z-index:600;top:var(--space-3);left:var(--space-3);min-height:var(--tap-min);padding:0 var(--space-4);border-radius:var(--radius-pill);border:0;background:rgb(var(--teal-glass-rgb) / 0.86);color:var(--ink-shell);font:inherit;font-size:var(--type-label);font-weight:700;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .day-map__locate[hidden]{display:none}
+.day-map__clear-track{position:absolute;z-index:600;top:var(--space-3);right:var(--space-3);min-height:var(--tap-min);padding:0 var(--space-4);border-radius:var(--radius-pill);border:0;background:rgb(var(--teal-glass-rgb) / 0.86);color:var(--ink-shell);font:inherit;font-size:var(--type-label);font-weight:700;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.day-map__clear-track[hidden]{display:none}
 .day-map{position:relative}
 .highlights__away{display:block;font-size:var(--type-small);color:var(--muted);margin-top:var(--space-1)}
 
@@ -17319,6 +17412,13 @@ a.readiness-summary .readiness-meter {
 .plan-row__body { padding: 0 var(--space-3) var(--space-3); display: grid; gap: var(--space-3); }
 .plan-row__note { margin: 0; color: var(--ink-soft); }
 .plan-row__bullets { margin: 0; padding-left: var(--space-5); color: var(--ink-soft); }
+.plan-row__labeled-notes { margin: 0; display: grid; gap: var(--space-1); }
+.plan-row__note-label { font-weight: 700; font-size: var(--type-label); color: var(--ink); }
+.plan-row__note-label::after { content: none; }
+.plan-row__note-value { margin: 0 0 var(--space-1) 0; color: var(--ink-soft); }
+.plan-row__link { color: var(--violet-strong); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.plan-row__link:hover,
+.plan-row__link:focus-visible { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .plan-row__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .plan-row__done { font-size: var(--type-small); color: var(--leaf-strong); font-weight: 700; }
 .idea-badge { font-size: var(--type-small); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--leaf-strong); }
@@ -18556,10 +18656,11 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .journey--ts .journey__seg--stop,
 .journey--ts .journey__seg--loose,
 .journey--ts .journey__seg--gap,
-.journey--ts .journey__seg--protected {
+.journey--ts .journey__seg--protected,
+.journey--ts .journey__seg--fork {
   --journey-px-per-min: 1.1px;
-  --journey-max-seg: 15rem;
-  min-height: min(calc(var(--span-min, 0) * var(--journey-px-per-min)), var(--journey-max-seg));
+  --journey-min-seg: 2.75rem;
+  min-height: max(var(--journey-min-seg), calc(var(--span-min, 0) * var(--journey-px-per-min)));
 }
 .journey--ts .journey__seg--stop:has(.journey__stop--transfer) { min-height: 0; }
 @media (prefers-reduced-data: reduce) { .journey--ts .journey__seg--gap { min-height: 0; } }
@@ -18601,14 +18702,14 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   min-height: 44px;
   padding: 0 var(--space-3);
   background: none;
-  border: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   color: var(--muted);
   font: inherit;
   font-size: var(--type-caption);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
-.today-quiet__link:hover, .today-quiet__link:focus-visible { color: var(--ink-shell); }
+.today-quiet__link:hover, .today-quiet__link:focus-visible { color: var(--ink-shell); border-color: var(--hairline-strong); }
 
 /* --- Sunny: a bright travel palette (Dec 7) ----------------------------------------------
    Sky ground, white cards, deep coral for the primary action, turquoise and sunshine as
@@ -18661,6 +18762,61 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   --map-pin-ring: #ffffff;
 }
 /* Airmail edge: the tab bar wears the classic red, white and blue stripe. Decoration only. */
+
+/* Defect 1 remainder, second follow up: light palette treatment for
+   filled components whose label is color: var(--ink-shell) on a fill
+   that does not flip. In Sand and Sunny --ink-shell resolves dark
+   (#1f2a2b, #10333b), so dark text sits on deep fills that need
+   light text. The fix: a fixed cream label (#eaf5f4, the same value
+   the dark palettes carry through --ink-shell and --on-deep) on the
+   unchanged fills. Chosen shape: light label on the deep fill.
+   Pairings measured below; each is pinned in
+   tests/a11y-blockers.test.ts. */
+
+/* .vault-wallet-open: #eaf5f4 on #6c4fd8 = 5.03 to 1 (Sand and Sunny). */
+:root:is([data-theme="sand"], [data-theme="sunny"]) .vault-wallet-open {
+  color: #eaf5f4;
+}
+
+/* .expansion__ticket, .expansion__join, .place-view__directions:
+   #eaf5f4 on #6c4fd8 = 5.03 to 1. */
+:root:is([data-theme="sand"], [data-theme="sunny"]) .expansion__ticket,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .expansion__join,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .place-view__directions {
+  color: #eaf5f4;
+}
+
+/* .ticket-pass__header: the later rule (Documents and vault leg) sets
+   background: linear-gradient(120deg, var(--role-booking), #8a5cff).
+   In Sand and Sunny --role-booking resolves to --violet #5b3fc4.
+   #eaf5f4 on #5b3fc4 = 6.39 to 1, but #eaf5f4 on #8a5cff = 3.73
+   to 1 (the lighter gradient end fails). The gradient end is
+   restated to #6c4fd8 so both stops pass: 6.39 and 5.03. */
+:root:is([data-theme="sand"], [data-theme="sunny"]) .ticket-pass__header {
+  color: #eaf5f4;
+  background: linear-gradient(120deg, #5b3fc4, #6c4fd8);
+}
+
+/* .evening-recap: #eaf5f4 on #2e2a55 = 11.95 to 1, on #574b90 =
+   6.70 to 1. The h2 inside it carries its own color: var(--ink-shell)
+   and must be overridden too. */
+:root:is([data-theme="sand"], [data-theme="sunny"]) .evening-recap,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .evening-recap > h2 {
+  color: #eaf5f4;
+}
+
+/* .phrase-show, .phrase-show__back, .now-screen__driver-back:
+   #eaf5f4 on #000 = 18.87 to 1. The back buttons also carry a
+   border-color: var(--ink-shell) which flips dark; it is restated
+   to match the label. */
+:root:is([data-theme="sand"], [data-theme="sunny"]) .phrase-show {
+  color: #eaf5f4;
+}
+:root:is([data-theme="sand"], [data-theme="sunny"]) .phrase-show__back,
+:root:is([data-theme="sand"], [data-theme="sunny"]) .now-screen__driver-back {
+  color: #eaf5f4;
+  border-color: #eaf5f4;
+}
 :root[data-theme="sunny"] .tab-bar {
   border-top: 6px solid transparent;
   border-image: repeating-linear-gradient(135deg, #e8503a 0 12px, #ffffff 12px 20px, #2a7fd4 20px 32px, #ffffff 32px 40px) 6;
@@ -19210,6 +19366,41 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .gesture-hint{margin:var(--space-1) 0 0;font-size:var(--type-caption)}
 .plan-row__consequence{display:block;margin:var(--space-1) 0;font-size:var(--type-caption)}
 
+/* Defect 30: substitute chips below events on Plan and Today.
+   One small muted pill per standby idea: swap arrow and title,
+   truncated with ellipsis, tappable. */
+.substitute-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 28px;
+  margin: var(--space-1) var(--space-1) 0 0;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: none;
+}
+.substitute-chip:hover {
+  color: var(--ink);
+  border-color: var(--ink-soft);
+}
+.substitute-chip:focus-visible {
+  outline: 2px solid var(--amber-bright);
+  outline-offset: 2px;
+}
+.substitute-chip--past {
+  opacity: 0.55;
+}
+
 .trip-spine{position:fixed;inset-block-start:0;inset-inline:0;block-size:3px;z-index:50;pointer-events:none;background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .trip-spine__fill{block-size:100%;background:var(--accent,var(--ink));transform-origin:left center;transition:transform var(--motion-base,200ms) ease}
 
@@ -19311,50 +19502,31 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 /* "For" sits beside its select, not above it, so a to-do row stays two lines tall. */
 .checks-row__assign { display: inline-flex; align-items: center; gap: var(--space-2); }
 
-/* Pro card (Settings): the benefit, one button per plan, restore, and the renewal terms. Plans stack on
-   a phone and sit side by side where there is room; every tap target is at least the tap minimum. */
-.settings-card--pro .pro-benefits {
-  margin: var(--space-2) 0;
-  padding-left: var(--space-5);
-}
-.settings-card--pro .pro-plans {
-  display: grid;
-  gap: var(--space-3);
+.import-hub__file-alt {
   margin: var(--space-3) 0;
 }
-@media (min-width: 560px) {
-  .settings-card--pro .pro-plans {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  }
+
+.plan-tools--collapsed {
+  margin-top: var(--space-4);
 }
-.settings-card--pro .pro-plan {
+
+.plan-tools__entry {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
+  align-items: center;
+  justify-content: space-between;
   min-height: var(--tap-min);
-  padding: var(--space-3) var(--space-5);
-  text-align: left;
-  white-space: normal;
-  border-radius: 16px;
-}
-.settings-card--pro .pro-plan__name {
-  font-weight: 800;
-}
-.settings-card--pro .pro-plan__detail {
-  color: inherit;
-  opacity: 0.85;
-  font-size: var(--type-caption);
-}
-.settings-card--pro .pro-message {
-  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--type-body);
   font-weight: 700;
+  text-decoration: none;
 }
-.settings-card--pro .pro-renewal,
-.settings-card--pro .pro-legal {
-  font-size: var(--type-caption);
-  line-height: 1.45;
-}
-.settings-card--pro[aria-busy='true'] {
-  opacity: 0.7;
+
+.plan-tools__entry::after {
+  content: '\203A';
+  font-size: var(--type-title);
+  color: var(--amber-text);
 }
