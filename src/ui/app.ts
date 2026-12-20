@@ -294,7 +294,7 @@ import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
 import { seasonNote } from '../core/season-note';
-import { getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
+import { benchFolded, getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { conflictsFor } from '../core/group-conflicts';
 import { lintDay } from '../core/plan-lint';
@@ -1455,6 +1455,15 @@ export class App {
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
     if (typeof root.addEventListener === 'function') {
+      root.addEventListener('toggle', (e) => {
+        const d = e.target as HTMLDetailsElement | null;
+        if (!d?.classList?.contains('day-bench')) return;
+        const id = d.dataset.day ?? '';
+        if (d.open) this.benchOpen.add(id);
+        else this.benchOpen.delete(id);
+      }, true);
+    }
+    if (typeof root.addEventListener === 'function') {
       // A light tick under the thumb when switching tabs (native only).
       root.addEventListener('click', (e) => {
         // Shared element: the tapped trip's title glides into the trip page header.
@@ -1706,6 +1715,8 @@ export class App {
   private lastTripId: string | null = null;
   /** Which export cards the traveler has open, kept across the re-renders their choices cause. */
   private exportsOpen = new Set<string>();
+  /** Day ids whose folded Ideas the traveler opened. */
+  private benchOpen = new Set<string>();
 
   async render(): Promise<void> {
     this.renderSeq++;
@@ -6699,11 +6710,13 @@ export class App {
           .join('');
       })() +
       '</ul>' +
-      '<h3>' +
-      s.bench +
-      '</h3><ul class="plain">' +
-      bench.map((it) => rowFor(it) + openedStandbyHtml(it)).join('') +
-      '</ul>' +
+      (benchFolded(this.planDays.length)
+        ? '<details class="day-bench" data-day="' + day.id + '"' + (this.benchOpen.has(day.id) ? ' open' : '') + '><summary><h3>' + s.bench + (bench.length ? ' <span class="day-bench__count">' + bench.length + '</span>' : '') + '</h3></summary><ul class="plain">' +
+          bench.map((it) => rowFor(it) + openedStandbyHtml(it)).join('') +
+          '</ul></details>'
+        : '<h3>' + s.bench + '</h3><ul class="plain">' +
+          bench.map((it) => rowFor(it) + openedStandbyHtml(it)).join('') +
+          '</ul>') +
       forkOfferHtml +
       cutHtml +
       '<div class="add-item">' +

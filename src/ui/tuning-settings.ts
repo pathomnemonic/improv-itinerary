@@ -81,6 +81,7 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     select('tune-wind', 'I usually wind down by', String(p.windDownMin), timeOptions(19 * 60, 25 * 60, 30), 'Finishing later than this costs extra Energy.') +
     select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full'], ['quiet', 'Cards only'], ['off', 'Off']], 'Full adds confetti. Cards only keeps the end of day card.') +
     select('tune-density', 'Spacing', p.density, [['comfortable', 'Comfortable'], ['standard', 'Standard'], ['compact', 'Compact']], 'How much room the screens give each row.') +
+    select('tune-bench', 'Ideas under each day', p.benchFold, [['auto', 'Folded on long trips'], ['open', 'Always open'], ['folded', 'Always folded']], 'Long trips scroll a lot. Folded Ideas stay one tap away.') +
     toggle('tune-quiet', 'Quiet mode', p.quiet, 'Hides the greeting, seasonal and phrase lines, tips and celebrations.') +
     interestsHtml(p.interestWeights) +
     toggle('tune-greeting', 'Show the greeting on Today', p.showGreeting) +
@@ -120,6 +121,7 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
     setPrefs({ density: e.value as Density });
     applyDisplayPrefs();
   });
+  on('tune-bench', (e) => setPrefs({ benchFold: (e as HTMLSelectElement).value as 'auto' | 'open' | 'folded' }));
   on('tune-quiet', (e) => {
     setPrefs({ quiet: (e as HTMLInputElement).checked });
     applyDisplayPrefs();

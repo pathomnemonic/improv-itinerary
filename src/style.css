@@ -19722,3 +19722,11 @@ details.exports-summary[open] > summary .settings-link__arrow { transform: rotat
 }
 .import-note[hidden] { display: none; }
 .import-note ol { margin: var(--space-2) 0 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); }
+
+/* Folded Ideas under a day (long trips): one quiet row that opens. */
+details.day-bench > summary { list-style: none; cursor: pointer; display: flex; align-items: center; min-height: var(--tap-min); }
+details.day-bench > summary::-webkit-details-marker { display: none; }
+details.day-bench > summary h3 { margin: 0; display: inline-flex; align-items: center; gap: var(--space-2); }
+details.day-bench > summary h3::after { content: '\203A'; transition: transform var(--dur-quick, 150ms); color: var(--muted); }
+details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
+.day-bench__count { font-size: var(--type-caption); font-weight: 700; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: rgb(var(--ink-shell-rgb) / 0.08); }
