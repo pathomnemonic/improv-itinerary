@@ -19689,3 +19689,20 @@ details.exports-summary[open] > summary .settings-link__arrow { transform: rotat
   header h1.title-edit { view-transition-name: trip-title; }
   ::view-transition-group(trip-title) { animation-duration: 320ms; animation-timing-function: var(--spring, ease); }
 }
+
+/* Actions are not links: three stand-alone links that read as web page
+   underlines become quiet pill rows with an arrow, like the rest of the app. */
+.card a.hub-card__extra-link,
+.card .city-note-pin__more a,
+.card a.today-checks-summary {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: var(--tap-min); padding: 0 var(--space-4); margin: 0;
+  border: 1px solid var(--hairline-strong); border-radius: var(--radius-pill);
+  text-decoration: none; font-weight: 700; color: var(--ink);
+}
+.card a.hub-card__extra-link::after,
+.card .city-note-pin__more a::after,
+.card a.today-checks-summary::after { content: '\203A'; opacity: 0.6; }
+.card a.hub-card__extra-link:hover,
+.card .city-note-pin__more a:hover,
+.card a.today-checks-summary:hover { border-color: var(--amber); }
