@@ -459,7 +459,12 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
   const startRaw = pick(raw, 'start', 'startTime', 'time', 'from');
   const endRaw = pick(raw, 'end', 'endTime', 'until', 'to');
   const startMin = startRaw === undefined ? null : normalizeTime(startRaw);
-  const endMin = endRaw === undefined ? null : normalizeTime(endRaw);
+  let endMin = endRaw === undefined ? null : normalizeTime(endRaw);
+  // An evening item that ends after midnight ("23:00" to "01:30", a night
+  // train, a late show) is stored past 1440 like every other past-midnight
+  // item (types.ts). Left as 90 it reads as ending before it started, and
+  // Today then calls the day behind schedule and finished at noon.
+  if (startMin !== null && endMin !== null && endMin < startMin && startMin >= 16 * 60 && endMin <= 10 * 60) endMin += 1440;
   if (startRaw !== undefined && startMin === null) warnings.push(where + ': "' + title + '" has a start time that could not be read ("' + str(startRaw) + '"), so it has no time.');
   if (endRaw !== undefined && endMin === null) warnings.push(where + ': "' + title + '" has an end time that could not be read ("' + str(endRaw) + '").');
   // A fixed item (booking or flex "fixed") arriving with no start at
