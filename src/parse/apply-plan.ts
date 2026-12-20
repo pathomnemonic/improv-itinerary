@@ -260,17 +260,25 @@ export async function applyImportPlan(
     // entries in that city, so a bench idea with a place but no suggest
     // list lands on a day in its own city rather than on the trip's
     // first day.
+    // A flight or transfer only passes through a city, so it homes an idea only when nothing
+    // else on any day is in that city (an idea must not land on the day the traveler just flies in).
     const cityToDay = new Map<string, Day>();
+    const transitCityToDay = new Map<string, Day>();
     for (const planDay of plan.days) {
       for (const entry of planDay.entries) {
         const place = 'item' in entry ? entry.item.place : '';
         const city = cityFromPlace(place);
-        if (city && !cityToDay.has(city)) {
+        if (!city) continue;
+        const sub = 'item' in entry ? entry.item.booking?.subtype : undefined;
+        const transit = sub === 'flight' || sub === 'transport';
+        const into = transit ? transitCityToDay : cityToDay;
+        if (!into.has(city)) {
           const d = await findDay(repo, trip, planDay.date);
-          if (d) cityToDay.set(city, d);
+          if (d) into.set(city, d);
         }
       }
     }
+    for (const [c, d] of transitCityToDay) if (!cityToDay.has(c)) cityToDay.set(c, d);
     let order = 1000;
     for (const idea of plan.ideas) {
       order += 10;

@@ -366,3 +366,26 @@ describe('bench idea city placement', () => {
     expect(novel!.dayId).toBe(homeDay.id);
   });
 });
+
+describe('bench idea on a flying day', () => {
+  it('prefers a day with real activity in the city over the day the traveler only flies in', async () => {
+    const flight = blankItem({
+      type: 'booking', title: 'Flight to Millfield', place: 'Millfield', startMin: 540,
+      booking: { subtype: 'flight', provider: '', reference: '', address: '', url: '', flightNumber: '', fromCode: '', toCode: '', ticketNumber: '', paidWith: '', cutoffs: [] },
+    });
+    const p = makePlan({
+      startDate: '2027-03-01', endDate: '2027-03-05',
+      days: [
+        { date: '2027-03-01', title: 'Fly', note: '', entries: [{ item: flight }], rest: [] },
+        { date: '2027-03-02', title: 'Millfield', note: '', entries: [{ item: blankItem({ title: 'Library', place: 'Central, Millfield', startMin: 600 }) }], rest: [] },
+      ],
+      ideas: [ideaItem({ title: 'River walk', place: 'Riverside, Millfield' })],
+    });
+    const res = await applyImportPlan(repo, p, 'tester');
+    const days = await repo.listDays(res.trip.id);
+    const flyDay = days.find((d) => d.date === '2027-03-01')!;
+    const city = days.find((d) => d.date === '2027-03-02')!;
+    expect((await repo.listItems(flyDay.id)).some((i) => i.title === 'River walk')).toBe(false);
+    expect((await repo.listItems(city.id)).some((i) => i.title === 'River walk')).toBe(true);
+  });
+});

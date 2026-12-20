@@ -18,3 +18,15 @@ describe('day wrap', () => {
     expect(dayEndMinute(items)).toBe(700);
   });
 });
+
+import { dayMood as dayMoodTz } from '../src/core/day-wrap';
+describe('day mood counts moves by local date, not UTC date', () => {
+  it('a move at 7 am local counts for that local day', () => {
+    const at = new Date(2027, 0, 5, 7, 0).toISOString(); // 7 am local on Jan 5, whatever the zone
+    const items: any[] = [1, 2, 3, 4].map((n) => ({ id: 'i' + n, status: 'planned', kind: 'anchor', title: 'x' + n, startMin: 600 + n * 60, endMin: 660 + n * 60, durationMin: 60, booking: null }));
+    const events: any[] = items.map((i) => ({ id: 'e' + i.id, itemId: i.id, type: 'moved', atISO: at, detail: '' }));
+    const a = dayMoodTz(items, events, '2027-01-05', 0.5);
+    const b = dayMoodTz(items, [], '2027-01-05', 0.5);
+    expect(JSON.stringify(a)).not.toBe(JSON.stringify(b));
+  });
+});

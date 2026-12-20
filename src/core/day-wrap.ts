@@ -51,6 +51,15 @@ function isPlan(i: Item): boolean {
   return i.kind !== 'bench' && !(i.kind === 'booking' && i.booking?.subtype === 'hotel');
 }
 
+/** The local calendar date of an event instant. Events are stored in UTC; a move at 7 am in Asia falls on the previous UTC date. */
+function localDateOf(iso: string): string {
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return iso.slice(0, 10);
+  const m = t.getMonth() + 1;
+  const d = t.getDate();
+  return t.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d;
+}
+
 /** `ratio` is the day's energy score over its budget, when known. `events` are the trip's item events. */
 export function dayMood(
   dayItems: readonly Item[],
@@ -62,7 +71,7 @@ export function dayMood(
   if (plans.length < 2) return null;
   const ids = new Set(plans.map((i) => i.id));
   const dropped = plans.filter((i) => i.status === 'dropped').length;
-  const moves = events.filter((e) => ids.has(e.itemId) && e.type === 'moved' && e.atISO.slice(0, 10) === dateISO).length;
+  const moves = events.filter((e) => ids.has(e.itemId) && e.type === 'moved' && localDateOf(e.atISO) === dateISO).length;
   const kept = plans.length - dropped;
   const share = dropped / plans.length;
   const facts = (extra: string): string =>
