@@ -298,7 +298,7 @@ import { categoryOf } from '../core/item-category';
 import { benchFolded, getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { conflictsFor } from '../core/group-conflicts';
-import { lintDay } from '../core/plan-lint';
+import { geographyFindings, lintDay } from '../core/plan-lint';
 import { dateGuard } from '../core/date-guard';
 import { jetLagFor } from '../core/jet-lag';
 import { mealFindings } from '../core/meal-gaps';
@@ -6618,7 +6618,11 @@ export class App {
       day.id +
       '"></span></h2><div id="holiday-flags-' +
       day.id +
-      '"></div><div id="transit-' +
+      '"></div>' +
+      geographyFindings(items)
+        .map((f) => '<p class="day-warn" role="note">' + esc(f.text) + '</p>')
+        .join('') +
+      '<div id="transit-' +
       day.id +
       '"></div>' +
       '<p class="day-times">' +

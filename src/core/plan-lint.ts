@@ -11,9 +11,10 @@ import { haversineM } from './day-map';
 import { closedOnDate } from './closed-days';
 import { walkMinutes } from './navigation';
 import { minutesToLabel } from './time';
+import { countryForPlace, countryInText } from '../data/gazetteer';
 import type { Day, Item } from './types';
 
-export type FindingKind = 'overlap' | 'tight-transfer' | 'closed' | 'late-start' | 'cancel-soon';
+export type FindingKind = 'overlap' | 'tight-transfer' | 'closed' | 'late-start' | 'cancel-soon' | 'wrong-place';
 
 export interface PlanFinding {
   kind: FindingKind;
@@ -57,6 +58,77 @@ function daysBetween(a: string, b: string): number | null {
   const ta = Date.UTC(+pa[1], +pa[2] - 1, +pa[3]);
   const tb = Date.UTC(+pb[1], +pb[2] - 1, +pb[3]);
   return Math.round((tb - ta) / 86400000);
+}
+
+const TRAVEL_SUBTYPES = new Set(['flight', 'transport']);
+
+/** The country a stop says it is in: its "Where:" line (written by import), else a country named in a booking address. */
+function stopCountry(i: Item): string | null {
+  const m = /^Where:\s*(.+)$/im.exec(i.notes ?? '');
+  if (m) {
+    const c = countryForPlace(m[1]);
+    if (c) return c;
+  }
+  if (i.booking?.address) return countryInText(i.booking.address);
+  return null;
+}
+
+/**
+ * Stops that cannot happen on this day, by the plan's own words: sightseeing in a country the
+ * day's travel never reaches, or one day with no way between two countries. Works on whatever
+ * is on the day, whichever way it got there (import, paste, calendar, a manual move).
+ */
+export function geographyFindings(items: readonly Item[]): PlanFinding[] {
+  const live = items.filter((i) => i.status === 'planned');
+  const legs = live.filter((i) => i.kind === 'booking' && i.booking && TRAVEL_SUBTYPES.has(i.booking.subtype));
+  const stops = live.filter((i) => i.kind !== 'booking');
+  const byCountry = new Map<string, Item[]>();
+  for (const s of stops) {
+    const c = stopCountry(s);
+    if (c) byCountry.set(c, [...(byCountry.get(c) ?? []), s]);
+  }
+  if (byCountry.size === 0) return [];
+  const reach = new Set<string>();
+  // A leg end the gazetteer does not know could be anywhere, so it never counts as a contradiction.
+  let unknownEnd = false;
+  for (const l of legs) {
+    const b = l.booking!;
+    for (const [code, city, name] of [[b.fromCode, b.fromCity, b.fromName], [b.toCode, b.toCity, b.toName]]) {
+      const v = [code, city, name].filter((x): x is string => !!x && !!x.trim());
+      if (v.length === 0) continue;
+      const hits = v.map((x) => countryForPlace(x)).filter((x): x is string => !!x);
+      if (hits.length) hits.forEach((h) => reach.add(h));
+      else unknownEnd = true;
+    }
+  }
+  for (const i of live) {
+    if (i.kind === 'booking' && i.booking && !TRAVEL_SUBTYPES.has(i.booking.subtype)) {
+      const c = stopCountry(i);
+      if (c) reach.add(c);
+    }
+  }
+  const out: PlanFinding[] = [];
+  const names = (list: Item[]): string => list.slice(0, 3).map((s) => '"' + label(s) + '"').join(', ') + (list.length > 3 ? ' and ' + (list.length - 3) + ' more' : '');
+  if (legs.length > 0 && reach.size > 0 && !unknownEnd) {
+    for (const [country, list] of byCountry) {
+      if (reach.has(country)) continue;
+      out.push({
+        kind: 'wrong-place',
+        severity: 'warn',
+        itemIds: list.map((s) => s.id),
+        text: names(list) + (list.length === 1 ? ' is' : ' are') + ' in ' + country + ', but the travel that day only reaches ' + [...reach].join(' and ') + '. Check the day.',
+      });
+    }
+  } else if (legs.length === 0 && byCountry.size > 1) {
+    const all = [...byCountry.values()].flat();
+    out.push({
+      kind: 'wrong-place',
+      severity: 'warn',
+      itemIds: all.map((s) => s.id),
+      text: 'This day has stops in ' + [...byCountry.keys()].join(' and ') + ' with no flight or train between them. One probably belongs to another day.',
+    });
+  }
+  return out;
 }
 
 export function lintDay(day: Pick<Day, 'date'>, items: readonly Item[], opts: LintOptions = {}): PlanFinding[] {
@@ -121,6 +193,8 @@ export function lintDay(day: Pick<Day, 'date'>, items: readonly Item[], opts: Li
       }
     }
   }
+
+  out.push(...geographyFindings(items));
 
   // A cancellation deadline close by.
   if (opts.todayISO) {
