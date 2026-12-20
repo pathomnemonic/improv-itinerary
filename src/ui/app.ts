@@ -401,6 +401,9 @@ import {
   convertedTotals,
   currenciesInMoneyView,
   homeBottomLine,
+  estimatedCardFeeCents,
+  withCardFee,
+  normalizeCardFeePercent,
   makeFxRate,
   normalizeCurrencyCode,
   rateFor,
@@ -12211,7 +12214,20 @@ export class App {
                 (u) => fmt(u.amount) + ' ' + esc(u.currency) + ' has no rate set and is not included',
               ),
             ].join(' · ') +
-            '</span></div>'
+            '</span>' +
+            (() => {
+              const feeCents = estimatedCardFeeCents(bottomLine, fx);
+              return feeCents === null
+                ? ''
+                : '<span class="money__bottomline-note money__bottomline-fee">Card fees at about ' +
+                    esc(String(fx.cardFeePercent)) +
+                    '% would add roughly ' +
+                    formatCents(feeCents) +
+                    ' ' +
+                    esc(bottomLine.homeCurrency) +
+                    ' (an estimate, not in the total)</span>';
+            })() +
+            '</div>'
           : '') +
         view.spendByCurrency
           .map(
@@ -12425,6 +12441,10 @@ export class App {
       '<p><label>Home currency <input id="fx-home" type="text" size="4" maxlength="3" autocomplete="off" value="' +
       esc(home ?? '') +
       '" placeholder="USD" /></label></p>' +
+      '<p><label>Card or bank fee on foreign spend, % <input id="fx-fee" type="text" inputmode="decimal" size="4" maxlength="5" autocomplete="off" value="' +
+      esc(fx.cardFeePercent !== undefined ? String(fx.cardFeePercent) : '') +
+      '" placeholder="0" /></label></p>' +
+      '<p class="muted">Optional. Shown as a separate estimate, never added into your totals.</p>' +
       (rows
         ? '<ul class="plain">' + rows + '</ul>'
         : '<p class="muted">Every currency in this trip is your home currency, so there is nothing to convert.</p>') +
@@ -14469,6 +14489,17 @@ export class App {
       const homeChanged =
         fx.homeCurrency !== null && home !== null && home !== fx.homeCurrency;
       if (home) fx = withHomeCurrency(fx, home);
+      let feeNotice: string | null = null;
+      const feeInput = this.root.querySelector('#fx-fee') as HTMLInputElement | null;
+      if (feeInput) {
+        const raw = feeInput.value.trim().replace(',', '.');
+        if (raw === '') fx = withCardFee(fx, null);
+        else {
+          const n = Number(raw);
+          if (normalizeCardFeePercent(n) !== null) fx = withCardFee(fx, n);
+          else feeNotice = 'The card fee must be a percent from 0 to 10, so it was not changed.';
+        }
+      }
       if (fx.homeCurrency && !homeChanged) {
         const now = new Date();
         const today =
@@ -14507,6 +14538,7 @@ export class App {
       } else {
         this.fxRateNotice = null;
       }
+      if (feeNotice) this.fxRateNotice = feeNotice;
       await this.repo.saveFxSettings(fx);
       await this.render();
       return;

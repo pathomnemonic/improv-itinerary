@@ -39,6 +39,10 @@ export interface FxSettings {
   homeCurrency: string | null;
   /** Rates keyed by foreign currency code. */
   rates: Record<string, FxRate>;
+  /** Optional: the traveler's own estimate of what their card or bank
+   *  adds on foreign spend, as a percent (0 to 10). Never applied to a
+   *  total; it only feeds a separate estimate line. */
+  cardFeePercent?: number;
 }
 
 export const EMPTY_FX_SETTINGS: FxSettings = { homeCurrency: null, rates: {} };
@@ -110,6 +114,7 @@ export function rateFor(settings: FxSettings, currency: string): FxRate | null {
 /** Set (or replace) one rate in a settings value; returns a new value. */
 export function withRate(settings: FxSettings, rate: FxRate): FxSettings {
   return {
+    ...settings,
     homeCurrency: settings.homeCurrency ?? rate.homeCurrency,
     rates: { ...settings.rates, [rate.currency]: rate },
   };
@@ -121,7 +126,7 @@ export function withoutRate(settings: FxSettings, currency: string): FxSettings 
   if (code === null || !(code in settings.rates)) return settings;
   const rates = { ...settings.rates };
   delete rates[code];
-  return { homeCurrency: settings.homeCurrency, rates };
+  return { ...settings, rates };
 }
 
 /** Change the home currency. Existing rates stay recorded against the
@@ -132,7 +137,40 @@ export function withHomeCurrency(settings: FxSettings, homeCurrency: string | nu
   return {
     homeCurrency: homeCurrency === null ? null : normalizeCurrencyCode(homeCurrency),
     rates: { ...settings.rates },
+    ...(settings.cardFeePercent !== undefined ? { cardFeePercent: settings.cardFeePercent } : {}),
   };
+}
+
+/** The most a card or bank fee percent can be set to. */
+export const MAX_CARD_FEE_PERCENT = 10;
+
+/** A usable fee percent: finite, 0 to 10. Anything else is null. */
+export function normalizeCardFeePercent(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  if (value < 0 || value > MAX_CARD_FEE_PERCENT) return null;
+  return value;
+}
+
+/** Set or clear the card fee percent. An unusable value clears it. */
+export function withCardFee(settings: FxSettings, percent: number | null): FxSettings {
+  const { cardFeePercent: _old, ...rest } = settings;
+  void _old;
+  const fee = normalizeCardFeePercent(percent);
+  return fee === null || fee === 0 ? { ...rest } : { ...rest, cardFeePercent: fee };
+}
+
+/** Estimated card fees on the foreign spend inside the bottom line, in
+ *  home cents, or null when no fee is set or there is no foreign spend.
+ *  Shown on its own line, never added into any total. */
+export function estimatedCardFeeCents(
+  line: HomeBottomLine | null,
+  settings: FxSettings,
+): number | null {
+  if (!line) return null;
+  const fee = normalizeCardFeePercent(settings.cardFeePercent);
+  if (fee === null || fee === 0) return null;
+  if (line.convertedForeignCents <= 0) return null;
+  return Math.round((line.convertedForeignCents * fee) / 100);
 }
 
 // ---------------------------------------------------------------------------
@@ -146,6 +184,7 @@ export interface FxSettingsRecord {
   id: string;
   homeCurrency: string | null;
   rates: FxRate[];
+  cardFeePercent?: number;
 }
 
 export const FX_SETTINGS_ID = 'fx-rates';
@@ -157,6 +196,7 @@ export function fxSettingsToRecord(settings: FxSettings): FxSettingsRecord {
     rates: Object.values(settings.rates).sort((a, b) =>
       a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0,
     ),
+    ...(settings.cardFeePercent !== undefined ? { cardFeePercent: settings.cardFeePercent } : {}),
   };
 }
 
@@ -180,7 +220,8 @@ export function fxSettingsFromRecord(record: unknown): FxSettings {
       if (rate) rates[rate.currency] = rate;
     }
   }
-  return { homeCurrency, rates };
+  const fee = normalizeCardFeePercent((raw as { cardFeePercent?: unknown }).cardFeePercent);
+  return fee === null || fee === 0 ? { homeCurrency, rates } : { homeCurrency, rates, cardFeePercent: fee };
 }
 
 // ---------------------------------------------------------------------------
@@ -254,6 +295,8 @@ export interface HomeBottomLine {
   convertedCurrencies: string[];
   /** Spend totals no rate could convert, in their own currencies. */
   unconverted: CurrencyTotal[];
+  /** Home cents that came from converted foreign totals. */
+  convertedForeignCents: number;
 }
 
 export function homeBottomLine(view: MoneyView, settings: FxSettings): HomeBottomLine | null {
@@ -264,6 +307,7 @@ export function homeBottomLine(view: MoneyView, settings: FxSettings): HomeBotto
   let totalCents = 0;
   const convertedCurrencies: string[] = [];
   const unconverted: CurrencyTotal[] = [];
+  let convertedForeignCents = 0;
   for (const spend of view.spendByCurrency) {
     const cents = Math.round(spend.total * 100);
     if (spend.currency === home) {
@@ -272,13 +316,15 @@ export function homeBottomLine(view: MoneyView, settings: FxSettings): HomeBotto
     }
     const rate = rateFor(settings, spend.currency);
     if (rate) {
-      totalCents += convertCents(cents, rate);
+      const home$ = convertCents(cents, rate);
+      totalCents += home$;
+      convertedForeignCents += home$;
       convertedCurrencies.push(spend.currency);
     } else {
       unconverted.push({ currency: spend.currency, amount: spend.total, itemCount: 0 });
     }
   }
-  return { homeCurrency: home, totalCents, convertedCurrencies, unconverted };
+  return { homeCurrency: home, totalCents, convertedCurrencies, unconverted, convertedForeignCents };
 }
 
 /** One display line for a converted total: "≈ 310.50 USD · Converted at

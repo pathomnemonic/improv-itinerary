@@ -65,7 +65,9 @@ The app is built phone first, but it must work well on tablets and computers too
 
 **Built Dec 20, confirmation numbers.** Check my trip now also notes each live booking with no confirmation number saved (`no-reference` finding in `core/trip-health.ts`, a note not a warning).
 
-**Not built (spec only).** Forward a confirmation by email (the inbound address and receiver; the first run no longer shows it); share page with live items; Today section order; bank connection; card and bank fee modelling; hour by hour openness for future days; automatic jet lag shifting of the day (it is a note). Native paths (biometric gate, Google and Apple sign in, watch app) are written but cannot be verified without a device build. The photo reader needs a native plugin (iOS Vision, Android ML Kit text) behind `PhotoTextReader` to work outside Chromium based browsers.
+**Built Dec 20, card and bank fees.** An optional device local fee percent (0 to 10) on the exchange rate settings (`cardFeePercent` in `core/fx.ts`, `withCardFee`, `estimatedCardFeeCents`), set beside the rates on the Money view. It shows as its own quiet estimate line under the home currency bottom line and is never added into any total; unset means nothing changes. Tests in `tests/card-fee.test.ts`.
+
+**Not built (spec only).** Forward a confirmation by email (the inbound address and receiver; the first run no longer shows it); share page with live items; Today section order; bank connection; hour by hour openness for future days; automatic jet lag shifting of the day (it is a note). Native paths (biometric gate, Google and Apple sign in, watch app) are written but cannot be verified without a device build. The photo reader needs a native plugin (iOS Vision, Android ML Kit text) behind `PhotoTextReader` to work outside Chromium based browsers.
 
 **Decisions that are the owner's, not yours.** The settled theme default; whether a post trip phase is a mode or a linked second trip; pricing and Pro boundaries; legal text.
 
