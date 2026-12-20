@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { tripHealth, uncoveredNights } from '../src/core/trip-health';
+import type { Day, Item } from '../src/core/types';
+
+const day = (n: number): Day => ({ id: 'd' + n, tripId: 't', date: '2027-04-' + String(n).padStart(2, '0'), title: '', note: '' }) as Day;
+function item(p: Partial<Item> & { id: string; dayId: string }): Item {
+  return { tripId: 't', kind: 'anchor', title: 'Stop', notes: '', startMin: null, endMin: null, durationMin: null, status: 'planned', booking: null, ...p } as Item;
+}
+const hotel = (id: string, dayId: string, checkIn: string, nights: number) =>
+  item({ id, dayId, kind: 'booking', title: 'Hotel ' + id, booking: { subtype: 'hotel', provider: '', reference: '', address: '', cutoffs: [], checkInDate: checkIn, nights } as never });
+const flight = (id: string, dayId: string, s: number, e: number) =>
+  item({ id, dayId, kind: 'booking', title: 'Flight ' + id, startMin: s, endMin: e, booking: { subtype: 'flight', provider: '', reference: '', address: '', cutoffs: [] } as never });
+
+describe('trip health', () => {
+  const days = [1, 2, 3, 4].map(day);
+  it('finds nights no stay covers and groups them', () => {
+    const items = [hotel('a', 'd1', '2027-04-01', 1)];
+    expect(uncoveredNights(days, items)).toEqual([['2027-04-02', '2027-04-03']]);
+    const f = tripHealth(days, items);
+    expect(f.some((x) => x.severity === 'warn' && /2 nights/.test(x.text))).toBe(true);
+  });
+  it('is quiet about stays when the trip has none', () => {
+    expect(tripHealth(days, []).some((x) => /No stay/.test(x.text))).toBe(false);
+  });
+  it('warns on a connection under an hour and notes one under ninety minutes', () => {
+    const items = [flight('a', 'd1', 480, 600), flight('b', 'd1', 640, 720), flight('c', 'd2', 480, 600), flight('d', 'd2', 675, 720)];
+    const f = tripHealth(days, items).filter((x) => /minutes between/.test(x.text));
+    expect(f.find((x) => x.dayId === 'd1')?.severity).toBe('warn');
+    expect(f.find((x) => x.dayId === 'd2')?.severity).toBe('note');
+  });
+  it('notes an arrival with no transfer, and accepts one when planned', () => {
+    const base = [flight('a', 'd1', 480, 600), item({ id: 's', dayId: 'd1', title: 'Old town walk', startMin: 780, endMin: 840 })];
+    expect(tripHealth(days, base).some((x) => /No way from/.test(x.text))).toBe(true);
+    const withTransfer = [...base, item({ id: 'x', dayId: 'd1', title: 'Airport train', startMin: 640, endMin: 700 })];
+    expect(tripHealth(days, withTransfer).some((x) => /No way from/.test(x.text))).toBe(false);
+  });
+  it('does not call an overnight flight a missing stay', () => {
+    const items = [hotel('a', 'd1', '2027-04-01', 1), flight('o', 'd2', 1260, 1500)];
+    expect(uncoveredNights(days, items).flat()).not.toContain('2027-04-02');
+  });
+});

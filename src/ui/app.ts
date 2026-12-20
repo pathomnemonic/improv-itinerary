@@ -535,6 +535,7 @@ import { mount as mountLearn } from './learn';
 import { mount as mountHighlights } from './highlights';
 import { mount as mountPacking } from './packing';
 import { mount as mountForecastChip } from './forecast-chip';
+import { mountTripHealth } from './trip-health-card';
 import { LastGoodForecastStore } from '../services/forecast-last-good';
 import { RoutedForecastProvider } from '../services/weather';
 import {
@@ -5594,7 +5595,7 @@ export class App {
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
-      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
+      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-health"></div><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
       esc(trip.id) +
       '">Download trip</button></p><div class="trip-delete" data-trip-delete="' +
       esc(trip.id) +
@@ -5638,6 +5639,13 @@ export class App {
     this.root.querySelector('#hub-passport')?.appendChild(passportCard(trip, () => void this.render()));
     void this.mountStampPage(trip);
     void this.mountCityReadiness(trip);
+    const healthHost = this.root.querySelector<HTMLElement>('#hub-health');
+    if (healthHost) {
+      mountTripHealth(healthHost, trip.id, async () => ({ days: await this.repo.listDays(trip.id), items: await this.allTripItems(trip.id) }), todayIso(), (dayId) => {
+        this.scrollToDay = dayId;
+        location.hash = '#/trip/' + trip.id;
+      });
+    }
     const voteAsEl = this.root.querySelector('#vote-as') as HTMLSelectElement | null;
     voteAsEl?.addEventListener('change', () => {
       this.voteAsCompanionId = voteAsEl.value;
