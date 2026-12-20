@@ -1,6 +1,6 @@
 # Data packs: delivery design
 
-Settled Dec 20, 2026 by a two model panel consult (Claude Opus and GPT, replies saved in the fix round record at panel-packs/design-data-pack-delivery-reply.md; pack contents from the earlier consult at panel-packs/data-packs-panel-reply.md). This document states the owner's condition and ruling, the design the two models agree on, and the points they disagreed on, which stay open for the reviewing session. No build is commissioned until that review is done.
+Settled Dec 20, 2026 by a two model panel consult (Claude Opus and GPT, replies saved in the fix round record at panel-packs/design-data-pack-delivery-reply.md; pack contents from the earlier consult at panel-packs/data-packs-panel-reply.md). This document states the owner's condition and ruling, the design the two models agree on, and the points they disagreed on. Section 6 records the design review read from the owner's Claude session "Code review and cleanup" on Dec 20, 2026: its verdict, its rulings on the open points, the conflicts and gaps it found, and the owner's ruling on bundled data. No build is commissioned until the gaps in section 6.4 are closed. No implementation has started.
 
 ## 1. The owner's condition
 
@@ -21,7 +21,7 @@ A download is offered once a destination is confirmed. It is never a silent auto
 - **A country is added later.** Adding a leg in a new country to an existing trip offers that country's pack, scoped to the new country only. Removing a destination removes the trip's link to the pack, not the pack itself.
 - **Manual pick.** A country packs screen (under Settings, and linked from trip screens) lists downloaded packs, packs linked to the traveler's trips, and the full country list, so a pack can be fetched for any reason, including a country the import missed.
 
-A multi country trip offers all of its countries in one sheet, each downloaded independently: one country's failure never blocks another's. A country the traveler declines is not offered again on the same trip; it is offered again if a second trip goes there. Before a trip starts, the app reminds the traveler about packs not yet downloaded while they still have a connection.
+A multi country trip offers all of its countries in one sheet, each downloaded independently: one country's failure never blocks another's. A country the traveler declines is not offered again on the same trip; it is offered again if a second trip goes there. There are no timed reminders about packs. A missing pack shows up as readiness state on the trip and as a trip health finding, while the traveler still has a connection to do something about it.
 
 ### Where packs live, and how versions work
 
@@ -54,7 +54,7 @@ Slice 1 is the practical country facts pack, end to end: an accepted import or a
 
 ## 4. Open points: where the models disagreed
 
-These are not settled. The reviewing session decides them.
+These were not settled by the panel. The reviewing session ruled on them; its rulings are in section 6.2 and govern where they differ from the text above. This section stays as the record of what was open.
 
 - **Manifest shape.** One model proposed a single global manifest file listing every country and language pack, fetched whole on launch (under 50 KB) and compared locally. The other proposed a manifest per pack, with release records and a channel pointer on the backend, and an update check that sends only the list of installed packs and gets answers only for those, objecting on principle to downloading a worldwide index to find one update. The second also separates navigation metadata (a country name index for the manual picker) from country content; the first folds names into the global manifest.
 - **On device storage and search.** One model stores each pack as a plain JSON file as the source of truth and builds SQLite full text search tables from it, so phrases and sign vocabulary are searchable offline. The other stores installed content as app private files with a SQLite index for metadata, references, and active version pointers, and does not settle a search layer. Whether full text search ships, and what it indexes, is open.
@@ -85,3 +85,45 @@ From the earlier packs consult, briefly. Both models' lists are merged here; the
 - **Food and dietary communication** (one model only). Allergy and dietary cards held to a higher checking standard than ordinary phrases, plus common dish and ingredient vocabulary.
 
 Both models also agreed on what never becomes a pack: restaurant and hotel listings, transit schedules and fares, live safety or crime data, maps and points of interest databases, exchange rates, and visa application procedures. All of those go stale faster than a downloaded pack can be corrected, or need a connection by their nature.
+
+## 6. Design review (Dec 20, 2026)
+
+Read from the owner's Claude session "Code review and cleanup" on Dec 20, 2026.
+
+### 6.1 Verdict
+
+The design is sound and buildable on, with one blocking conflict, several gaps, and the rulings below. No implementation has started.
+
+### 6.2 Rulings on the open points
+
+- **Manifest.** One global manifest. It is small, and it is answered with ETag and 304 handling, so the server learns nothing about what the traveler holds. A per pack check that sends the installed list would itself leak the itinerary, so that shape is rejected. Manifest entries carry `files: [{part, version, hash, size}]` from day one, so a country can split into sub packs later without a breaking change.
+- **Storage.** Plain JSON. No SQLite full text search. A pack is 0.5 to 2.5 MB, so an in memory index at load is fast enough; the web build would need wasm FTS5 otherwise. Keep a small installed index record in the existing repo. Revisit only on measured need.
+- **Trigger.** One offer sheet per confirmed destination set, a single Download all button, size shown per country, declines remembered, WiFi only by default, and no automatic queueing of first downloads.
+- **Updates.** Manifest checks are silent. Updates to packs already held run on WiFi by default, with a visible Updated line. A safety correction gets a prominent notice and an immediate attempt. The withdrawn state is in the schema from the start.
+- **Granularity.** One file per country and one per language in slice 1.
+- **Slice 1 scope.** Confirmed narrow: practical facts only, two or three hand verified pilot countries.
+- **Sizes.** Plan on the larger estimates. No size figure goes in product copy until a representative corpus is measured.
+- **Reminders.** None timed. Missing packs surface as readiness state and as a trip health finding.
+
+### 6.3 Conflicts and required design changes
+
+- **Bundled country data already in the app (the blocking conflict).** The app already bundles about 436 KB of country data: Essentials for 25 countries, phrases for 22, money and customs for 30, plus entry rules, embassies, dishes, airports, readiness rules, and the places catalog. That bundled content feeds arrival mode, Lifeline, the Tomorrow pack, phrase of the day, packing, passport watch, and city readiness. Migration rule: bundled content stays until a pack for that country is published, verified, and downloadable; each topic then moves out in its own slice. **Owner ruling, Dec 20, 2026:** the bundled data stays in the app for his Dec 27, 2026 trip and for the store build before it. Each country's data moves out only once that country's pack is published, verified, and downloadable, topic by topic in its own slice, exactly as the migration rule above states.
+- **The emergency table changes Lifeline's rule.** Today Lifeline shows no emergency block when a day's country has no Essentials entry. The built in table replaces that rule, so its tests and its lock screen image change with it. The embassy phone is the traveler's own country's mission, keyed by passport country as well as destination.
+- **No country field on a trip.** A trip has no country field and none should be added. Countries derive from destinations and places through the shared gazetteer. Pack to trip linkage lives in the device local pack index (trip ID to country codes), never in types.ts, and is never synced or shared.
+- **Pack storage sits behind capabilities.** Pack storage sits behind capabilities.ts: app files on native, IndexedDB on web, which must request persistent storage as services/vault.ts already does. Packs stay out of trip exports and out of the safety copy. The index must be rebuildable by scanning what is installed.
+- **Sync and accounts.** Sync being off must not block pack downloads, and packs need no account. Packs are public unauthenticated files on their own network path, with their own consent switch.
+
+### 6.4 Gaps that would block a build, to close before commissioning
+
+- **Download privacy, stated in this design.** No identifiers, no auth headers, immutable files on a CDN, and nothing that reveals installed packs to the server.
+- **Schema and authenticity.** The manifest and pack schema fields (version, hash, size, minAppVersion, withdrawn, severity, parts list), plus authenticity: a signature or a pinned hash chain, since hashes served from the same host prove integrity, not authenticity.
+- **The offer flow's home.** Reuse the import review queue and the city readiness surface. Pack missing becomes a trip health finding, not a new reminder system.
+- **Content authority.** Who writes and checks facts, and how each record carries its source and checked date. Existing Essentials content is a source, not a verification.
+- **Version and format compatibility.** How the app behaves across pack versions and format changes.
+- **Language overlay precedence.** What wins when two held countries conflict on a shared language overlay.
+- **Slice 1 acceptance tests.** Airplane mode reads, hash mismatch install failure, interrupted install recovery, and a correction round trip.
+
+### 6.5 Places catalog: owner ruling still pending
+
+The places catalog in src (places.ts, about 150 KB, country keyed, ranked into the bench) is unaddressed by this design. It needs an owner ruling: in scope for per country download, or a stated exception. That ruling was still pending, and being asked, on Dec 20, 2026. The bundled data ruling in section 6.3 does not settle it.
+
