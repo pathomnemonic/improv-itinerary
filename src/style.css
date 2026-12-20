@@ -18028,27 +18028,35 @@ section[class~="export-card"] > [class~="export-card__head"] {
 }
 .adjust-hero__btn {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   width: 100%;
-  min-height: 72px;
-  padding: var(--space-3) var(--space-4);
-  border: 0;
-  border-radius: var(--radius-card);
-  background: var(--amber);
-  color: #1a1206;
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  color: var(--ink);
   text-align: left;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  box-shadow: none;
+}
+.adjust-hero__btn::after {
+  content: '\203A';
+  color: var(--amber);
+  font-size: var(--type-title);
+  font-weight: 700;
 }
 .adjust-hero__title {
   font-size: var(--type-body);
-  font-weight: 700;
-  opacity: 0.8;
+  font-weight: 500;
+  opacity: 0.75;
 }
 .adjust-hero__sub {
-  font-size: var(--type-title);
-  font-weight: 800;
+  margin-left: auto;
+  font-size: var(--type-body);
+  font-weight: 700;
 }
 .adjust-panel {
   margin: var(--space-2) 0 var(--space-3);
@@ -19529,4 +19537,24 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   content: '\203A';
   font-size: var(--type-title);
   color: var(--amber-text);
+}
+
+/* The side rail covers the left edge of the full width map, so the map
+   credit (a licence requirement) starts to the right of it, not under it. */
+@media (min-width: 768px) {
+  .day-map .maplibregl-ctrl-bottom-left {
+    left: var(--rail-w, 96px);
+  }
+}
+
+/* Disclosure rows are tap targets: never shorter than the tap minimum. */
+.plan-gap__summary,
+.today-checks-summary,
+details > summary {
+  min-height: var(--tap-min);
+}
+.plan-gap__summary,
+.today-checks-summary {
+  display: flex;
+  align-items: center;
 }

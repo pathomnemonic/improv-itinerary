@@ -50,8 +50,8 @@ describe('Defect 10: one page rule', () => {
       expect(renderImport).toContain('id="pkpass-input"');
     });
 
-    it('renders the connect card', () => {
-      expect(renderImport).toContain('connectTitle');
+    it('does not render a placeholder connect card (nothing to connect yet)', () => {
+      expect(renderImport).not.toContain('connectTitle');
     });
 
     it('wires the ICS file input', () => {

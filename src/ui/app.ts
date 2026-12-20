@@ -10916,11 +10916,6 @@ export class App {
       '</pre></div>' +
       this.icsOffersHtml(trip) +
       '</section>' +
-      '<section class="card"><h2>' +
-      s.connectTitle +
-      '</h2><p class="muted">' +
-      s.connectNote +
-      '</p></section>' +
       '<section class="card" data-step1-only><h2>Have your AI check this trip</h2><p class="muted">Copies your plan as plain text, without booking numbers or prices, for your own AI to review: overlaps, closed days, heavy days, deadlines. It only advises; you change things yourself.</p>' +
       '<button type="button" class="btn-secondary" data-action="trip-check-ai" data-trip="' + esc(trip.id) + '">Copy: check my plan</button></section>' +
       '</main>';
