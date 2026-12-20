@@ -50,6 +50,7 @@ export function applyReading(ctx: BenchContext, reading: WeatherReading): BenchC
 // range, offline, a malformed response) resolves to null: no chip,
 // never a fabricated one.
 
+import { type LastGoodForecastStore, type StoredForecast } from './forecast-last-good';
 import {
   coordinatesForPlace,
   forecastFromOpenMeteo,
@@ -449,11 +450,13 @@ export class RoutedForecastProvider implements ForecastProvider {
   readonly id = 'routed';
   private readonly nws: NwsForecastProvider;
   private readonly openMeteo: OpenMeteoForecastProvider;
+  private readonly lastGood: LastGoodForecastStore | null;
 
   constructor(
     fetchFn?: FetchLike,
-    options: { isPaused?: () => boolean; timeoutMs?: number } = {},
+    options: { isPaused?: () => boolean; timeoutMs?: number; lastGood?: LastGoodForecastStore } = {},
   ) {
+    this.lastGood = options.lastGood ?? null;
     this.nws = new NwsForecastProvider(fetchFn, options);
     this.openMeteo = new OpenMeteoForecastProvider(fetchFn, options);
   }
@@ -471,11 +474,20 @@ export class RoutedForecastProvider implements ForecastProvider {
     place: string,
     dateISO: string,
   ): Promise<DailyForecast | null> {
-    if (this.isNwsPlace(place)) {
-      const forecast = await this.nws.forecastFor(place, dateISO);
-      if (forecast !== null) return forecast;
-    }
-    return this.openMeteo.forecastFor(place, dateISO);
+    let forecast: DailyForecast | null = null;
+    if (this.isNwsPlace(place)) forecast = await this.nws.forecastFor(place, dateISO);
+    if (forecast === null) forecast = await this.openMeteo.forecastFor(place, dateISO);
+    if (forecast !== null) this.lastGood?.record(place, dateISO, forecast);
+    return forecast;
+  }
+
+  /**
+   * The last forecast that arrived for this place and date, for showing
+   * with an "as of" label when a live ask returned nothing. Never used to
+   * propose swaps: only fresh forecasts drive decisions.
+   */
+  lastGoodFor(place: string, dateISO: string): StoredForecast | null {
+    return this.lastGood?.lastGoodFor(place, dateISO) ?? null;
   }
 
   /** The hourly precipitation snapshot, the pivot card's contract. */

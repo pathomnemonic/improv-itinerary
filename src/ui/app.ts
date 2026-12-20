@@ -535,6 +535,7 @@ import { mount as mountLearn } from './learn';
 import { mount as mountHighlights } from './highlights';
 import { mount as mountPacking } from './packing';
 import { mount as mountForecastChip } from './forecast-chip';
+import { LastGoodForecastStore } from '../services/forecast-last-good';
 import { RoutedForecastProvider } from '../services/weather';
 import {
   buildDepartureReadiness,
@@ -1294,6 +1295,7 @@ export class App {
   // local setting at call time.
   private forecast = new RoutedForecastProvider(undefined, {
     isPaused: () => isKeepItSimpleEnabled(),
+    lastGood: new LastGoodForecastStore(typeof localStorage !== 'undefined' ? localStorage : null),
   });
   // Public holidays by country and year (Nager.Date, free, no key):
   // one instance so its per country and year cache is shared across

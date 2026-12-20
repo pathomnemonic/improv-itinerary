@@ -452,6 +452,10 @@ li.done > span:first-child {
   vertical-align: 2px;
   white-space: nowrap;
 }
+.forecast-chip--stale {
+  border-style: dashed;
+  color: var(--ink-muted, var(--ink));
+}
 
 .forecast-chip[hidden] {
   display: none;
