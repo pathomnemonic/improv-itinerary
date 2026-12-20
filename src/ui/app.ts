@@ -13538,7 +13538,19 @@ export class App {
 
   private bindCommon(): void {
     this.addSettingsGear();
-    if (typeof this.root.querySelectorAll === 'function') wireSegmentedGroups(this.root);
+    if (typeof this.root.querySelectorAll === 'function') {
+      wireSegmentedGroups(this.root);
+      // The expense form shows only the share box its split needs.
+      const modeGroup = this.root.querySelector<HTMLElement>('#exp-mode');
+      const members = this.root.querySelector<HTMLElement>('.money__expense-members');
+      if (modeGroup?.dataset && members?.dataset) {
+        const sync = (): void => {
+          members.dataset.mode = modeGroup.dataset.value || 'equal';
+        };
+        sync();
+        modeGroup.addEventListener('change', sync);
+      }
+    }
     const pkInput = this.root.querySelector<HTMLInputElement>('#pkpass-input');
     pkInput?.addEventListener('change', () => {
       const file = pkInput.files?.[0];

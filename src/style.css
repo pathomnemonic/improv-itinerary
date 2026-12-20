@@ -19956,3 +19956,9 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .essentials-fold[open] > summary::after { transform: rotate(90deg); }
 .import-hub__more > summary::-webkit-details-marker,
 .essentials-fold > summary::-webkit-details-marker { display: none; }
+
+/* Expense form: only the share box the chosen split needs (data-mode follows the Split control). */
+.money__expense-members input[name^="exp-custom-"],
+.money__expense-members input[name^="exp-percent-"] { display: none; }
+.money__expense-members[data-mode="custom"] input[name^="exp-custom-"],
+.money__expense-members[data-mode="percent"] input[name^="exp-percent-"] { display: inline-block; }
