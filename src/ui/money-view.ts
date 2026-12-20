@@ -20,6 +20,7 @@ import {
   type FxSettings,
 } from '../core/fx';
 import { dateLabel } from '../core/time';
+import type { BudgetBucket, BudgetView } from '../core/budget';
 import { OWNER_COMPANION_ID } from '../core/votes';
 import { convertCentsEcb } from '../core/ecb';
 import { expenseBalances, expenseShareError, resolveExpenseShares, settleUpPayments } from '../core/expenses';
@@ -620,3 +621,97 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   shopping: 'Shopping',
   other: 'Other',
 };
+
+// The ECB freshness note shared by the expense and budget
+// sections: fresh rates name the latest published date; stale
+// rates say plainly that the live feed could not be reached and
+// the last cached copy is what conversions used.
+export function ecbRateNote(ecb: EcbRatesResult): string {
+  if (ecb.table.latestDate === null) {
+    return '<p class="muted">No European Central Bank rates are available yet, so amounts are shown in their own currencies.</p>';
+  }
+  if (ecb.stale) {
+    return (
+      '<p class="muted">The live ECB feed could not be reached, so conversions use the last cached rates' +
+      (ecb.fetchedOn ? ' (fetched ' + esc(ecb.fetchedOn) + ')' : '') +
+      ', latest published ' +
+      esc(ecb.table.latestDate) +
+      '.</p>'
+    );
+  }
+  return (
+    '<p class="muted">Conversions use European Central Bank reference rates, latest published ' +
+    esc(ecb.table.latestDate) +
+    '.</p>'
+  );
+}
+
+// One budget bucket as a line: home totals when a home currency is
+// chosen, the native per currency amounts when it is not, and any
+// amounts no ECB rate could convert named in their own currency.
+function budgetBucketLine(label: string, bucket: BudgetBucket, homeCurrency: string | null): string {
+  const side = (
+    home: number | null,
+    unconverted: { currency: string; amountCents: number }[],
+  ): string => {
+    const parts: string[] = [];
+    if (home !== null) parts.push(formatCents(home) + ' ' + (homeCurrency ?? ''));
+    for (const u of unconverted) parts.push(formatCents(u.amountCents) + ' ' + u.currency);
+    return parts.length > 0 ? parts.join(' + ') : '0.00' + (homeCurrency ? ' ' + homeCurrency : '');
+  };
+  return (
+    '<li><span class="money__budget-label">' +
+    esc(label) +
+    '</span> <span class="money__budget-planned">Planned ' +
+    esc(
+      bucket.plannedCents !== null &&
+        bucket.plannedMaxCents !== null &&
+        bucket.plannedMaxCents > bucket.plannedCents &&
+        bucket.unconvertedPlanned.length === 0
+        ? formatCents(bucket.plannedCents) + ' to ' + formatCents(bucket.plannedMaxCents) + ' ' + (homeCurrency ?? '')
+        : side(bucket.plannedCents, bucket.unconvertedPlanned),
+    ) +
+    '</span> · <span class="money__budget-spent">Spent ' +
+    esc(side(bucket.spentCents, bucket.unconvertedSpent)) +
+    '</span></li>'
+  );
+}
+
+// The budget section of the Money view (money completion): planned
+// versus spent per day and per category in the home currency.
+export function moneyBudgetSectionHtml(budget: BudgetView, ecb: EcbRatesResult): string {
+  let out = '<section class="card money__budget"><h2>Budget</h2>';
+  if (budget.homeCurrency === null) {
+    out +=
+      '<p class="muted">Pick a home currency above to total in one currency.</p>';
+  }
+  out +=
+    '<h3>Day by day</h3><ul class="plain money__budget-days">' +
+    budget.days.map((d) => budgetBucketLine(d.date, d, budget.homeCurrency)).join('') +
+    '</ul>' +
+    '<h3>By category</h3><ul class="plain money__budget-categories">' +
+    budget.categories
+      .map((c) => budgetBucketLine(EXPENSE_CATEGORY_LABELS[c.category], c, budget.homeCurrency))
+      .join('') +
+    '</ul>' +
+    '<ul class="plain money__budget-totals">' +
+    budgetBucketLine('Whole trip', budget.totals, budget.homeCurrency) +
+    '</ul>';
+  if (budget.expensesOffTripDays > 0) {
+    out +=
+      '<p class="muted">' +
+      budget.expensesOffTripDays +
+      (budget.expensesOffTripDays === 1 ? ' expense is' : ' expenses are') +
+      ' dated outside the trip days: counted in the categories and the whole trip, in no day row.</p>';
+  }
+  if (budget.missingCurrencyItemIds.length > 0) {
+    out +=
+      '<p class="muted">' +
+      budget.missingCurrencyItemIds.length +
+      (budget.missingCurrencyItemIds.length === 1 ? ' item has' : ' items have') +
+      ' a cost but no currency, so those amounts are not in the budget.</p>';
+  }
+  out += ecbRateNote(ecb);
+  out += '</section>';
+  return out;
+}

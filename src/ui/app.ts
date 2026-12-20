@@ -72,7 +72,7 @@ import { applyDisplayPrefs } from './display-prefs';
 import { attachPullDown } from './pull-down';
 import { attachPinchZoom } from './pinch-zoom';
 import { attachDayDrop } from './day-drop';
-import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
+import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, moneyBudgetSectionHtml as buildBudgetSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
 import { applyHiddenCards, attachCardMute, hiddenCardsHtml, wireHiddenCards } from './card-mute';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
@@ -409,7 +409,7 @@ import {
   expensesToCsv,
   parseAmountToCents,
 } from '../core/expenses';
-import { buildBudgetView, type BudgetBucket, type BudgetView } from '../core/budget';
+import { buildBudgetView, type BudgetView } from '../core/budget';
 import { convertCentsEcb, type EcbRateTable } from '../core/ecb';
 import { resolveServerShare } from '../services/server-share';
 import { ensureEcbRates, fetchEcbText, type EcbFetcher, type EcbRatesResult } from '../services/ecb-rates';
@@ -12077,30 +12077,6 @@ export class App {
   // item, see what each person owes. People are the owner ("You") plus
   // the trip's companions; with no companions there is nobody to split
   // with yet, and the section says where to add them.
-  // The ECB freshness note shared by the expense and budget
-  // sections: fresh rates name the latest published date; stale
-  // rates say plainly that the live feed could not be reached and
-  // the last cached copy is what conversions used.
-  private ecbRateNote(ecb: EcbRatesResult): string {
-    if (ecb.table.latestDate === null) {
-      return '<p class="muted">No European Central Bank rates are available yet, so amounts are shown in their own currencies.</p>';
-    }
-    if (ecb.stale) {
-      return (
-        '<p class="muted">The live ECB feed could not be reached, so conversions use the last cached rates' +
-        (ecb.fetchedOn ? ' (fetched ' + esc(ecb.fetchedOn) + ')' : '') +
-        ', latest published ' +
-        esc(ecb.table.latestDate) +
-        '.</p>'
-      );
-    }
-    return (
-      '<p class="muted">Conversions use European Central Bank reference rates, latest published ' +
-      esc(ecb.table.latestDate) +
-      '.</p>'
-    );
-  }
-
   // The shared expense ledger section lives in ui/money-view.ts; this
   // keeps the class surface the tests and callers already use.
   private moneyExpensesSection(
@@ -12113,74 +12089,9 @@ export class App {
     return buildExpensesSectionHtml(trip, expenses, companions, homeCurrency, ecb, this.expenseError);
   }
 
-  // One budget bucket as a line: home totals when a home currency is
-  // chosen, the native per currency amounts when it is not, and any
-  // amounts no ECB rate could convert named in their own currency.
-  private budgetBucketLine(label: string, bucket: BudgetBucket, homeCurrency: string | null): string {
-    const side = (
-      home: number | null,
-      unconverted: { currency: string; amountCents: number }[],
-    ): string => {
-      const parts: string[] = [];
-      if (home !== null) parts.push(formatCents(home) + ' ' + (homeCurrency ?? ''));
-      for (const u of unconverted) parts.push(formatCents(u.amountCents) + ' ' + u.currency);
-      return parts.length > 0 ? parts.join(' + ') : '0.00' + (homeCurrency ? ' ' + homeCurrency : '');
-    };
-    return (
-      '<li><span class="money__budget-label">' +
-      esc(label) +
-      '</span> <span class="money__budget-planned">Planned ' +
-      esc(
-        bucket.plannedCents !== null &&
-          bucket.plannedMaxCents !== null &&
-          bucket.plannedMaxCents > bucket.plannedCents &&
-          bucket.unconvertedPlanned.length === 0
-          ? formatCents(bucket.plannedCents) + ' to ' + formatCents(bucket.plannedMaxCents) + ' ' + (homeCurrency ?? '')
-          : side(bucket.plannedCents, bucket.unconvertedPlanned),
-      ) +
-      '</span> · <span class="money__budget-spent">Spent ' +
-      esc(side(bucket.spentCents, bucket.unconvertedSpent)) +
-      '</span></li>'
-    );
-  }
-
-  // The budget section of the Money view (money completion): planned
-  // versus spent per day and per category in the home currency.
+  // The budget section lives in ui/money-view.ts.
   private moneyBudgetSection(budget: BudgetView, ecb: EcbRatesResult): string {
-    let out = '<section class="card money__budget"><h2>Budget</h2>';
-    if (budget.homeCurrency === null) {
-      out +=
-        '<p class="muted">Pick a home currency above to total in one currency.</p>';
-    }
-    out +=
-      '<h3>Day by day</h3><ul class="plain money__budget-days">' +
-      budget.days.map((d) => this.budgetBucketLine(d.date, d, budget.homeCurrency)).join('') +
-      '</ul>' +
-      '<h3>By category</h3><ul class="plain money__budget-categories">' +
-      budget.categories
-        .map((c) => this.budgetBucketLine(EXPENSE_CATEGORY_LABELS[c.category], c, budget.homeCurrency))
-        .join('') +
-      '</ul>' +
-      '<ul class="plain money__budget-totals">' +
-      this.budgetBucketLine('Whole trip', budget.totals, budget.homeCurrency) +
-      '</ul>';
-    if (budget.expensesOffTripDays > 0) {
-      out +=
-        '<p class="muted">' +
-        budget.expensesOffTripDays +
-        (budget.expensesOffTripDays === 1 ? ' expense is' : ' expenses are') +
-        ' dated outside the trip days: counted in the categories and the whole trip, in no day row.</p>';
-    }
-    if (budget.missingCurrencyItemIds.length > 0) {
-      out +=
-        '<p class="muted">' +
-        budget.missingCurrencyItemIds.length +
-        (budget.missingCurrencyItemIds.length === 1 ? ' item has' : ' items have') +
-        ' a cost but no currency, so those amounts are not in the budget.</p>';
-    }
-    out += this.ecbRateNote(ecb);
-    out += '</section>';
-    return out;
+    return buildBudgetSectionHtml(budget, ecb);
   }
 
   private async moneySplitSection(trip: Trip, items: Item[]): Promise<string> {
