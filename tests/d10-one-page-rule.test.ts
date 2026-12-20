@@ -36,10 +36,14 @@ describe('Defect 10: one page rule', () => {
       expect(renderImport).toContain('id="paste-box"');
     });
 
-    it('renders the AI prompt card', () => {
-      expect(renderImport).toContain('id="ai-prompt-text"');
-      expect(renderImport).toContain('ai-prompt-copy');
-      expect(renderImport).toContain('ai-prompt-toggle');
+    it('does not render the dead AI prompt card; the AI route is the import hub', () => {
+      // The .ai-prompt block was dead markup (CSS display: none) and the
+      // de stacking bundle removed it, not revived it: the one AI route on
+      // this page is the import hub mount.
+      expect(renderImport).not.toContain('id="ai-prompt-text"');
+      expect(renderImport).not.toContain('ai-prompt-copy');
+      expect(renderImport).not.toContain('ai-prompt-toggle');
+      expect(renderImport).toContain('importHubHtml(');
     });
 
     it('renders the calendar file offers', () => {
