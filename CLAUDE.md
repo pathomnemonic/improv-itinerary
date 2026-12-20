@@ -27,6 +27,7 @@ The app is built phone first, but it must work well on tablets and computers too
 - Build: `npm run build`
 - App harness: `tests/helpers/app-harness.ts` mounts the real `App` over an in memory repo seeded with the fictional Lisbon sample, in jsdom (start the test file with `// @vitest-environment jsdom`); `tests/app-mount.test.ts` renders every route and one click through it. Use it for any test that needs the whole shell.
 - Route smoke: `STRICT=1 node tools/route-smoke.mjs` (same build and serve steps as the design audit; loads every route of the seeded app at phone or `WIDTH=1440` and fails on page errors, console errors, empty pages and stray `undefined`, `NaN`, `null` or `[object Object]` text)
+- Visual baselines: `STRICT=1 node tools/visual-baseline.mjs` (same build and serve steps as the route smoke; screenshots eight routes at phone and desktop with a fixed clock, animations off and maps hidden, and compares coarse 24px color blocks against `tests/visual-baselines/`; it waits for a full page load and for loading skeletons to clear, because a hash-only change or a skeleton otherwise gets captured as the screen). After a deliberate visual change run `UPDATE=1 node tools/visual-baseline.mjs` and look at the new images. In CI it is non-blocking until it has run green there once
 - Privacy scan: `bash scripts/scan-personal.sh` before every push
 
 ## Current state (Dec 7, 2026; rewritten from the tree, not from the old handoff)
