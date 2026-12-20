@@ -46,3 +46,7 @@ and others), so extend that list when the floor changes.
 
 The privacy manifest and App Privacy and Data safety answers, signing, target API level bumps, store review
 notes, and everything that needs a device. The device checklist is `docs/device-checklist.md`.
+
+## Safety copy (native)
+
+The trip database is one blob in WebView storage, which an operating system can clear under storage pressure. The app asks for persistent storage and, on the phone, keeps a rolling copy in its own folder (`safety/safety-copy-latest.json`, plus yesterday's as `-previous`), written 20 seconds after start and whenever the app goes to the background. If the database ever starts empty and a copy exists, the first screen offers to bring the trips back. It is additive and never overwrites. Device check: clear the app's storage in system settings, reopen, confirm the offer appears and restores.

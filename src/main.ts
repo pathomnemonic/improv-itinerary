@@ -33,6 +33,7 @@ import { AccountSyncController, SyncGateStore } from './services/account-sync';
 import { createProService } from './services/pro';
 import { getIap } from './services/iap';
 import { ProController } from './services/pro-controller';
+import { startSafetyCopy } from './services/safety-copy';
 import { PushShareService, SupabasePushShareGateway } from './services/push-share';
 import { CollaborationService } from './services/collaboration';
 import { createFeedbackService } from './services/feedback';
@@ -234,6 +235,10 @@ export async function boot(steps: BootSteps = defaultSteps()): Promise<void> {
   const collab = client ? new CollaborationService({ client, auth, syncEnabled: () => gate.isEnabled() }) : null;
 
   const repo = new Repo(gate);
+  // The trip database sits in WebView storage, which an OS may clear under pressure. Ask for
+  // persistent storage, and keep a rolling copy in the app's own folder (native only).
+  if (typeof navigator !== 'undefined') void navigator.storage?.persist?.().catch(() => undefined);
+  if (typeof window !== 'undefined') startSafetyCopy(repo.rawStore(), window);
   // Push and share (foundation): with no Supabase client the service
   // is unavailable and every push and snapshot surface hides, the
   // same degradation as account sync itself.

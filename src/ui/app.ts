@@ -109,6 +109,8 @@ import { aiPromptText } from '../parse/ai-prompt';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
 import { createBackup, restoreBackup } from '../services/backup';
 import { createVaultBackup, restoreVaultBackup } from '../services/vault-backup';
+import { findSafetyCopy, nativeSafetyFs, restoreSafetyCopy } from '../services/safety-copy';
+import { safetyRestoreHtml, wireSafetyRestore } from './safety-restore';
 import { copyText, importHubHtml, showCutOffNote, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
@@ -1719,6 +1721,7 @@ export class App {
   private exportsOpen = new Set<string>();
   /** Day ids whose folded Ideas the traveler opened. */
   private benchOpen = new Set<string>();
+  private safetyCopyDeclined = false;
 
   async render(): Promise<void> {
     this.renderSeq++;
@@ -2105,6 +2108,25 @@ export class App {
     if (!startupFlowActive(trips.length, this.startupStep)) {
       await this.renderHome();
       return;
+    }
+    // An empty database with a saved copy in the app's own folder usually means the phone cleared
+    // the app's storage. Offer the trips back before anything that would start a new one.
+    if (trips.length === 0 && !this.safetyCopyDeclined) {
+      const fs = await nativeSafetyFs();
+      const found = fs ? await findSafetyCopy(fs).catch(() => null) : null;
+      if (seq !== this.renderSeq) return;
+      if (found) {
+        this.root.innerHTML = safetyRestoreHtml(found);
+        wireSafetyRestore(this.root, {
+          restore: () => restoreSafetyCopy(this.repo.rawStore(), found),
+          done: () => void this.render(),
+          skip: () => {
+            this.safetyCopyDeclined = true;
+            void this.render();
+          },
+        });
+        return;
+      }
     }
     const trip = trips[0] ?? null;
     const days = trip ? await this.repo.listDays(trip.id) : [];
