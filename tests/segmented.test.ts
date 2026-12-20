@@ -11,7 +11,7 @@ describe('shared segmented control', () => {
     expect(html).toMatch(/data-seg="equal" aria-checked="false" tabindex="-1"/);
   });
   it('replaces the Split and Invite as selects', () => {
-    const app = readFileSync('src/ui/app.ts', 'utf8');
+    const app = readFileSync('src/ui/app.ts', 'utf8') + readFileSync('src/ui/money-view.ts', 'utf8');
     const collab = readFileSync('src/ui/collab-panel.ts', 'utf8');
     expect(app).toContain("segmentedGroupHtml('exp-mode'");
     expect(app).not.toContain('<select id="exp-mode"');

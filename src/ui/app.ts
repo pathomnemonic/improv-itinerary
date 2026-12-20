@@ -26,7 +26,7 @@ import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
 import { downloadCalendar, exportTripCalendar } from '../services/calendar-export';
 import { exportTrip } from '../core/trip-export';
 import { downloadFile } from './download-file';
-import { segmentedGroupHtml, wireSegmentedGroups } from './segmented';
+import { wireSegmentedGroups } from './segmented';
 import {
   defaultStatementCurrency,
   parseStatementCsv,
@@ -72,7 +72,7 @@ import { applyDisplayPrefs } from './display-prefs';
 import { attachPullDown } from './pull-down';
 import { attachPinchZoom } from './pinch-zoom';
 import { attachDayDrop } from './day-drop';
-import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml } from './money-view';
+import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
 import { applyHiddenCards, attachCardMute, hiddenCardsHtml, wireHiddenCards } from './card-mute';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
@@ -406,12 +406,8 @@ import {
 } from '../core/fx';
 import {
   buildExpenseShares,
-  expenseBalances,
-  expenseShareError,
   expensesToCsv,
   parseAmountToCents,
-  resolveExpenseShares,
-  settleUpPayments,
 } from '../core/expenses';
 import { buildBudgetView, type BudgetBucket, type BudgetView } from '../core/budget';
 import { convertCentsEcb, type EcbRateTable } from '../core/ecb';
@@ -687,25 +683,6 @@ export function hasFinePointer(): boolean {
 
 const AUTHOR = 'local';
 
-// Expense categories and their labels (money completion): the one
-// list the expense form and the budget view both render, matching
-// core/types.ts ExpenseCategory and core/budget.ts's category order.
-const EXPENSE_CATEGORIES: ExpenseCategory[] = [
-  'lodging',
-  'food',
-  'transport',
-  'activities',
-  'shopping',
-  'other',
-];
-const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
-  lodging: 'Lodging',
-  food: 'Food',
-  transport: 'Transport',
-  activities: 'Activities',
-  shopping: 'Shopping',
-  other: 'Other',
-};
 const DEFAULT_LEAVE_BUFFER = 30;
 
 function renderSeqStale(at: number, now: number): boolean {
@@ -5858,8 +5835,7 @@ export class App {
   }
 
   private companionName(companions: Companion[], companionId: string): string {
-    if (companionId === OWNER_COMPANION_ID) return 'You';
-    return companions.find((c) => c.id === companionId)?.name ?? 'A companion';
+    return companionDisplayName(companions, companionId);
   }
 
   // Group trips card: who is travelling, who this device acts as, and an
@@ -12125,10 +12101,8 @@ export class App {
     );
   }
 
-  // The shared expense ledger section of the Money view (money
-  // completion): every expense with its resolved shares, the running
-  // balance per member, the settle up payments, and the add form.
-  // Guests are companions: nobody here needs an account.
+  // The shared expense ledger section lives in ui/money-view.ts; this
+  // keeps the class surface the tests and callers already use.
   private moneyExpensesSection(
     trip: Trip,
     expenses: Expense[],
@@ -12136,202 +12110,7 @@ export class App {
     homeCurrency: string | null,
     ecb: EcbRatesResult,
   ): string {
-    const people: { id: string; name: string }[] = [
-      { id: OWNER_COMPANION_ID, name: 'You' },
-      ...companions.map((c) => ({ id: c.id, name: c.name })),
-    ];
-    const nameOf = (id: string): string => this.companionName(companions, id);
-    const { balances, invalidExpenseIds } = expenseBalances(expenses);
-    const payments = settleUpPayments(balances);
-
-    let out = '<section class="card money__expenses"><h2>Shared expenses</h2>';
-    if (expenses.length === 0) {
-      out += '<p class="muted">No shared expenses logged yet. Add the first one below.</p>';
-    } else {
-      out += '<ul class="plain money__expense-list">';
-      for (const expense of expenses) {
-        const currency = esc(expense.currency.toUpperCase());
-        const error = expenseShareError(expense);
-        let line =
-          '<li class="money__expense"><span class="money__expense-title">' +
-          esc(expense.title) +
-          '</span> <span class="money__expense-meta">' +
-          esc(expense.date) +
-          ' · ' +
-          esc(EXPENSE_CATEGORY_LABELS[expense.category]) +
-          ' · ' +
-          formatCents(expense.amountCents) +
-          ' ' +
-          currency +
-          ' · paid by ' +
-          esc(nameOf(expense.paidById)) +
-          '</span>';
-        if (error) {
-          line +=
-            '<div class="money__expense-shares muted">This split does not resolve, so it is not counted in the balances below.</div>';
-        } else {
-          line +=
-            '<div class="money__expense-shares">' +
-            resolveExpenseShares(expense)
-              .map(
-                (share) =>
-                  esc(nameOf(share.memberId)) + ' ' + formatCents(share.amountCents) + ' ' + currency,
-              )
-              .join(' · ') +
-            '</div>';
-          if (homeCurrency && expense.currency.toUpperCase() !== homeCurrency) {
-            const converted = convertCentsEcb(
-              expense.amountCents,
-              expense.currency,
-              homeCurrency,
-              expense.date,
-              ecb.table,
-            );
-            if (converted) {
-              line +=
-                '<div class="money__expense-converted muted">≈ ' +
-                formatCents(converted.cents) +
-                ' ' +
-                esc(homeCurrency) +
-                ' at the ECB rate for ' +
-                esc(converted.rateDate) +
-                '</div>';
-            }
-          }
-        }
-        line +=
-          ' <button class="btn-tertiary" data-action="expense-remove" data-expense="' +
-          esc(expense.id) +
-          '">Remove</button></li>';
-        out += line;
-      }
-      out += '</ul>';
-    }
-    if (invalidExpenseIds.length > 0) {
-      out +=
-        '<p class="muted">' +
-        invalidExpenseIds.length +
-        (invalidExpenseIds.length === 1 ? ' expense has' : ' expenses have') +
-        ' a split that does not add up and ' +
-        (invalidExpenseIds.length === 1 ? 'is' : 'are') +
-        ' left out of the balances.</p>';
-    }
-    const open = balances.filter((b) => b.netCents !== 0);
-    if (expenses.length > 0) {
-      if (open.length === 0) {
-        out += '<h3>Balances</h3><p class="muted">Everyone is settled up.</p>';
-      } else {
-        out +=
-          '<h3>Balances</h3><ul class="plain money__expense-balances">' +
-          open
-            .map((b) =>
-              b.netCents > 0
-                ? '<li>' +
-                  esc(nameOf(b.memberId)) +
-                  ' is owed ' +
-                  formatCents(b.netCents) +
-                  ' ' +
-                  esc(b.currency) +
-                  '</li>'
-                : '<li>' +
-                  esc(nameOf(b.memberId)) +
-                  ' owes ' +
-                  formatCents(-b.netCents) +
-                  ' ' +
-                  esc(b.currency) +
-                  '</li>',
-            )
-            .join('') +
-          '</ul>';
-      }
-      if (payments.length > 0) {
-        out +=
-          '<h3>Settle up</h3><ul class="plain money__expense-settle">' +
-          payments
-            .map(
-              (p) =>
-                '<li>' +
-                esc(nameOf(p.fromId)) +
-                ' pays ' +
-                esc(nameOf(p.toId)) +
-                ' ' +
-                formatCents(p.amountCents) +
-                ' ' +
-                esc(p.currency) +
-                '</li>',
-            )
-            .join('') +
-          '</ul>';
-      }
-    }
-
-    // The add form. Split inputs for all three modes render together;
-    // the save reads only the chosen mode's fields. Custom amounts
-    // and percents are per member text inputs beside the member's
-    // checkbox; only checked members share the expense.
-    const currencies = Array.from(
-      new Set([
-        ...expenses.map((e) => e.currency.toUpperCase()),
-        ...(homeCurrency ? [homeCurrency] : []),
-        'USD', 'EUR', 'GBP', 'JPY', 'THB', 'VND', 'KHR', 'INR', 'AUD', 'CAD',
-      ]),
-    );
-    out += '<h3>Add an expense</h3>';
-    if (this.expenseError) {
-      out += '<p class="money__expense-error">' + esc(this.expenseError) + '</p>';
-    }
-    out +=
-      '<p><label>What for <input type="text" id="exp-title" autocomplete="off" /></label></p>' +
-      '<p><label>Amount <input type="text" id="exp-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" /></label> ' +
-      '<label>Currency <select id="exp-currency" autocomplete="off">' +
-      currencies.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('') +
-      '</select></label></p>' +
-      '<p><label>Date <input type="date" id="exp-date" autocomplete="off" value="' +
-      esc(trip.startDate) +
-      '" /></label> ' +
-      '<label>Category <select id="exp-category" autocomplete="off">' +
-      EXPENSE_CATEGORIES.map(
-        (c) =>
-          '<option value="' + c + '">' + esc(EXPENSE_CATEGORY_LABELS[c]) + '</option>',
-      ).join('') +
-      '</select></label> ' +
-      '<label>Paid by <select id="exp-paidby" autocomplete="off">' +
-      people
-        .map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>')
-        .join('') +
-      '</select></label></p>' +
-      '<p>' + segmentedGroupHtml('exp-mode', 'Split', 'equal', [['equal', 'Equally'], ['custom', 'By exact amounts'], ['percent', 'By percentage']]) + '</p>' +
-      '<div class="money__expense-members">' +
-      people
-        .map(
-          (p) =>
-            '<div class="money__expense-member"><label><input type="checkbox" name="exp-member" value="' +
-            esc(p.id) +
-            '" checked /> ' +
-            esc(p.name) +
-            '</label> <input type="text" name="exp-custom-' +
-            esc(p.id) +
-            '" placeholder="Exact share" inputmode="decimal" autocomplete="off" /> <input type="text" name="exp-percent-' +
-            esc(p.id) +
-            '" placeholder="%" inputmode="decimal" autocomplete="off" /></div>',
-        )
-        .join('') +
-      '</div>' +
-      '<p><button class="btn-primary" data-action="expense-add" data-trip="' +
-      esc(trip.id) +
-      '">Add expense</button></p>';
-    if (companions.length === 0) {
-      out +=
-        '<p class="muted">Add travellers on the More tab to split costs.</p>';
-    }
-    if (expenses.length > 0) {
-      out +=
-        '<p><button class="btn-secondary" data-action="export-expenses" data-trip="' +
-        esc(trip.id) +
-        '">Export expenses as CSV</button></p>';
-    }
-    out += '</section>';
-    return out;
+    return buildExpensesSectionHtml(trip, expenses, companions, homeCurrency, ecb, this.expenseError);
   }
 
   // One budget bucket as a line: home totals when a home currency is

@@ -11,7 +11,10 @@ import { describe, expect, it } from 'vitest';
 // source level, the same seam the suite uses for stylesheet layers.
 
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
-const appSource = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
+// app.ts plus the page builders moved out of it (ui/money-view.ts).
+const appSource =
+  readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8') +
+  readFileSync(new URL('../src/ui/money-view.ts', import.meta.url), 'utf8');
 
 // The declaration block of the first rule whose selector starts with
 // the given text at or after fromIndex.
