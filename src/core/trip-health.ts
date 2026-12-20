@@ -65,6 +65,21 @@ export function uncoveredNights(days: readonly Day[], items: readonly Item[]): s
   return runs;
 }
 
+/** The closing minute of a written check in window ("3:00 PM - 11:00 PM"), or null when it cannot be read. */
+export function windowCloseMin(text: string | undefined): number | null {
+  if (!text) return null;
+  const times = [...text.matchAll(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/gi)].filter((m) => m[3] || m[2]);
+  const last = times[times.length - 1];
+  if (!last || times.length < 2) return null;
+  let h = +last[1];
+  const min = last[2] ? +last[2] : 0;
+  const ap = last[3]?.toLowerCase();
+  if (ap === 'pm' && h < 12) h += 12;
+  if (ap === 'am' && h === 12) h = 0;
+  if (h > 24 || min > 59) return null;
+  return h * 60 + min;
+}
+
 export function tripHealth(
   days: readonly Day[],
   items: readonly Item[],
@@ -101,6 +116,23 @@ export function tripHealth(
           dayId: day.id,
           date: day.date,
           text: gap + ' minutes between ' + name(a) + ' and ' + name(b) + (gap < MIN_CONNECTION ? ': too short to count on.' : ': tight for a connection.'),
+        });
+      }
+    }
+
+    // Arriving after the front desk closes: a flight landing (plus an hour to get in) past the stay's check in window.
+    const stay = dayItems.find((i) => isStay(i) && live(i) && i.booking?.arrival?.checkInWindow);
+    const close = stay ? windowCloseMin(stay.booking!.arrival?.checkInWindow) : null;
+    if (stay && close !== null) {
+      const landing = flights.reduce((m, f) => Math.max(m, f.endMin ?? 0), 0);
+      if (landing > 0 && landing + 60 > close && !stay.booking!.arrival?.lateArrival) {
+        out.push({
+          kind: 'late-start',
+          severity: 'note',
+          itemIds: [stay.id],
+          dayId: day.id,
+          date: day.date,
+          text: 'You land after ' + name(stay) + ' stops checking in. Tell them you are arriving late.',
         });
       }
     }

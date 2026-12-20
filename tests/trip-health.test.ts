@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tripHealth, uncoveredNights } from '../src/core/trip-health';
+import { tripHealth, uncoveredNights, windowCloseMin } from '../src/core/trip-health';
 import type { Day, Item } from '../src/core/types';
 
 const day = (n: number): Day => ({ id: 'd' + n, tripId: 't', date: '2027-04-' + String(n).padStart(2, '0'), title: '', note: '' }) as Day;
@@ -37,5 +37,16 @@ describe('trip health', () => {
   it('does not call an overnight flight a missing stay', () => {
     const items = [hotel('a', 'd1', '2027-04-01', 1), flight('o', 'd2', 1260, 1500)];
     expect(uncoveredNights(days, items).flat()).not.toContain('2027-04-02');
+  });
+  it('reads a check in window close and warns on a late landing', () => {
+    expect(windowCloseMin('3:00 PM - 11:00 PM')).toBe(1380);
+    expect(windowCloseMin('from 15:00 to 22:00')).toBe(1320);
+    expect(windowCloseMin('anytime')).toBeNull();
+    const h = hotel('h', 'd1', '2027-04-01', 2);
+    (h.booking as { arrival?: { checkInWindow?: string } }).arrival = { checkInWindow: '3:00 PM - 11:00 PM' };
+    const late = tripHealth(days, [h, flight('f', 'd1', 1200, 1350)]);
+    expect(late.some((x) => /stops checking in/.test(x.text))).toBe(true);
+    const early = tripHealth(days, [h, flight('f', 'd1', 600, 700)]);
+    expect(early.some((x) => /stops checking in/.test(x.text))).toBe(false);
   });
 });
