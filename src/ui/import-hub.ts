@@ -98,13 +98,17 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
         '<div class="import-hub__prompts"' + gate(add, 'any') + '>' +
     (add ? '' : '<button type="button" class="btn-primary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
     (add
-      ? '<p class="import-hub__update muted"><b>Changed your trip since the first import?</b> Your AI starts from your trip as it is now, edits included, and sends back only what is new or changed. Nothing you did by hand is overwritten.</p>' +
-        '<button type="button" class="btn-primary" data-import-prompt="update">Copy: update my trip with my AI</button>' +
-        '<button type="button" class="btn-secondary" data-import-tripfile>Save my trip as a file for my AI</button>'
-      : '') +
-    '<button type="button" class="' + (add ? 'btn-secondary' : 'btn-primary') + '" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
-    '<button type="button" class="btn-secondary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
-    '<button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button>' +
+      ? '<button type="button" class="btn-primary" data-import-prompt="update">Copy: update my trip with my AI</button>' +
+        '<p class="import-hub__update muted">Your AI sees your trip as it is now and sends back only what changed.</p>' +
+        '<details class="import-hub__more"><summary>More ways to ask</summary>' +
+        '<button type="button" class="btn-secondary" data-import-tripfile>Save my trip as a file for my AI</button>' +
+        '<button type="button" class="btn-secondary" data-import-prompt="convert">Copy prompt: convert my plan</button>' +
+        '<button type="button" class="btn-secondary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
+        '<button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button>' +
+        '</details>'
+      : '<button type="button" class="btn-primary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
+        '<button type="button" class="btn-secondary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
+        '<button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button>') +
     '</div>' +
     '<p class="import-hub__copied muted" id="import-copied" role="status"></p>' +
     '<p class="import-step__nav"><button type="button" class="btn-primary" data-step-go="3">I have my AI\u2019s reply</button></p></section>' +

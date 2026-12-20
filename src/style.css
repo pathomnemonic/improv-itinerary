@@ -19940,3 +19940,19 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 /* A labelled segmented group inside a form row (ui/segmented.ts). */
 .seg-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .seg-field__label { font-weight: 600; }
+
+/* Secondary AI requests sit behind one quiet disclosure (import hub, add mode). */
+.import-hub__more { margin-top: var(--space-3); }
+.import-hub__more > summary { cursor: pointer; font-weight: 600; min-block-size: var(--tap-min); display: flex; align-items: center; }
+.import-hub__more > button { display: block; inline-size: 100%; margin-top: var(--space-2); }
+
+/* Essentials: the phrase pack is long, so it opens on a tap; the pack's own heading is the summary. */
+.essentials-fold { margin-top: var(--space-4); }
+.essentials-fold > summary { cursor: pointer; font-weight: 700; font-size: var(--type-screen); min-block-size: var(--tap-min); display: flex; align-items: center; }
+.essentials-fold .survival > h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.import-hub__more > summary::after,
+.essentials-fold > summary::after { content: '\203A'; margin-inline-start: auto; font-size: var(--type-screen); transition: transform var(--motion-fast) ease; }
+.import-hub__more[open] > summary::after,
+.essentials-fold[open] > summary::after { transform: rotate(90deg); }
+.import-hub__more > summary::-webkit-details-marker,
+.essentials-fold > summary::-webkit-details-marker { display: none; }

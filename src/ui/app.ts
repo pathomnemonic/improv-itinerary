@@ -11351,7 +11351,7 @@ export class App {
       airportHtml +
       (atHome ? '' : beforeGoHtml) +
       (picked || atHome ? '' : noGuideHtml) +
-      (atHome ? '' : '<div id="entry-cards-mount"></div><div id="survival-mount"></div>') + '</main>' +
+      (atHome ? '' : '<div id="entry-cards-mount"></div><details class="essentials-fold"><summary>Survival phrases</summary><div id="survival-mount"></div></details>') + '</main>' +
       this.tabBar(trip.id, 'wallet');
     this.root.querySelector('#essentials-country')?.addEventListener('change', (ev) => {
       this.essentialsPick = (ev.target as HTMLSelectElement).value;
