@@ -175,5 +175,23 @@ export function tripHealth(
     }
   }
 
+  // Bookings with no confirmation number written down: the one thing a
+  // desk or a gate agent asks for. Stays, flights, trains and tours
+  // only; a booking that is not live (dropped) is not asked about.
+  for (const day of ordered) {
+    for (const i of byDay.get(day.id) ?? []) {
+      if (!live(i) || i.kind !== 'booking' || !i.booking) continue;
+      if (i.booking.reference.trim() !== '') continue;
+      out.push({
+        kind: 'no-reference',
+        severity: 'note',
+        itemIds: [i.id],
+        dayId: day.id,
+        date: day.date,
+        text: name(i) + ' has no confirmation number saved. Add it so it is at hand when asked.',
+      });
+    }
+  }
+
   return out.sort((a, b) => (a.severity === b.severity ? a.date.localeCompare(b.date) : a.severity === 'warn' ? -1 : 1));
 }

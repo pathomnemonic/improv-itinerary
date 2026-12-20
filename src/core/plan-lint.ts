@@ -14,7 +14,7 @@ import { minutesToLabel } from './time';
 import { countryForPlace, countryInText } from '../data/gazetteer';
 import type { Day, Item } from './types';
 
-export type FindingKind = 'overlap' | 'tight-transfer' | 'closed' | 'late-start' | 'cancel-soon' | 'wrong-place';
+export type FindingKind = 'overlap' | 'tight-transfer' | 'closed' | 'late-start' | 'cancel-soon' | 'wrong-place' | 'no-reference';
 
 export interface PlanFinding {
   kind: FindingKind;

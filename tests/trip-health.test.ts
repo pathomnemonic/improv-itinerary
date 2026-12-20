@@ -50,3 +50,17 @@ describe('trip health', () => {
     expect(early.some((x) => /stops checking in/.test(x.text))).toBe(false);
   });
 });
+
+describe('confirmation numbers', () => {
+  it('notes a live booking with no reference, and not one that has one or is dropped', () => {
+    const day = { id: 'd1', tripId: 't', date: '2027-03-10' } as never;
+    const mk = (id: string, reference: string, status = 'planned') =>
+      ({ id, tripId: 't', dayId: 'd1', kind: 'booking', status, title: 'Item ' + id, startMin: 600, endMin: 660,
+         booking: { subtype: 'tour', provider: '', reference, address: '', cutoffs: [] } }) as never;
+    const out = tripHealth([day], [mk('a', ''), mk('b', 'XY12'), mk('c', '', 'dropped')]);
+    const refs = out.filter((f) => f.kind === 'no-reference');
+    expect(refs).toHaveLength(1);
+    expect(refs[0].itemIds).toEqual(['a']);
+    expect(refs[0].severity).toBe('note');
+  });
+});
