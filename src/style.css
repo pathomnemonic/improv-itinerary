@@ -19750,3 +19750,11 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .card.day ul.plain li.plan-row[data-cat="shopping"] { border-left-color: var(--cat-shopping); }
 .card.day ul.plain li.plan-row[data-cat="rest"] { border-left-color: var(--cat-rest); }
 .card.day ul.plain li.plan-row[data-cat="other"] { border-left-color: var(--cat-other); }
+
+/* Segmented control: two or three short choices side by side. */
+.tune__row--seg { flex-wrap: wrap; }
+.seg { display: inline-flex; padding: var(--space-1); gap: var(--space-1); border-radius: var(--radius-pill); background: rgb(var(--ink-shell-rgb) / 0.08); max-inline-size: 100%; }
+.seg__opt { min-block-size: var(--tap-min); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; transition: background var(--motion-fast) ease, color var(--motion-fast) ease; }
+.seg__opt:hover { background: rgb(var(--ink-shell-rgb) / 0.08); }
+.seg__opt[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(var(--ink-shell-rgb) / 0.25); }
+.seg__opt:focus-visible { outline: 3px solid var(--amber-text); outline-offset: 2px; }
