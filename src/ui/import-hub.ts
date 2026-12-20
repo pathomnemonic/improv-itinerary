@@ -16,6 +16,7 @@ import { applyImportPlan, dedupeImportedItems } from '../parse/apply-plan';
 import { geocodeImportItems } from '../parse/geocode';
 import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, applyTickedMoves, type PlanDiff } from '../parse/plan-diff';
 import { dateLabel } from '../core/time';
+import { snapshotTrip, undoImport } from '../services/import-undo';
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -202,6 +203,8 @@ export interface ImportHubDeps {
   onImported: (tripId: string) => void;
   // Called when the post-import dedupe removed duplicates.
   onDeduped?: (tripId: string, removed: number) => void;
+  // Add mode only: offered after the import so it can be taken back whole.
+  onUndoable?: (tripId: string, undo: () => Promise<number>) => void;
   // Add mode: the reply is merged into this trip; its plans are kept.
   existing?: Trip;
 }
@@ -482,8 +485,16 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
           const ticked = (kind: string): string[] =>
             Array.from(review.querySelectorAll<HTMLInputElement>('input[data-diff="' + kind + '"]:checked')).map((i) => i.dataset.id ?? '');
           const toApply = diff ? planAddsOnly(plan, diff) : plan;
-          void applyImportPlan(deps.repo, toApply, deps.author, deps.existing).then(
+          let undoSnap: Awaited<ReturnType<typeof snapshotTrip>> | null = null;
+          const takeSnap = async (): Promise<void> => {
+            if (deps.existing) undoSnap = await snapshotTrip(deps.repo.rawStore(), deps.existing.id).catch(() => null);
+          };
+          void takeSnap().then(() => applyImportPlan(deps.repo, toApply, deps.author, deps.existing)).then(
             async (res) => {
+              if (undoSnap && deps.onUndoable) {
+                const snap = undoSnap;
+                deps.onUndoable(res.trip.id, () => undoImport(deps.repo.rawStore(), snap));
+              }
               if (diff) {
                 const items = await deps.repo.listTripItems(res.trip.id);
                 for (const id of ticked('change')) {

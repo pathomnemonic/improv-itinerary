@@ -1024,6 +1024,7 @@ export class App {
   // style: one plain line at the top of the trip's Plan view, dismissed
   // with "Got it", and a reload simply drops it.
   private dedupeNotice: { tripId: string; line: string } | null = null;
+  private importUndo: { tripId: string; undo: () => Promise<number> } | null = null;
   // Trip ids already deduped in this session, so the trip-open cleanup
   // runs once per opening and not on every render or tab switch.
   private dedupedTripIds = new Set<string>();
@@ -4680,6 +4681,10 @@ export class App {
           esc(this.dedupeNotice.line) +
           '</p><p><button class="btn-tertiary" data-action="dedupe-notice-dismiss">Got it</button></p></section>'
         : '';
+    const importUndoNotice =
+      this.importUndo && this.importUndo.tripId === trip.id
+        ? '<section class="card import-notice import-undo"><p>Added to this trip. Not what you wanted?</p><p><button class="btn-secondary" data-action="import-undo">Undo this import</button> <button class="btn-tertiary" data-action="import-undo-dismiss">Keep it</button></p></section>'
+        : '';
     // The replan offer for an applied changed confirmation, mounted
     // as a change review into this placeholder after the HTML lands.
     const changedReplanHtml =
@@ -5052,6 +5057,7 @@ export class App {
       benchNotice +
       changedNotice +
       dedupeNotice +
+      importUndoNotice +
       changedReplanHtml +
       '<div class="plan-split"><div class="plan-days">' + cards.join('') + '</div>' +
       '<aside class="plan-map-pane" id="plan-map-pane" aria-label="Map of the day" hidden><h2 class="plan-map-pane__title" id="plan-map-title"></h2><div id="plan-map-host"></div><div id="plan-detail-host"></div></aside></div>' +
@@ -11037,6 +11043,9 @@ export class App {
       repo: this.repo,
       author: AUTHOR,
       existing: trip,
+      onUndoable: (tripId, undo) => {
+        this.importUndo = { tripId, undo };
+      },
       onDeduped: (tripId, removed) => {
         this.dedupeNotice = {
           tripId,
@@ -13557,6 +13566,18 @@ export class App {
     }
     if (action === 'parse-changed-dismiss') {
       this.parseChangedNotice = null;
+      await this.render();
+      return;
+    }
+    if (action === 'import-undo-dismiss') {
+      this.importUndo = null;
+      await this.render();
+      return;
+    }
+    if (action === 'import-undo') {
+      const pending = this.importUndo;
+      this.importUndo = null;
+      if (pending) await pending.undo().catch(() => 0);
       await this.render();
       return;
     }
