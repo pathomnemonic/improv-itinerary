@@ -38,13 +38,13 @@ export function profileService(): ProfileService {
 export function profileStatusLine(status: ProfileStatus): string {
   switch (status) {
     case 'synced':
-      return 'Saved to your account. It follows you to any device you sign in on. This device keeps a copy for when you are offline.';
+      return 'Saved to your account. A copy stays here for offline.';
     case 'pending':
       return 'Saving to your account...';
     case 'offline':
-      return 'Could not reach your account. Your changes are kept on this device and will be saved when you are back online.';
+      return 'Offline. Changes are kept here and saved when you are back.';
     default:
-      return 'Saved on this device only. Sign in and it moves to your account, so it follows you to other devices. It is never put in an export.';
+      return 'On this device only. Sign in to take it with you.';
   }
 }
 
@@ -55,7 +55,7 @@ function esc(s: string): string {
 export function profileCardHtml(p: Profile, homeCurrency: string | null, status: ProfileStatus = 'signed-out'): string {
   return (
     '<section class="card settings-card settings-card--profile"><h2>Your profile</h2>' +
-    '<p class="muted" id="profile-status">' + esc(profileStatusLine(status)) + ' Your passport pre-fills the trip brief you send to your AI. Your name and traveler show to people on trips you share.</p>' +
+    '<p class="muted" id="profile-status">' + esc(profileStatusLine(status)) + '</p>' +
     '<label class="profile__field">Name<input id="profile-name" type="text" autocomplete="off" maxlength="80" value="' + esc(p.name) + '" /></label>' +
     '<label class="profile__field">Passport (country)<input id="profile-passport" type="text" autocomplete="off" maxlength="80" placeholder="e.g. Portugal" value="' + esc(p.passport) + '" /></label>' +
     '<label class="profile__field">Home currency<input id="profile-currency" type="text" autocomplete="off" maxlength="3" placeholder="e.g. EUR" value="' + esc(homeCurrency || p.homeCurrency) + '" /></label>' +

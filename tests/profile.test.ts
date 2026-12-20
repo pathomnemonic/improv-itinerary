@@ -24,7 +24,7 @@ describe('profile', () => {
   it('card escapes values and says where the profile is kept', () => {
     const h = profileCardHtml({ ...EMPTY_ACCOUNT_PROFILE, name: '"><b>' }, 'EUR');
     expect(h).not.toContain('"><b>');
-    expect(h).toContain('Saved on this device only');
+    expect(h).toContain('On this device only');
     expect(profileCardHtml(EMPTY_ACCOUNT_PROFILE, null, 'synced')).toContain('Saved to your account');
     expect(h).toContain('value="EUR"');
   });

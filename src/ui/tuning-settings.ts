@@ -79,7 +79,7 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     select('tune-lunch', 'Lunch is usually around', String(p.lunchMin), timeOptions(11 * 60, 15 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
     select('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), timeOptions(17 * 60, 21 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
     select('tune-wind', 'I usually wind down by', String(p.windDownMin), timeOptions(19 * 60, 25 * 60, 30), 'Finishing later than this costs extra Energy.') +
-    select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full: cards and confetti'], ['quiet', 'Quiet: cards only'], ['off', 'Off']], 'The backpacker and the end of day card.') +
+    select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full'], ['quiet', 'Cards only'], ['off', 'Off']], 'Full adds confetti. Cards only keeps the end of day card.') +
     select('tune-density', 'Spacing', p.density, [['comfortable', 'Comfortable'], ['standard', 'Standard'], ['compact', 'Compact']], 'How much room the screens give each row.') +
     toggle('tune-quiet', 'Quiet mode', p.quiet, 'Hides the greeting, seasonal and phrase lines, tips and celebrations.') +
     interestsHtml(p.interestWeights) +

@@ -3128,7 +3128,7 @@ export class App {
       '</a><h1>Settings</h1></header><main class="settings-page">' +
       this.safeRecoveryNoticeHtml() +
       profileCardHtml(loadProfile(profileStore()), profileService().get().homeCurrency || null, profileService().status()) +
-      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day on the journey view. Part of your profile: it follows your account, and people on your shared trips see it next to your name.</p>' + avatarPickerHtml({ avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook) + '</section>' +
+      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day. Friends on shared trips see it by your name.</p>' + avatarPickerHtml({ avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook) + '</section>' +
       '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
       '<p class="muted">Pick the colors that read best where you are. Stored on this device only.</p>' +
       '<div class="theme-options" role="radiogroup" aria-label="Color scheme">' +
@@ -5735,7 +5735,7 @@ export class App {
     const cur = this.root.querySelector('#profile-currency') as HTMLInputElement | null;
     const status = this.root.querySelector('#profile-status');
     const say = (st: ReturnType<typeof profileService>['status'] extends () => infer R ? R : never): void => {
-      if (status) status.textContent = profileStatusLine(st) + ' Your passport pre-fills the trip brief you send to your AI. Your name and traveler show to people on trips you share.';
+      if (status) status.textContent = profileStatusLine(st) + '';
     };
     const save = async (): Promise<void> => {
       say(await profileService().update({ name: name?.value.trim() ?? '', passport: passport?.value.trim() ?? '' }));

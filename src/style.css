@@ -16109,7 +16109,16 @@ ul.plain > li.trip-row { position: relative; }
 .btn-danger { background: var(--danger, #b3261e); color: #fff; border-color: transparent; }
 .btn-tertiary.btn-danger { background: transparent; color: var(--danger, #b3261e); text-decoration: none; }
 .back-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-weight: 700; }
-ul.plain > li.trip-row .trip-row__more { color: #fff; background: rgba(20, 12, 6, 0.55); }
+ul.plain > li.trip-row .trip-row__more {
+  color: rgba(255, 255, 255, 0.86);
+  background: rgba(20, 12, 6, 0.38);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  top: 4px;
+  left: 6px;
+}
+ul.plain > li.trip-row .trip-row__more:hover,
+ul.plain > li.trip-row .trip-row__more:focus-visible { color: #fff; background: rgba(20, 12, 6, 0.7); }
 ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
 
 /* Import review when the AI stopped early: the rest comes first. */

@@ -26,7 +26,7 @@ export function setLocationEnabled(on: boolean): void {
 export function locationCardHtml(enabled: boolean): string {
   return (
     '<section class="card settings-card settings-card--location"><h2>Use my location</h2>' +
-    '<p class="muted">Optional, and off until you turn it on. It shows where you are on the map, which stop you are at, and the ideas closest to you. Your position stays on this device: it is never saved or shared.</p>' +
+    '<p class="muted">Optional. Off until you turn it on.</p>' +
     '<p class="muted">' +
     LOCATION_EXPLANATION.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
     '</p>' +
