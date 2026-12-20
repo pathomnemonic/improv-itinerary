@@ -19628,3 +19628,38 @@ details.exports-summary > summary { display: flex; align-items: center; justify-
 details.exports-summary > summary::-webkit-details-marker { display: none; }
 details.exports-summary > summary h2 { margin: 0; }
 details.exports-summary[open] > summary .settings-link__arrow { transform: rotate(90deg); }
+
+/* Today header: the quiet facts under the hero (Leave by, Next) sit on a
+   two column grid so their labels and values line up with each other. */
+.today-header__row:not(:first-child):not(.today-header__row--action) {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-3);
+}
+.today-header__row:not(:first-child) .today-header__text { flex: initial; }
+.today-header__row:not(:first-child) .today-header__action { grid-column: 1 / -1; }
+
+/* Trip ribbon: the trip as a route, one band per city. */
+.trip-ribbon { display: flex; gap: var(--space-1); margin: var(--space-2) calc(var(--page-margin, 16px) * -1) var(--space-4); padding: 0 var(--page-margin, 16px); overflow-x: auto; scrollbar-width: none; }
+.trip-ribbon::-webkit-scrollbar { display: none; }
+.trip-ribbon__band {
+  flex: 1 0 auto; min-width: 6.5rem; display: grid; gap: 0; align-content: start; text-align: left;
+  min-height: var(--tap-min); padding: var(--space-2) var(--space-3); border: 0; font: inherit; color: inherit; cursor: pointer;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--band, var(--leaf-strong)) 16%, var(--surface));
+  border-top: var(--space-1) solid var(--band, var(--leaf-strong));
+}
+.trip-ribbon__band[data-tone="0"] { --band: #1f7a74; }
+.trip-ribbon__band[data-tone="1"] { --band: #c4502e; }
+.trip-ribbon__band[data-tone="2"] { --band: #5b4fc4; }
+.trip-ribbon__band[data-tone="3"] { --band: #b98a12; }
+.trip-ribbon__band[data-tone="4"] { --band: #2f6fb0; }
+.trip-ribbon__band:hover, .trip-ribbon__band:focus-visible { background: color-mix(in srgb, var(--band) 28%, var(--surface)); }
+.trip-ribbon__city { font-weight: 700; font-size: var(--type-small); white-space: nowrap; }
+.trip-ribbon__count { font-size: var(--type-caption); color: var(--muted, #6b6252); }
+.trip-ribbon__dots { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); }
+.trip-ribbon__dot { flex: 1 1 0; max-width: var(--space-4); height: 6px; border-radius: var(--radius-pill); background: var(--band); opacity: 0.3; }
+.trip-ribbon__dot--ahead { opacity: 1; }
+.trip-ribbon__dot--today { opacity: 1; height: 10px; box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--band) 35%, transparent); }
+.trip-ribbon__dot--flight { border-radius: 0; }

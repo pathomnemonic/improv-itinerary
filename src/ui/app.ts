@@ -1,3 +1,5 @@
+import { buildRibbon } from '../core/trip-ribbon';
+import { tripRibbonHtml } from './trip-ribbon';
 import { SETTINGS_GROUPS, applySettingsGroup, isSettingsGroup, settingsHubHtml, type SettingsGroupKey } from './settings-groups';
 import { mountScrubber } from './scrubber';
 import { anchorForDeadline, checkIsOpen, checkWhoLine } from '../core/checks';
@@ -5001,6 +5003,7 @@ export class App {
       '</div>' +
       (simpleView || planHintSeen() ? '' : '<p class="plan-hint"><span>Tap any stop to open it. Everything about it is inside.</span> <button class="btn-tertiary" data-action="plan-hint-dismiss">Got it</button></p>') +
       '<div id="trip-search"></div>' +
+      (simpleView ? '' : tripRibbonHtml(buildRibbon(trip, days, allItems, todayIso()))) +
       choresNotice +
       benchNotice +
       changedNotice +
