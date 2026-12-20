@@ -19904,3 +19904,35 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .day-due__time {
   color: var(--muted);
 }
+
+/* Map controls in the app's own language: a quiet rounded group on the
+   surface with a hairline and the card shadow, ink icons that follow the
+   palette, a visible focus ring, and no library chrome. */
+.day-map .maplibregl-ctrl-group,
+.plan-map-pane .maplibregl-ctrl-group,
+#plan-map-host .maplibregl-ctrl-group {
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.day-map .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--hairline-strong);
+}
+.day-map .maplibregl-ctrl-group button:hover { background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
+.day-map .maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--coral-strong); outline-offset: -2px; }
+.day-map .maplibregl-ctrl-icon { filter: none; }
+:root[data-theme="midnight"] .day-map .maplibregl-ctrl-icon,
+:root[data-theme="forest"] .day-map .maplibregl-ctrl-icon,
+:root[data-theme="dusk"] .day-map .maplibregl-ctrl-icon { filter: invert(1); }
+.day-map .leaflet-bar {
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.day-map .leaflet-bar a,
+.plan-map-pane .leaflet-bar a { background: var(--surface); color: var(--ink); border-bottom-color: var(--hairline-strong); }
+.day-map .leaflet-bar a:hover { background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
+.day-map .leaflet-bar a:focus-visible { outline: 2px solid var(--coral-strong); outline-offset: -2px; }
