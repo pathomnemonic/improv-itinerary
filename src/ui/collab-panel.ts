@@ -20,6 +20,8 @@ import type {
   TripMemberInfo,
 } from '../services/collaboration';
 
+import { segmentedGroupHtml } from './segmented';
+
 function esc(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -181,10 +183,7 @@ export function membersHtml(input: MembersSectionInput): string {
   if (roleCanManageMembers(input.myRole)) {
     html +=
       '<form class="collab-members__invite" data-collab-invite-form>' +
-      '<label>Invite as <select data-collab-invite-role autocomplete="off">' +
-      '<option value="viewer">viewer</option>' +
-      '<option value="editor">editor</option>' +
-      '</select></label>' +
+      segmentedGroupHtml('collab-invite-role', 'Invite as', 'viewer', [['viewer', 'Viewer'], ['editor', 'Editor']], 'data-collab-invite-role') +
       '<button type="submit" class="btn-secondary">Create invite link</button></form>';
     const live = input.inviteLinks.filter((l) => !l.revoked);
     if (live.length > 0) {

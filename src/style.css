@@ -19936,3 +19936,7 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .plan-map-pane .leaflet-bar a { background: var(--surface); color: var(--ink); border-bottom-color: var(--hairline-strong); }
 .day-map .leaflet-bar a:hover { background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
 .day-map .leaflet-bar a:focus-visible { outline: 2px solid var(--coral-strong); outline-offset: -2px; }
+
+/* A labelled segmented group inside a form row (ui/segmented.ts). */
+.seg-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.seg-field__label { font-weight: 600; }

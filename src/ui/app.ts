@@ -26,6 +26,7 @@ import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
 import { downloadCalendar, exportTripCalendar } from '../services/calendar-export';
 import { exportTrip } from '../core/trip-export';
 import { downloadFile } from './download-file';
+import { segmentedGroupHtml, wireSegmentedGroups } from './segmented';
 import {
   defaultStatementCurrency,
   parseStatementCsv,
@@ -7234,6 +7235,7 @@ export class App {
         f.replaceChildren(mascotGlyph('ready', { avatar: f.dataset.avatarArt as never, skin: f.dataset.skin ?? 'warm' }));
       });
       const form = el.querySelector('[data-collab-invite-form]');
+      wireSegmentedGroups(el);
       form?.addEventListener('submit', (ev) => {
         ev.preventDefault();
         const select = el.querySelector(
@@ -12633,11 +12635,7 @@ export class App {
         .map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>')
         .join('') +
       '</select></label></p>' +
-      '<p><label>Split <select id="exp-mode" autocomplete="off">' +
-      '<option value="equal">Equally</option>' +
-      '<option value="custom">By exact amounts</option>' +
-      '<option value="percent">By percentage</option>' +
-      '</select></label></p>' +
+      '<p>' + segmentedGroupHtml('exp-mode', 'Split', 'equal', [['equal', 'Equally'], ['custom', 'By exact amounts'], ['percent', 'By percentage']]) + '</p>' +
       '<div class="money__expense-members">' +
       people
         .map(
@@ -13540,6 +13538,7 @@ export class App {
 
   private bindCommon(): void {
     this.addSettingsGear();
+    if (typeof this.root.querySelectorAll === 'function') wireSegmentedGroups(this.root);
     const pkInput = this.root.querySelector<HTMLInputElement>('#pkpass-input');
     pkInput?.addEventListener('change', () => {
       const file = pkInput.files?.[0];
