@@ -294,6 +294,7 @@ import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
 import { seasonNote } from '../core/season-note';
+import { categoryOf } from '../core/item-category';
 import { benchFolded, getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { conflictsFor } from '../core/group-conflicts';
@@ -6451,7 +6452,7 @@ export class App {
       const blockPx = blockHeightPx(item);
       const isOpen = this.planOpen.has(item.id) || this.dropArmId === item.id || this.promoteItemId === item.id;
       return (
-        '<li class="plan-row plan-row--' +
+        '<li data-cat="' + categoryOf(item) + '" class="plan-row plan-row--' +
         item.kind +
         (mayShift ? ' plan-row--may-shift' : '') +
         (item.status === 'done' ? ' done' : item.status === 'dropped' ? ' dropped' : '') +

@@ -27,6 +27,8 @@ export type ItemStatus = 'planned' | 'done' | 'dropped';
 //              'nice'   if there is time; skipped first
 export type TimeFlex = 'fixed' | 'movable' | 'loose';
 export type Importance = 'must' | 'want' | 'nice';
+/** What a stop is, for colour: set when the traveler's AI labels it, else read from the item (core/item-category.ts). A deliberate additive model change, Dec 20 2026. */
+export type ItemCategory = 'transit' | 'food' | 'sight' | 'activity' | 'stay' | 'shopping' | 'rest' | 'other';
 export type Visibility = 'private' | 'shared';
 export type BranchScope = 'day' | 'evening' | 'block';
 export type ItemEventType =
@@ -261,6 +263,7 @@ export interface Item {
   // Importance above). Absent means the default for the kind.
   timeFlex?: TimeFlex;
   importance?: Importance;
+  category?: ItemCategory;
   // Minutes before startMin the traveler should leave. Null uses the app
   // default in the today view.
   leaveByBufferMin: number | null;

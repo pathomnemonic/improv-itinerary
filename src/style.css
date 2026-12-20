@@ -19730,3 +19730,23 @@ details.day-bench > summary h3 { margin: 0; display: inline-flex; align-items: c
 details.day-bench > summary h3::after { content: '\203A'; transition: transform var(--dur-quick, 150ms); color: var(--muted); }
 details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .day-bench__count { font-size: var(--type-caption); font-weight: 700; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: rgb(var(--ink-shell-rgb) / 0.08); }
+
+/* One colour per kind of stop, so a day reads at a glance: transit, food, sights, things to do, stay. */
+:root {
+  --cat-transit: var(--teal);
+  --cat-food: var(--coral-strong);
+  --cat-sight: var(--violet-strong);
+  --cat-activity: var(--leaf-strong);
+  --cat-stay: var(--amber-dark);
+  --cat-shopping: #e58bb5;
+  --cat-rest: var(--muted);
+  --cat-other: var(--hairline);
+}
+.card.day ul.plain li.plan-row[data-cat="transit"] { border-left-color: var(--cat-transit); }
+.card.day ul.plain li.plan-row[data-cat="food"] { border-left-color: var(--cat-food); }
+.card.day ul.plain li.plan-row[data-cat="sight"] { border-left-color: var(--cat-sight); }
+.card.day ul.plain li.plan-row[data-cat="activity"] { border-left-color: var(--cat-activity); }
+.card.day ul.plain li.plan-row[data-cat="stay"] { border-left-color: var(--cat-stay); }
+.card.day ul.plain li.plan-row[data-cat="shopping"] { border-left-color: var(--cat-shopping); }
+.card.day ul.plain li.plan-row[data-cat="rest"] { border-left-color: var(--cat-rest); }
+.card.day ul.plain li.plan-row[data-cat="other"] { border-left-color: var(--cat-other); }

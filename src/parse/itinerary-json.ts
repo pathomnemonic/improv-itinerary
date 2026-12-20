@@ -16,7 +16,8 @@
 // back into their AI.
 
 import { addDays, labelToMinutes, monthNumber, validCalendarDate } from '../core/time';
-import type { GuideSection } from '../core/types';
+import type { GuideSection, ItemCategory } from '../core/types';
+import { normalizeCategory } from '../core/item-category';
 import { isGuideSection } from '../core/guide';
 import { dayGeographyWarnings } from './day-geography';
 
@@ -74,6 +75,7 @@ export interface PlanItem {
   // absent means the default for the type). Read by Adjust my day.
   timeFlex: 'fixed' | 'movable' | 'loose' | null;
   importance: 'must' | 'want' | 'nice' | null;
+  category?: ItemCategory | null;
 }
 
 export interface PlanChoice {
@@ -599,6 +601,7 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
     coords: readCoords(raw),
     timeFlex,
     importance,
+    category: normalizeCategory(pick(raw, 'category', 'activityType')),
     suggest: type === 'idea' ? readSuggest(raw.suggest ?? raw.suggestions ?? idea.suggest) : [],
     substituteFor: type === 'idea' ? readSubstituteFor(idea) : [],
   };
@@ -1258,6 +1261,7 @@ const RULES = [
   + '8. Nothing overlaps on the same day. Every transfer has a time and a duration. Nothing is scheduled on a day it is closed. Every deadline is before its trip date.\n'
   + '9. Every "must" is genuinely essential; most things are "want" or "nice".\n'
   + '10. The JSON is valid: no trailing commas, no comments, all strings quoted, all brackets closed. If sending as a file, the file contains only the JSON object.',
+  'CATEGORY. Give every item a "category" so the app can colour the day: one of "transit" (flights, trains, transfers, getting anywhere), "food" (meals, cafes, bars), "sight" (landmarks, museums, viewpoints), "activity" (tours, hikes, shows, classes), "stay" (hotels, check in and out), "shopping", "rest" (deliberate downtime), or "other". Use lowercase and only these words.',
 ];
 
 // Extra rules when the traveler already has a plan, possibly spread over
