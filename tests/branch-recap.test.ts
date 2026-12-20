@@ -524,7 +524,7 @@ describe('evening recap view: money and tomorrow decision', () => {
     mount(container as unknown as HTMLElement, { recap, line: '1 thing done.' });
     expect(byClass(container, 'evening-recap__money')).toEqual([]);
     expect(byClass(container, 'evening-recap__tomorrow-decision')).toEqual([]);
-    expect(byClass(container, 'evening-recap__count')).toHaveLength(5);
+    expect(byClass(container, 'evening-recap__count')).toHaveLength(4);
   });
 });
 

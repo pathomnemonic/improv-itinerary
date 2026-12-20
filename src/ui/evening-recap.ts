@@ -373,6 +373,9 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
   function renderOffline(parent: HTMLElement): void {
     const contract = state.offlineContract ?? null;
     if (!contract && !state.onDownloadTonight) return;
+    // No tomorrow: the readiness line already says it is the last day, and
+    // there is nothing to keep offline for a day that does not exist.
+    if (contract?.tripEnds) return;
     const wrap = document.createElement('div');
     wrap.className = 'evening-recap__offline';
     const heading = document.createElement('p');
@@ -537,9 +540,12 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
     counts.appendChild(countRow(S.dropped, String(recap.itemsDropped)));
     counts.appendChild(countRow(S.swaps, String(recap.swaps)));
     counts.appendChild(countRow(S.benchPromotions, String(recap.benchPromotions)));
-    counts.appendChild(
-      countRow(S.checks, S.checksValue(recap.checksCompleted, recap.checksTotal)),
-    );
+    // "0 of 0" is an empty state, not a result: no row until there is a check.
+    if (recap.checksTotal > 0) {
+      counts.appendChild(
+        countRow(S.checks, S.checksValue(recap.checksCompleted, recap.checksTotal)),
+      );
+    }
     if (state.walkedKm != null && state.walkedKm > 0) {
       counts.appendChild(countRow(S.walkedToday, formatTrackDistance(state.walkedKm)));
     }

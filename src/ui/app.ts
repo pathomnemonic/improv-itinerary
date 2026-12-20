@@ -1,3 +1,4 @@
+import { SETTINGS_GROUPS, applySettingsGroup, isSettingsGroup, settingsHubHtml, type SettingsGroupKey } from './settings-groups';
 import { mountScrubber } from './scrubber';
 import { anchorForDeadline, checkIsOpen, checkWhoLine } from '../core/checks';
 import { wireInviteCodes } from './invite-qr';
@@ -1697,6 +1698,8 @@ export class App {
     tonightRegistry.setPaused(on);
   }
 
+  private lastTripId: string | null = null;
+
   async render(): Promise<void> {
     this.renderSeq++;
     const renderSeqAtEntry = this.renderSeq;
@@ -1710,6 +1713,7 @@ export class App {
     for (const m of this.mounts) m.destroy();
     this.mounts = [];
     const parts = this.route();
+    if (parts[0] === 'trip' && parts[1]) this.lastTripId = parts[1];
     if (parts[0] === 'trip' && parts[1]) this.mounts.push(mountTripTint(this.root, parts[1]));
     if (parts[0] === 'trip' && parts[1]) void this.repo.getTrip(parts[1]).then((t) => updateSpine(t ?? null), () => undefined);
     else updateSpine(null);
@@ -3042,6 +3046,17 @@ export class App {
     }
   }
 
+  /** The trip whose bottom bar Settings carries: the one last opened, else the most recent. */
+  private async settingsNavTripId(): Promise<string | null> {
+    try {
+      if (this.lastTripId && (await this.repo.getTrip(this.lastTripId))) return this.lastTripId;
+      const trips = await this.repo.listTrips();
+      return trips.length > 0 ? trips[trips.length - 1].id : null;
+    } catch {
+      return null;
+    }
+  }
+
   private async renderSettings(): Promise<void> {
     const tuneSuggestions = await this.learnedSuggestions();
     const account = this.account;
@@ -3122,11 +3137,18 @@ export class App {
         esc(PACING_LABELS[p]) +
         '</label>',
     ).join('');
+    const settingsParts = this.route();
+    const settingsGroup: SettingsGroupKey | null = isSettingsGroup(settingsParts[1]) ? settingsParts[1] : null;
+    const settingsGroupMeta = SETTINGS_GROUPS.find((g) => g.key === settingsGroup);
+    const settingsNavTripId = await this.settingsNavTripId();
     this.root.innerHTML =
-      '<header class="settings-head"><a href="#/">' +
-      s.appName +
-      '</a><h1>Settings</h1></header><main class="settings-page">' +
+      '<header class="settings-head">' +
+      (settingsGroupMeta
+        ? '<a href="#/settings" class="settings-head__back">\u2039 Settings</a><h1>' + settingsGroupMeta.title + '</h1>'
+        : '<a href="' + (settingsNavTripId ? '#/trip/' + esc(settingsNavTripId) + '/trip' : '#/') + '">' + (settingsNavTripId ? '\u2039 More' : s.appName) + '</a><h1>Settings</h1>') +
+      '</header><main class="settings-page"><div data-settings-always>' +
       this.safeRecoveryNoticeHtml() +
+      '</div>' + settingsHubHtml() +
       profileCardHtml(loadProfile(profileStore()), profileService().get().homeCurrency || null, profileService().status()) +
       '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day. Friends on shared trips see it by your name.</p>' + avatarPickerHtml({ avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook) + '</section>' +
       '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
@@ -3191,7 +3213,10 @@ export class App {
       '<section class="card settings-card settings-card--data"><details><summary class="settings-link settings-link">Your data<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       dataSectionHtml({ canDeleteServerData: !!account && account.canDeleteMyAppData() }) +
       '</div></details></section>' +
-      '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p><p><a class="settings-link" href="terms.html">Terms of use<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>';
+      '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p><p><a class="settings-link" href="terms.html">Terms of use<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>' +
+      (settingsNavTripId ? this.tabBar(settingsNavTripId, 'trip') : '');
+    const settingsMain = this.root.querySelector<HTMLElement>('main.settings-page');
+    if (settingsMain) applySettingsGroup(settingsMain, settingsGroup);
     this.root.querySelectorAll('input[name="theme"]').forEach((el) => {
       el.addEventListener('change', () => {
         const value = (el as HTMLInputElement).value;
