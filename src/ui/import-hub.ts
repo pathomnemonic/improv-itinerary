@@ -11,7 +11,8 @@ import { loadProfile, profileService } from './profile';
 import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
 import type { Trip } from '../core/types';
 import { placesToImportJson, readPlacesFile } from '../parse/places-file';
-import { itineraryPromptText, looksLikeItineraryJson, looksLikeTruncatedJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
+import { downloadFile } from './download-file';
+import { itineraryPromptText, updatePromptText, looksLikeItineraryJson, looksLikeTruncatedJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan, dedupeImportedItems } from '../parse/apply-plan';
 import { geocodeImportItems } from '../parse/geocode';
 import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, applyTickedMoves, type PlanDiff } from '../parse/plan-diff';
@@ -96,7 +97,12 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '</div></details>') +
         '<div class="import-hub__prompts"' + gate(add, 'any') + '>' +
     (add ? '' : '<button type="button" class="btn-primary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
-    '<button type="button" class="btn-primary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
+    (add
+      ? '<p class="import-hub__update muted"><b>Changed your trip since the first import?</b> Your AI starts from your trip as it is now, edits included, and sends back only what is new or changed. Nothing you did by hand is overwritten.</p>' +
+        '<button type="button" class="btn-primary" data-import-prompt="update">Copy: update my trip with my AI</button>' +
+        '<button type="button" class="btn-secondary" data-import-tripfile>Save my trip as a file for my AI</button>'
+      : '') +
+    '<button type="button" class="' + (add ? 'btn-secondary' : 'btn-primary') + '" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
     '<button type="button" class="btn-secondary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
     '<button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button>' +
     '</div>' +
@@ -207,6 +213,9 @@ export interface ImportHubDeps {
   onUndoable?: (tripId: string, undo: () => Promise<number>) => void;
   // Add mode: the reply is merged into this trip; its plans are kept.
   existing?: Trip;
+  // Add mode: the trip as it stands now (the app's own export, with the
+  // traveler's edits), for the "update my trip with my AI" request.
+  currentTripJson?: () => Promise<string>;
 }
 
 export async function copyText(text: string): Promise<boolean> {
@@ -326,7 +335,32 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
     }),
   );
 
-  root.querySelectorAll<HTMLElement>('[data-import-prompt]').forEach((btn) => {
+  let tripFileSaved = false;
+  root.querySelector('[data-import-tripfile]')?.addEventListener('click', () => {
+    void deps.currentTripJson?.().then((json) => {
+      const ok = downloadFile('improv-itinerary.json', json, 'application/json');
+      tripFileSaved = ok;
+      if (copied) {
+        copied.textContent = ok
+          ? 'Saved. Attach improv-itinerary.json to your AI, then press Copy: update my trip with my AI and paste it with the file attached.'
+          : 'The file could not be saved here. Use Copy: update my trip with my AI instead; it carries the trip in the message.';
+      }
+    });
+  });
+  root.querySelectorAll<HTMLElement>('[data-import-prompt="update"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      void (deps.currentTripJson?.() ?? Promise.resolve(null)).then((json) =>
+        copyText(updatePromptText(tripFileSaved ? null : json)).then((ok) => {
+          if (!copied) return;
+          copied.textContent = ok
+            ? 'Copied. Paste it into your AI, then tell it what to change or paste the new booking after it. Paste the reply below; you will see exactly what changes before anything does.'
+            : 'Your browser would not let the app copy. Use Save my trip as a file instead, and attach it.';
+        }),
+      );
+    });
+  });
+
+  root.querySelectorAll<HTMLElement>('[data-import-prompt]:not([data-import-prompt="update"])').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mode = (btn.dataset.importPrompt === 'convert' ? 'convert' : 'plan') as PromptMode;
       void copyText(promptFor(mode)).then((ok) => {

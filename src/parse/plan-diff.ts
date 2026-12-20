@@ -53,6 +53,8 @@ export interface DiffRemoval {
   title: string;
   date: string;
   booking: boolean;
+  /** The reply asked for this removal itself (an update marking it dropped). */
+  requested?: boolean;
 }
 export interface DiffMove {
   itemId: string;
@@ -101,6 +103,7 @@ export function diffPlanAgainstTrip(plan: ImportPlan, days: readonly Day[], item
   const matched = new Set<string>();
   const matchedEntries = new Set<PlanItem>();
   let unchanged = 0;
+  const removals: DiffRemoval[] = [];
 
   const consider = (date: string, p: PlanItem): void => {
     const found = byKey.get(date + '|' + normTitle(p.title));
@@ -114,6 +117,11 @@ export function diffPlanAgainstTrip(plan: ImportPlan, days: readonly Day[], item
     }
     matched.add(found.id);
     matchedEntries.add(p);
+    if (plan.delta && p.dropped) {
+      // An update that marks a stop dropped is a request to remove it.
+      removals.push({ itemId: found.id, title: found.title, date, booking: found.kind === 'booking', requested: true });
+      return;
+    }
     if (p.type !== 'idea' && found.kind !== 'bench' && (p.startMin !== found.startMin || p.endMin !== found.endMin) && p.startMin !== null) {
       changes.push({
         itemId: found.id,
@@ -173,8 +181,7 @@ export function diffPlanAgainstTrip(plan: ImportPlan, days: readonly Day[], item
   }
 
   // Removals: stops on a day the reply covers that the reply no longer has.
-  const removals: DiffRemoval[] = [];
-  for (const it of items) {
+  for (const it of plan.delta ? [] : items) {
     if (it.status !== 'planned' || it.kind === 'bench' || matched.has(it.id)) continue;
     const day = dayById.get(it.dayId);
     if (!day || !planDates.has(day.date)) continue;
@@ -233,9 +240,13 @@ export function diffReviewHtml(d: PlanDiff): string {
       ? '<h3>Days that differ (' + d.moves.length + ')</h3><ul class="plain">' +
         d.moves.map((m) => row('move', m.itemId, true, m.title, 'moves from ' + dateLabel(m.fromDate) + ' to ' + dateLabel(m.toDate) + (m.mayBeManual ? ' (you may have moved this by hand)' : ''))).join('') + '</ul>'
       : '') +
-    (d.removals.length
-      ? '<h3>Your AI left these out (' + d.removals.length + ')</h3><p class="muted">Nothing is removed unless you tick it. A ticked stop moves to Backup plans, and you can put it back.</p><ul class="plain">' +
-        d.removals.map((r) => row('remove', r.itemId, false, r.title, dateLabel(r.date) + (r.booking ? ' · booking (removing it never cancels it)' : ''))).join('') + '</ul>'
+    (d.removals.some((r) => r.requested)
+      ? '<h3>Removed as you asked (' + d.removals.filter((r) => r.requested).length + ')</h3><p class="muted">A removed stop moves to Backup plans, and you can put it back.</p><ul class="plain">' +
+        d.removals.filter((r) => r.requested).map((r) => row('remove', r.itemId, true, r.title, dateLabel(r.date) + (r.booking ? ' · booking (removing it never cancels it)' : ''))).join('') + '</ul>'
+      : '') +
+    (d.removals.some((r) => !r.requested)
+      ? '<h3>Your AI left these out (' + d.removals.filter((r) => !r.requested).length + ')</h3><p class="muted">Nothing is removed unless you tick it. A ticked stop moves to Backup plans, and you can put it back.</p><ul class="plain">' +
+        d.removals.filter((r) => !r.requested).map((r) => row('remove', r.itemId, false, r.title, dateLabel(r.date) + (r.booking ? ' · booking (removing it never cancels it)' : ''))).join('') + '</ul>'
       : '') +
     (d.unchangedCount ? '<p class="muted">' + d.unchangedCount + ' already on the trip and unchanged.</p>' : '') +
     '</section>'

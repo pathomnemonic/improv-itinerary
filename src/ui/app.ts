@@ -11078,6 +11078,7 @@ export class App {
       repo: this.repo,
       author: AUTHOR,
       existing: trip,
+      currentTripJson: async () => JSON.stringify(await exportTrip(this.repo, trip.id)),
       onUndoable: (tripId, undo) => {
         this.importUndo = { tripId, undo };
       },

@@ -156,6 +156,11 @@ export interface ImportPlan {
   // Set when the AI says it only finished part of the trip: where it
   // stopped. The rest is imported into the same trip as a second reply.
   partial: string | null;
+  // Set when the reply is an update to a trip already in the app
+  // ("update": true at the top level): it carries only what is new or
+  // changed, so entries it does not mention are NOT left out, they are
+  // simply unchanged, and an entry marked dropped asks for a removal.
+  delta?: boolean;
 }
 
 export type ParseJsonResult =
@@ -965,7 +970,8 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
 
   warnings.push(...dayGeographyWarnings({ days: merged }));
 
-  const plan: ImportPlan = { title, startDate, endDate, destinations, days: merged, ideas, checks, packing, guide, contacts, warnings, partial };
+  const delta = root.update === true || str(root.update).toLowerCase() === 'true';
+  const plan: ImportPlan = { title, startDate, endDate, destinations, days: merged, ideas, checks, packing, guide, contacts, warnings, partial, ...(delta ? { delta: true } : {}) };
 
   // Resolve substitute links across the fully parsed plan
   resolveSubstituteLinks(plan);
@@ -984,6 +990,26 @@ export function looksLikeItineraryJson(raw: string): boolean {
 // ---------- The prompt the traveler gives their AI ----------
 
 export type PromptMode = 'plan' | 'convert';
+
+/** A small reply to an update request, invented, for the prompt and the drift guard. */
+export const UPDATE_JSON_EXAMPLE = `{
+  "format": "improv-itinerary",
+  "version": 1,
+  "update": true,
+  "title": "Sample trip",
+  "startDate": "2027-03-10",
+  "endDate": "2027-03-14",
+  "days": [
+    {
+      "date": "2027-03-11",
+      "entries": [
+        { "title": "Sample harbor lunch", "type": "plan", "category": "food", "start": "13:00", "end": "14:00" },
+        { "title": "Sample old museum", "type": "plan", "category": "sight", "start": "15:30", "end": "17:00" },
+        { "title": "Sample boat tour", "type": "plan", "category": "activity", "status": "dropped" }
+      ]
+    }
+  ]
+}`;
 
 export const ITINERARY_JSON_EXAMPLE = `{
   "format": "improv-itinerary",
@@ -1335,5 +1361,45 @@ export function mergeImportPlans(first: ImportPlan, next: ImportPlan): ImportPla
     contacts: uniq([...first.contacts, ...next.contacts], json),
     warnings: uniq([...first.warnings, ...next.warnings], (x) => x),
     partial: next.partial,
+    ...(first.delta && next.delta ? { delta: true } : {}),
   };
+}
+
+
+/**
+ * The request a traveler gives their AI to change a trip that is already in
+ * the app. currentJson is the trip as the app exports it (with the traveler's
+ * own edits); pass null when the file is attached instead of pasted. The AI
+ * answers with a small "update": true file holding only what is new or
+ * changed, which the app's add to trip review then shows as a short list.
+ */
+export function updatePromptText(currentJson: string | null): string {
+  const current = currentJson
+    ? 'THE CURRENT TRIP (this is the version in my app now, including every change I made by hand; treat it as the truth):\n```json\n' + currentJson + '\n```'
+    : 'THE CURRENT TRIP is in the attached file improv-itinerary.json. It is the version in my app now, including every change I made by hand; treat it as the truth.';
+  return [
+    'I use an app called Improv Itinerary to carry a trip. My trip as it stands now is below. I will tell you what to change or add (or paste new material, like a booking confirmation). Reply with an UPDATE: a small file holding ONLY what is new or changed, in the format below. Do not resend the whole trip.',
+    '',
+    current,
+    '',
+    'UPDATE RULES',
+    '1. Put "update": true at the top level of the object, beside "format" and "version".',
+    '2. Include only entries that are new or changed. Leave out everything that stays as it is; the app keeps what you do not mention.',
+    '3. To change an entry, send it on the same date with its title written EXACTLY as it is in the current trip, with the new times or details. To move an idea to another day, send it with the new "suggest" date.',
+    '4. To remove an entry, send it on its date with the same exact title and "status": "dropped". It then goes to my backup plans; nothing is ever deleted.',
+    '5. Never change or remove anything I did not ask about. If something I asked for clashes with a booking or another stop, still send what I asked and add a guide note starting "Check:" that says what clashes.',
+    '6. Keep the top level "title", "startDate" and "endDate" as they are in the current trip unless I asked to change the dates.',
+    '7. Everything else in the format rules below still applies to each entry you send.',
+    '',
+    'FORMAT RULES',
+    ...RULES.map((r, i) => (i + 1) + '. ' + r),
+    '',
+    'EXAMPLE OF AN UPDATE (invented trip; it moves one stop, adds one, and removes one):',
+    '```json',
+    UPDATE_JSON_EXAMPLE,
+    '```',
+    '',
+    'WHAT I WANT CHANGED:',
+    '',
+  ].join('\n');
 }
