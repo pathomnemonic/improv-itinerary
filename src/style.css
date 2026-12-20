@@ -19663,3 +19663,23 @@ details.exports-summary[open] > summary .settings-link__arrow { transform: rotat
 .trip-ribbon__dot--ahead { opacity: 1; }
 .trip-ribbon__dot--today { opacity: 1; height: 10px; box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--band) 35%, transparent); }
 .trip-ribbon__dot--flight { border-radius: 0; }
+
+/* Trips home on wide screens: a grid of covers, the first one featured,
+   instead of full-width banners stretched across the window. */
+@media (min-width: 900px) {
+  main:has(> .card > ul.plain > li.trip-row) { max-width: 1120px; }
+  ul.plain:has(> li.trip-row) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  ul.plain:has(> li.trip-row) > li.trip-row:first-child { grid-column: 1 / -1; }
+  ul.plain:has(> li.trip-row) > li.trip-row:first-child .trip-row__link { min-height: 240px; }
+}
+@media (min-width: 1360px) {
+  ul.plain:has(> li.trip-row) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  ul.plain:has(> li.trip-row) > li.trip-row { display: flex; }
+  ul.plain:has(> li.trip-row) > li.trip-row > .trip-row__link { flex: 1 1 auto; }
+}
