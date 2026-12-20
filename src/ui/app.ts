@@ -108,6 +108,7 @@ import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
 import { aiPromptText } from '../parse/ai-prompt';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
 import { createBackup, restoreBackup } from '../services/backup';
+import { createVaultBackup, restoreVaultBackup } from '../services/vault-backup';
 import { copyText, importHubHtml, showCutOffNote, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
@@ -3345,6 +3346,14 @@ export class App {
           if (r.ok && r.added > 0) setTimeout(() => void this.render(), 0);
           return r;
         },
+        save: async (filename, json) => {
+          const ok = downloadFile(filename, json, 'application/json');
+          if (!ok) throw new Error('Download is not available here.');
+        },
+      },
+      vaultBackup: {
+        create: (pass) => createVaultBackup(this.vault, this.repo.rawStore(), pass),
+        restore: (text, pass) => restoreVaultBackup(this.vault, text, pass),
         save: async (filename, json) => {
           const ok = downloadFile(filename, json, 'application/json');
           if (!ok) throw new Error('Download is not available here.');

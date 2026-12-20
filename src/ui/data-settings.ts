@@ -18,6 +18,12 @@ export interface DataSettingsDeps {
     /** Hand the file to the person: a download on the web, the share sheet on a phone. */
     save: (filename: string, json: string) => Promise<void>;
   };
+  /** Documents vault backup (services/vault-backup.ts): its own file, locked with a passphrase. */
+  vaultBackup?: {
+    create: (passphrase: string) => Promise<{ ok: true; json: string; filename: string; documents: number } | { ok: false; reason: string }>;
+    restore: (text: string, passphrase: string) => Promise<{ ok: true; added: number; kept: number; skipped: number } | { ok: false; reason: string }>;
+    save: (filename: string, json: string) => Promise<void>;
+  };
   /** Injected for tests; the real environment by default. */
   env?: () => WipeEnv;
   /** After a wipe the app restarts from a clean slate. */
@@ -46,7 +52,7 @@ export const DATA_STRINGS = {
 export const BACKUP_STRINGS = {
   heading: 'Back up your trips',
   intro:
-    'Save your trips, expenses, packing and notes to one file you keep yourself. If your phone is lost or broken, restore it on a new one. The pictures themselves (photos) and the documents in the vault are not in the file; they stay on this device, so keep your own copies of anything you cannot replace.',
+    'Save your trips, expenses, packing and notes to one file you keep yourself. If your phone is lost or broken, restore it on a new one. Documents in the vault go in their own file below, locked with a passphrase.',
   save: 'Save a backup file',
   restore: 'Restore from a backup file',
   saved: (trips: number, records: number): string =>
@@ -56,6 +62,16 @@ export const BACKUP_STRINGS = {
       ? 'Nothing new to restore. Everything in that file is already here.'
       : 'Restored ' + added + (added === 1 ? ' record' : ' records') + (kept > 0 ? '. ' + kept + ' already here were left as they are.' : '.'),
   failed: 'That did not complete. Nothing was changed. Try again.',
+  docsHeading: 'Back up your documents',
+  docsIntro: 'Passports, tickets and anything else in the vault, in one file locked with a passphrase you choose. Nobody can open it without the passphrase, and it cannot be recovered if you forget it.',
+  docsLabel: 'Passphrase (8 or more characters)',
+  docsSave: 'Save documents file',
+  docsRestore: 'Restore documents',
+  docsSaved: (n: number): string => 'Saved ' + n + (n === 1 ? ' document' : ' documents') + '. Keep the file and the passphrase in different places.',
+  docsRestored: (added: number, kept: number, skipped: number): string =>
+    added === 0 && skipped === 0
+      ? 'Nothing new to restore. Those documents are already here.'
+      : 'Restored ' + added + (added === 1 ? ' document' : ' documents') + (kept > 0 ? '. ' + kept + ' already here were left as they are' : '') + (skipped > 0 ? '. ' + skipped + ' could not be restored' : '') + '.',
 };
 
 const S = DATA_STRINGS;
@@ -69,6 +85,13 @@ export function dataSectionHtml(deps: Pick<DataSettingsDeps, 'canDeleteServerDat
     '<button type="button" class="btn-secondary" data-backup="nearby" hidden>Send to a nearby device</button>' +
     '<input type="file" accept="application/json,.json" data-backup="file" hidden></p>' +
     '<p class="backup-status muted" role="status"></p>' +
+    '<h2>' + B.docsHeading + '</h2><p class="muted">' + B.docsIntro + '</p>' +
+    '<p class="backup-row"><label class="backup-pass">' + B.docsLabel +
+    '<input type="password" data-vbackup="pass" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label></p>' +
+    '<p class="backup-row"><button type="button" class="btn-secondary" data-vbackup="save">' + B.docsSave + '</button> ' +
+    '<button type="button" class="btn-secondary" data-vbackup="restore">' + B.docsRestore + '</button>' +
+    '<input type="file" accept="application/json,.json" data-vbackup="file" hidden></p>' +
+    '<p class="vbackup-status muted" role="status"></p>' +
     '<h2>' + S.heading + '</h2><p class="muted">' + S.intro + '</p>' +
     '<div class="data-erase" data-erase="device"><button type="button" class="btn-secondary data-erase__start">' + S.eraseDevice + '</button></div>' +
     (deps.canDeleteServerData
@@ -141,6 +164,7 @@ export function wireDataSettings(root: ParentNode, deps: DataSettingsDeps): void
     if (saveBtn) saveBtn.disabled = true;
     if (restoreBtn) restoreBtn.disabled = true;
   }
+  wireVaultBackup(root, deps);
   const status = root.querySelector('.data-erase__status') as HTMLElement | null;
   const say = (t: string): void => {
     if (status) status.textContent = t;
@@ -192,5 +216,66 @@ export function wireDataSettings(root: ParentNode, deps: DataSettingsDeps): void
       };
       attachHoldConfirm(yes, confirmNow);
     });
+  });
+}
+
+function wireVaultBackup(root: ParentNode, deps: DataSettingsDeps): void {
+  const vb = deps.vaultBackup;
+  const B = BACKUP_STRINGS;
+  const out = root.querySelector('.vbackup-status') as HTMLElement | null;
+  const say = (t: string): void => {
+    if (out) out.textContent = t;
+  };
+  const pass = root.querySelector('[data-vbackup="pass"]') as HTMLInputElement | null;
+  const saveBtn = root.querySelector('[data-vbackup="save"]') as HTMLButtonElement | null;
+  const restoreBtn = root.querySelector('[data-vbackup="restore"]') as HTMLButtonElement | null;
+  const fileInput = root.querySelector('[data-vbackup="file"]') as HTMLInputElement | null;
+  if (!vb) {
+    if (saveBtn) saveBtn.disabled = true;
+    if (restoreBtn) restoreBtn.disabled = true;
+    return;
+  }
+  const needPass = (): string | null => {
+    const v = pass?.value ?? '';
+    if (v.length < 8) {
+      say('Type a passphrase of at least 8 characters first.');
+      pass?.focus();
+      return null;
+    }
+    return v;
+  };
+  saveBtn?.addEventListener('click', () => {
+    const v = needPass();
+    if (v === null) return;
+    void (async () => {
+      try {
+        say('Working on it. A big vault can take a moment.');
+        const made = await vb.create(v);
+        if (!made.ok) return say(made.reason);
+        await vb.save(made.filename, made.json);
+        say(B.docsSaved(made.documents));
+      } catch {
+        say(B.failed);
+      }
+    })();
+  });
+  restoreBtn?.addEventListener('click', () => {
+    if (needPass() !== null) fileInput?.click();
+  });
+  fileInput?.addEventListener('change', () => {
+    void (async () => {
+      const file = fileInput.files?.[0];
+      const v = pass?.value ?? '';
+      if (!file) return;
+      try {
+        say('Working on it.');
+        const r = await vb.restore(await file.text(), v);
+        say(r.ok ? B.docsRestored(r.added, r.kept, r.skipped) : r.reason);
+      } catch {
+        say(B.failed);
+      } finally {
+        fileInput.value = '';
+      }
+    })();
   });
 }

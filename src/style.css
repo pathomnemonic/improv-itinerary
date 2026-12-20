@@ -19806,3 +19806,6 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
   font-size: var(--type-small);
   color: var(--ink);
 }
+
+.backup-pass { display: grid; gap: var(--space-1); font-weight: 600; max-inline-size: 22rem; }
+.backup-pass input { font: inherit; min-block-size: var(--tap-min); padding: 0 var(--space-3); border-radius: var(--radius-card); }
