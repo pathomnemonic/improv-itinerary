@@ -56,7 +56,7 @@ describe('import hub file input and truncation routing (Defect 22)', () => {
     it(`has exactly one file input and it is not inside a details element (${mode})`, () => {
       expect(html.split('id="doc-import-file"').length - 1).toBe(1);
       expect(detailsDepthAt(html, 'id="doc-import-file"')).toBe(0);
-      expect(html).toContain('Open a file');
+      expect(html).toContain('Open the file from your AI');
     });
   }
   it('checks for a cut off paste before routing to the document reader', () => {
@@ -64,7 +64,7 @@ describe('import hub file input and truncation routing (Defect 22)', () => {
     const handler = hub.slice(hub.indexOf("querySelector('#doc-import-review')"));
     expect(handler.indexOf('looksLikeTruncatedJson(raw)')).toBeGreaterThan(-1);
     expect(handler.indexOf('looksLikeTruncatedJson(raw)')).toBeLessThan(handler.indexOf('deps.onOtherText(raw)'));
-    expect(handler).toContain('The text looks like part of an itinerary file, but it was cut off');
+    expect(handler).toContain('showCutOffNote(root, text)');
   });
   it('both app import screens branch on the truncation check', () => {
     const app = readFileSync(join(process.cwd(), 'src/ui/app.ts'), 'utf8');

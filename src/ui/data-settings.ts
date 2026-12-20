@@ -46,7 +46,7 @@ export const DATA_STRINGS = {
 export const BACKUP_STRINGS = {
   heading: 'Back up your trips',
   intro:
-    'Save everything on this device (trips, photos, expenses, packing, notes) to one file you keep yourself. If your phone is lost or broken, restore it on a new one. Documents in the vault are not in the file; they stay encrypted on this device.',
+    'Save your trips, expenses, packing and notes to one file you keep yourself. If your phone is lost or broken, restore it on a new one. The pictures themselves (photos) and the documents in the vault are not in the file; they stay on this device, so keep your own copies of anything you cannot replace.',
   save: 'Save a backup file',
   restore: 'Restore from a backup file',
   saved: (trips: number, records: number): string =>

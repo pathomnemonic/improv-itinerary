@@ -224,7 +224,7 @@ describe('Gate 1: Trips control in the tab bar on every main surface', () => {
     expect(bar).toContain('Itinerary</a>');
     expect(bar).toContain('Wallet</a>');
     expect(bar).toContain('Explore</a>');
-    expect(bar).toContain('Trip</a>');
+    expect(bar).toContain('More</a>');
     // The five existing hrefs
     expect(bar).toContain('#/trip/trip_nav_a/today');
     expect(bar).toContain('href="#/trip/trip_nav_a"');

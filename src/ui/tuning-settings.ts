@@ -24,7 +24,18 @@ function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** Two or three short choices read better as a segmented control than as a menu. */
+function segmented(id: string, label: string, value: string, options: readonly (readonly [string, string])[], help?: string): string {
+  return (
+    '<div class="tune__row tune__row--seg"><span class="tune__label" id="' + id + '-label">' + esc(label) + '</span>' +
+    '<div class="seg" role="radiogroup" id="' + id + '" aria-labelledby="' + id + '-label" data-value="' + esc(value) + '">' +
+    options.map(([v, t]) => '<button type="button" role="radio" class="seg__opt" data-seg="' + esc(v) + '" aria-checked="' + (v === value ? 'true' : 'false') + '" tabindex="' + (v === value ? '0' : '-1') + '">' + esc(t) + '</button>').join('') +
+    '</div></div>' + (help ? '<p class="muted tune__help">' + esc(help) + '</p>' : '')
+  );
+}
+
 function select(id: string, label: string, value: string, options: readonly (readonly [string, string])[], help?: string): string {
+  if (options.length <= 3 && options.every(([, t]) => t.length <= 16)) return segmented(id, label, value, options, help);
   return (
     '<label class="tune__row" for="' + id + '"><span class="tune__label">' + esc(label) + '</span>' +
     '<select id="' + id + '" autocomplete="off" class="tune__select">' +
@@ -71,16 +82,17 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     '<section class="card settings-card settings-card--tune"><h2>Make it yours</h2>' +
     '<p class="muted">The app starts with its own estimates. Change any of these and it follows you. Stored on this device only.</p>' +
     suggestionsHtml(suggestions) +
-    select('tune-time', 'Clock', p.timeFormat, [['12', '12 hour (1:30 PM)'], ['24', '24 hour (13:30)']]) +
+    select('tune-time', 'Clock', p.timeFormat, [['12', '12 hour'], ['24', '24 hour']]) +
     select('tune-distance', 'Distance', p.distanceUnit, [['km', 'Kilometres'], ['mi', 'Miles']]) +
     select('tune-temp', 'Temperature', p.tempUnit, [['c', 'Celsius'], ['f', 'Fahrenheit']]) +
-    select('tune-pace', 'I walk', p.walkPace, [['slow', 'Slowly'], ['average', 'At an average pace'], ['fast', 'Fast']], 'Changes the walking times the app works out for you.') +
+    select('tune-pace', 'I walk', p.walkPace, [['slow', 'Slow'], ['average', 'Average'], ['fast', 'Fast']], 'Changes the walking times the app works out for you.') +
     select('tune-wake', 'My day usually starts at', String(p.wakeMin), timeOptions(5 * 60, 11 * 60, 30), 'Starts earlier than this cost extra Energy.') +
     select('tune-lunch', 'Lunch is usually around', String(p.lunchMin), timeOptions(11 * 60, 15 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
     select('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), timeOptions(17 * 60, 21 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
     select('tune-wind', 'I usually wind down by', String(p.windDownMin), timeOptions(19 * 60, 25 * 60, 30), 'Finishing later than this costs extra Energy.') +
-    select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full: cards and confetti'], ['quiet', 'Quiet: cards only'], ['off', 'Off']], 'The backpacker and the end of day card.') +
+    select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full'], ['quiet', 'Cards only'], ['off', 'Off']], 'Full adds confetti. Cards only keeps the end of day card.') +
     select('tune-density', 'Spacing', p.density, [['comfortable', 'Comfortable'], ['standard', 'Standard'], ['compact', 'Compact']], 'How much room the screens give each row.') +
+    select('tune-bench', 'Ideas under each day', p.benchFold, [['auto', 'Long trips'], ['open', 'Open'], ['folded', 'Folded']], 'Long trips scroll a lot. Folded Ideas stay one tap away.') +
     toggle('tune-quiet', 'Quiet mode', p.quiet, 'Hides the greeting, seasonal and phrase lines, tips and celebrations.') +
     interestsHtml(p.interestWeights) +
     toggle('tune-greeting', 'Show the greeting on Today', p.showGreeting) +
@@ -101,6 +113,31 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
   );
   const on = (id: string, fn: (el: HTMLInputElement | HTMLSelectElement) => void): void => {
     const el = root.querySelector('#' + id) as HTMLInputElement | HTMLSelectElement | null;
+    if (el && el.getAttribute('role') === 'radiogroup') {
+      const pick = (btn: HTMLElement | null): void => {
+        if (!btn || !btn.dataset.seg) return;
+        el.querySelectorAll<HTMLElement>('.seg__opt').forEach((b) => {
+          const on1 = b === btn;
+          b.setAttribute('aria-checked', on1 ? 'true' : 'false');
+          b.tabIndex = on1 ? 0 : -1;
+        });
+        (el as unknown as HTMLElement).dataset.value = btn.dataset.seg;
+        fn({ value: btn.dataset.seg } as HTMLSelectElement);
+        onChange();
+      };
+      el.addEventListener('click', (e) => pick((e.target as HTMLElement).closest('.seg__opt')));
+      el.addEventListener('keydown', (e) => {
+        const k = (e as KeyboardEvent).key;
+        if (k !== 'ArrowRight' && k !== 'ArrowLeft' && k !== 'ArrowDown' && k !== 'ArrowUp') return;
+        const opts = [...el.querySelectorAll<HTMLElement>('.seg__opt')];
+        const i = opts.findIndex((b) => b.getAttribute('aria-checked') === 'true');
+        const next = opts[(i + (k === 'ArrowRight' || k === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length];
+        e.preventDefault();
+        next.focus();
+        pick(next);
+      });
+      return;
+    }
     el?.addEventListener('change', () => {
       fn(el);
       onChange();
@@ -120,6 +157,7 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
     setPrefs({ density: e.value as Density });
     applyDisplayPrefs();
   });
+  on('tune-bench', (e) => setPrefs({ benchFold: (e as HTMLSelectElement).value as 'auto' | 'open' | 'folded' }));
   on('tune-quiet', (e) => {
     setPrefs({ quiet: (e as HTMLInputElement).checked });
     applyDisplayPrefs();

@@ -9087,7 +9087,9 @@ ul.plain > li.trip-row {
    photo fills the cover under the body's existing bottom scrim, and
    the gradient classes remain only for trips with no photo at all. */
 .trip-row__link {
-  aspect-ratio: 16 / 7;
+  /* Cards share one cover height but grow when a long title or date line
+     needs room, instead of clipping it at the bottom edge. */
+  min-height: 176px;
 }
 .trip-row__cover-img {
   display: block;
@@ -13228,8 +13230,13 @@ section.today-shell > h3:has(+ #today-next-detail) {
   .card h3 {
     overflow-wrap: break-word;
   }
+  /* A long number keeps its own line: the row wraps, the digits do not. */
+  .essentials-safety__call {
+    flex-wrap: wrap;
+  }
   .essentials-safety__number-value {
-    white-space: normal;
+    white-space: nowrap;
+    margin-left: auto;
   }
 }
 
@@ -16102,7 +16109,16 @@ ul.plain > li.trip-row { position: relative; }
 .btn-danger { background: var(--danger, #b3261e); color: #fff; border-color: transparent; }
 .btn-tertiary.btn-danger { background: transparent; color: var(--danger, #b3261e); text-decoration: none; }
 .back-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-weight: 700; }
-ul.plain > li.trip-row .trip-row__more { color: #fff; background: rgba(20, 12, 6, 0.55); }
+ul.plain > li.trip-row .trip-row__more {
+  color: rgba(255, 255, 255, 0.86);
+  background: rgba(20, 12, 6, 0.38);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  top: 4px;
+  left: 6px;
+}
+ul.plain > li.trip-row .trip-row__more:hover,
+ul.plain > li.trip-row .trip-row__more:focus-visible { color: #fff; background: rgba(20, 12, 6, 0.7); }
 ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
 
 /* Import review when the AI stopped early: the rest comes first. */
@@ -18028,27 +18044,35 @@ section[class~="export-card"] > [class~="export-card__head"] {
 }
 .adjust-hero__btn {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   width: 100%;
-  min-height: 72px;
-  padding: var(--space-3) var(--space-4);
-  border: 0;
-  border-radius: var(--radius-card);
-  background: var(--amber);
-  color: #1a1206;
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  color: var(--ink);
   text-align: left;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  box-shadow: none;
+}
+.adjust-hero__btn::after {
+  content: '\203A';
+  color: var(--amber);
+  font-size: var(--type-title);
+  font-weight: 700;
 }
 .adjust-hero__title {
   font-size: var(--type-body);
-  font-weight: 700;
-  opacity: 0.8;
+  font-weight: 500;
+  opacity: 0.75;
 }
 .adjust-hero__sub {
-  font-size: var(--type-title);
-  font-weight: 800;
+  margin-left: auto;
+  font-size: var(--type-body);
+  font-weight: 700;
 }
 .adjust-panel {
   margin: var(--space-2) 0 var(--space-3);
@@ -19531,6 +19555,213 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   color: var(--amber-text);
 }
 
+/* The side rail covers the left edge of the full width map, so the map
+   credit (a licence requirement) starts to the right of it, not under it. */
+@media (min-width: 768px) {
+  .day-map .maplibregl-ctrl-bottom-left {
+    left: var(--rail-w, 96px);
+  }
+}
+
+/* Disclosure rows are tap targets: never shorter than the tap minimum. */
+.plan-gap__summary,
+.today-checks-summary,
+details > summary {
+  min-height: var(--tap-min);
+}
+.plan-gap__summary,
+.today-checks-summary {
+  display: flex;
+  align-items: center;
+}
+
+/* Exchange rates read as one line each: "1 EUR = [ 1.08 ] USD". */
+.money__fx-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.money__fx-row > label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.money__fx-row .fx-rate-input {
+  width: 6.5rem;
+  min-width: 0;
+}
+
+/* Settings hub: five rows that open into groups. */
+.settings-page [hidden] { display: none !important; }
+.settings-hub { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); }
+.settings-hub__row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  min-height: 64px; padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--hairline);
+  color: inherit; text-decoration: none;
+}
+.settings-hub__row:hover, .settings-hub__row:focus-visible { border-color: var(--amber); }
+.settings-hub__text { display: grid; gap: 2px; }
+.settings-hub__title { font-weight: 700; font-size: var(--type-title); }
+.settings-hub__summary { color: var(--muted, #6b6252); font-size: var(--type-caption); }
+.settings-hub__arrow { font-size: var(--type-title); opacity: 0.5; }
+.settings-head__back { font-weight: 700; }
+.settings-hub > li { border: 0; padding: 0; background: none; box-shadow: none; }
+
+/* Export cards: a row at rest, the preview and controls on open. */
+details.export-card > summary.export-card__head {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); align-items: center;
+  list-style: none; cursor: pointer; min-height: var(--tap-min);
+}
+details.export-card > summary.export-card__head::-webkit-details-marker { display: none; }
+details.export-card > summary h2 { margin: 0; grid-column: 1; }
+details.export-card > summary .export-card__audience { grid-column: 1; margin: 0; }
+details.export-card > summary .settings-link__arrow { grid-column: 2; grid-row: 1 / span 2; transition: transform 160ms ease; }
+details.export-card[open] > summary .settings-link__arrow { transform: rotate(90deg); }
+details.export-card > .export-card__body { margin-top: var(--space-3); }
+details.export-card:not([open]) { padding-bottom: 0; }
+details.export-card:not([open]) > summary.export-card__head { margin-bottom: 0; border-bottom: 0; border-radius: var(--card-head-radius); }
+details.exports-summary > summary { display: flex; align-items: center; justify-content: space-between; list-style: none; cursor: pointer; min-height: var(--tap-min); }
+details.exports-summary > summary::-webkit-details-marker { display: none; }
+details.exports-summary > summary h2 { margin: 0; }
+details.exports-summary[open] > summary .settings-link__arrow { transform: rotate(90deg); }
+
+/* Today header: the quiet facts under the hero (Leave by, Next) sit on a
+   two column grid so their labels and values line up with each other. */
+.today-header__row:not(:first-child):not(.today-header__row--action) {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-3);
+}
+.today-header__row:not(:first-child) .today-header__text { flex: initial; }
+.today-header__row:not(:first-child) .today-header__action { grid-column: 1 / -1; }
+
+/* Trip ribbon: the trip as a route, one band per city. */
+.trip-ribbon { display: flex; gap: var(--space-1); margin: var(--space-2) calc(var(--page-margin, 16px) * -1) var(--space-4); padding: 0 var(--page-margin, 16px); overflow-x: auto; scrollbar-width: none; }
+.trip-ribbon::-webkit-scrollbar { display: none; }
+.trip-ribbon__band {
+  flex: 1 0 auto; min-width: 6.5rem; display: grid; gap: 0; align-content: start; text-align: left;
+  min-height: var(--tap-min); padding: var(--space-2) var(--space-3); border: 0; font: inherit; color: inherit; cursor: pointer;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--band, var(--leaf-strong)) 16%, var(--surface));
+  border-top: var(--space-1) solid var(--band, var(--leaf-strong));
+}
+.trip-ribbon__band[data-tone="0"] { --band: #1f7a74; }
+.trip-ribbon__band[data-tone="1"] { --band: #c4502e; }
+.trip-ribbon__band[data-tone="2"] { --band: #5b4fc4; }
+.trip-ribbon__band[data-tone="3"] { --band: #b98a12; }
+.trip-ribbon__band[data-tone="4"] { --band: #2f6fb0; }
+.trip-ribbon__band:hover, .trip-ribbon__band:focus-visible { background: color-mix(in srgb, var(--band) 28%, var(--surface)); }
+.trip-ribbon__city { font-weight: 700; font-size: var(--type-small); white-space: nowrap; }
+.trip-ribbon__count { font-size: var(--type-caption); color: var(--muted, #6b6252); }
+.trip-ribbon__dots { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); }
+.trip-ribbon__dot { flex: 1 1 0; max-width: var(--space-4); height: 6px; border-radius: var(--radius-pill); background: var(--band); opacity: 0.3; }
+.trip-ribbon__dot--ahead { opacity: 1; }
+.trip-ribbon__dot--today { opacity: 1; height: 10px; box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--band) 35%, transparent); }
+.trip-ribbon__dot--flight { border-radius: 0; }
+
+/* Trips home on wide screens: a grid of covers, the first one featured,
+   instead of full-width banners stretched across the window. */
+@media (min-width: 900px) {
+  main:has(> .card > ul.plain > li.trip-row) { max-width: 1120px; }
+  ul.plain:has(> li.trip-row) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  ul.plain:has(> li.trip-row) > li.trip-row:first-child { grid-column: 1 / -1; }
+  ul.plain:has(> li.trip-row) > li.trip-row:first-child .trip-row__link { min-height: 240px; }
+}
+@media (min-width: 1360px) {
+  ul.plain:has(> li.trip-row) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  ul.plain:has(> li.trip-row) > li.trip-row { display: flex; }
+  ul.plain:has(> li.trip-row) > li.trip-row > .trip-row__link { flex: 1 1 auto; }
+}
+
+/* Shared element: a trip's title on the Trips home becomes the trip page's title. */
+@media (prefers-reduced-motion: no-preference) {
+  header h1.title-edit { view-transition-name: trip-title; }
+  ::view-transition-group(trip-title) { animation-duration: 320ms; animation-timing-function: var(--spring, ease); }
+}
+
+/* Actions are not links: three stand-alone links that read as web page
+   underlines become quiet pill rows with an arrow, like the rest of the app. */
+.card a.hub-card__extra-link,
+.card .city-note-pin__more a,
+.card a.today-checks-summary {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: var(--tap-min); padding: 0 var(--space-4); margin: 0;
+  border: 1px solid var(--hairline-strong); border-radius: var(--radius-pill);
+  text-decoration: none; font-weight: 700; color: var(--ink);
+}
+.card a.hub-card__extra-link::after,
+.card .city-note-pin__more a::after,
+.card a.today-checks-summary::after { content: '\203A'; opacity: 0.6; }
+.card a.hub-card__extra-link:hover,
+.card .city-note-pin__more a:hover,
+.card a.today-checks-summary:hover { border-color: var(--amber); }
+
+/* Import: the file button is the main way in for long plans, so it reads as a button. */
+.import-hub__file { margin: var(--space-3) 0 var(--space-2); }
+.import-hub__file .import-hub__file-label {
+  display: flex; justify-content: center; gap: var(--space-2); width: 100%;
+  min-height: var(--tap-min); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control); font-weight: 700; text-align: center;
+}
+.import-hub__file .import-hub__file-label:hover { filter: brightness(1.06); }
+.import-note {
+  margin: var(--space-3) 0; padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card); border: 1px solid var(--hairline);
+  background: rgb(var(--ink-shell-rgb) / 0.06); color: var(--ink);
+}
+.import-note[hidden] { display: none; }
+.import-note ol { margin: var(--space-2) 0 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); }
+
+/* Folded Ideas under a day (long trips): one quiet row that opens. */
+details.day-bench > summary { list-style: none; cursor: pointer; display: flex; align-items: center; min-height: var(--tap-min); }
+details.day-bench > summary::-webkit-details-marker { display: none; }
+details.day-bench > summary h3 { margin: 0; display: inline-flex; align-items: center; gap: var(--space-2); }
+details.day-bench > summary h3::after { content: '\203A'; transition: transform var(--dur-quick, 150ms); color: var(--muted); }
+details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
+.day-bench__count { font-size: var(--type-caption); font-weight: 700; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: rgb(var(--ink-shell-rgb) / 0.08); }
+
+/* One colour per kind of stop, so a day reads at a glance: transit, food, sights, things to do, stay. */
+:root {
+  --cat-transit: var(--teal);
+  --cat-food: var(--coral-strong);
+  --cat-sight: var(--violet-strong);
+  --cat-activity: var(--leaf-strong);
+  --cat-stay: var(--amber-dark);
+  --cat-shopping: #e58bb5;
+  --cat-rest: var(--muted);
+  --cat-other: var(--hairline);
+}
+.card.day ul.plain li.plan-row[data-cat="transit"] { border-left-color: var(--cat-transit); }
+.card.day ul.plain li.plan-row[data-cat="food"] { border-left-color: var(--cat-food); }
+.card.day ul.plain li.plan-row[data-cat="sight"] { border-left-color: var(--cat-sight); }
+.card.day ul.plain li.plan-row[data-cat="activity"] { border-left-color: var(--cat-activity); }
+.card.day ul.plain li.plan-row[data-cat="stay"] { border-left-color: var(--cat-stay); }
+.card.day ul.plain li.plan-row[data-cat="shopping"] { border-left-color: var(--cat-shopping); }
+.card.day ul.plain li.plan-row[data-cat="rest"] { border-left-color: var(--cat-rest); }
+.card.day ul.plain li.plan-row[data-cat="other"] { border-left-color: var(--cat-other); }
+
+/* Segmented control: two or three short choices side by side. */
+.tune__row--seg { flex-wrap: wrap; }
+.seg { display: inline-flex; padding: var(--space-1); gap: var(--space-1); border-radius: var(--radius-pill); background: rgb(var(--ink-shell-rgb) / 0.08); max-inline-size: 100%; }
+.seg__opt { min-block-size: var(--tap-min); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; transition: background var(--motion-fast) ease, color var(--motion-fast) ease; }
+.seg__opt:hover { background: rgb(var(--ink-shell-rgb) / 0.08); }
+.seg__opt[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(var(--ink-shell-rgb) / 0.25); }
+.seg__opt:focus-visible { outline: 3px solid var(--amber-text); outline-offset: 2px; }
+
+.checks-add__anchor { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--tap-min); }
+
 /* --- Add to trip: chooser and focused step (Defect 10 de-stack) --- */
 .add-import-chooser__list {
   display: flex;
@@ -19555,4 +19786,14 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   border-top: none;
   margin-top: 0;
   padding-top: 0;
+}
+
+/* First run, pick your traveler: the page is taller than a phone, so the
+   one action stays pinned to the bottom instead of waiting below the fold. */
+.traveler-setup .onboarding__actions {
+  position: sticky;
+  inset-block-end: 0;
+  margin: 0;
+  padding-block: var(--space-3);
+  background: var(--surface);
 }

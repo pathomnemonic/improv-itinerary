@@ -3,7 +3,7 @@ import { TOUR_STEPS, tourCardHtml } from '../src/ui/sample-tour';
 
 describe('sample trip tour', () => {
   it('has one pointer per tab, in tab order', () => {
-    expect(TOUR_STEPS.map((s) => s.title)).toEqual(['Today', 'Itinerary', 'Wallet', 'Explore', 'Trip']);
+    expect(TOUR_STEPS.map((s) => s.title)).toEqual(['Today', 'Itinerary', 'Wallet', 'Explore', 'More']);
   });
   it('offers Next until the last step, which offers to make it real', () => {
     expect(tourCardHtml(0)).toContain('data-tour="next"');

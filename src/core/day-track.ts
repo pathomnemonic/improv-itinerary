@@ -55,12 +55,22 @@ export function formatTrackDistance(km: number): string {
 
 /** Append a point to a track, returning the updated track (new object). */
 export function appendTrackPoint(track: DayTrack, point: TrackPoint): DayTrack {
+  // Standing still (a café table) adds nothing to the walk, and every point
+  // is a write of the whole local database. A point within 10 m of the last
+  // one, less than two minutes later, is dropped: the same track comes back.
+  const last = track.points[track.points.length - 1];
+  if (last && point.t - last.t < 120_000 && haversineM(last, point) < 10) return track;
+  let points = [...track.points, point];
+  // A long day stays bounded: past the cap, keep every second point.
+  if (points.length > MAX_TRACK_POINTS) points = points.filter((_, i) => i % 2 === 0 || i === points.length - 1);
   return {
     ...track,
-    points: [...track.points, point],
+    points,
     endedAt: new Date(point.t).toISOString(),
   };
 }
+
+const MAX_TRACK_POINTS = 6000;
 
 /** Create a fresh empty track for a day. */
 export function emptyTrack(tripId: string, dayId: string): DayTrack {

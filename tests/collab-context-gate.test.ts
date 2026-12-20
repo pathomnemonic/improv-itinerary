@@ -10,18 +10,18 @@ describe('Context appropriateness: collaboration surfaces on solo vs shared trip
     });
 
     it('renders nothing for a room of one (solo traveler)', () => {
-      const solo = [{ userId: 'u1', label: 'Mathews Sajan' }];
+      const solo = [{ userId: 'u1', label: 'Sample Traveler' }];
       expect(presenceHtml(solo)).toBe('');
     });
 
     it('renders presence for a room of two or more (shared trip)', () => {
       const shared = [
-        { userId: 'u1', label: 'Mathews Sajan' },
+        { userId: 'u1', label: 'Sample Traveler' },
         { userId: 'u2', label: 'Dana Kim' },
       ];
       const html = presenceHtml(shared);
       expect(html).toContain('Viewing now');
-      expect(html).toContain('Mathews Sajan');
+      expect(html).toContain('Sample Traveler');
       expect(html).toContain('Dana Kim');
     });
 

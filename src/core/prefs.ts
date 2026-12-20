@@ -10,6 +10,10 @@ export type WalkPace = 'slow' | 'average' | 'fast';
 /** full: confetti and the backpacker. quiet: the cards, no confetti. off: none of it. */
 export type Density = 'comfortable' | 'standard' | 'compact';
 export type Celebrations = 'full' | 'quiet' | 'off';
+/** Ideas under each itinerary day: auto folds them on long trips, open or folded forces it. */
+export type BenchFold = 'auto' | 'open' | 'folded';
+/** A trip this many days or longer folds its Ideas by default. */
+export const LONG_TRIP_DAYS = 8;
 
 export type InterestKey = 'food' | 'culture' | 'outdoors' | 'nightlife' | 'shopping' | 'quiet';
 export const INTEREST_KEYS: readonly InterestKey[] = ['food', 'culture', 'outdoors', 'nightlife', 'shopping', 'quiet'];
@@ -41,6 +45,7 @@ export interface Prefs {
   density: Density;
   /** One switch for a calmer app: no greeting, seasonal or phrase lines, tips, Energy, or celebrations. */
   quiet: boolean;
+  benchFold: BenchFold;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -60,6 +65,7 @@ export const DEFAULT_PREFS: Prefs = {
   cloudReplan: true,
   density: 'standard',
   quiet: false,
+  benchFold: 'auto',
 };
 
 const KEY = 'improv-itinerary.prefs';
@@ -115,6 +121,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     cloudReplan: typeof r.cloudReplan === 'boolean' ? r.cloudReplan : d.cloudReplan,
     density: oneOf(r.density, ['comfortable', 'standard', 'compact'], d.density),
     quiet: typeof r.quiet === 'boolean' ? r.quiet : d.quiet,
+    benchFold: oneOf(r.benchFold, ['auto', 'open', 'folded'], d.benchFold),
   };
 }
 
@@ -175,4 +182,9 @@ export function formatKm(km: number): string {
 
 export function formatTemp(celsius: number): string {
   return current.tempUnit === 'f' ? Math.round((celsius * 9) / 5 + 32) + '°' : Math.round(celsius) + '°';
+}
+
+/** Whether a trip of this many days shows each day's Ideas folded. */
+export function benchFolded(dayCount: number, fold: BenchFold = current.benchFold): boolean {
+  return fold === 'folded' || (fold === 'auto' && dayCount >= LONG_TRIP_DAYS);
 }

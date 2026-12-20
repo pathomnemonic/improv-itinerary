@@ -255,7 +255,10 @@ let _iap: Iap | null = null;
 export function getIap(): Iap {
   if (!_iap) {
     _iap = createIap({
-      platform: getNativePlatform(),
+      // Google Play purchases are not offered yet: the verify function only
+      // reads Apple receipts, so a Play purchase would be charged and never
+      // unlock Pro. Android reads as no store until Play verification exists.
+      platform: getNativePlatform() === 'ios' ? 'ios' : '',
       loadPlugin: () => Capacitor.isNativePlatform() ? import('capacitor-plugin-cdv-purchase') as Promise<IapPlugin> : Promise.resolve(null),
     });
   }

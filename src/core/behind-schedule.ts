@@ -335,7 +335,9 @@ export function assessBehindSchedule(input: BehindScheduleInput): BehindSchedule
   let expectedIndex = -1;
   for (let idx = 0; idx < timed.length; idx++) {
     const item = timed[idx];
-    const end = item.endMin ?? (item.startMin as number);
+    const start = item.startMin as number;
+    // An end before the start means the item runs past midnight; it has not ended yet today.
+    const end = item.endMin !== null && item.endMin < start ? item.endMin + 1440 : item.endMin ?? start;
     if (end <= nowMin) expectedIndex = idx;
   }
   if (expectedIndex === -1) return notBehind(nowMin, zoneFallback);

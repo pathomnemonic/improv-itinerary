@@ -123,6 +123,14 @@ Deno.serve(async (req) => {
     if (txPayload.bundleId !== APPLE_BUNDLE_ID) return json({ error: 'Wrong app.' }, 400);
     if (txPayload.productId && txPayload.productId !== productId) return json({ error: 'That purchase is for a different product.' }, 400);
 
+    // A purchase made while signed in carries the buyer's account id as
+    // Apple's appAccountToken. When present it must be this user's; a
+    // different one means someone is replaying another account's receipt.
+    const accountToken = typeof txPayload.appAccountToken === 'string' ? txPayload.appAccountToken.toLowerCase() : '';
+    if (accountToken && accountToken !== String(user.id).toLowerCase()) {
+      return json({ error: 'That purchase belongs to a different account.' }, 403);
+    }
+
     // Check expiration.
     const expiresMs = typeof txPayload.expiresDate === 'number' ? txPayload.expiresDate : 0;
     const revoked = typeof txPayload.revocationDate === 'number' && txPayload.revocationDate > 0;

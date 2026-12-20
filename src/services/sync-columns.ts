@@ -51,7 +51,7 @@ export const COLUMN_MAP: Record<SyncedCollection, ColSpec[]> = {
   items: [
     r('dayId', 'day_id'), t('kind', 'kind'), t('title', 'title'), t('notes', 'notes'), r('forCheckId', 'for_check_id', true), { key: 'substituteForIds', col: 'substitute_for_ids', kind: 'refs', optional: true }, t('gloss', 'gloss', true),
     i('startMin', 'start_min'), i('endMin', 'end_min'), i('durationMin', 'duration_min'), t('daypart', 'daypart', true), j('suggest', 'suggest', true),
-    j('coords', 'coords', true), t('timeFlex', 'time_flex', true), t('importance', 'importance', true), i('leaveByBufferMin', 'leave_by_buffer_min'),
+    j('coords', 'coords', true), t('timeFlex', 'time_flex', true), t('importance', 'importance', true), t('category', 'category', true), i('leaveByBufferMin', 'leave_by_buffer_min'),
     j('conditions', 'conditions'), j('booking', 'booking'), r('branchId', 'branch_id'), t('branchOptionId', 'branch_option_id'), t('status', 'status'),
     i('sortOrder', 'sort_order'), n('costAmount', 'cost_amount'), n('costMaxAmount', 'cost_max_amount', true), t('costCurrency', 'cost_currency'),
     t('createdBy', 'created_by_name'), t('visibility', 'visibility'), ts('createdAtISO', 'created_at'),

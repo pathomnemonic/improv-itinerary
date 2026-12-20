@@ -34,7 +34,7 @@ export const VAULT_STRINGS = {
   // Defect 14: state specific messages. The old single definitive
   // "not available on this device" is replaced by honest messages
   // per biometric state. Only 'no_hardware' is definitive.
-  unlockNoHardware: 'This device does not have a fingerprint reader or face scanner.',
+  unlockNoHardware: 'This app could not find a fingerprint or face unlock it can use here. Use your PIN.',
   unlockNotEnrolled: 'No fingerprint or face is set up on this device. You can add one in your device settings.',
   unlockLockedOut: 'Too many attempts. Try again in a moment, or use your PIN.',
   unlockBridgeError: 'The biometric check could not run. You can try again or use your PIN.',

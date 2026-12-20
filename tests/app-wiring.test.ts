@@ -360,14 +360,14 @@ describe('app navigation chrome (six tabs)', () => {
     createdAtISO: '2026-11-01T00:00:00Z',
   };
 
-  it('renders the six tabs: Trips, Today, Itinerary, Wallet, Explore, Trip', () => {
+  it('renders the six tabs: Trips, Today, Itinerary, Wallet, Explore, More', () => {
     const html = makeChrome().tabBar('trip_1', 'plan');
     expect(html).toContain('href="#/"');
     expect(html).toContain('href="#/trip/trip_1/today"');
     expect(html).toContain('href="#/trip/trip_1/kit"');
     expect(html).toContain('href="#/trip/trip_1/highlights"');
     expect(html).toContain('href="#/trip/trip_1/trip"');
-    for (const label of ['Trips', 'Today', 'Itinerary', 'Wallet', 'Explore', 'Trip']) {
+    for (const label of ['Trips', 'Today', 'Itinerary', 'Wallet', 'Explore', 'More']) {
       expect(html).toContain('>' + label + '</a>');
     }
     expect(html.match(/class="tab-bar__link/g)).toHaveLength(6);

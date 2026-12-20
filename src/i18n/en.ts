@@ -63,7 +63,7 @@ export const strings = {
   kit: 'Wallet',
   wallet: 'Wallet',
   explore: 'Explore',
-  tripTab: 'Trip',
+  tripTab: 'More',
   tasks: 'Checklist',
   checklist: 'Checklist',
   savedIdeas: 'Saved ideas',

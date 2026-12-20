@@ -1,3 +1,6 @@
+import { buildRibbon } from '../core/trip-ribbon';
+import { tripRibbonHtml } from './trip-ribbon';
+import { SETTINGS_GROUPS, applySettingsGroup, isSettingsGroup, settingsHubHtml, type SettingsGroupKey } from './settings-groups';
 import { mountScrubber } from './scrubber';
 import { anchorForDeadline, checkIsOpen, checkWhoLine } from '../core/checks';
 import { wireInviteCodes } from './invite-qr';
@@ -105,7 +108,7 @@ import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
 import { aiPromptText } from '../parse/ai-prompt';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
 import { createBackup, restoreBackup } from '../services/backup';
-import { copyText, importHubHtml, wireImportHub } from './import-hub';
+import { copyText, importHubHtml, showCutOffNote, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
 import { timeOfDayBand } from './today-tint';
@@ -291,7 +294,8 @@ import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
 import { seasonNote } from '../core/season-note';
-import { getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
+import { categoryOf } from '../core/item-category';
+import { benchFolded, getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { conflictsFor } from '../core/group-conflicts';
 import { lintDay } from '../core/plan-lint';
@@ -1452,8 +1456,20 @@ export class App {
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
     if (typeof root.addEventListener === 'function') {
+      root.addEventListener('toggle', (e) => {
+        const d = e.target as HTMLDetailsElement | null;
+        if (!d?.classList?.contains('day-bench')) return;
+        const id = d.dataset.day ?? '';
+        if (d.open) this.benchOpen.add(id);
+        else this.benchOpen.delete(id);
+      }, true);
+    }
+    if (typeof root.addEventListener === 'function') {
       // A light tick under the thumb when switching tabs (native only).
       root.addEventListener('click', (e) => {
+        // Shared element: the tapped trip's title glides into the trip page header.
+        const tripTitle = (e.target as HTMLElement | null)?.closest?.('.trip-row__link')?.querySelector?.('.trip-row__title');
+        if (tripTitle) (tripTitle as HTMLElement).style.viewTransitionName = 'trip-title';
         if ((e.target as HTMLElement | null)?.closest?.('.tab-bar__link')) void tickHaptic();
       });
     }
@@ -1697,6 +1713,12 @@ export class App {
     tonightRegistry.setPaused(on);
   }
 
+  private lastTripId: string | null = null;
+  /** Which export cards the traveler has open, kept across the re-renders their choices cause. */
+  private exportsOpen = new Set<string>();
+  /** Day ids whose folded Ideas the traveler opened. */
+  private benchOpen = new Set<string>();
+
   async render(): Promise<void> {
     this.renderSeq++;
     const renderSeqAtEntry = this.renderSeq;
@@ -1710,6 +1732,7 @@ export class App {
     for (const m of this.mounts) m.destroy();
     this.mounts = [];
     const parts = this.route();
+    if (parts[0] === 'trip' && parts[1]) this.lastTripId = parts[1];
     if (parts[0] === 'trip' && parts[1]) this.mounts.push(mountTripTint(this.root, parts[1]));
     if (parts[0] === 'trip' && parts[1]) void this.repo.getTrip(parts[1]).then((t) => updateSpine(t ?? null), () => undefined);
     else updateSpine(null);
@@ -2551,12 +2574,7 @@ export class App {
       },
       onOtherText: (text) => {
         if (looksLikeTruncatedJson(text)) {
-          const docError = this.root.querySelector('#doc-import-error') as HTMLElement | null;
-          if (docError) {
-            docError.textContent =
-              'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
-              'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
-          }
+          showCutOffNote(this.root, this.root.querySelector('#doc-import-text') as HTMLTextAreaElement | null);
           return;
         }
         const parsed = parseItineraryDocument(text);
@@ -3042,6 +3060,17 @@ export class App {
     }
   }
 
+  /** The trip whose bottom bar Settings carries: the one last opened, else the most recent. */
+  private async settingsNavTripId(): Promise<string | null> {
+    try {
+      if (this.lastTripId && (await this.repo.getTrip(this.lastTripId))) return this.lastTripId;
+      const trips = await this.repo.listTrips();
+      return trips.length > 0 ? trips[trips.length - 1].id : null;
+    } catch {
+      return null;
+    }
+  }
+
   private async renderSettings(): Promise<void> {
     const tuneSuggestions = await this.learnedSuggestions();
     const account = this.account;
@@ -3122,13 +3151,20 @@ export class App {
         esc(PACING_LABELS[p]) +
         '</label>',
     ).join('');
+    const settingsParts = this.route();
+    const settingsGroup: SettingsGroupKey | null = isSettingsGroup(settingsParts[1]) ? settingsParts[1] : null;
+    const settingsGroupMeta = SETTINGS_GROUPS.find((g) => g.key === settingsGroup);
+    const settingsNavTripId = await this.settingsNavTripId();
     this.root.innerHTML =
-      '<header class="settings-head"><a href="#/">' +
-      s.appName +
-      '</a><h1>Settings</h1></header><main class="settings-page">' +
+      '<header class="settings-head">' +
+      (settingsGroupMeta
+        ? '<a href="#/settings" class="settings-head__back">\u2039 Settings</a><h1>' + settingsGroupMeta.title + '</h1>'
+        : '<a href="' + (settingsNavTripId ? '#/trip/' + esc(settingsNavTripId) + '/trip' : '#/') + '">' + (settingsNavTripId ? '\u2039 More' : s.appName) + '</a><h1>Settings</h1>') +
+      '</header><main class="settings-page"><div data-settings-always>' +
       this.safeRecoveryNoticeHtml() +
+      '</div>' + settingsHubHtml() +
       profileCardHtml(loadProfile(profileStore()), profileService().get().homeCurrency || null, profileService().status()) +
-      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day on the journey view. Part of your profile: it follows your account, and people on your shared trips see it next to your name.</p>' + avatarPickerHtml({ avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook) + '</section>' +
+      '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day. Friends on shared trips see it by your name.</p>' + avatarPickerHtml({ avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook) + '</section>' +
       '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
       '<p class="muted">Pick the colors that read best where you are. Stored on this device only.</p>' +
       '<div class="theme-options" role="radiogroup" aria-label="Color scheme">' +
@@ -3191,7 +3227,10 @@ export class App {
       '<section class="card settings-card settings-card--data"><details><summary class="settings-link settings-link">Your data<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       dataSectionHtml({ canDeleteServerData: !!account && account.canDeleteMyAppData() }) +
       '</div></details></section>' +
-      '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p><p><a class="settings-link" href="terms.html">Terms of use<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>';
+      '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p><p><a class="settings-link" href="terms.html">Terms of use<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>' +
+      (settingsNavTripId ? this.tabBar(settingsNavTripId, 'trip') : '');
+    const settingsMain = this.root.querySelector<HTMLElement>('main.settings-page');
+    if (settingsMain) applySettingsGroup(settingsMain, settingsGroup);
     this.root.querySelectorAll('input[name="theme"]').forEach((el) => {
       el.addEventListener('change', () => {
         const value = (el as HTMLInputElement).value;
@@ -4974,6 +5013,7 @@ export class App {
       '</div>' +
       (simpleView || planHintSeen() ? '' : '<p class="plan-hint"><span>Tap any stop to open it. Everything about it is inside.</span> <button class="btn-tertiary" data-action="plan-hint-dismiss">Got it</button></p>') +
       '<div id="trip-search"></div>' +
+      (simpleView ? '' : tripRibbonHtml(buildRibbon(trip, days, allItems, todayIso()))) +
       choresNotice +
       benchNotice +
       changedNotice +
@@ -5726,7 +5766,7 @@ export class App {
     const cur = this.root.querySelector('#profile-currency') as HTMLInputElement | null;
     const status = this.root.querySelector('#profile-status');
     const say = (st: ReturnType<typeof profileService>['status'] extends () => infer R ? R : never): void => {
-      if (status) status.textContent = profileStatusLine(st) + ' Your passport pre-fills the trip brief you send to your AI. Your name and traveler show to people on trips you share.';
+      if (status) status.textContent = profileStatusLine(st) + '';
     };
     const save = async (): Promise<void> => {
       say(await profileService().update({ name: name?.value.trim() ?? '', passport: passport?.value.trim() ?? '' }));
@@ -6403,7 +6443,7 @@ export class App {
       const blockPx = blockHeightPx(item);
       const isOpen = this.planOpen.has(item.id) || this.dropArmId === item.id || this.promoteItemId === item.id;
       return (
-        '<li class="plan-row plan-row--' +
+        '<li data-cat="' + categoryOf(item) + '" class="plan-row plan-row--' +
         item.kind +
         (mayShift ? ' plan-row--may-shift' : '') +
         (item.status === 'done' ? ' done' : item.status === 'dropped' ? ' dropped' : '') +
@@ -6662,11 +6702,13 @@ export class App {
           .join('');
       })() +
       '</ul>' +
-      '<h3>' +
-      s.bench +
-      '</h3><ul class="plain">' +
-      bench.map((it) => rowFor(it) + openedStandbyHtml(it)).join('') +
-      '</ul>' +
+      (benchFolded(this.planDays.length)
+        ? '<details class="day-bench" data-day="' + day.id + '"' + (this.benchOpen.has(day.id) ? ' open' : '') + '><summary><h3>' + s.bench + (bench.length ? ' <span class="day-bench__count">' + bench.length + '</span>' : '') + '</h3></summary><ul class="plain">' +
+          bench.map((it) => rowFor(it) + openedStandbyHtml(it)).join('') +
+          '</ul></details>'
+        : '<h3>' + s.bench + '</h3><ul class="plain">' +
+          bench.map((it) => rowFor(it) + openedStandbyHtml(it)).join('') +
+          '</ul>') +
       forkOfferHtml +
       cutHtml +
       '<div class="add-item">' +
@@ -7045,7 +7087,7 @@ export class App {
       if (!card) {
         const stamp = (await this.stampsForTrip(trip)).find((x) => x.current && x.status === 'earned' && x.startISO === day.date);
         if (stamp) {
-          card = momentCard({ pose: 'cheer', title: 'New stamp: ' + stamp.city, detail: 'Added to your passport on the Trip tab.', stamp, href: '#/trip/' + trip.id + '/trip', hrefLabel: 'See your stamps' });
+          card = momentCard({ pose: 'cheer', title: 'New stamp: ' + stamp.city, detail: 'Added to your passport on the More tab.', stamp, href: '#/trip/' + trip.id + '/trip', hrefLabel: 'See your stamps' });
           puff = 'stamp:' + trip.id + ':' + stamp.city;
         }
       }
@@ -7549,10 +7591,11 @@ export class App {
       // Next (ui/today-header.ts), shared by the Journey and List
       // forms below it. Mounted below, after the next stop and its
       // travel time are known.
-      adjustSection +
       (previewDate === null && this.arrivals().active(trip.id) ? (this.arrivalBuzz(trip.id), '') + arrivalBannerHtml(this.arrivals().active(trip.id) as Arrival) : '') +
-      (previewDate === null && !this.adjust && getPrefs().showEnergy ? energyMeterHtml(dayLoad(visible, { pacing }), trip.id, day.id) : '') +
       '<div id="today-header"></div>' +
+      // The answer comes first; the offer to adjust and the Energy meter sit right under it.
+      adjustSection +
+      (previewDate === null && !this.adjust && getPrefs().showEnergy ? energyMeterHtml(dayLoad(visible, { pacing }), trip.id, day.id) : '') +
       // daySkin variant area: 'darkTeal' is the settled default and
       // wears the today-shell skin; another skin registers its own id
       // and takes over here without touching the section's contents.
@@ -10963,9 +11006,7 @@ export class App {
         const e = this.root.querySelector('#doc-import-error') as HTMLElement | null;
         if (e) {
           if (looksLikeTruncatedJson(text)) {
-            e.textContent =
-              'The text looks like part of an itinerary file, but it was cut off, probably during the paste. ' +
-              'Try opening the file directly instead: save it to your device, then use the "Open a file" button below the paste box.';
+            showCutOffNote(this.root, this.root.querySelector('#doc-import-text') as HTMLTextAreaElement | null);
           } else {
             e.textContent = 'That is not in the format this app reads. Copy the prompt above into your AI, then paste its reply here.';
           }
@@ -11651,7 +11692,7 @@ export class App {
       '</a><h1>' +
       s.exports +
       '</h1></header><main>' +
-      '<section class="card exports-summary"><h2>At a glance</h2><ul class="plain">' +
+      '<details class="card exports-summary"><summary><h2>At a glance</h2><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><ul class="plain">' +
       exportsSummaryLines({
         family,
         buddy,
@@ -11660,22 +11701,19 @@ export class App {
       })
         .map((line) => '<li class="exports-summary__line">' + esc(line) + '</li>')
         .join('') +
-      '</ul></section>' +
-      '<section class="card export-card export-card--share"><div class="export-card__head"><h2>Share my itinerary</h2>' +
-      '<p class="export-card__audience">Pick exactly what this share carries: for family, friends, a safety buddy, or yourself on another platform.</p></div>' +
+      '</ul></details>' +
+      '<details class="card export-card export-card--share"><summary class="export-card__head"><h2>Share my itinerary</h2><span class="export-card__audience">Pick exactly what this share carries: for family, friends, a safety buddy, or yourself on another platform.</span><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div class="export-card__body">' +
       shareHtml +
       '<p class="muted share-honesty">A copy you download or send cannot be revoked. Only the link can.</p>' +
-      '</section>' +
-      '<section class="card export-card export-card--family"><div class="export-card__head"><h2>Share with family</h2>' +
-      '<p class="export-card__audience">Where you are and when. No money, no references, no addresses beyond the city.</p></div>' +
+      '</div></details>' +
+      '<details class="card export-card export-card--family"><summary class="export-card__head"><h2>Share with family</h2><span class="export-card__audience">Where you are and when. No money, no references, no addresses beyond the city.</span><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div class="export-card__body">' +
       snapshotHtml(family?.snapshot) +
       (familyHtml || '<p class="muted">Nothing to show yet.</p>') +
       editionLinkHtml('family', 'family') +
       familyDocHtml +
-      '</section>' +
+      '</div></details>' +
       this.emergencyContactsCard(trip, contactRecords) +
-      '<section class="card export-card export-card--buddy"><div class="export-card__head"><h2>Share with a trusted contact</h2>' +
-      '<p class="export-card__audience">For the one person who may need to find you: bookings, references and addresses. Still no money.</p></div>' +
+      '<details class="card export-card export-card--buddy"><summary class="export-card__head"><h2>Share with a trusted contact</h2><span class="export-card__audience">For the one person who may need to find you: bookings, references and addresses. Still no money.</span><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div class="export-card__body">' +
       '<label class="share-section buddy-strip"><input type="checkbox" id="buddy-strip-references"' +
       (buddyStrip ? ' checked' : '') +
       '> <span class="share-section__label">Hide booking references</span> ' +
@@ -11692,19 +11730,25 @@ export class App {
       '<p class="muted share-honesty">Sharing your itinerary does not mean anyone is watching it or will respond in an emergency.</p>' +
       editionLinkHtml('buddy', 'trusted contact') +
       buddyDocHtml +
-      '</section>' +
-      '<section class="card export-card export-card--infographic"><div class="export-card__head"><h2>Infographic edition</h2>' +
-      '<p class="export-card__audience">The whole trip on one page, for the family chat or the fridge.</p></div>' +
+      '</div></details>' +
+      '<details class="card export-card export-card--infographic"><summary class="export-card__head"><h2>Infographic edition</h2><span class="export-card__audience">The whole trip on one page, for the family chat or the fridge.</span><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div class="export-card__body">' +
       infographicHtml +
-      '</section>' +
-      '<section class="card export-card export-card--print"><div class="export-card__head"><h2>Print or save as PDF</h2>' +
-      '<p class="export-card__audience">A paper backup with the app\u2019s name on it. Made on demand on this device, never shared by link.</p></div>' +
+      '</div></details>' +
+      '<details class="card export-card export-card--print"><summary class="export-card__head"><h2>Print or save as PDF</h2><span class="export-card__audience">A paper backup with the app\u2019s name on it. Made on demand on this device, never shared by link.</span><span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div class="export-card__body">' +
       printPickerHtml(this.printEdition, this.printCustom) +
       '<p><button id="print-essentials" class="export-print-button btn-primary" type="button">Print or save as PDF</button></p>' +
       printSheet +
-      '</section></main>' +
+      '</div></details></main>' +
       this.tabBar(trip.id, 'trip');
     this.bindCommon();
+    this.root.querySelectorAll<HTMLDetailsElement>('details.export-card').forEach((d) => {
+      const key = d.className.replace(/.*export-card--(\w+).*/, '$1');
+      if (this.exportsOpen.has(key)) d.open = true;
+      d.addEventListener('toggle', () => {
+        if (d.open) this.exportsOpen.add(key);
+        else this.exportsOpen.delete(key);
+      });
+    });
     const printButton = this.root.querySelector('#print-essentials');
     printButton?.addEventListener('click', () => window.print());
     this.root.querySelectorAll('input[name="print-edition"]').forEach((r) => {
@@ -12282,7 +12326,7 @@ export class App {
       .join('');
     return (
       '<section class="card money__fx"><h2>Exchange rates</h2>' +
-      '<p class="muted">Your own rates, typed in by hand: nothing is fetched, and a currency with no rate shows no conversion. Converted totals appear beside the totals above, labeled with the date you set the rate.</p>' +
+      '<p class="muted">Type your own rates: nothing is fetched, and a currency with no rate shows no conversion.</p>' +
       (this.fxRateNotice
         ? '<p class="money__fx-notice">' + esc(this.fxRateNotice) + '</p>'
         : '') +
@@ -12525,7 +12569,7 @@ export class App {
       '">Add expense</button></p>';
     if (companions.length === 0) {
       out +=
-        '<p class="muted">Add travellers on the Trip tab to split costs.</p>';
+        '<p class="muted">Add travellers on the More tab to split costs.</p>';
     }
     if (expenses.length > 0) {
       out +=

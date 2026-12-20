@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildDayRecap } from '../src/core/recap';
 import { mount, type EveningRecapOptions } from '../src/ui/evening-recap';
@@ -181,7 +183,15 @@ describe('evening recap view: a day with neither journal nor pick', () => {
     expect(byClass(container, 'evening-recap__photo')).toEqual([]);
     expect(byClass(container, 'evening-recap__photo-picker')).toEqual([]);
     expect(byClass(container, 'evening-recap__photo-prompt')).toHaveLength(1);
-    expect(byClass(container, 'evening-recap__count')).toHaveLength(5);
+    expect(byClass(container, 'evening-recap__count')).toHaveLength(4);
     expect(container.textContent).toContain('1 thing done.');
+  });
+});
+
+describe('evening recap view: nothing to say means nothing shown (item 13)', () => {
+  it('source: no tomorrow, no offline block; no 0 of 0 checks row', () => {
+    const src = readFileSync(join(__dirname, '..', 'src', 'ui', 'evening-recap.ts'), 'utf8');
+    expect(src).toContain('if (contract?.tripEnds) return;');
+    expect(src).toContain('if (recap.checksTotal > 0)');
   });
 });
