@@ -397,7 +397,7 @@ describe('Defect 27 wiring: import path and notice wiring (source pins)', () => 
   const appSrc = readFileSync(join(process.cwd(), 'src/ui/app.ts'), 'utf8');
 
   it('the hub runs the dedupe inside the confirm success path, after the ticked moves and before onImported', () => {
-    const start = hub.indexOf('void applyImportPlan');
+    const start = hub.indexOf('applyImportPlan(deps.repo, toApply');
     expect(start).toBeGreaterThan(-1);
     const segment = hub.slice(start, hub.indexOf('deps.onImported(res.trip.id);', start));
     const iApply = segment.indexOf('applyImportPlan(');

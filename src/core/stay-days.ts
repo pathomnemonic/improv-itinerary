@@ -31,6 +31,10 @@ export interface StayPresence {
   date: string;
   /** True on the check in day, where the full booking renders. */
   isCheckInDay: boolean;
+  /** Which night of the stay this date is (1 on the check in day), or null when unknown. */
+  night: number | null;
+  /** How many nights the stay covers in all, or null when unknown. */
+  nights: number | null;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -91,10 +95,13 @@ export function stayPresenceForDay(
     const checkInDate = booking.checkInDate ?? dateByDayId.get(item.dayId) ?? null;
     const covered = stayCoveredDates(checkInDate, booking.checkOutDate, booking.nights);
     if (!covered.includes(day.date)) continue;
+    const index = covered.indexOf(day.date);
     out.push({
       item,
       propertyName: item.title,
       date: day.date,
+      night: covered.length > 1 || booking.checkOutDate || booking.nights ? index + 1 : null,
+      nights: covered.length > 1 || booking.checkOutDate || booking.nights ? covered.length : null,
       // The booking's home day is its check in day for rendering,
       // even when the booking's printed check in date falls on a
       // different trip day: the full booking card already renders
@@ -109,4 +116,31 @@ export function stayPresenceForDay(
 /** The slim line a covered day speaks for a stay, e.g. "Staying at Casa Alfama Suites". */
 export function stayingAtLine(presence: StayPresence): string {
   return 'Staying at ' + presence.propertyName;
+}
+
+/**
+ * Stays whose check out falls on this day: the morning the traveler
+ * leaves the property. The day shows a quiet "Check out" line in the
+ * lodging band, since the property is no longer a night here.
+ */
+export function stayCheckOutsForDay(
+  day: Day,
+  items: readonly Item[],
+): { item: Item; propertyName: string }[] {
+  const out: { item: Item; propertyName: string }[] = [];
+  for (const item of items) {
+    if (!isStayItem(item)) continue;
+    if (item.booking?.checkOutDate === day.date) {
+      out.push({ item, propertyName: item.title });
+    }
+  }
+  return out;
+}
+
+/** The band's second line: "Night 2 of 4", "Check in", or "Check out". */
+export function stayNightLabel(presence: Pick<StayPresence, 'night' | 'nights' | 'isCheckInDay'>): string {
+  if (presence.night !== null && presence.nights !== null) {
+    return 'Night ' + presence.night + ' of ' + presence.nights;
+  }
+  return presence.isCheckInDay ? 'Check in' : 'Tonight';
 }

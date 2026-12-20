@@ -1,4 +1,4 @@
-// iap-verify — checks a phone-store purchase (Apple App Store) and
+// improv-iap-verify — checks a phone-store purchase (Apple App Store) and
 // attaches it to the signed-in account. Adapted from the house stack's
 // iap-verify (Dx Dash) for Improv Itinerary.
 //
@@ -9,7 +9,7 @@
 // path (service role only) in the daybench schema. The client can grant
 // itself nothing.
 //
-// Deploy:  supabase functions deploy iap-verify
+// Deploy:  supabase functions deploy improv-iap-verify
 // Secrets:
 //   APPLE_BUNDLE_ID: com.improvitinerary.app
 //   APPLE_IAP_ISSUER_ID, APPLE_IAP_KEY_ID, APPLE_IAP_PRIVATE_KEY
@@ -150,13 +150,13 @@ Deno.serve(async (req) => {
     });
 
     if (grantError) {
-      console.error('iap-verify: grant failed', grantError.message);
+      console.error('improv-iap-verify: grant failed', grantError.message);
       return json({ error: 'Could not save the purchase.' }, 500);
     }
 
     return json({ ok: true, valid: true, revoked: false, granted: true });
   } catch (e) {
-    console.error('iap-verify failed', e instanceof Error ? e.message : e);
+    console.error('improv-iap-verify failed', e instanceof Error ? e.message : e);
     return json({ error: 'Something went wrong.' }, 400);
   }
 });

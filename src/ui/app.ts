@@ -26,6 +26,7 @@ import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
 import { downloadCalendar, exportTripCalendar } from '../services/calendar-export';
 import { exportTrip } from '../core/trip-export';
 import { downloadFile } from './download-file';
+import { wireSegmentedGroups } from './segmented';
 import {
   defaultStatementCurrency,
   parseStatementCsv,
@@ -71,6 +72,7 @@ import { applyDisplayPrefs } from './display-prefs';
 import { attachPullDown } from './pull-down';
 import { attachPinchZoom } from './pinch-zoom';
 import { attachDayDrop } from './day-drop';
+import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
 import { applyHiddenCards, attachCardMute, hiddenCardsHtml, wireHiddenCards } from './card-mute';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
@@ -108,6 +110,9 @@ import { placeIdeaFromShare, type SharedPlaceIdea } from '../parse/share-place';
 import { aiPromptText } from '../parse/ai-prompt';
 import { dataSectionHtml, wireDataSettings } from './data-settings';
 import { createBackup, restoreBackup } from '../services/backup';
+import { createVaultBackup, restoreVaultBackup } from '../services/vault-backup';
+import { findSafetyCopy, nativeSafetyFs, restoreSafetyCopy } from '../services/safety-copy';
+import { safetyRestoreHtml, wireSafetyRestore } from './safety-restore';
 import { copyText, importHubHtml, showCutOffNote, wireImportHub } from './import-hub';
 import { mount as mountGuide } from './guide';
 import { sampleTripDisplay, tripShortName, visibleTripsForHome } from './trip-visibility';
@@ -200,7 +205,8 @@ import {
 } from '../core/votes';
 import { strings as s } from '../i18n/en';
 import { buildSearchIndex } from '../core/search';
-import { stayPresenceForDay, stayingAtLine, type StayPresence } from '../core/stay-days';
+import { checksDueOn, dueTodayLabel } from '../core/day-context';
+import { stayCheckOutsForDay, stayNightLabel, stayPresenceForDay, stayingAtLine, type StayPresence } from '../core/stay-days';
 import { mountSearchView } from './search';
 import { attachOverlayBehavior, type OverlayHandle } from './modal';
 import { mount as mountBehindSchedule } from './behind-schedule-card';
@@ -294,11 +300,11 @@ import { whereAmIAnchorForItem } from '../core/where-am-i';
 import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
 import { seasonNote } from '../core/season-note';
-import { categoryOf } from '../core/item-category';
+import { categoryOf, CATEGORY_LABEL } from '../core/item-category';
 import { benchFolded, getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { conflictsFor } from '../core/group-conflicts';
-import { lintDay } from '../core/plan-lint';
+import { geographyFindings, lintDay } from '../core/plan-lint';
 import { dateGuard } from '../core/date-guard';
 import { jetLagFor } from '../core/jet-lag';
 import { mealFindings } from '../core/meal-gaps';
@@ -381,37 +387,27 @@ import {
 import { buildPlaceViewData, mount as mountPlaceView } from './place-view';
 import { flightTimeLabel, mount as mountTicket } from './ticket';
 import {
-  BALANCE_NOT_RECORDED_LINE,
   buildMoneyView,
   formatCents,
-  moneySummaryCard,
   perPersonTotals,
   settleShare,
   splitSharesForSplit,
   unsettleShare,
 } from '../core/money';
 import {
-  EMPTY_FX_SETTINGS,
-  convertedLine,
-  convertedTotals,
-  currenciesInMoneyView,
-  homeBottomLine,
+  withCardFee,
+  normalizeCardFeePercent,
   makeFxRate,
   normalizeCurrencyCode,
   rateFor,
   withHomeCurrency,
   withRate,
   withoutRate,
-  type FxSettings,
 } from '../core/fx';
 import {
   buildExpenseShares,
-  expenseBalances,
-  expenseShareError,
   expensesToCsv,
   parseAmountToCents,
-  resolveExpenseShares,
-  settleUpPayments,
 } from '../core/expenses';
 import { buildBudgetView, type BudgetBucket, type BudgetView } from '../core/budget';
 import { convertCentsEcb, type EcbRateTable } from '../core/ecb';
@@ -532,6 +528,8 @@ import { mount as mountLearn } from './learn';
 import { mount as mountHighlights } from './highlights';
 import { mount as mountPacking } from './packing';
 import { mount as mountForecastChip } from './forecast-chip';
+import { mountTripHealth } from './trip-health-card';
+import { LastGoodForecastStore } from '../services/forecast-last-good';
 import { RoutedForecastProvider } from '../services/weather';
 import {
   buildDepartureReadiness,
@@ -685,25 +683,6 @@ export function hasFinePointer(): boolean {
 
 const AUTHOR = 'local';
 
-// Expense categories and their labels (money completion): the one
-// list the expense form and the budget view both render, matching
-// core/types.ts ExpenseCategory and core/budget.ts's category order.
-const EXPENSE_CATEGORIES: ExpenseCategory[] = [
-  'lodging',
-  'food',
-  'transport',
-  'activities',
-  'shopping',
-  'other',
-];
-const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
-  lodging: 'Lodging',
-  food: 'Food',
-  transport: 'Transport',
-  activities: 'Activities',
-  shopping: 'Shopping',
-  other: 'Other',
-};
 const DEFAULT_LEAVE_BUFFER = 30;
 
 function renderSeqStale(at: number, now: number): boolean {
@@ -1019,6 +998,7 @@ export class App {
   // style: one plain line at the top of the trip's Plan view, dismissed
   // with "Got it", and a reload simply drops it.
   private dedupeNotice: { tripId: string; line: string } | null = null;
+  private importUndo: { tripId: string; undo: () => Promise<number> } | null = null;
   // Trip ids already deduped in this session, so the trip-open cleanup
   // runs once per opening and not on every render or tab switch.
   private dedupedTripIds = new Set<string>();
@@ -1291,6 +1271,7 @@ export class App {
   // local setting at call time.
   private forecast = new RoutedForecastProvider(undefined, {
     isPaused: () => isKeepItSimpleEnabled(),
+    lastGood: new LastGoodForecastStore(typeof localStorage !== 'undefined' ? localStorage : null),
   });
   // Public holidays by country and year (Nager.Date, free, no key):
   // one instance so its per country and year cache is shared across
@@ -1718,6 +1699,7 @@ export class App {
   private exportsOpen = new Set<string>();
   /** Day ids whose folded Ideas the traveler opened. */
   private benchOpen = new Set<string>();
+  private safetyCopyDeclined = false;
 
   async render(): Promise<void> {
     this.renderSeq++;
@@ -2104,6 +2086,25 @@ export class App {
     if (!startupFlowActive(trips.length, this.startupStep)) {
       await this.renderHome();
       return;
+    }
+    // An empty database with a saved copy in the app's own folder usually means the phone cleared
+    // the app's storage. Offer the trips back before anything that would start a new one.
+    if (trips.length === 0 && !this.safetyCopyDeclined) {
+      const fs = await nativeSafetyFs();
+      const found = fs ? await findSafetyCopy(fs).catch(() => null) : null;
+      if (seq !== this.renderSeq) return;
+      if (found) {
+        this.root.innerHTML = safetyRestoreHtml(found);
+        wireSafetyRestore(this.root, {
+          restore: () => restoreSafetyCopy(this.repo.rawStore(), found),
+          done: () => void this.render(),
+          skip: () => {
+            this.safetyCopyDeclined = true;
+            void this.render();
+          },
+        });
+        return;
+      }
     }
     const trip = trips[0] ?? null;
     const days = trip ? await this.repo.listDays(trip.id) : [];
@@ -3076,7 +3077,7 @@ export class App {
     const account = this.account;
     let body: string;
     if (!account) {
-      body = '<p class="muted">Accounts are not available in this build. Everything stays on this device.</p>';
+      body = '<p class="muted">Your trips are kept on this device.</p>';
     } else {
       const enabled = account.isEnabled();
       const user = account.currentUser();
@@ -3350,6 +3351,14 @@ export class App {
           if (!ok) throw new Error('Download is not available here.');
         },
       },
+      vaultBackup: {
+        create: (pass) => createVaultBackup(this.vault, this.repo.rawStore(), pass),
+        restore: (text, pass) => restoreVaultBackup(this.vault, text, pass),
+        save: async (filename, json) => {
+          const ok = downloadFile(filename, json, 'application/json');
+          if (!ok) throw new Error('Download is not available here.');
+        },
+      },
       canDeleteServerData: !!account && account.canDeleteMyAppData(),
       deleteServerData: async () => {
         if (!account) throw new Error('No account');
@@ -3490,7 +3499,7 @@ export class App {
     const svc = this.pushShare;
     if (!svc || !svc.available()) {
       body.innerHTML =
-        '<p class="muted">Remote notifications are not available in this build. Everything stays on this device.</p>';
+        '<p class="muted">Reminders are delivered by this device.</p>';
       return;
     }
     const user = this.account?.currentUser() ?? null;
@@ -4558,6 +4567,7 @@ export class App {
               day,
               stayPresenceForDay(day, days, allItems),
               cityPins.get(day.id) ?? null,
+              stayCheckOutsForDay(day, allItems),
             ),
       );
     }
@@ -4645,6 +4655,10 @@ export class App {
         ? '<section class="card dedupe-notice import-notice"><p>' +
           esc(this.dedupeNotice.line) +
           '</p><p><button class="btn-tertiary" data-action="dedupe-notice-dismiss">Got it</button></p></section>'
+        : '';
+    const importUndoNotice =
+      this.importUndo && this.importUndo.tripId === trip.id
+        ? '<section class="card import-notice import-undo"><p>Added to this trip. Not what you wanted?</p><p><button class="btn-secondary" data-action="import-undo">Undo this import</button> <button class="btn-tertiary" data-action="import-undo-dismiss">Keep it</button></p></section>'
         : '';
     // The replan offer for an applied changed confirmation, mounted
     // as a change review into this placeholder after the HTML lands.
@@ -5018,6 +5032,7 @@ export class App {
       benchNotice +
       changedNotice +
       dedupeNotice +
+      importUndoNotice +
       changedReplanHtml +
       '<div class="plan-split"><div class="plan-days">' + cards.join('') + '</div>' +
       '<aside class="plan-map-pane" id="plan-map-pane" aria-label="Map of the day" hidden><h2 class="plan-map-pane__title" id="plan-map-title"></h2><div id="plan-map-host"></div><div id="plan-detail-host"></div></aside></div>' +
@@ -5052,6 +5067,7 @@ export class App {
             nowMin: nowMinutes(),
             isToday: day.date === todayIso(),
             stayPresence: stayPresenceForDay(day, days, allItems),
+            stayCheckOuts: stayCheckOutsForDay(day, allItems),
             onSelect: () => {
               setLowPowerEnabled(false);
               void this.render();
@@ -5561,7 +5577,7 @@ export class App {
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
-      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
+      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-health"></div><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
       esc(trip.id) +
       '">Download trip</button></p><div class="trip-delete" data-trip-delete="' +
       esc(trip.id) +
@@ -5605,6 +5621,13 @@ export class App {
     this.root.querySelector('#hub-passport')?.appendChild(passportCard(trip, () => void this.render()));
     void this.mountStampPage(trip);
     void this.mountCityReadiness(trip);
+    const healthHost = this.root.querySelector<HTMLElement>('#hub-health');
+    if (healthHost) {
+      mountTripHealth(healthHost, trip.id, async () => ({ days: await this.repo.listDays(trip.id), items: await this.allTripItems(trip.id) }), todayIso(), (dayId) => {
+        this.scrollToDay = dayId;
+        location.hash = '#/trip/' + trip.id;
+      });
+    }
     const voteAsEl = this.root.querySelector('#vote-as') as HTMLSelectElement | null;
     voteAsEl?.addEventListener('change', () => {
       this.voteAsCompanionId = voteAsEl.value;
@@ -5812,8 +5835,7 @@ export class App {
   }
 
   private companionName(companions: Companion[], companionId: string): string {
-    if (companionId === OWNER_COMPANION_ID) return 'You';
-    return companions.find((c) => c.id === companionId)?.name ?? 'A companion';
+    return companionDisplayName(companions, companionId);
   }
 
   // Group trips card: who is travelling, who this device acts as, and an
@@ -5987,9 +6009,11 @@ export class App {
     day: Day,
     stayPresence: StayPresence[] = [],
     cityPin: CityNotePin | null = null,
+    stayOuts: { item: Item; propertyName: string }[] = [],
   ): Promise<string> {
     let items = await this.repo.listItems(day.id);
     let branches = await this.repo.listBranches(day.id);
+    const dueToday = checksDueOn(day, await this.repo.listChecks(trip.id));
     // The day's weather pivot (core/pivot.ts): evaluate the fork
     // against the forecasts fetched so far, and apply a settled
     // resolution through the ordinary branch machinery before the
@@ -6461,7 +6485,7 @@ export class App {
         blockPx +
         'px"><span class="plan-row__head"><span class="time">' +
         timeRange(item) +
-        '</span> <span class="title">' +
+        '</span> <span class="title"><span class="sr-only">' + esc(CATEGORY_LABEL[categoryOf(item)]) + ': </span>' +
         esc(item.title) +
         '</span>' +
         branchTag +
@@ -6618,7 +6642,11 @@ export class App {
       day.id +
       '"></span></h2><div id="holiday-flags-' +
       day.id +
-      '"></div><div id="transit-' +
+      '"></div>' +
+      geographyFindings(items)
+        .map((f) => '<p class="day-warn" role="note">' + esc(f.text) + '</p>')
+        .join('') +
+      '<div id="transit-' +
       day.id +
       '"></div>' +
       '<p class="day-times">' +
@@ -6642,8 +6670,38 @@ export class App {
       // booking card stays on the check in day; nothing is duplicated.
       stayPresence
         .filter((p) => !p.isCheckInDay)
-        .map((p) => '<p class="staying-at">' + esc(stayingAtLine(p)) + '</p>')
+        .map(
+          (p) =>
+            '<p class="staying-at stay-band"><span class="stay-band__label">' +
+            esc(stayNightLabel(p)) +
+            '</span><span class="stay-band__name">' +
+            esc(stayingAtLine(p)) +
+            '</span></p>',
+        )
         .join('') +
+      stayOuts
+        .map(
+          (o) =>
+            '<p class="staying-at stay-band stay-band--out"><span class="stay-band__label">Check out today</span><span class="stay-band__name">' +
+            esc(o.propertyName) +
+            '</span></p>',
+        )
+        .join('') +
+      (dueToday.length
+        ? '<div class="day-due"><p class="day-due__label">' +
+          esc(dueTodayLabel(dueToday)) +
+          '</p><ul class="day-due__list">' +
+          dueToday
+            .map(
+              (d) =>
+                '<li>' +
+                esc(d.check.title) +
+                (d.timeMin !== null ? ' <span class="day-due__time">by ' + esc(minutesToLabel(d.timeMin)) + '</span>' : '') +
+                '</li>',
+            )
+            .join('') +
+          '</ul></div>'
+        : '') +
       (warning ? '<p class="warn">' + esc(warning) + '</p>' : '') +
       (cityPin ? cityNotePinHtml(cityPin, trip.id) : '') +
       // The same exact disruption undo Today offers, on the Plan card
@@ -7148,6 +7206,7 @@ export class App {
         f.replaceChildren(mascotGlyph('ready', { avatar: f.dataset.avatarArt as never, skin: f.dataset.skin ?? 'warm' }));
       });
       const form = el.querySelector('[data-collab-invite-form]');
+      wireSegmentedGroups(el);
       form?.addEventListener('submit', (ev) => {
         ev.preventDefault();
         const select = el.querySelector(
@@ -10991,6 +11050,10 @@ export class App {
       repo: this.repo,
       author: AUTHOR,
       existing: trip,
+      currentTripJson: async () => JSON.stringify(await exportTrip(this.repo, trip.id)),
+      onUndoable: (tripId, undo) => {
+        this.importUndo = { tripId, undo };
+      },
       onDeduped: (tripId, removed) => {
         this.dedupeNotice = {
           tripId,
@@ -11258,7 +11321,7 @@ export class App {
       airportHtml +
       (atHome ? '' : beforeGoHtml) +
       (picked || atHome ? '' : noGuideHtml) +
-      (atHome ? '' : '<div id="entry-cards-mount"></div><div id="survival-mount"></div>') + '</main>' +
+      (atHome ? '' : '<div id="entry-cards-mount"></div><details class="essentials-fold"><summary>Survival phrases</summary><div id="survival-mount"></div></details>') + '</main>' +
       this.tabBar(trip.id, 'wallet');
     this.root.querySelector('#essentials-country')?.addEventListener('change', (ev) => {
       this.essentialsPick = (ev.target as HTMLSelectElement).value;
@@ -12008,336 +12071,6 @@ export class App {
     return out + '</section>';
   }
 
-  // The Money overview, composed as a page rather than a flat list of
-  // summary lines (the launch capture: correct totals filling the top
-  // 40 percent of the screen, then empty background). A totals hero
-  // per currency, a still due band when properties are owed, the
-  // stays with their balances, spend day by day, and the honest
-  // disclosures as quiet notes at the foot. All figures come from
-  // buildMoneyView; money is never summed across currencies, except
-  // the one bottom line headline: total spend converted into the
-  // traveler's home currency at their own set rates, labelled as a
-  // conversion, with any total that has no rate named as left out.
-  private moneyOverviewHtml(
-    view: ReturnType<typeof buildMoneyView>,
-    fx: FxSettings = EMPTY_FX_SETTINGS,
-    tripId?: string,
-  ): string {
-    const fmt = (n: number): string => n.toFixed(2);
-    // Display only conversions from the traveler's own rates
-    // (core/fx.ts): beside each original total, never summed into it,
-    // and absent entirely where no rate was set.
-    const convertedSpend = new Map(
-      convertedTotals(
-        view.spendByCurrency.map((sp) => ({
-          currency: sp.currency,
-          amount: sp.total,
-          itemCount: 0,
-        })),
-        fx,
-      ).map((c) => [c.currency, c] as const),
-    );
-    const convertedDue = new Map(
-      convertedTotals(view.stillDueByCurrency, fx).map((c) => [c.currency, c] as const),
-    );
-    // The bottom line (core/fx.ts homeBottomLine): total spend as one
-    // figure in the traveler's home currency, at their own rates,
-    // shown as the headline above the per currency totals. It only
-    // exists when foreign spend exists to bring home: when every
-    // total is already in the home currency, the hero total below
-    // already is the bottom line. Totals with no rate set stay out
-    // of the figure and are named on it, never estimated.
-    const bottomLine = homeBottomLine(view, fx);
-    const showBottomLine =
-      bottomLine !== null &&
-      bottomLine.totalCents > 0 &&
-      view.spendByCurrency.some((sp) => sp.currency !== bottomLine.homeCurrency);
-    // The items inside each currency total, for the openable
-    // breakdown under each hero total.
-    const spendItems = new Map(
-      view.spendItemsByCurrency.map((entry) => [entry.currency, entry.items] as const),
-    );
-    const breakdownHtml = (currency: string): string => {
-      const items = spendItems.get(currency) ?? [];
-      if (items.length === 0) return '';
-      const row = (item: (typeof items)[number]): string =>
-        '<li class="money__breakdown-item"><span class="money__breakdown-title">' +
-        esc(item.title) +
-        '</span><span class="money__breakdown-meta">' +
-        (item.date ? dateLabel(item.date) + ' · ' : '') +
-        fmt(item.amount) +
-        ' ' +
-        esc(currency) +
-        '</span></li>';
-      const group = (label: string, groupItems: typeof items): string =>
-        groupItems.length === 0
-          ? ''
-          : '<p class="money__breakdown-group">' +
-            esc(label) +
-            '</p><ul class="plain money__breakdown-list">' +
-            groupItems.map(row).join('') +
-            '</ul>';
-      return (
-        '<details class="money__breakdown"><summary>What this adds up from</summary>' +
-        group('Bookings', items.filter((i) => i.booking)) +
-        group('Other', items.filter((i) => !i.booking)) +
-        '</details>'
-      );
-    };
-    if (view.spendByCurrency.length === 0 && view.balancesDue.length === 0) {
-      return (
-        '<section class="card money__empty"><h2>No costs recorded yet</h2>' +
-        '<p class="muted">When a booking carries a cost, or you add one to an item, the trip totals, what is still due at each property, and the day by day spend appear here.</p>' +
-        (tripId
-          ? '<p><a class="button" href="#/trip/' +
-            esc(tripId) +
-            '">Add a booking on the plan</a></p>'
-          : '') +
-        '</section>'
-      );
-    }
-    let out =
-      '<section class="card money__summary"><h2>At a glance</h2><ul class="plain">' +
-      moneySummaryCard(view)
-        .map((line) => '<li class="money__summary-line">' + esc(line) + '</li>')
-        .join('') +
-      '</ul></section>';
-    if (view.spendByCurrency.length > 0) {
-      out +=
-        '<section class="money__hero">' +
-        (showBottomLine && bottomLine
-          ? '<div class="money__bottomline"><span class="money__bottomline-currency">' +
-            esc(bottomLine.homeCurrency) +
-            '</span><span class="money__bottomline-amount">' +
-            formatCents(bottomLine.totalCents) +
-            '</span><span class="money__bottomline-status">Total spend in your home currency</span>' +
-            '<span class="money__bottomline-note">' +
-            [
-              ...(bottomLine.convertedCurrencies.length > 0 ? ['Converted at your rates'] : []),
-              ...bottomLine.unconverted.map(
-                (u) => fmt(u.amount) + ' ' + esc(u.currency) + ' has no rate set and is not included',
-              ),
-            ].join(' · ') +
-            '</span></div>'
-          : '') +
-        view.spendByCurrency
-          .map(
-            (spend) =>
-              '<div class="money__total"><span class="money__total-currency">' +
-              esc(spend.currency) +
-              '</span><span class="money__total-amount">' +
-              fmt(spend.total) +
-              '</span><span class="money__total-status">Total spend</span><span class="money__total-split">' +
-              'Bookings ' +
-              esc(spend.currency) +
-              ' ' +
-              fmt(spend.bookings) +
-              ' · Other ' +
-              esc(spend.currency) +
-              ' ' +
-              fmt(spend.other) +
-              '</span>' +
-              (convertedSpend.has(spend.currency)
-                ? '<span class="money__total-converted">' +
-                  esc(convertedLine(convertedSpend.get(spend.currency)!)) +
-                  '</span>'
-                : '') +
-              breakdownHtml(spend.currency) +
-              '</div>',
-          )
-          .join('') +
-        '</section>';
-    }
-    if (view.stillDueByCurrency.length > 0) {
-      out +=
-        '<section class="money__due"><h2>Still due at properties</h2>' +
-        view.stillDueByCurrency
-          .map(
-            (due) =>
-              '<p class="money__due-line"><span class="money__due-amount">' +
-              fmt(due.amount) +
-              ' ' +
-              esc(due.currency) +
-              '</span><span class="money__due-count">' +
-              (due.itemCount === 1 ? '1 stay' : due.itemCount + ' stays') +
-              '</span>' +
-              (convertedDue.has(due.currency)
-                ? '<span class="money__due-converted">' +
-                  esc(convertedLine(convertedDue.get(due.currency)!)) +
-                  '</span>'
-                : '') +
-              '</p>',
-          )
-          .join('') +
-        '</section>';
-    }
-    if (view.balancesDue.length > 0) {
-      out +=
-        '<section class="card money__stays"><h2>Stays</h2><ul class="plain">' +
-        view.balancesDue
-          .map((stay) => {
-            // The figure is the stay's cost, labeled as such, with the
-            // night count it covers: an unlabeled 390 read as one
-            // night's price when it was three nights' total.
-            const recorded =
-              stay.recordedCost === null
-                ? '<span class="muted">no cost recorded</span>'
-                : 'Stay cost ' +
-                  fmt(stay.recordedCost) +
-                  (stay.currency ? ' ' + esc(stay.currency) : '') +
-                  (stay.nights !== null
-                    ? ' · ' + stay.nights + (stay.nights === 1 ? ' night' : ' nights')
-                    : '');
-            const balance =
-              stay.balanceDue !== null
-                ? '<span class="money__stay-due">Balance due at property: ' +
-                  fmt(stay.balanceDue) +
-                  (stay.balanceCurrency ? ' ' + esc(stay.balanceCurrency) : '') +
-                  '</span>' +
-                  // Per stay converted balance, beside the original, with
-                  // the same dated label as the aggregate totals: a stay
-                  // balance is a balance surface too, so it carries the
-                  // conversion the still due total above it carries.
-                  (stay.balanceCurrency
-                    ? convertedTotals(
-                        [
-                          {
-                            currency: stay.balanceCurrency,
-                            amount: stay.balanceDue,
-                            itemCount: 1,
-                          },
-                        ],
-                        fx,
-                      )
-                        .map(
-                          (c) =>
-                            '<span class="money__stay-converted">' +
-                            esc(convertedLine(c)) +
-                            '</span>',
-                        )
-                        .join('')
-                    : '')
-                : '<span class="money__stay-balance muted">' +
-                  esc(BALANCE_NOT_RECORDED_LINE) +
-                  '</span>';
-            return (
-              '<li class="money__stay"><span class="money__stay-title">' +
-              esc(stay.title) +
-              '</span><span class="money__stay-meta">' +
-              (stay.date ? dateLabel(stay.date) + ' · ' : '') +
-              recorded +
-              '</span>' +
-              balance +
-              '</li>'
-            );
-          })
-          .join('') +
-        '</ul></section>';
-    }
-    if (view.spendByDay.length > 0) {
-      out +=
-        '<section class="card money__days"><h2>Day by day</h2><ul class="plain">' +
-        view.spendByDay
-          .map(
-            (day) =>
-              '<li class="money__day"><span class="money__day-date">' +
-              dateLabel(day.date) +
-              '</span><span class="money__day-totals">' +
-              (day.totals.length > 0
-                ? day.totals.map((t) => fmt(t.amount) + ' ' + esc(t.currency)).join(' · ')
-                : '<span class="muted">No costs logged</span>') +
-              (day.missingCurrencyItemIds.length > 0
-                ? ' <span class="muted">(plus a cost with no currency)</span>'
-                : '') +
-              '</span></li>',
-          )
-          .join('') +
-        '</ul></section>';
-    }
-    const notes: string[] = [];
-    if (view.uncostedBookings > 0) {
-      notes.push(
-        view.uncostedBookings +
-          (view.uncostedBookings === 1
-            ? ' booking has no cost recorded, so it is not in the totals.'
-            : ' bookings have no cost recorded, so they are not in the totals.'),
-      );
-    }
-    if (view.missingCurrencyItemIds.length > 0) {
-      notes.push(
-        view.missingCurrencyItemIds.length +
-          (view.missingCurrencyItemIds.length === 1
-            ? ' item has a cost but no currency, so it is not in the totals.'
-            : ' items have a cost but no currency, so they are not in the totals.'),
-      );
-    }
-    for (const t of view.spendNotOnAnyDay.totals) {
-      notes.push(fmt(t.amount) + ' ' + esc(t.currency) + ' sits on items not attached to any day.');
-    }
-    if (notes.length > 0) {
-      out +=
-        '<section class="card money__notes">' +
-        notes.map((n) => '<p class="muted">' + esc(n) + '</p>').join('') +
-        '</section>';
-    }
-    return out;
-  }
-
-  // The exchange rate section of the Money view (ideal form round 1,
-  // proposal 27): the traveler types in the rates they use, one per
-  // foreign currency the trip's money data carries. Rates are device
-  // local settings (core/fx.ts, the repo's settings collection);
-  // nothing is fetched, and where no rate exists the totals above
-  // show no conversion and nothing is estimated.
-  private moneyFxSectionHtml(
-    view: ReturnType<typeof buildMoneyView>,
-    fx: FxSettings,
-  ): string {
-    const currencies = currenciesInMoneyView(view);
-    if (currencies.length === 0) return '';
-    const home = fx.homeCurrency;
-    const rows = currencies
-      .filter((code) => code !== home)
-      .map((code) => {
-        const rate = rateFor(fx, code);
-        return (
-          '<li class="money__fx-row"><label>' +
-          esc(code) +
-          ' rate: 1 ' +
-          esc(code) +
-          ' = <input class="fx-rate-input" data-currency="' +
-          esc(code) +
-          '" type="number" step="any" min="0" inputmode="decimal" autocomplete="off" value="' +
-          (rate ? esc(String(rate.homePerUnit)) : '') +
-          '" /> ' +
-          esc(home ?? 'home currency') +
-          '</label>' +
-          (rate
-            ? ' <span class="muted">set on ' +
-              esc(dateLabel(rate.setOn)) +
-              '</span> <button class="btn-tertiary" data-action="fx-clear" data-currency="' +
-              esc(code) +
-              '">Clear</button>'
-            : '') +
-          '</li>'
-        );
-      })
-      .join('');
-    return (
-      '<section class="card money__fx"><h2>Exchange rates</h2>' +
-      '<p class="muted">Type your own rates: nothing is fetched, and a currency with no rate shows no conversion.</p>' +
-      (this.fxRateNotice
-        ? '<p class="money__fx-notice">' + esc(this.fxRateNotice) + '</p>'
-        : '') +
-      '<p><label>Home currency <input id="fx-home" type="text" size="4" maxlength="3" autocomplete="off" value="' +
-      esc(home ?? '') +
-      '" placeholder="USD" /></label></p>' +
-      (rows
-        ? '<ul class="plain">' + rows + '</ul>'
-        : '<p class="muted">Every currency in this trip is your home currency, so there is nothing to convert.</p>') +
-      '<p><button class="btn-primary" data-action="fx-save">Save rates</button></p></section>'
-    );
-  }
 
   // The Split section of the Money view: pick who shares each costed
   // item, see what each person owes. People are the owner ("You") plus
@@ -12367,10 +12100,8 @@ export class App {
     );
   }
 
-  // The shared expense ledger section of the Money view (money
-  // completion): every expense with its resolved shares, the running
-  // balance per member, the settle up payments, and the add form.
-  // Guests are companions: nobody here needs an account.
+  // The shared expense ledger section lives in ui/money-view.ts; this
+  // keeps the class surface the tests and callers already use.
   private moneyExpensesSection(
     trip: Trip,
     expenses: Expense[],
@@ -12378,206 +12109,7 @@ export class App {
     homeCurrency: string | null,
     ecb: EcbRatesResult,
   ): string {
-    const people: { id: string; name: string }[] = [
-      { id: OWNER_COMPANION_ID, name: 'You' },
-      ...companions.map((c) => ({ id: c.id, name: c.name })),
-    ];
-    const nameOf = (id: string): string => this.companionName(companions, id);
-    const { balances, invalidExpenseIds } = expenseBalances(expenses);
-    const payments = settleUpPayments(balances);
-
-    let out = '<section class="card money__expenses"><h2>Shared expenses</h2>';
-    if (expenses.length === 0) {
-      out += '<p class="muted">No shared expenses logged yet. Add the first one below.</p>';
-    } else {
-      out += '<ul class="plain money__expense-list">';
-      for (const expense of expenses) {
-        const currency = esc(expense.currency.toUpperCase());
-        const error = expenseShareError(expense);
-        let line =
-          '<li class="money__expense"><span class="money__expense-title">' +
-          esc(expense.title) +
-          '</span> <span class="money__expense-meta">' +
-          esc(expense.date) +
-          ' · ' +
-          esc(EXPENSE_CATEGORY_LABELS[expense.category]) +
-          ' · ' +
-          formatCents(expense.amountCents) +
-          ' ' +
-          currency +
-          ' · paid by ' +
-          esc(nameOf(expense.paidById)) +
-          '</span>';
-        if (error) {
-          line +=
-            '<div class="money__expense-shares muted">This split does not resolve, so it is not counted in the balances below.</div>';
-        } else {
-          line +=
-            '<div class="money__expense-shares">' +
-            resolveExpenseShares(expense)
-              .map(
-                (share) =>
-                  esc(nameOf(share.memberId)) + ' ' + formatCents(share.amountCents) + ' ' + currency,
-              )
-              .join(' · ') +
-            '</div>';
-          if (homeCurrency && expense.currency.toUpperCase() !== homeCurrency) {
-            const converted = convertCentsEcb(
-              expense.amountCents,
-              expense.currency,
-              homeCurrency,
-              expense.date,
-              ecb.table,
-            );
-            if (converted) {
-              line +=
-                '<div class="money__expense-converted muted">≈ ' +
-                formatCents(converted.cents) +
-                ' ' +
-                esc(homeCurrency) +
-                ' at the ECB rate for ' +
-                esc(converted.rateDate) +
-                '</div>';
-            }
-          }
-        }
-        line +=
-          ' <button class="btn-tertiary" data-action="expense-remove" data-expense="' +
-          esc(expense.id) +
-          '">Remove</button></li>';
-        out += line;
-      }
-      out += '</ul>';
-    }
-    if (invalidExpenseIds.length > 0) {
-      out +=
-        '<p class="muted">' +
-        invalidExpenseIds.length +
-        (invalidExpenseIds.length === 1 ? ' expense has' : ' expenses have') +
-        ' a split that does not add up and ' +
-        (invalidExpenseIds.length === 1 ? 'is' : 'are') +
-        ' left out of the balances.</p>';
-    }
-    const open = balances.filter((b) => b.netCents !== 0);
-    if (expenses.length > 0) {
-      if (open.length === 0) {
-        out += '<h3>Balances</h3><p class="muted">Everyone is settled up.</p>';
-      } else {
-        out +=
-          '<h3>Balances</h3><ul class="plain money__expense-balances">' +
-          open
-            .map((b) =>
-              b.netCents > 0
-                ? '<li>' +
-                  esc(nameOf(b.memberId)) +
-                  ' is owed ' +
-                  formatCents(b.netCents) +
-                  ' ' +
-                  esc(b.currency) +
-                  '</li>'
-                : '<li>' +
-                  esc(nameOf(b.memberId)) +
-                  ' owes ' +
-                  formatCents(-b.netCents) +
-                  ' ' +
-                  esc(b.currency) +
-                  '</li>',
-            )
-            .join('') +
-          '</ul>';
-      }
-      if (payments.length > 0) {
-        out +=
-          '<h3>Settle up</h3><ul class="plain money__expense-settle">' +
-          payments
-            .map(
-              (p) =>
-                '<li>' +
-                esc(nameOf(p.fromId)) +
-                ' pays ' +
-                esc(nameOf(p.toId)) +
-                ' ' +
-                formatCents(p.amountCents) +
-                ' ' +
-                esc(p.currency) +
-                '</li>',
-            )
-            .join('') +
-          '</ul>';
-      }
-    }
-
-    // The add form. Split inputs for all three modes render together;
-    // the save reads only the chosen mode's fields. Custom amounts
-    // and percents are per member text inputs beside the member's
-    // checkbox; only checked members share the expense.
-    const currencies = Array.from(
-      new Set([
-        ...expenses.map((e) => e.currency.toUpperCase()),
-        ...(homeCurrency ? [homeCurrency] : []),
-        'USD', 'EUR', 'GBP', 'JPY', 'THB', 'VND', 'KHR', 'INR', 'AUD', 'CAD',
-      ]),
-    );
-    out += '<h3>Add an expense</h3>';
-    if (this.expenseError) {
-      out += '<p class="money__expense-error">' + esc(this.expenseError) + '</p>';
-    }
-    out +=
-      '<p><label>What for <input type="text" id="exp-title" autocomplete="off" /></label></p>' +
-      '<p><label>Amount <input type="text" id="exp-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" /></label> ' +
-      '<label>Currency <select id="exp-currency" autocomplete="off">' +
-      currencies.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('') +
-      '</select></label></p>' +
-      '<p><label>Date <input type="date" id="exp-date" autocomplete="off" value="' +
-      esc(trip.startDate) +
-      '" /></label> ' +
-      '<label>Category <select id="exp-category" autocomplete="off">' +
-      EXPENSE_CATEGORIES.map(
-        (c) =>
-          '<option value="' + c + '">' + esc(EXPENSE_CATEGORY_LABELS[c]) + '</option>',
-      ).join('') +
-      '</select></label> ' +
-      '<label>Paid by <select id="exp-paidby" autocomplete="off">' +
-      people
-        .map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>')
-        .join('') +
-      '</select></label></p>' +
-      '<p><label>Split <select id="exp-mode" autocomplete="off">' +
-      '<option value="equal">Equally</option>' +
-      '<option value="custom">By exact amounts</option>' +
-      '<option value="percent">By percentage</option>' +
-      '</select></label></p>' +
-      '<div class="money__expense-members">' +
-      people
-        .map(
-          (p) =>
-            '<div class="money__expense-member"><label><input type="checkbox" name="exp-member" value="' +
-            esc(p.id) +
-            '" checked /> ' +
-            esc(p.name) +
-            '</label> <input type="text" name="exp-custom-' +
-            esc(p.id) +
-            '" placeholder="Exact share" inputmode="decimal" autocomplete="off" /> <input type="text" name="exp-percent-' +
-            esc(p.id) +
-            '" placeholder="%" inputmode="decimal" autocomplete="off" /></div>',
-        )
-        .join('') +
-      '</div>' +
-      '<p><button class="btn-primary" data-action="expense-add" data-trip="' +
-      esc(trip.id) +
-      '">Add expense</button></p>';
-    if (companions.length === 0) {
-      out +=
-        '<p class="muted">Add travellers on the More tab to split costs.</p>';
-    }
-    if (expenses.length > 0) {
-      out +=
-        '<p><button class="btn-secondary" data-action="export-expenses" data-trip="' +
-        esc(trip.id) +
-        '">Export expenses as CSV</button></p>';
-    }
-    out += '</section>';
-    return out;
+    return buildExpensesSectionHtml(trip, expenses, companions, homeCurrency, ecb, this.expenseError);
   }
 
   // One budget bucket as a line: home totals when a home currency is
@@ -13299,6 +12831,23 @@ export class App {
       .catch(() => undefined);
   }
 
+  // The Money page builders live in ui/money-view.ts; these keep the
+  // class surface the tests and callers already use.
+  private moneyOverviewHtml(
+    view: Parameters<typeof buildOverviewHtml>[0],
+    fx?: Parameters<typeof buildOverviewHtml>[1],
+    tripId?: string,
+  ): string {
+    return buildOverviewHtml(view, fx, tripId);
+  }
+
+  private moneyFxSectionHtml(
+    view: Parameters<typeof buildFxSectionHtml>[0],
+    fx: Parameters<typeof buildFxSectionHtml>[1],
+  ): string {
+    return buildFxSectionHtml(view, fx, this.fxRateNotice);
+  }
+
   private async renderShare(token: string): Promise<void> {
     const link = await this.repo.findShareLink(token);
     if (!link) {
@@ -13449,6 +12998,19 @@ export class App {
 
   private bindCommon(): void {
     this.addSettingsGear();
+    if (typeof this.root.querySelectorAll === 'function') {
+      wireSegmentedGroups(this.root);
+      // The expense form shows only the share box its split needs.
+      const modeGroup = this.root.querySelector<HTMLElement>('#exp-mode');
+      const members = this.root.querySelector<HTMLElement>('.money__expense-members');
+      if (modeGroup?.dataset && members?.dataset) {
+        const sync = (): void => {
+          members.dataset.mode = modeGroup.dataset.value || 'equal';
+        };
+        sync();
+        modeGroup.addEventListener('change', sync);
+      }
+    }
     const pkInput = this.root.querySelector<HTMLInputElement>('#pkpass-input');
     pkInput?.addEventListener('change', () => {
       const file = pkInput.files?.[0];
@@ -13511,6 +13073,18 @@ export class App {
     }
     if (action === 'parse-changed-dismiss') {
       this.parseChangedNotice = null;
+      await this.render();
+      return;
+    }
+    if (action === 'import-undo-dismiss') {
+      this.importUndo = null;
+      await this.render();
+      return;
+    }
+    if (action === 'import-undo') {
+      const pending = this.importUndo;
+      this.importUndo = null;
+      if (pending) await pending.undo().catch(() => 0);
       await this.render();
       return;
     }
@@ -14331,6 +13905,17 @@ export class App {
       const homeChanged =
         fx.homeCurrency !== null && home !== null && home !== fx.homeCurrency;
       if (home) fx = withHomeCurrency(fx, home);
+      let feeNotice: string | null = null;
+      const feeInput = this.root.querySelector('#fx-fee') as HTMLInputElement | null;
+      if (feeInput) {
+        const raw = feeInput.value.trim().replace(',', '.');
+        if (raw === '') fx = withCardFee(fx, null);
+        else {
+          const n = Number(raw);
+          if (normalizeCardFeePercent(n) !== null) fx = withCardFee(fx, n);
+          else feeNotice = 'The card fee must be a percent from 0 to 10, so it was not changed.';
+        }
+      }
       if (fx.homeCurrency && !homeChanged) {
         const now = new Date();
         const today =
@@ -14369,6 +13954,7 @@ export class App {
       } else {
         this.fxRateNotice = null;
       }
+      if (feeNotice) this.fxRateNotice = feeNotice;
       await this.repo.saveFxSettings(fx);
       await this.render();
       return;

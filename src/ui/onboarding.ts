@@ -217,7 +217,7 @@ export function onboardingSlideHtml(index: number): string {
       ? '<button type="button" class="btn-primary" data-onboarding="sample">Look around a sample trip</button>' +
         ' <button type="button" class="btn-secondary" data-onboarding="done">Start planning</button>'
       : '<button type="button" class="btn-primary" data-onboarding="next">Next</button>') +
-    ' <button type="button" class="btn-tertiary" data-onboarding="skip">Skip the tour</button>' +
+    (last ? '' : ' <button type="button" class="btn-tertiary" data-onboarding="skip">Skip the tour</button>') +
     '</p>' +
     '</section></main>'
   );

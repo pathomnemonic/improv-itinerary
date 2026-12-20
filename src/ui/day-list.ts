@@ -251,13 +251,28 @@ export interface DayListOptions {
    * line naming the property, exactly as the Journey renders it, so
    * switching views never drops the traveler's accommodation.
    */
-  stayPresence?: readonly { propertyName: string; isCheckInDay: boolean }[];
+  stayPresence?: readonly {
+    propertyName: string;
+    isCheckInDay: boolean;
+    night?: number | null;
+    nights?: number | null;
+  }[];
+  /** Stays whose check out is this day (core/stay-days stayCheckOutsForDay). */
+  stayCheckOuts?: readonly { propertyName: string }[];
   /** When provided, each stop row's content becomes a button that selects it, as in the journey. */
   onSelect?: (item: Item) => void;
   /** Defect 30: standbys by target item id, built by the host. */
   standbysByTargetId?: ReadonlyMap<string, Item[]>;
   /** Defect 30: called when a substitute chip is tapped. */
   onSelectStandby?: (idea: Item, target: Item) => void;
+}
+
+export interface StayBand {
+  propertyName: string;
+  /** The small caps line: "Night 2 of 4", "Check out today". */
+  label: string;
+  /** The band's whole sentence, for screen readers and tests. */
+  text: string;
 }
 
 export type DayListRow =
@@ -274,6 +289,8 @@ export type DayListRow =
        *  the kind on every row, as the Fixed rows' text keeps
        *  Fixed while the rendering wears the badge. */
       kindTag: boolean;
+      /** A hotel booking: the row is drawn as lodging, not as a timed stop. */
+      stay: boolean;
       /** A Fixed item (anchor or booking): its row wears the shared
        *  Fixed badge, and the word leaves the sub line's text run. */
       fixed: boolean;
@@ -346,6 +363,8 @@ export interface DayListData {
    * line: its stay renders as its full booking stop.
    */
   stayingLines: string[];
+  /** The lodging bands (see buildDayList): night counts and check out mornings. */
+  stayBands: StayBand[];
   /**
    * The IANA zone the day's times are shown in (journey.dayZoneFor,
    * derived from the day's place), and its header line. Both null
@@ -513,6 +532,7 @@ export function buildDayList(input: DayListOptions): DayListData {
       // once the whole rendered sequence is known.
       kindTag: true,
       fixed: item.kind !== 'bench',
+      stay: item.kind === 'booking' && item.booking?.subtype === 'hotel',
       stateText,
       context,
       standbys: rowStandbys,
@@ -772,7 +792,29 @@ export function buildDayList(input: DayListOptions): DayListData {
   };
   markKindTags(rows);
   markKindTags(ideas);
-  return { spanText, note, stayingLines, zone, zoneText, rows, ideas };
+  // The lodging band: where the traveler sleeps is context for the
+  // day, not a timed stop. One band per covering stay past check in
+  // ("Night 2 of 4") and one per check out morning. The check in day
+  // keeps its booking row (its time anchors the day) but the row is
+  // drawn as lodging, see stopRow's stay flag.
+  const stayBands: StayBand[] = [
+    ...(input.stayPresence ?? [])
+      .filter((presence) => !presence.isCheckInDay)
+      .map((presence) => ({
+        propertyName: presence.propertyName,
+        label:
+          presence.night != null && presence.nights != null
+            ? 'Night ' + presence.night + ' of ' + presence.nights
+            : 'Tonight',
+        text: J.stayingAt(presence.propertyName),
+      })),
+    ...(input.stayCheckOuts ?? []).map((out) => ({
+      propertyName: out.propertyName,
+      label: 'Check out today',
+      text: 'Check out of ' + out.propertyName,
+    })),
+  ];
+  return { spanText, note, stayingLines, stayBands, zone, zoneText, rows, ideas };
 }
 
 // --- The list rendering ---------------------------------------------------------
@@ -847,11 +889,18 @@ export function mount(container: HTMLElement, options: DayListOptions): DayListH
       note.textContent = data.note;
       root.appendChild(note);
     }
-    for (const line of data.stayingLines) {
-      const staying = document.createElement('p');
-      staying.className = 'day-list__staying';
-      staying.textContent = line;
-      root.appendChild(staying);
+    for (const band of data.stayBands) {
+      const el = document.createElement('p');
+      el.className = 'day-list__staying stay-band';
+      el.setAttribute('aria-label', band.text);
+      const label = document.createElement('span');
+      label.className = 'stay-band__label';
+      label.textContent = band.label;
+      const name = document.createElement('span');
+      name.className = 'stay-band__name';
+      name.textContent = band.text;
+      el.append(label, name);
+      root.appendChild(el);
     }
 
     if (data.rows.length === 0 && data.ideas.length === 0) {
@@ -949,6 +998,7 @@ export function mount(container: HTMLElement, options: DayListOptions): DayListH
     const rowElement = (row: DayListRow): HTMLElement => {
       const li = document.createElement('li');
       li.className = 'day-list__row day-list__row--' + row.type;
+      if (row.type === 'stop' && row.stay) li.classList.add('day-list__row--stay');
       if (row.type === 'stop') {
         // The row carries its item's id (iteration 11, leg A):
         // the change review's recap link finds the changed

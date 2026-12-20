@@ -83,6 +83,27 @@ export function isDismissDrag(dx: number, dy: number): boolean {
   return dy >= SWIPE_DISMISS_PX && dy > Math.abs(dx) * 1.5;
 }
 
+/** Overlays that are open now, newest last, so a hardware back button can close the top one. */
+const openOverlays: Array<{ onClose: () => void }> = [];
+
+/** Close the topmost open overlay. True when there was one (the back button is then used up). */
+export function closeTopOverlay(): boolean {
+  const top = openOverlays[openOverlays.length - 1];
+  if (!top) return false;
+  top.onClose();
+  return true;
+}
+
+/** For a sheet that manages its own focus and keys: make the back button close it. Returns the unregister. */
+export function registerBackClose(onClose: () => void): () => void {
+  const entry = { onClose };
+  openOverlays.push(entry);
+  return () => {
+    const at = openOverlays.indexOf(entry);
+    if (at >= 0) openOverlays.splice(at, 1);
+  };
+}
+
 export function attachOverlayBehavior(
   panel: HTMLElement,
   options: OverlayOptions,
@@ -91,6 +112,8 @@ export function attachOverlayBehavior(
   const opener =
     options.opener ?? (doc.activeElement as HTMLElement | null) ?? null;
   let closed = false;
+  const entry = { onClose: options.onClose };
+  openOverlays.push(entry);
 
   const onKeydown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') {
@@ -151,6 +174,8 @@ export function attachOverlayBehavior(
     close: () => {
       if (closed) return;
       closed = true;
+      const at = openOverlays.indexOf(entry);
+      if (at >= 0) openOverlays.splice(at, 1);
       panel.removeEventListener('keydown', onKeydown);
       panel.removeEventListener('pointerdown', onDown);
       panel.removeEventListener('pointerup', onUp);

@@ -17,6 +17,8 @@ const MAX_ID = 2_000_000_000;
 // version changes the config default or the schedule call runs before the
 // plugin reads the config block.
 const NOTIFICATION_SMALL_ICON = 'ic_notification';
+/** iOS drops local notifications past 64; stay a few under so a late addition never pushes one out. */
+export const IOS_PENDING_LIMIT = 60;
 const NOTIFICATION_ICON_COLOR = '#0E5566';
 
 export class CapacitorNotifyService implements NotifyService {
@@ -49,6 +51,9 @@ export class CapacitorNotifyService implements NotifyService {
     }
     if (!(await this.ensurePermission())) return;
     const at = futureDate(message.atISO);
+    // iOS keeps only 64 pending local notifications and silently drops the rest. Refuse a timed
+    // one past the cap so the caller does not record it as sent and tries again later.
+    if (at && (await this.pendingCount()) >= IOS_PENDING_LIMIT) throw new Error('Too many reminders are waiting.');
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -58,7 +63,8 @@ export class CapacitorNotifyService implements NotifyService {
           smallIcon: NOTIFICATION_SMALL_ICON,
           iconColor: NOTIFICATION_ICON_COLOR,
           ...(message.route ? { extra: { route: message.route } } : {}),
-          ...(at ? { schedule: { at } } : {}),
+          // allowWhileIdle: Android defers ordinary alarms in Doze, which is exactly when a phone is in a pocket.
+          ...(at ? { schedule: { at, allowWhileIdle: true } } : {}),
         },
       ],
     });
@@ -75,6 +81,15 @@ export class CapacitorNotifyService implements NotifyService {
       return status.display === 'granted';
     } catch {
       return false;
+    }
+  }
+
+  private async pendingCount(): Promise<number> {
+    if (Capacitor.getPlatform() !== 'ios') return 0;
+    try {
+      return (await LocalNotifications.getPending()).notifications.length;
+    } catch {
+      return 0;
     }
   }
 

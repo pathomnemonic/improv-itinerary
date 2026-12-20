@@ -1092,7 +1092,7 @@ export interface JourneyOptions {
    * as one slim "Staying at" line naming the property, never a second
    * copy of the booking card.
    */
-  stayPresence?: readonly { propertyName: string; isCheckInDay: boolean }[];
+  stayPresence?: readonly { propertyName: string; isCheckInDay: boolean; night?: number | null; nights?: number | null }[];
   /** Defect 30: standbys by target item id, built by the host. */
   standbysByTargetId?: ReadonlyMap<string, Item[]>;
   /** Defect 30: called when a substitute chip is tapped. */
@@ -1824,8 +1824,18 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
     for (const presence of state.stayPresence ?? []) {
       if (presence.isCheckInDay) continue;
       const line = document.createElement('p');
-      line.className = 'journey__staying';
-      line.textContent = S.stayingAt(presence.propertyName);
+      line.className = 'journey__staying stay-band';
+      line.setAttribute('aria-label', S.stayingAt(presence.propertyName));
+      const label = document.createElement('span');
+      label.className = 'stay-band__label';
+      label.textContent =
+        presence.night != null && presence.nights != null
+          ? 'Night ' + presence.night + ' of ' + presence.nights
+          : 'Tonight';
+      const name = document.createElement('span');
+      name.className = 'stay-band__name';
+      name.textContent = S.stayingAt(presence.propertyName);
+      line.append(label, name);
       root.appendChild(line);
     }
 

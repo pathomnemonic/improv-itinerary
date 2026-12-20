@@ -13,6 +13,7 @@ import {
   type ShareSession,
   type Moment,
 } from '../core/location-share';
+import { registerBackClose } from './modal';
 import { minutesToLabel } from '../core/time';
 import type { LocationShareService } from '../services/location-share';
 
@@ -182,12 +183,14 @@ export function openShareSheet(deps: ShareDeps): () => void {
     deps.onClose?.();
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('hashchange', close);
+    unregisterBack();
   };
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Escape') close();
   };
   document.addEventListener('keydown', onKey);
   window.addEventListener('hashchange', close);
+  const unregisterBack = registerBackClose(close);
 
   const draw = (): void => {
     host.innerHTML = sheetHtml(deps.context(), deps.service.current(), note);

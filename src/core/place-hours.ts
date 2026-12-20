@@ -10,13 +10,13 @@
 // real schedule by the opening_hours parser (the standard library
 // for the OSM tag), including its holiday and seasonal syntax.
 //
-// Evaluation is scoped to the current day on purpose. The parser
-// reads a Date in the device's own zone, which is the place's zone
-// for a traveler standing there today, but is not provably the
-// place's zone for a future day planned from elsewhere. So callers
-// pass the date a surface is about, and a surface about any day
-// other than today gets null: the feature simply does not appear
-// out of its honest context.
+// Today gets the full line (spans plus open or closed right now,
+// read from the device clock). A future day gets the weekly
+// schedule for that date only: an opening_hours rule is wall clock
+// time at the place, so its spans do not depend on the traveler's
+// own zone, but "open now" does, and it is never claimed for
+// another day. A past day gets nothing, and so does any day the
+// parser will not fully vouch for.
 //
 // If the parser rejects a value outright, the result is also null.
 // The raw tag syntax ("Oct-Apr: Tu-Su 10:00-17:30") is data, not
@@ -222,12 +222,26 @@ export function placeHoursLabel(
 ): string | null {
   const raw = candidate.openingHours;
   if (!raw) return null;
-  if (dateIso !== isoDate(now.getFullYear(), now.getMonth() + 1, now.getDate())) return null;
+  const todayIso = isoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const isToday = dateIso === todayIso;
+  // A future day gets the weekly schedule for that date and nothing
+  // about "now": an opening_hours rule is wall clock time at the
+  // place, and the Date built below carries only the date's own
+  // fields, so the spans do not depend on the device's zone. The
+  // open or closed state right now does, so it stays today only.
+  // A past day, or a date that is not a date, gets nothing.
+  if (!isToday && !(/^\d{4}-\d{2}-\d{2}$/.test(dateIso) && dateIso > todayIso)) return null;
 
   const oh = buildOpeningHours(raw, candidate);
   if (oh === null) return null;
 
-  const dayStart = startOfDay(now);
+  const dayStart = isToday
+    ? startOfDay(now)
+    : new Date(
+        Number(dateIso.slice(0, 4)),
+        Number(dateIso.slice(5, 7)) - 1,
+        Number(dateIso.slice(8, 10)),
+      );
   const dayEnd = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + 1);
   let intervals: Array<[Date, Date, boolean, string | undefined]>;
   let unknown: boolean;
@@ -236,13 +250,17 @@ export function placeHoursLabel(
   let warnings: string[];
   try {
     intervals = oh.getOpenIntervals(dayStart, dayEnd);
-    unknown = oh.getUnknown(now);
-    open = oh.getState(now);
+    unknown = oh.getUnknown(isToday ? now : dayStart);
+    open = oh.getState(isToday ? now : dayStart);
     unknownMs = oh.getOpenDuration(dayStart, dayEnd)[1];
     warnings = oh.getWarnings();
   } catch {
     return null;
   }
+
+  // A future day has no clock reading to vouch for it: any stretch
+  // the parser will not stand behind means no claim at all.
+  if (!isToday && (unknown || !(unknownMs === 0))) return null;
 
   if (intervals.length === 0) {
     // 'Closed today' is a claim, and the design rule above is that
@@ -258,10 +276,12 @@ export function placeHoursLabel(
     // every `> 0` comparison and would otherwise let the closed
     // claim through on a day the parser never vouched for.
     if (unknown || !(unknownMs === 0) || warnings.length > 0) return null;
-    return 'Closed today';
+    return isToday ? 'Closed today' : 'Closed this day';
   }
 
-  if (coversWholeDay(intervals, dayStart, dayEnd) && open && !unknown) return 'Open 24 hours';
+  if (coversWholeDay(intervals, dayStart, dayEnd) && (isToday ? open : true) && !unknown) {
+    return 'Open 24 hours';
+  }
 
   const spans = intervals
     .map(([from, to]) => {
@@ -271,7 +291,7 @@ export function placeHoursLabel(
     })
     .join(', ');
 
-  if (unknown) return spans;
+  if (unknown || !isToday) return spans;
 
   let nextChange: Date | undefined;
   try {

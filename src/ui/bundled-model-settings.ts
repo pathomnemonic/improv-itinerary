@@ -50,8 +50,8 @@ export function bundledModelSectionHtml(status: BundledStatus | null): string {
     case 'unsupported':
       return (
         head +
-        '<p class="muted">The downloadable model is not available in this build on this device. ' +
-        'Pasted confirmations are still read by the built in rules, and anything they cannot read can be added by hand.</p>'
+        '<p class="muted">This device reads pasted confirmations with the built in rules. ' +
+        'Anything they cannot read can be added by hand.</p>'
       );
     case 'ready':
       return (

@@ -8,6 +8,7 @@
 
 import { forecastChipText, type DailyForecast } from '../core/forecast';
 import type { ForecastProvider } from '../services/weather';
+import { asOfLabel, type StoredForecast } from '../services/forecast-last-good';
 
 export interface ForecastChipOptions {
   provider: ForecastProvider;
@@ -42,7 +43,17 @@ export function mount(
     void Promise.resolve()
       .then(() => options.provider.forecastFor(place, options.dateISO))
       .then((forecast: DailyForecast | null) => {
-        if (destroyed || forecast === null) return;
+        if (destroyed) return;
+        if (forecast === null) {
+          // Offline or failed: show the last forecast that did arrive, plainly labelled.
+          const stale = (options.provider as { lastGoodFor?: (p: string, d: string) => StoredForecast | null })
+            .lastGoodFor?.(place, options.dateISO);
+          if (!stale) return;
+          chip.textContent = forecastChipText(stale.forecast) + ' · ' + asOfLabel(stale.fetchedAtMs, Date.now());
+          chip.classList.add('forecast-chip--stale');
+          chip.hidden = false;
+          return;
+        }
         chip.textContent = forecastChipText(forecast);
         chip.hidden = false;
         try {

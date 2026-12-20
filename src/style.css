@@ -452,6 +452,10 @@ li.done > span:first-child {
   vertical-align: 2px;
   white-space: nowrap;
 }
+.forecast-chip--stale {
+  border-style: dashed;
+  color: var(--ink-muted, var(--ink));
+}
 
 .forecast-chip[hidden] {
   display: none;
@@ -7498,9 +7502,9 @@ section.today-shell > h3 {
 }
 
 .startup__btn-primary {
-  background: linear-gradient(120deg, #e4572e, #d63d20);
-  color: var(--ink-shell);
-  box-shadow: 0 10px 24px rgba(90, 30, 5, 0.35);
+  background: var(--coral-strong);
+  color: #fdf5ec;
+  box-shadow: 0 6px 14px rgba(194, 65, 45, 0.32);
 }
 
 /* Iteration 7, shell leg: the quiet action used to be bare text on
@@ -19794,6 +19798,167 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
   position: sticky;
   inset-block-end: 0;
   margin: 0;
-  padding-block: var(--space-3);
-  background: var(--surface);
+  padding-block: var(--space-4) var(--space-3);
+  background: linear-gradient(to bottom, transparent, var(--surface) 35%);
 }
+.traveler-setup .onboarding__brand { margin-block-end: var(--space-3); }
+.traveler-setup .onboarding__title { margin-block-start: var(--space-2); }
+
+/* A day whose stops cannot all happen: one plain line under the heading, never a banner. */
+.day-warn {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--amber-text);
+  font-size: var(--type-small);
+  color: var(--ink);
+}
+
+.backup-pass { display: grid; gap: var(--space-1); font-weight: 600; max-inline-size: 22rem; }
+.backup-pass input { font: inherit; min-block-size: var(--tap-min); padding: 0 var(--space-3); border-radius: var(--radius-card); }
+
+.trip-health__list { display: grid; gap: var(--space-2); margin: 0; padding: 0; }
+.trip-health__item { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; justify-content: space-between; }
+.trip-health__item--warn { border-inline-start: 3px solid var(--warn, var(--ink)); padding-inline-start: var(--space-2); }
+.trip-health__ok { margin: 0; }
+
+/* Category is never colour alone: each also has its own edge pattern, for colour-blind travellers. */
+.card.day ul.plain li.plan-row[data-cat="food"] { border-left-style: double; border-left-width: 5px; }
+.card.day ul.plain li.plan-row[data-cat="sight"] { border-left-style: dotted; border-left-width: 3px; }
+.card.day ul.plain li.plan-row[data-cat="activity"] { border-left-width: 6px; }
+.card.day ul.plain li.plan-row[data-cat="shopping"] { border-left-style: dotted; border-left-width: 3px; }
+
+/* First run text follows the theme's own ink and muted roles. The startup skin once assumed
+   a deep teal ground; the themed ground can be light, and fixed cream text vanished on it. */
+.startup__body { color: var(--ink); }
+.startup__cap,
+.startup__micro { color: var(--muted); }
+.startup__note,
+.startup__span,
+.startup__gl { color: var(--amber-text); }
+
+/* Plan rows wear their kind's colour: a soft tint of the row, a solid time pill, so a day reads by colour as well as by words and edge pattern. */
+.card.day ul.plain li.plan-row[data-cat="transit"] { background: color-mix(in srgb, var(--cat-transit) 13%, var(--surface)); }
+.card.day ul.plain li.plan-row[data-cat="transit"] .time { background: color-mix(in srgb, var(--cat-transit) 82%, #000); color: #fff; }
+.card.day ul.plain li.plan-row[data-cat="food"] { background: color-mix(in srgb, var(--cat-food) 13%, var(--surface)); }
+.card.day ul.plain li.plan-row[data-cat="food"] .time { background: color-mix(in srgb, var(--cat-food) 82%, #000); color: #fff; }
+.card.day ul.plain li.plan-row[data-cat="sight"] { background: color-mix(in srgb, var(--cat-sight) 13%, var(--surface)); }
+.card.day ul.plain li.plan-row[data-cat="sight"] .time { background: color-mix(in srgb, var(--cat-sight) 82%, #000); color: #fff; }
+.card.day ul.plain li.plan-row[data-cat="activity"] { background: color-mix(in srgb, var(--cat-activity) 13%, var(--surface)); }
+.card.day ul.plain li.plan-row[data-cat="activity"] .time { background: color-mix(in srgb, var(--cat-activity) 82%, #000); color: #fff; }
+.card.day ul.plain li.plan-row[data-cat="stay"] { background: color-mix(in srgb, var(--cat-stay) 13%, var(--surface)); }
+.card.day ul.plain li.plan-row[data-cat="stay"] .time { background: color-mix(in srgb, var(--cat-stay) 82%, #000); color: #fff; }
+
+/* Lodging is context for the day, not a timed stop: a quiet band with
+   a house glyph, the night count and the property, drawn apart from
+   the timeline cards. The check in booking row wears the same tint. */
+.stay-band {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md, 12px);
+  background: color-mix(in srgb, var(--cat-stay) 12%, var(--surface));
+  opacity: 1;
+}
+.stay-band::before {
+  content: '\1F6CF\FE0E';
+  font-size: var(--type-caption);
+}
+.stay-band__label {
+  font-size: var(--type-caption);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--cat-stay) 70%, var(--ink));
+  white-space: nowrap;
+}
+.stay-band__name {
+  font-size: var(--type-caption);
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.day-list__row--stay {
+  background: color-mix(in srgb, var(--cat-stay) 12%, var(--surface));
+}
+
+/* To-dos and deadlines that fall due on a day: context beside the
+   timeline, in the same quiet band family as the lodging line. */
+.day-due {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md, 12px);
+  background: color-mix(in srgb, var(--amber-text) 10%, var(--surface));
+}
+.day-due__label {
+  margin: 0;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--amber-text);
+}
+.day-due__list {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--type-caption);
+}
+.day-due__time {
+  color: var(--muted);
+}
+
+/* Map controls in the app's own language: a quiet rounded group on the
+   surface with a hairline and the card shadow, ink icons that follow the
+   palette, a visible focus ring, and no library chrome. */
+.day-map .maplibregl-ctrl-group,
+.plan-map-pane .maplibregl-ctrl-group,
+#plan-map-host .maplibregl-ctrl-group {
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.day-map .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--hairline-strong);
+}
+.day-map .maplibregl-ctrl-group button:hover { background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
+.day-map .maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--coral-strong); outline-offset: -2px; }
+.day-map .maplibregl-ctrl-icon { filter: none; }
+:root[data-theme="midnight"] .day-map .maplibregl-ctrl-icon,
+:root[data-theme="forest"] .day-map .maplibregl-ctrl-icon,
+:root[data-theme="dusk"] .day-map .maplibregl-ctrl-icon { filter: invert(1); }
+.day-map .leaflet-bar {
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.day-map .leaflet-bar a,
+.plan-map-pane .leaflet-bar a { background: var(--surface); color: var(--ink); border-bottom-color: var(--hairline-strong); }
+.day-map .leaflet-bar a:hover { background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
+.day-map .leaflet-bar a:focus-visible { outline: 2px solid var(--coral-strong); outline-offset: -2px; }
+
+/* A labelled segmented group inside a form row (ui/segmented.ts). */
+.seg-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.seg-field__label { font-weight: 600; }
+
+/* Secondary AI requests sit behind one quiet disclosure (import hub, add mode). */
+.import-hub__more { margin-top: var(--space-3); }
+.import-hub__more > summary { cursor: pointer; font-weight: 600; min-block-size: var(--tap-min); display: flex; align-items: center; }
+.import-hub__more > button { display: block; inline-size: 100%; margin-top: var(--space-2); }
+
+/* Essentials: the phrase pack is long, so it opens on a tap; the pack's own heading is the summary. */
+.essentials-fold { margin-top: var(--space-4); }
+.essentials-fold > summary { cursor: pointer; font-weight: 700; font-size: var(--type-screen); min-block-size: var(--tap-min); display: flex; align-items: center; }
+.essentials-fold .survival > h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.import-hub__more > summary::after,
+.essentials-fold > summary::after { content: '\203A'; margin-inline-start: auto; font-size: var(--type-screen); transition: transform var(--motion-fast) ease; }
+.import-hub__more[open] > summary::after,
+.essentials-fold[open] > summary::after { transform: rotate(90deg); }
+.import-hub__more > summary::-webkit-details-marker,
+.essentials-fold > summary::-webkit-details-marker { display: none; }
+
+/* Expense form: only the share box the chosen split needs (data-mode follows the Split control). */
+.money__expense-members input[name^="exp-custom-"],
+.money__expense-members input[name^="exp-percent-"] { display: none; }
+.money__expense-members[data-mode="custom"] input[name^="exp-custom-"],
+.money__expense-members[data-mode="percent"] input[name^="exp-percent-"] { display: inline-block; }

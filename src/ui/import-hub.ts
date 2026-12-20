@@ -11,11 +11,13 @@ import { loadProfile, profileService } from './profile';
 import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
 import type { Trip } from '../core/types';
 import { placesToImportJson, readPlacesFile } from '../parse/places-file';
-import { itineraryPromptText, looksLikeItineraryJson, looksLikeTruncatedJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
+import { downloadFile } from './download-file';
+import { itineraryPromptText, updatePromptText, looksLikeItineraryJson, looksLikeTruncatedJson, mergeImportPlans, parseItineraryJson, type ImportPlan, type PromptMode } from '../parse/itinerary-json';
 import { applyImportPlan, dedupeImportedItems } from '../parse/apply-plan';
 import { geocodeImportItems } from '../parse/geocode';
 import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, applyTickedMoves, type PlanDiff } from '../parse/plan-diff';
 import { dateLabel } from '../core/time';
+import { snapshotTrip, undoImport } from '../services/import-undo';
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -98,9 +100,18 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '</div></details>') +
         '<div class="import-hub__prompts"' + gate(add, 'any') + '>' +
     (add ? '' : '<button type="button" class="btn-primary" data-import-prompt="plan"' + gate(add, 'plan') + '>Copy prompt: plan a new trip</button>') +
-    '<button type="button" class="btn-primary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
-    '<button type="button" class="btn-secondary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
-    '<button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button>' +
+    (add
+      ? '<button type="button" class="btn-primary" data-import-prompt="update">Copy: update my trip with my AI</button>' +
+        '<p class="import-hub__update muted">Your AI sees your trip as it is now and sends back only what changed.</p>' +
+        '<details class="import-hub__more"><summary>More ways to ask</summary>' +
+        '<button type="button" class="btn-secondary" data-import-tripfile>Save my trip as a file for my AI</button>' +
+        '<button type="button" class="btn-secondary" data-import-prompt="convert">Copy prompt: convert my plan</button>' +
+        '<button type="button" class="btn-secondary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
+        '<button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button>' +
+        '</details>'
+      : '<button type="button" class="btn-primary" data-import-prompt="convert"' + gate(add, 'convert') + '>Copy prompt: convert my plan</button>' +
+        '<button type="button" class="btn-secondary" data-import-sendnow>Copy: ask my AI to send the file now</button>' +
+        '<button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button>') +
     '</div>' +
     '<p class="import-hub__copied muted" id="import-copied" role="status"></p>' +
     '<p class="import-step__nav"><button type="button" class="btn-primary" data-step-go="3">I have my AI\u2019s reply</button></p></section>' +
@@ -208,8 +219,13 @@ export interface ImportHubDeps {
   onImported: (tripId: string) => void;
   // Called when the post-import dedupe removed duplicates.
   onDeduped?: (tripId: string, removed: number) => void;
+  // Add mode only: offered after the import so it can be taken back whole.
+  onUndoable?: (tripId: string, undo: () => Promise<number>) => void;
   // Add mode: the reply is merged into this trip; its plans are kept.
   existing?: Trip;
+  // Add mode: the trip as it stands now (the app's own export, with the
+  // traveler's edits), for the "update my trip with my AI" request.
+  currentTripJson?: () => Promise<string>;
 }
 
 export async function copyText(text: string): Promise<boolean> {
@@ -329,7 +345,32 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
     }),
   );
 
-  root.querySelectorAll<HTMLElement>('[data-import-prompt]').forEach((btn) => {
+  let tripFileSaved = false;
+  root.querySelector('[data-import-tripfile]')?.addEventListener('click', () => {
+    void deps.currentTripJson?.().then((json) => {
+      const ok = downloadFile('improv-itinerary.json', json, 'application/json');
+      tripFileSaved = ok;
+      if (copied) {
+        copied.textContent = ok
+          ? 'Saved. Attach improv-itinerary.json to your AI, then press Copy: update my trip with my AI and paste it with the file attached.'
+          : 'The file could not be saved here. Use Copy: update my trip with my AI instead; it carries the trip in the message.';
+      }
+    });
+  });
+  root.querySelectorAll<HTMLElement>('[data-import-prompt="update"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      void (deps.currentTripJson?.() ?? Promise.resolve(null)).then((json) =>
+        copyText(updatePromptText(tripFileSaved ? null : json)).then((ok) => {
+          if (!copied) return;
+          copied.textContent = ok
+            ? 'Copied. Paste it into your AI, then tell it what to change or paste the new booking after it. Paste the reply below; you will see exactly what changes before anything does.'
+            : 'Your browser would not let the app copy. Use Save my trip as a file instead, and attach it.';
+        }),
+      );
+    });
+  });
+
+  root.querySelectorAll<HTMLElement>('[data-import-prompt]:not([data-import-prompt="update"])').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mode = (btn.dataset.importPrompt === 'convert' ? 'convert' : 'plan') as PromptMode;
       void copyText(promptFor(mode)).then((ok) => {
@@ -488,8 +529,16 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
           const ticked = (kind: string): string[] =>
             Array.from(review.querySelectorAll<HTMLInputElement>('input[data-diff="' + kind + '"]:checked')).map((i) => i.dataset.id ?? '');
           const toApply = diff ? planAddsOnly(plan, diff) : plan;
-          void applyImportPlan(deps.repo, toApply, deps.author, deps.existing).then(
+          let undoSnap: Awaited<ReturnType<typeof snapshotTrip>> | null = null;
+          const takeSnap = async (): Promise<void> => {
+            if (deps.existing) undoSnap = await snapshotTrip(deps.repo.rawStore(), deps.existing.id).catch(() => null);
+          };
+          void takeSnap().then(() => applyImportPlan(deps.repo, toApply, deps.author, deps.existing)).then(
             async (res) => {
+              if (undoSnap && deps.onUndoable) {
+                const snap = undoSnap;
+                deps.onUndoable(res.trip.id, () => undoImport(deps.repo.rawStore(), snap));
+              }
               if (diff) {
                 const items = await deps.repo.listTripItems(res.trip.id);
                 for (const id of ticked('change')) {

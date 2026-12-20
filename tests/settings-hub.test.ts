@@ -146,7 +146,7 @@ describe('Settings page (leg E)', () => {
   );
 
   it('keeps all four account states and gives their actions button roles', () => {
-    expect(settingsSegment).toContain('Accounts are not available in this build');
+    expect(settingsSegment).toContain('Your trips are kept on this device');
     expect(settingsSegment).toContain('id="sync-toggle"');
     expect(settingsSegment).toContain('class="btn-primary" data-action="sync-now"');
     expect(settingsSegment).toContain('class="btn-secondary" data-action="sign-out"');

@@ -181,7 +181,7 @@ export class SupabaseProService implements ProService {
   async verifyAndSync(productId: string, token: string): Promise<ProState> {
     if (!this.functions) return this.myPro();
     try {
-      await this.functions.invoke('iap-verify', {
+      await this.functions.invoke('improv-iap-verify', {
         body: { platform: 'ios', product_id: productId, token },
       });
     } catch {

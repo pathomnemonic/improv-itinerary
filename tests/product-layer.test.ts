@@ -261,10 +261,10 @@ describe('onboarding: shown once, and only once', () => {
     expect(shouldShowOnboarding(storage)).toBe(false);
   });
 
-  it('every slide offers Next or Done, and always Skip', () => {
+  it('every slide offers Next or Done, and Skip until the last, which has its own way out', () => {
     for (let i = 0; i < ONBOARDING_SLIDES.length; i++) {
       const html = onboardingSlideHtml(i);
-      expect(html).toContain('data-onboarding="skip"');
+      if (i < ONBOARDING_SLIDES.length - 1) expect(html).toContain('data-onboarding="skip"');
       expect(html).toContain(i === ONBOARDING_SLIDES.length - 1 ? 'data-onboarding="done"' : 'data-onboarding="next"');
     }
   });

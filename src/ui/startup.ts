@@ -40,10 +40,6 @@ export const STARTUP_STRINGS = {
   aiBody:
     'Your AI builds the whole trip from a prompt we give you. Works with ChatGPT, Claude, Gemini or any AI. The most accurate way to get everything in.',
   aiAction: 'Use my AI',
-  forwardTitle: 'Forward a confirmation',
-  forwardAddress: 'trips@improvitinerary.app',
-  forwardNote:
-    'Forwarding is not connected in this build yet. Paste the same email below and it works today.',
   pasteTitle: 'Paste booking text',
   pasteBody: 'Copy from any email, PDF, or message. We pull out the times and the names.',
   pasteAction: 'Find bookings in this text',
@@ -277,23 +273,6 @@ export function mount(container: HTMLElement, options: StartupViewOptions): Star
 
     // The other ways to add bookings, below the AI route.
     root.appendChild(h('div', 'startup__alt-heading', S.otherWaysTitle));
-
-    const forward = h('div', 'startup__card startup__opt');
-    const fb = h('div', 'startup__cbody');
-    const fhead = h('div', 'startup__opthead');
-    fhead.appendChild(h('div', 'startup__ctitle', S.forwardTitle));
-    // The forward badge is always 'Not set up': there is no inbound
-    // receiver in this build, so this card must never report finds.
-    // foundCount belongs to the paste card alone; sharing it here made
-    // a successful paste (or a manual add) read as a forwarded booking
-    // found, which is exactly the claim this card must not make.
-    fhead.appendChild(h('span', 'startup__badge startup__badge-none', 'Not set up'));
-    fb.appendChild(fhead);
-    fb.appendChild(h('div', 'startup__cline', 'Send any flight or hotel email to your trip address:'));
-    fb.appendChild(h('span', 'startup__addrchip', S.forwardAddress));
-    fb.appendChild(h('div', 'startup__cline', S.forwardNote));
-    forward.appendChild(fb);
-    root.appendChild(forward);
 
     const paste = h('div', 'startup__card startup__opt');
     const pb = h('div', 'startup__cbody');

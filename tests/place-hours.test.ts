@@ -228,10 +228,20 @@ describe('placeHoursLabel evaluation', () => {
     expect(placeHoursLabel(candidate(), WED_ISO, WED_11)).toBeNull();
   });
 
-  it('a day other than today: nothing, however good the data', () => {
-    expect(
-      placeHoursLabel(candidate({ openingHours: 'Mo-Su 09:00-17:00' }), '2026-12-03', WED_11),
-    ).toBeNull();
+  it('a future day: that weekday\'s spans, no open-now claim', () => {
+    // WED_ISO is a Wednesday; 2026-12-06 is a Sunday, 2026-12-03 is Thursday.
+    const c = candidate({ openingHours: 'Mo-Sa 09:00-17:00' });
+    expect(placeHoursLabel(c, '2026-12-03', WED_11)).toBe('9:00 AM – 5:00 PM');
+    expect(placeHoursLabel(c, '2026-12-06', WED_11)).toBe('Closed this day');
+    expect(placeHoursLabel(candidate({ openingHours: '24/7' }), '2026-12-03', WED_11)).toBe(
+      'Open 24 hours',
+    );
+  });
+
+  it('a past day or a malformed date: nothing', () => {
+    const c = candidate({ openingHours: 'Mo-Su 09:00-17:00' });
+    expect(placeHoursLabel(c, '2026-11-01', WED_11)).toBeNull();
+    expect(placeHoursLabel(c, 'tomorrow', WED_11)).toBeNull();
   });
 
   it('an unevaluatable value: nothing, never the raw tag text', () => {

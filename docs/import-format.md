@@ -71,3 +71,17 @@ Settings > Use my location is off until the traveler turns it on (`src/ui/locati
 ## Saved places files (Dec 6)
 
 "Open a file" in the import hub also reads a map app's saved places: Google Takeout "Saved places" GeoJSON, a Google Maps list CSV (Title, Note, URL), KML and GPX waypoints (`src/parse/places-file.ts`). Each place becomes an idea on the bench through the normal review. Nothing is fetched; places without a pin simply have no coordinates.
+
+
+## Updating a trip that is already in the app
+
+A trip changes after the first import: the traveler edits stops by hand, books something new, or wants a day reworked. The app never stores the original file. It rebuilds the trip as an import file on demand (`exportTrip`, the same shape as this format), so the file always carries the traveler's own edits.
+
+On the Add to this trip screen, **Copy: update my trip with my AI** copies a request that holds the current trip (or **Save my trip as a file for my AI** saves it to attach for long trips). The AI replies with a small file with `"update": true` at the top level that holds only what is new or changed:
+
+- An entry with the same date and the exact title as one on the trip, with new times: a change.
+- A new entry: an addition.
+- An entry with `"status": "dropped"` and the exact title of a stop on the trip: a removal request. It is ticked in the review, moves the stop to Backup plans, and never cancels a booking.
+- Anything the reply does not mention is unchanged. In an update, unmentioned stops are never listed as left out (in a full reply they still are, unticked).
+
+The review shows the short list and Undo this import takes it all back. The prompt is `updatePromptText` in `src/parse/itinerary-json.ts`; its example (`UPDATE_JSON_EXAMPLE`) is parsed by `tests/update-by-ai.test.ts` so it cannot drift from the reader.
