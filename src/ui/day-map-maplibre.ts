@@ -10,6 +10,7 @@ import {
   legLabelHtml,
   leafletAdapterFactory,
   pinIconHtml,
+  sidePanelInset,
   type DayMapAdapterFactory,
   type DayMapModel,
 } from './day-map';
@@ -84,8 +85,9 @@ export const maplibreAdapterFactory: DayMapAdapterFactory = async (canvas, model
       map.resize();
       const b = new lib.LngLatBounds();
       for (const p of lastPoints) b.extend([p.lng, p.lat]);
+      const side = sidePanelInset();
       map.fitBounds(b, {
-        padding: { top: 64, left: 40, right: 40, bottom: bottomInset + 24 },
+        padding: { top: 64, left: 40, right: side ? side + 24 : 40, bottom: side ? 40 : bottomInset + 24 },
         maxZoom: 15,
         duration: 400,
       });

@@ -12313,7 +12313,7 @@ export class App {
       .join('');
     return (
       '<section class="card money__fx"><h2>Exchange rates</h2>' +
-      '<p class="muted">Your own rates, typed in by hand: nothing is fetched, and a currency with no rate shows no conversion. Converted totals appear beside the totals above, labeled with the date you set the rate.</p>' +
+      '<p class="muted">Type your own rates: nothing is fetched, and a currency with no rate shows no conversion.</p>' +
       (this.fxRateNotice
         ? '<p class="money__fx-notice">' + esc(this.fxRateNotice) + '</p>'
         : '') +

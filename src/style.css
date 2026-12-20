@@ -19585,9 +19585,10 @@ details > summary {
 .money__fx-row > label {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
 }
 .money__fx-row .fx-rate-input {
   width: 6.5rem;

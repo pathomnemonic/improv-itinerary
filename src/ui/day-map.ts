@@ -27,6 +27,25 @@ import type { Item } from '../core/types';
 import type { CorridorCandidate, DayStop, LatLng } from '../core/day-map';
 import type { DayRoute } from '../services/day-route';
 
+/**
+ * On wide screens the Today page is a side panel over the right of the map, not a sheet over its
+ * bottom. When it is, the route has to fit in the part of the map that is still showing.
+ */
+export function sidePanelInset(): number {
+  try {
+    const sheet = document.querySelector('[data-day-map-sheet="on"]') as HTMLElement | null;
+    if (!sheet) return 0;
+    const r = sheet.getBoundingClientRect();
+    // A bottom sheet spans the width; a side panel starts well in from the left and stops short of the top.
+    if (r.left > window.innerWidth * 0.4 && r.width < window.innerWidth * 0.6 && r.height > window.innerHeight * 0.5) {
+      return Math.round(window.innerWidth - r.left);
+    }
+  } catch {
+    // no layout available
+  }
+  return 0;
+}
+
 export const DAY_MAP_STRINGS = {
   heading: 'Day map',
   optimizeLabel: 'Optimize route order',
@@ -273,7 +292,10 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
       map.invalidateSize();
       map.fitBounds(
         L.latLngBounds(lastPoints.map((p) => [p.lat, p.lng] as [number, number])),
-        { paddingTopLeft: [40, 64], paddingBottomRight: [40, bottomInset + 24], maxZoom: 15, animate: true },
+        (() => {
+          const side = sidePanelInset();
+          return { paddingTopLeft: [40, 64] as [number, number], paddingBottomRight: (side ? [side + 24, 40] : [40, bottomInset + 24]) as [number, number], maxZoom: 15, animate: true };
+        })(),
       );
     };
     const render = (m: DayMapModel): void => {
