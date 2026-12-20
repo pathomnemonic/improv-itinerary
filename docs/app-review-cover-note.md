@@ -77,7 +77,7 @@ The following items depend on the owner and are pending:
   group. NOT VERIFIED.
 - App Store Connect: supply the demo account with an active Pro subscription
   in the review information. NOT VERIFIED.
-- Supabase: deploy the iap-verify edge function and set its secrets
+- Supabase: deploy the improv-iap-verify edge function and set its secrets
   (APPLE_IAP_ISSUER_ID, APPLE_IAP_KEY_ID, APPLE_IAP_PRIVATE_KEY). NOT
   VERIFIED.
 - Supabase: deploy the parse-document edge function and configure its model
