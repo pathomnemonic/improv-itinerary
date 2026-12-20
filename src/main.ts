@@ -336,4 +336,7 @@ async function bootWithRetry(): Promise<void> {
   }
 }
 
+// Hardware back: close a sheet, then go back a screen, then leave. A no-op off native.
+void import('./services/native-back').then((m) => m.installBackButton()).catch(() => undefined);
+
 void bootWithRetry();
