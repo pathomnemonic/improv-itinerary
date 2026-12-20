@@ -100,7 +100,8 @@ export function renderBootFailure(
   entry?: ErrorLogEntry,
 ): void {
   const stepDetail = entry
-    ? '<p>' + escapeHtml(entry.message) + '</p>'
+    ? '<p>' + escapeHtml(entry.message) + '</p>' +
+      '<p>' + escapeHtml(entry.context) + '</p>'
     : '';
   const shareButton = entry
     ? '<button type="button" data-boot-share>Share diagnostics</button>'

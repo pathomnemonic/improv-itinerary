@@ -244,7 +244,7 @@ describe('Gate 4: vault engine creation failure does not stop boot', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Gate 5: failure screen shows step and message
+// Gate 5: failure screen shows step, context, and message
 // ---------------------------------------------------------------------------
 
 describe('Gate 5: failure screen renders step and message', () => {
@@ -253,7 +253,7 @@ describe('Gate 5: failure screen renders step and message', () => {
     delete (globalThis as { navigator?: unknown }).navigator;
   });
 
-  it('renderBootFailure with an entry renders the message and a share control', () => {
+  it('renderBootFailure with an entry renders the message, context, and a share control', () => {
     (globalThis as { window?: unknown }).window = { location: { reload: vi.fn() } };
     // Node exposes navigator as a getter only global; define it
     // instead of assigning to it.
@@ -294,6 +294,14 @@ describe('Gate 5: failure screen renders step and message', () => {
 
     // The step message is visible.
     expect(root.innerHTML).toContain('account.init did not finish within 10000 ms');
+    // The entry's recorded context is visible (FV-27 residual i).
+    expect(root.innerHTML).toContain('account.init');
+    // Settlement repair (disclosed): the context must stand as its own
+    // line. The plain substring assertion above cannot tell the context
+    // apart from the message, which itself contains 'account.init', so
+    // it passes against the pre fix render too; this paragraph pin is
+    // the one that fails there.
+    expect(root.innerHTML).toContain('<p>account.init</p>');
     // The heading is still there.
     expect(root.innerHTML).toContain('could not start');
     // The share control exists.
