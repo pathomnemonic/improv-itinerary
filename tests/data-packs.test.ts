@@ -32,7 +32,6 @@ import {
   type DataPackNetworkPort,
   sha256Hex,
   verifySignature,
-  DATA_PACK_PUBLIC_KEY_JWK,
 } from '../src/services/data-packs';
 import {
   renderOfferSheet,
@@ -86,13 +85,26 @@ function packToBytes(pack: DataPack): { bytes: ArrayBuffer; text: string } {
   return { bytes, text };
 }
 
-// A test key pair (P-256) for signing. This matches the public key in the service.
+// A test key pair (P-256) for signing, used only inside this test file.
+// It deliberately does NOT match the production key shipped in the
+// service; tests inject its public half through the service's seam.
 const TEST_PRIVATE_KEY_JWK: JsonWebKey = {
   kty: 'EC',
   crv: 'P-256',
   x: 'jkVJreVXW_3zc7DnlOsTIsdoMUZ4LPrTVw0q8FPb9yY',
   y: 'OA3ugqgoHfllMFkcB7Wvztq5DN590kz7jsmF3UULPHk',
   d: 'OdK-TLezkWmCjhgxDfZ5cFl6uOiwl-BsuwgNKjoojEU',
+  ext: true,
+};
+
+// The public half of the test pair above. Tests verify against this,
+// never against the production key shipped in the service: the shipped
+// key is the owner's production key, and the test pair is self contained.
+const TEST_PUBLIC_KEY_JWK: JsonWebKey = {
+  kty: 'EC',
+  crv: 'P-256',
+  x: 'jkVJreVXW_3zc7DnlOsTIsdoMUZ4LPrTVw0q8FPb9yY',
+  y: 'OA3ugqgoHfllMFkcB7Wvztq5DN590kz7jsmF3UULPHk',
   ext: true,
 };
 
@@ -298,7 +310,7 @@ describe('G6: Tampered pack / hash mismatch', () => {
     const tampered = new Uint8Array(originalBytes);
     tampered[0] = tampered[0] ^ 0xff;
 
-    const valid = await verifySignature(tampered.buffer, signature, DATA_PACK_PUBLIC_KEY_JWK);
+    const valid = await verifySignature(tampered.buffer, signature, TEST_PUBLIC_KEY_JWK);
     expect(valid).toBe(false);
   });
 
@@ -325,7 +337,7 @@ describe('G6: Tampered pack / hash mismatch', () => {
       connectionType() { return 'wifi'; },
     };
 
-    const service = new DataPackService({ storage, network, baseUrl: 'https://example.com/packs' });
+    const service = new DataPackService({ storage, network, baseUrl: 'https://example.com/packs', publicKey: TEST_PUBLIC_KEY_JWK });
     // Set the base URL for this test by providing a custom manifest
         try {
       await service.fetchManifest();
@@ -380,7 +392,7 @@ describe('G7: Interrupted install preserves previous version', () => {
     const manifest: DataPackManifest = { manifestVersion: 1, generatedAt: '2026-12-21T00:00:00Z', packs: [entry] };
     const network = makeNetworkPort({ Portugal: PORTUGAL_PACK }, manifest);
 
-    const service = new DataPackService({ storage: failStorage, network, baseUrl: 'https://example.com/packs' });
+    const service = new DataPackService({ storage: failStorage, network, baseUrl: 'https://example.com/packs', publicKey: TEST_PUBLIC_KEY_JWK });
         try {
       await service.fetchManifest();
       const result = await service.downloadAndInstall('Portugal', entry, 'trip1');
@@ -706,7 +718,7 @@ describe('G13: Privacy', () => {
       connectionType() { return 'wifi'; },
     };
 
-    const service = new DataPackService({ storage, network, baseUrl: 'https://example.com/packs' });
+    const service = new DataPackService({ storage, network, baseUrl: 'https://example.com/packs', publicKey: TEST_PUBLIC_KEY_JWK });
         try {
       await service.fetchManifest();
       await service.downloadAndInstall('Portugal', entry, 'trip1');
@@ -864,7 +876,7 @@ describe('ECDSA signature verification', () => {
   it('a correct signature passes', async () => {
     const { bytes } = packToBytes(PORTUGAL_PACK);
     const signature = await signPack(bytes);
-    const valid = await verifySignature(bytes, signature, DATA_PACK_PUBLIC_KEY_JWK);
+    const valid = await verifySignature(bytes, signature, TEST_PUBLIC_KEY_JWK);
     expect(valid).toBe(true);
   });
 
@@ -876,7 +888,7 @@ describe('ECDSA signature verification', () => {
     const tampered = btoa(String.fromCharCode(sigBytes.charCodeAt(0) ^ 0xff) + sigBytes.slice(1));
     // May throw or return false
     try {
-      const valid = await verifySignature(bytes, tampered, DATA_PACK_PUBLIC_KEY_JWK);
+      const valid = await verifySignature(bytes, tampered, TEST_PUBLIC_KEY_JWK);
       expect(valid).toBe(false);
     } catch {
       // Some implementations throw on a malformed signature; that is also rejection.

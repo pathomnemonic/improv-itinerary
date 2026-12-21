@@ -1,6 +1,6 @@
 {
   "manifestVersion": 1,
-  "generatedAt": "2026-12-21T08:26:34.729Z",
+  "generatedAt": "2026-12-21T08:47:14.851Z",
   "packs": [
     {
       "name": "Japan",
@@ -8,7 +8,7 @@
       "version": "1.0.0",
       "size": 3594,
       "sha256": "0108134e29e42bc091067f70b490718947457b8d26d2780822d59a905f71a580",
-      "signature": "SLSikwz4O6g8Zds8Ov8dL4wPsmndLenMlK/T0dtDe5uK+BNtsRrptb4a3+G1mqx5dirK9wyhuCMrWjcx9aBMwg==",
+      "signature": "ILD8mMemBwFlJjrodjsHhQ32JnIcm5N7toXO+IlBOFev3Cuop9XE02AhJoNY/zrjVmOVcZh9+VLU9T0sOPAWRA==",
       "publishedAt": "2026-12-21",
       "minAppVersion": "1.0.0",
       "withdrawn": false,
@@ -28,7 +28,7 @@
       "version": "1.0.0",
       "size": 3212,
       "sha256": "215b390c0d40e2837f01cb3a34cd6ec13ae5d49f397566531dca50094976bb09",
-      "signature": "793mChoDd9PgMqXxCATMvn7dZzseOsMErCmudpxOQGiJROxXfaxHCBk2hcyZ00vO9MVdB3petpapXYyp4i3Jug==",
+      "signature": "uMedbQg1BT6lJT6o764syBlCXljUKHZlr7cz4i1ARmUhnQKp9ZoYzTp5d0ki7dV0d9Bk2YoTOLKHRSkZolHJ7w==",
       "publishedAt": "2026-12-21",
       "minAppVersion": "1.0.0",
       "withdrawn": false,
