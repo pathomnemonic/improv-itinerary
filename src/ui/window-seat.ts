@@ -1,45 +1,247 @@
-// The view from a window seat, drawn while a flight is in the air: a rounded window
-// frame, the sky for the hour, slow clouds, the wing, and a small plane on an arc from
-// where you took off to where you land. Decoration with the one fact that matters
-// (time left); reduced motion keeps it still.
-import type { WindowSeat } from '../core/window-seat';
+// Window seat view: a small porthole on a flight booking showing the flight
+// as a curved line across a stylised globe, with progress by the schedule.
+// Schedule only, no live tracking, no network.
+//
+// Framework free, built with createElement so text is never parsed as markup.
+// SVG text via textContent only. Tokens only for styling; the spec author
+// writes the .window-seat* rules in src/style.css.
 
-const SKY: Record<WindowSeat['light'], [string, string]> = {
-  dawn: ['#f4b58c', '#7fa6c9'],
-  day: ['#9fd0f2', '#4f93d1'],
-  dusk: ['#f08a5d', '#3b3a74'],
-  night: ['#1b2a4a', '#0a1020'],
-};
+import { arcPoints, progress, type GeoPoint } from '../core/great-circle';
+import { project, type GlobeCenter } from '../core/globe-projection';
+import { airportByCode } from '../data/airports';
 
-function left(min: number): string {
-  if (min >= 120) return Math.floor(min / 60) + ' h ' + (min % 60 ? (min % 60) + ' min' : '').trim();
-  return min + ' min';
+/** The narrow flight shape: only what the view draws. */
+export interface WindowSeatFlight {
+  fromCode: string;
+  toCode: string;
+  departureUtc: string;
+  arrivalUtc: string;
 }
 
-let seatSerial = 0;
+export interface WindowSeatHandle {
+  destroy(): void;
+}
 
-export function windowSeatCard(w: WindowSeat): HTMLElement {
-  const [top, bottom] = SKY[w.light];
-  const uid = 'wseat-' + ++seatSerial;
-  const card = document.createElement('section');
-  card.className = 'wseat wseat--' + w.light;
-  const route = w.from && w.to ? w.from + ' to ' + w.to : w.item.title;
-  card.setAttribute('aria-label', 'In the air, ' + route + ', ' + left(w.minutesLeft) + ' to go');
-  const x = (8 + w.progress * 84).toFixed(1);
-  const y = (30 - Math.sin(w.progress * Math.PI) * 18).toFixed(1);
-  card.innerHTML =
-    '<svg class="wseat__window" viewBox="0 0 100 64" aria-hidden="true">' +
-    '<defs><linearGradient id="' + uid + '-sky" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + top + '"/><stop offset="1" stop-color="' + bottom + '"/></linearGradient>' +
-    '<clipPath id="' + uid + '-pane"><rect x="26" y="4" width="48" height="56" rx="22"/></clipPath></defs>' +
-    '<rect class="wseat__frame" x="22" y="0" width="56" height="64" rx="26"/>' +
-    '<g clip-path="url(#' + uid + '-pane)"><rect x="26" y="4" width="48" height="56" fill="url(#' + uid + '-sky)"/>' +
-    '<g class="wseat__clouds"><ellipse cx="38" cy="22" rx="10" ry="3"/><ellipse cx="46" cy="20" rx="7" ry="3"/><ellipse cx="62" cy="36" rx="11" ry="3"/><ellipse cx="55" cy="34" rx="6" ry="2.5"/></g>' +
-    (w.light === 'night' ? '<g class="wseat__stars"><circle cx="34" cy="14" r=".7"/><circle cx="52" cy="10" r=".6"/><circle cx="66" cy="18" r=".7"/><circle cx="44" cy="28" r=".5"/></g>' : '') +
-    '<path class="wseat__wing" d="M26 60 L26 50 Q46 44 74 40 L74 60 Z"/></g>' +
-    '<rect class="wseat__shade" x="30" y="4" width="40" height="10" rx="4"/></svg>' +
-    '<div class="wseat__words"><p class="wseat__kicker">In the air</p><p class="wseat__route"></p><p class="wseat__left"></p>' +
-    '<svg class="wseat__arc" viewBox="0 0 100 36" aria-hidden="true"><path d="M8 30 Q50 -6 92 30"/><circle cx="' + x + '" cy="' + y + '" r="3"/></svg></div>';
-  (card.querySelector('.wseat__route') as HTMLElement).textContent = route;
-  (card.querySelector('.wseat__left') as HTMLElement).textContent = left(w.minutesLeft) + ' to go';
-  return card;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const ARC_SEGMENTS = 100;
+const TIMER_MS = 60_000; // once a minute
+
+function svgEl<K extends keyof SVGElementTagNameMap>(tag: K): SVGElementTagNameMap[K] {
+  return document.createElementNS(SVG_NS, tag);
+}
+
+function svgElAny(tag: string): SVGElement {
+  return document.createElementNS(SVG_NS, tag);
+}
+
+/**
+ * Mount the window seat view into `host` for the given flight.
+ *
+ * Returns a handle with destroy(). If either airport is not in the table,
+ * or either instant is missing, the view does not render: the host is left
+ * empty and the handle's destroy is a no-op.
+ */
+export function mountWindowSeat(
+  host: HTMLElement,
+  flight: WindowSeatFlight,
+): WindowSeatHandle {
+  const noop: WindowSeatHandle = { destroy() {} };
+
+  if (!flight.fromCode || !flight.toCode || !flight.departureUtc || !flight.arrivalUtc) {
+    return noop;
+  }
+
+  const fromAirport = airportByCode(flight.fromCode);
+  const toAirport = airportByCode(flight.toCode);
+  if (!fromAirport || !toAirport) return noop;
+
+  const from: GeoPoint = { lat: fromAirport.lat, lon: fromAirport.lon };
+  const to: GeoPoint = { lat: toAirport.lat, lon: toAirport.lon };
+
+  // Arc and centre.
+  const pts = arcPoints(from, to, ARC_SEGMENTS);
+  const midIdx = Math.floor(pts.length / 2);
+  const center: GlobeCenter = { lat: pts[midIdx].lat, lon: pts[midIdx].lon };
+
+  // Build SVG.
+  const svg = svgEl('svg');
+  svg.setAttribute('viewBox', '-1.15 -1.15 2.3 2.3');
+  svg.setAttribute('class', 'window-seat');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Flight from ' + flight.fromCode + ' to ' + flight.toCode);
+  svg.setAttribute('focusable', 'false');
+
+  // Globe disc.
+  const disc = svgEl('circle');
+  disc.setAttribute('cx', '0');
+  disc.setAttribute('cy', '0');
+  disc.setAttribute('r', '1');
+  disc.setAttribute('class', 'window-seat__globe');
+  svg.appendChild(disc);
+
+  // Graticule: lines every 30 degrees of latitude and longitude. Visible side only.
+  const gratGroup = svgElAny('g');
+  gratGroup.setAttribute('class', 'window-seat__graticule');
+
+  // Latitude lines.
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const segs: string[] = [];
+    let drawing = false;
+    for (let lon = -180; lon <= 180; lon += 2) {
+      const p = project(lat, lon, center);
+      if (p.visible) {
+        segs.push((drawing ? 'L' : 'M') + p.x.toFixed(4) + ',' + (-p.y).toFixed(4));
+        drawing = true;
+      } else {
+        drawing = false;
+      }
+    }
+    if (segs.length > 1) {
+      const path = svgEl('path');
+      path.setAttribute('d', segs.join(' '));
+      path.setAttribute('class', 'window-seat__grat-line');
+      gratGroup.appendChild(path);
+    }
+  }
+
+  // Longitude lines.
+  for (let lon = -180; lon < 180; lon += 30) {
+    const segs: string[] = [];
+    let drawing = false;
+    for (let lat = -90; lat <= 90; lat += 2) {
+      const p = project(lat, lon, center);
+      if (p.visible) {
+        segs.push((drawing ? 'L' : 'M') + p.x.toFixed(4) + ',' + (-p.y).toFixed(4));
+        drawing = true;
+      } else {
+        drawing = false;
+      }
+    }
+    if (segs.length > 1) {
+      const path = svgEl('path');
+      path.setAttribute('d', segs.join(' '));
+      path.setAttribute('class', 'window-seat__grat-line');
+      gratGroup.appendChild(path);
+    }
+  }
+  svg.appendChild(gratGroup);
+
+  // Arc path: dotted, visible side only. Consecutive visible points form
+  // segments; a run of hidden points breaks the path (never drawn as a
+  // straight chord across the disc).
+  const arcGroup = svgElAny('g');
+  arcGroup.setAttribute('class', 'window-seat__arc');
+  function buildArcPath(): void {
+    arcGroup.replaceChildren();
+    const segs: string[] = [];
+    let drawing = false;
+    for (const pt of pts) {
+      const p = project(pt.lat, pt.lon, center);
+      if (p.visible) {
+        segs.push((drawing ? 'L' : 'M') + p.x.toFixed(4) + ',' + (-p.y).toFixed(4));
+        drawing = true;
+      } else {
+        drawing = false;
+      }
+    }
+    if (segs.length > 0) {
+      const path = svgEl('path');
+      path.setAttribute('d', segs.join(' '));
+      path.setAttribute('class', 'window-seat__arc-line');
+      arcGroup.appendChild(path);
+    }
+  }
+  buildArcPath();
+  svg.appendChild(arcGroup);
+
+  // Endpoint dots and IATA labels.
+  const endpointsGroup = svgElAny('g');
+  endpointsGroup.setAttribute('class', 'window-seat__endpoints');
+
+  function buildEndpoints(): void {
+    endpointsGroup.replaceChildren();
+    const fromP = project(from.lat, from.lon, center);
+    if (fromP.visible) {
+      const dot = svgEl('circle');
+      dot.setAttribute('cx', fromP.x.toFixed(4));
+      dot.setAttribute('cy', (-fromP.y).toFixed(4));
+      dot.setAttribute('r', '0.04');
+      dot.setAttribute('class', 'window-seat__dot window-seat__dot--from');
+      endpointsGroup.appendChild(dot);
+      const label = svgEl('text');
+      label.setAttribute('x', (fromP.x + 0.06).toFixed(4));
+      label.setAttribute('y', (-fromP.y + 0.02).toFixed(4));
+      label.setAttribute('class', 'window-seat__label');
+      label.textContent = flight.fromCode;
+      endpointsGroup.appendChild(label);
+    }
+    const toP = project(to.lat, to.lon, center);
+    if (toP.visible) {
+      const dot = svgEl('circle');
+      dot.setAttribute('cx', toP.x.toFixed(4));
+      dot.setAttribute('cy', (-toP.y).toFixed(4));
+      dot.setAttribute('r', '0.04');
+      dot.setAttribute('class', 'window-seat__dot window-seat__dot--to');
+      endpointsGroup.appendChild(dot);
+      const label = svgEl('text');
+      label.setAttribute('x', (toP.x + 0.06).toFixed(4));
+      label.setAttribute('y', (-toP.y + 0.02).toFixed(4));
+      label.setAttribute('class', 'window-seat__label');
+      label.textContent = flight.toCode;
+      endpointsGroup.appendChild(label);
+    }
+  }
+  buildEndpoints();
+  svg.appendChild(endpointsGroup);
+
+  // Plane glyph at the current progress point.
+  const planeGroup = svgElAny('g');
+  planeGroup.setAttribute('class', 'window-seat__plane');
+
+  function buildPlane(): void {
+    planeGroup.replaceChildren();
+    const t = progress(flight.departureUtc, flight.arrivalUtc, new Date().toISOString());
+    // Find the arc point closest to t.
+    const idx = Math.min(Math.round(t * ARC_SEGMENTS), pts.length - 1);
+    const pt = pts[Math.max(0, idx)];
+    const p = project(pt.lat, pt.lon, center);
+    if (!p.visible) return;
+    // A small triangle as the plane glyph.
+    const size = 0.05;
+    const cx = p.x;
+    const cy = -p.y;
+    const tri = svgEl('polygon');
+    tri.setAttribute(
+      'points',
+      `${(cx).toFixed(4)},${(cy - size * 1.5).toFixed(4)} ${(cx - size).toFixed(4)},${(cy + size).toFixed(4)} ${(cx + size).toFixed(4)},${(cy + size).toFixed(4)}`,
+    );
+    tri.setAttribute('class', 'window-seat__plane-glyph');
+    planeGroup.appendChild(tri);
+  }
+  buildPlane();
+  svg.appendChild(planeGroup);
+
+  host.appendChild(svg);
+
+  // Timer: once a minute, recompute progress and move the glyph.
+  // Reduced motion: no timer at all (static progress).
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const reducedMotion =
+    typeof matchMedia === 'function' &&
+    matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reducedMotion) {
+    timer = setInterval(() => {
+      buildPlane();
+    }, TIMER_MS);
+  }
+
+  return {
+    destroy() {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+      svg.remove();
+    },
+  };
 }

@@ -21021,3 +21021,16 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 }
 .book-page--zine .book-page__route { block-size: calc(var(--zu) * 4.5); padding: calc(var(--zu) * 0.4); }
 .book-page--zine .book-page__photos img { inline-size: calc(33% - var(--space-2)); }
+
+/* Window seat (ui/window-seat.ts): the flight as a curved line over a small globe. The SVG's viewBox is
+   about 2.3 units wide, so strokes and the label size are written in those units, not pixels. */
+:root { --type-seat-label: 0.15px; }
+.window-seat-host { display: grid; justify-items: center; margin-block: var(--space-3); }
+.window-seat { inline-size: min(100%, 13rem); block-size: auto; overflow: visible; }
+.window-seat__globe { fill: color-mix(in srgb, var(--teal, #2f8f94) 38%, var(--surface)); stroke: var(--hairline-strong, var(--hairline)); stroke-width: 0.025; }
+.window-seat__grat-line { fill: none; stroke: color-mix(in srgb, var(--ink) 22%, transparent); stroke-width: 0.008; }
+.window-seat__arc-line { fill: none; stroke: var(--amber, #f2b544); stroke-width: 0.03; stroke-linecap: round; stroke-dasharray: 0.01 0.07; }
+.window-seat__dot { fill: var(--ink); stroke: var(--surface); stroke-width: 0.015; }
+.window-seat__dot--to { fill: var(--amber, #f2b544); }
+.window-seat__label { font-size: var(--type-seat-label); font-weight: 700; letter-spacing: 0.06em; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 0.04; stroke-linejoin: round; }
+.window-seat__plane-glyph { fill: var(--ink); stroke: var(--surface); stroke-width: 0.015; stroke-linejoin: round; }

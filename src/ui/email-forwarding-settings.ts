@@ -16,6 +16,7 @@ export interface EmailForwardingState {
   enabled: boolean;
   waitingCount: number;
   domain: string;
+  configured: boolean;
   pro: ProState | null;
 }
 
@@ -25,6 +26,18 @@ function esc(s: string): string {
 
 const LOCK = '<span class="pro-lock" role="img" aria-label="Pro" title="Pro">\uD83D\uDD12</span> ';
 
+/**
+ * A domain counts as configured when it is set to a real value:
+ * not undefined, not the empty string, and not the placeholder
+ * example.com. Any other value is accepted without further
+ * validation.
+ */
+export function isEmailDomainConfigured(domain: string | undefined): boolean {
+  if (!domain) return false;
+  if (domain === 'example.com') return false;
+  return true;
+}
+
 export function emailForwardingSectionHtml(state: EmailForwardingState): string {
   const head =
     '<h2>Email forwarding</h2>' +
@@ -32,6 +45,10 @@ export function emailForwardingSectionHtml(state: EmailForwardingState): string 
 
   if (!state.signedIn) {
     return head + '<p class="muted">Sign in with account sync on to use email forwarding.</p>';
+  }
+
+  if (!state.configured) {
+    return head + '<p class="muted">Email forwarding is not available yet.</p>';
   }
 
   if (!state.token) {
@@ -163,12 +180,12 @@ export async function wireEmailForwardingSettings(root: HTMLElement, renderSetti
 export async function getEmailForwardingState(pro: ProState | null): Promise<EmailForwardingState> {
   const client = createSupabaseClient();
   if (!client) {
-    return { signedIn: false, token: null, enabled: false, waitingCount: 0, domain: '', pro };
+    return { signedIn: false, token: null, enabled: false, waitingCount: 0, domain: '', configured: false, pro };
   }
 
   const { data: userData } = await client.auth.getUser();
   if (!userData?.user) {
-    return { signedIn: false, token: null, enabled: false, waitingCount: 0, domain: '', pro };
+    return { signedIn: false, token: null, enabled: false, waitingCount: 0, domain: '', configured: false, pro };
   }
 
   // Read the address row.
@@ -191,6 +208,7 @@ export async function getEmailForwardingState(pro: ProState | null): Promise<Ema
   // Domain from env.
   const env = import.meta.env;
   const domain = env.VITE_EMAIL_DOMAIN ?? 'example.com';
+  const configured = isEmailDomainConfigured(env.VITE_EMAIL_DOMAIN as string | undefined);
 
   return {
     signedIn: true,
@@ -198,6 +216,7 @@ export async function getEmailForwardingState(pro: ProState | null): Promise<Ema
     enabled: addrRow?.enabled ?? false,
     waitingCount,
     domain,
+    configured,
     pro,
   };
 }
