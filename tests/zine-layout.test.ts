@@ -81,6 +81,11 @@ function makeFakeBook(dayCount: number): TripBook {
       stops: [
         { time: '10:00 AM', title: `Stop ${i + 1}A`, note: '', fate: 'planned' },
       ],
+      route: [],
+      photos: [],
+      weatherLine: null,
+      oneLine: null,
+      finished: false,
     });
   }
   return {
