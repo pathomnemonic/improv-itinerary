@@ -306,7 +306,10 @@ import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { conflictsFor } from '../core/group-conflicts';
 import { geographyFindings, lintDay } from '../core/plan-lint';
 import { dateGuard } from '../core/date-guard';
-import { jetLagFor } from '../core/jet-lag';
+import { jetLagFor, jetLagPlanFor } from '../core/jet-lag';
+import { generateFlightCheckins } from '../core/flight-checkin-gen';
+import { flightCarbon, tripCarbonTotal } from '../core/carbon';
+import { compensationForItem } from '../core/compensation';
 import { mealFindings } from '../core/meal-gaps';
 import { headsUpCard } from './heads-up';
 import { whatIfCard } from './what-if-card';
@@ -6356,10 +6359,21 @@ export class App {
             ' to ' +
             esc(bk.toCode ?? '') +
             (bk.departureUtc
-              ? ' · departs ' +
-                esc(flightTimeLabel(bk.departureUtc, bk.fromCode, bk.fromCity))
-              : '') +
-            '</div>';
+            ? ' · departs ' +
+            esc(flightTimeLabel(bk.departureUtc, bk.fromCode, bk.fromCity))
+            : '') +
+            '</div>' +
+            (() => {
+            const carbonResult = flightCarbon(item);
+            const carbonLine = carbonResult
+            ? '<div class="muted flight-carbon">About ' + esc(String(carbonResult.estimateKg)) + ' kg CO2e (' + esc(String(carbonResult.distanceKm)) + ' km)</div>'
+            : '';
+            const compResult = compensationForItem(item);
+            const compLine = compResult
+            ? '<div class="muted flight-compensation">' + esc(compResult.description) + (compResult.airlineLink ? ' <a href="' + esc(compResult.airlineLink) + '" target="_blank" rel="noopener">Airline website</a>' : '') + '</div>'
+            : '';
+            return carbonLine + compLine;
+            })();
         } else {
           detail =
             '<div class="muted">' +
@@ -6846,8 +6860,20 @@ export class App {
     const familyRetired = new Set(familyPlan.retire.map((c) => c.id));
     for (const id of familyRetired) await this.repo.removeCheck(id);
 
-    if (familyPlan.create.length === 0 && familyRetired.size === 0) return afterEntry;
-    return [...afterEntry.filter((c) => !familyRetired.has(c.id)), ...familyPlan.create];
+    const afterFamily =
+      familyPlan.create.length === 0 && familyRetired.size === 0
+        ? afterEntry
+        : [...afterEntry.filter((c) => !familyRetired.has(c.id)), ...familyPlan.create];
+
+    // Flight check-in reminders (F1 item 36): the same create, keep,
+    // retire reconciler contract as the two generators above.
+    const flightPlan = generateFlightCheckins(trip, items, afterFamily, todayIso());
+    for (const check of flightPlan.create) await this.repo.saveCheck(check);
+    const flightRetired = new Set(flightPlan.retire.map((c) => c.id));
+    for (const id of flightRetired) await this.repo.removeCheck(id);
+
+    if (flightPlan.create.length === 0 && flightRetired.size === 0) return afterFamily;
+    return [...afterFamily.filter((c) => !flightRetired.has(c.id)), ...flightPlan.create];
   }
 
   // The pinned country review card above the first day in a new country
@@ -7133,7 +7159,9 @@ export class App {
       const dayIds = new Set(dayItems.map((i) => i.id));
       const guard = dateGuard(items).filter((f) => f.itemIds.some((id) => dayIds.has(id)));
       const jet = jetLagFor(items, day.date);
-      const card = headsUpCard([...lintDay(day, dayItems, { todayISO: todayIso(), previousDayItems }), ...guard, ...(jet ? [jet] : []), ...mealFindings(dayItems, day.date === todayIso() ? nowMin : undefined)].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1)));
+      const jetPlan = jetLagPlanFor(items, day.date);
+      const jetPlanFindings = jetPlan ? jetPlan.entries.map((e) => ({ kind: 'jet-lag-plan' as const, severity: 'note' as const, itemIds: [] as string[], text: e.suggestion })) : [];
+      const card = headsUpCard([...lintDay(day, dayItems, { todayISO: todayIso(), previousDayItems }), ...guard, ...(jet ? [jet] : []), ...jetPlanFindings, ...mealFindings(dayItems, day.date === todayIso() ? nowMin : undefined)].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1)));
       const ask = whatIfCard(dayItems);
       const kids = [card, ask].filter((x): x is HTMLElement => x !== null);
       if (kids.length) host.replaceChildren(...kids);
@@ -10311,6 +10339,7 @@ export class App {
     const checks = await this.repo.listChecks(tripId);
     const photos = await this.repo.listPhotosForTrip(tripId);
     const stats = buildWrapped({ trip, days, items, events, checks, photos, nowISO: todayIso() });
+    const wrappedCarbon = tripCarbonTotal(items, tripId);
     this.root.innerHTML =
       '<header><a href="#/trip/' +
       esc(trip.id) +
@@ -10325,7 +10354,7 @@ export class App {
       this.mounts.push(
         mountWrapped(el as HTMLElement, {
           stats,
-          lines: wrappedLines(stats),
+          lines: [...wrappedLines(stats), ...(wrappedCarbon.totalKg > 0 ? ['Flights on this trip produced about ' + String(wrappedCarbon.totalKg) + ' kg of CO2e.'] : [])],
           tripTitle: trip.title,
           // The poster is a keepsake: its date span carries the year.
           dateSpan:
@@ -11917,6 +11946,7 @@ export class App {
     const days = await this.repo.listDays(tripId);
     const items = await this.repo.listTripItems(tripId);
     const view = buildMoneyView({ trip, days, items });
+    const carbonTotal = tripCarbonTotal(items, tripId);
     const fx = await this.repo.getFxSettings();
     const splitHtml = await this.moneySplitSection(trip, items);
     // Money completion: the shared expense ledger, ECB conversion,
@@ -11946,6 +11976,7 @@ export class App {
       s.money +
       '</h1></header><main>' +
       this.kitStrip(trip.id, 'money') +
+      (carbonTotal.totalKg > 0 ? '<p class="muted money-carbon">Flights on this trip: about ' + String(carbonTotal.totalKg) + ' kg CO2e total</p>' : '') +
       this.moneyOverviewHtml(view, fx, trip.id) +
       this.moneyFxSectionHtml(view, fx) +
       moneyChartHtml(view.spendItemsByCurrency, items) +

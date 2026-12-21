@@ -19962,3 +19962,8 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .money__expense-members input[name^="exp-percent-"] { display: none; }
 .money__expense-members[data-mode="custom"] input[name^="exp-custom-"],
 .money__expense-members[data-mode="percent"] input[name^="exp-percent-"] { display: inline-block; }
+
+/* F1 bundle: flight carbon and compensation lines */
+.flight-carbon { font-size: var(--type-small, 0.85em); opacity: 0.8; margin-top: var(--space-1, 0.25rem); }
+.flight-compensation { font-size: var(--type-small, 0.85em); opacity: 0.8; margin-top: var(--space-1, 0.25rem); }
+.money-carbon { font-size: var(--type-small, 0.85em); opacity: 0.8; margin-bottom: var(--space-2, 0.5rem); }
