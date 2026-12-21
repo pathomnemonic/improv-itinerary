@@ -5,6 +5,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import { MapsLinkLocateService } from './capabilities';
+import { getErrorLog } from './error-log';
 import { showToast } from '../ui/toast';
 import type { LocateService } from './capabilities';
 
@@ -101,7 +102,10 @@ export class CapacitorLocateService implements PositionLocateService {
         accuracyM: pos.coords.accuracy,
         atISO: new Date(pos.timestamp).toISOString(),
       };
-    } catch {
+    } catch (err) {
+      // The traveler still gets the plain null result, but the reason is
+      // kept in the on device error log instead of being swallowed.
+      getErrorLog().record('error', err, 'locate currentPosition');
       return null;
     }
   }
