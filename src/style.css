@@ -20933,7 +20933,7 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
   display: flex;
   gap: var(--space-2);
   margin: 0;
-  padding: 18px var(--space-3);
+  padding: 20px var(--space-3);
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x proximity;
@@ -20955,7 +20955,7 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
   min-block-size: 6.5rem;
   padding: var(--space-2);
   border: 0;
-  border-radius: 4px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--surface) 82%, var(--ink));
   color: var(--ink);
   scroll-snap-align: start;
