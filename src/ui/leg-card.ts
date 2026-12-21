@@ -344,7 +344,8 @@ export function mount(
     push(L.route, data.routeLine || null);
     push(L.terminal, data.terminal);
     push(L.before, data.previous ? data.previous.title : null);
-    rows.push({ label: L.leaveBy, value: data.leaveByLine });
+    // An unknown leave by is left out, not printed as a word.
+    push(L.leaveBy, data.leaveByLine === S.unknown ? null : data.leaveByLine);
     push(
       L.checkInCutoff,
       data.checkInCutoff ? data.checkInCutoff.label + ': ' + data.checkInCutoff.atISO : null,

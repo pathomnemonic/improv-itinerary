@@ -167,7 +167,7 @@ export function mount(container: HTMLElement, options: WrappedOptions): WrappedH
     cards.forEach((c, i) => {
       const li = el('li', 'wrapped__story-card wrapped__story-card--' + (i % 5));
       li.setAttribute('aria-label', S.storyCard(i + 1, cards.length));
-      li.append(el('span', 'wrapped__story-kicker', c.kicker), el('span', 'wrapped__story-big', c.big), el('span', 'wrapped__story-line', c.line));
+      li.append(el('span', 'wrapped__story-kicker', c.kicker), el('span', 'wrapped__story-big' + storyBigSize(c.big), c.big), el('span', 'wrapped__story-line', c.line));
       track.appendChild(li);
     });
     wrap.appendChild(track);
@@ -321,4 +321,14 @@ export function mount(container: HTMLElement, options: WrappedOptions): WrappedH
       root.remove();
     },
   };
+}
+
+/** A modifier class so a long big line (a trip name, "12 hours 50 minutes")
+ * scales down instead of breaking mid word at the number size meant for "4"
+ * or "0%". Short values keep the full size. Exported for the test. */
+export function storyBigSize(text: string): string {
+  const n = text.trim().length;
+  if (n > 22) return ' wrapped__story-big--long';
+  if (n > 9) return ' wrapped__story-big--medium';
+  return '';
 }

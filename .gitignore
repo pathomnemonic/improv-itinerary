@@ -11,5 +11,6 @@ tools/.place-hours-cache.json
 dist-seed
 .ci-serve
 ui-captures
+visual-out
 tools/capture/node_modules
 .claude/worktrees/

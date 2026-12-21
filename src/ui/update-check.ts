@@ -74,7 +74,12 @@ function showBanner(): void {
   document.body.appendChild(bar);
 }
 
+let updateChecksStarted = false;
+
 export function startUpdateChecks(): void {
+  // A boot retry calls this again; one timer and one listener is enough.
+  if (updateChecksStarted) return;
+  updateChecksStarted = true;
   const running = currentBuildId();
   if (running === '' || typeof document === 'undefined') return;
   const check = async (): Promise<void> => {

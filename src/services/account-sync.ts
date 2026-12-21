@@ -203,7 +203,15 @@ export class AccountSyncController {
     // can never run while the setting is off.
     this.remote.setSyncEnabled(this.gate.isEnabled());
     if (this.gate.isEnabled()) {
-      await this.remote.init();
+      try {
+        await this.remote.init();
+      } catch (err) {
+        // A sync store that failed to start must not stay routed to: the
+        // app falls back to local only, as boot assumes (debug pass M12).
+        this.gate.setEnabled(false);
+        this.remote.setSyncEnabled(false);
+        throw err;
+      }
     }
   }
 

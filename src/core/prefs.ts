@@ -8,6 +8,7 @@ export type DistanceUnit = 'km' | 'mi';
 export type TempUnit = 'c' | 'f';
 export type WalkPace = 'slow' | 'average' | 'fast';
 /** full: confetti and the backpacker. quiet: the cards, no confetti. off: none of it. */
+export type TextSize = 'standard' | 'large' | 'larger';
 export type Density = 'comfortable' | 'standard' | 'compact';
 export type Celebrations = 'full' | 'quiet' | 'off';
 /** Ideas under each itinerary day: auto folds them on long trips, open or folded forces it. */
@@ -43,6 +44,8 @@ export interface Prefs {
   cloudReplan: boolean;
   /** How much air the screens give: roomy, as designed, or tighter. */
   density: Density;
+  /** The app's own text size, for a traveler who wants it bigger than the phone gives. */
+  textSize: TextSize;
   /** One switch for a calmer app: no greeting, seasonal or phrase lines, tips, Energy, or celebrations. */
   quiet: boolean;
   benchFold: BenchFold;
@@ -64,6 +67,7 @@ export const DEFAULT_PREFS: Prefs = {
   showGreeting: true,
   cloudReplan: true,
   density: 'standard',
+  textSize: 'standard',
   quiet: false,
   benchFold: 'auto',
 };
@@ -120,6 +124,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     showGreeting: typeof r.showGreeting === 'boolean' ? r.showGreeting : d.showGreeting,
     cloudReplan: typeof r.cloudReplan === 'boolean' ? r.cloudReplan : d.cloudReplan,
     density: oneOf(r.density, ['comfortable', 'standard', 'compact'], d.density),
+    textSize: oneOf(r.textSize, ['standard', 'large', 'larger'], d.textSize),
     quiet: typeof r.quiet === 'boolean' ? r.quiet : d.quiet,
     benchFold: oneOf(r.benchFold, ['auto', 'open', 'folded'], d.benchFold),
   };

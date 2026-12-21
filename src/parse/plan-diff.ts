@@ -151,6 +151,13 @@ export function diffPlanAgainstTrip(plan: ImportPlan, days: readonly Day[], item
       matched.add(hit.id);
       matchedEntries.add(idea);
 
+      // An idea sent as dropped is an explicit request to take it off the bench.
+      if (idea.dropped) {
+        const hitDate = dayById.get(hit.dayId)?.date ?? date;
+        removals.push({ itemId: hit.id, title: hit.title, date: hitDate, booking: hit.kind === 'booking', requested: true });
+        continue;
+      }
+
       // Detect a move: only for bench items that are still planned.
       if (best && hit.kind === 'bench' && hit.status === 'planned') {
         const storedDay = dayById.get(hit.dayId);

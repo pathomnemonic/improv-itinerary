@@ -9,6 +9,8 @@ export function applyDisplayPrefs(doc: Document | undefined = (globalThis as { d
   if (!el) return;
   if (p.density === 'standard') el.removeAttribute('data-density');
   else el.setAttribute('data-density', p.density);
+  if (p.textSize === 'standard') el.removeAttribute('data-text');
+  else el.setAttribute('data-text', p.textSize);
   if (p.quiet) el.setAttribute('data-quiet', 'on');
   else el.removeAttribute('data-quiet');
 }

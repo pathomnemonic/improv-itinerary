@@ -124,6 +124,13 @@ export function stopRecording(watcher?: GeolocationWatcher | null): void {
   activeDayId = null;
 }
 
+/** The trip and day the running recording writes to, or null. */
+export function recordingTarget(): { tripId: string; dayId: string } | null {
+  return activeWatchId !== null && activeTripId && activeDayId
+    ? { tripId: activeTripId, dayId: activeDayId }
+    : null;
+}
+
 /** Whether a recording is currently running. */
 export function isRecording(): boolean {
   return activeWatchId !== null;

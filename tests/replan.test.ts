@@ -214,3 +214,72 @@ describe('gapForDropped', () => {
     expect(gapForDropped(item)).toBeNull();
   });
 });
+
+// Debug pass H4 and M7.
+describe('a replacement is never placed in the past (H4)', () => {
+  const droppedStarted = makeItem('dropped-A', { startMin: 600, endMin: 660, durationMin: 60 });
+  const mk = (now: number, ideas: Item[]) =>
+    baseInput({ dropped: droppedStarted, dayItems: [droppedStarted], benchIdeas: ideas, now });
+
+  it('places the replacement from now, inside what is left of the gap', () => {
+    const p = proposeReplacement(mk(630, [makeBench('b1', { durationMin: 30 })]));
+    expect(p).not.toBeNull();
+    expect(p!.placedStart).toBeGreaterThanOrEqual(630);
+    expect(p!.placedEnd).toBeLessThanOrEqual(660);
+  });
+
+  it('an idea that no longer fits in the remaining gap is not offered', () => {
+    expect(proposeReplacement(mk(630, [makeBench('b1', { durationMin: 40 })]))).toBeNull();
+  });
+
+  it('nothing is offered once the gap is over', () => {
+    expect(proposeReplacement(mk(660, [makeBench('b1', { durationMin: 10 })]))).toBeNull();
+    expect(proposeReplacement(mk(700, [makeBench('b1', { durationMin: 10 })]))).toBeNull();
+  });
+
+  it('before the gap starts nothing changes', () => {
+    const p = proposeReplacement(mk(540, [makeBench('b1', { durationMin: 30 })]));
+    expect(p!.placedStart).toBe(600);
+  });
+});
+
+describe('closed bench ideas are not proposed (M7)', () => {
+  // 2027-05-17 is a Monday.
+  const monday: Day = { ...day, date: '2027-05-17' };
+  const mk = (ideas: Item[]) => baseInput({ day: monday, dayDate: '2027-05-17', benchIdeas: ideas });
+
+  it('skips an idea whose notes say closed on that weekday', () => {
+    expect(proposeReplacement(mk([makeBench('b1', { durationMin: 30, notes: 'Closed Mondays' })]))).toBeNull();
+  });
+
+  it('skips an idea whose structured conditions say closed on that weekday', () => {
+    const idea = makeBench('b1', { durationMin: 30, conditions: { dayOfWeek: 'Closed Mondays' } as never });
+    expect(proposeReplacement(mk([idea]))).toBeNull();
+  });
+
+  it('offers the open one instead of the closed one', () => {
+    const p = proposeReplacement(mk([
+      makeBench('closed', { durationMin: 30, notes: 'Closed Mondays', importance: 'must' }),
+      makeBench('open', { durationMin: 30 }),
+    ]));
+    expect(p!.replacement.id).toBe('open');
+  });
+
+  it('an idea closed on a different weekday is still offered', () => {
+    expect(proposeReplacement(mk([makeBench('b1', { durationMin: 30, notes: 'Closed Tuesdays' })]))).not.toBeNull();
+  });
+});
+
+describe('fleet F-N5: undoing a replacement restores the idea to a bench item', () => {
+  it('undo entry carries the original kind and undoReflow applies it', async () => {
+    const { undoReflow } = await import('../src/core/reflow');
+    const dropped = makeItem('A', { startMin: 600, endMin: 660 });
+    const idea = makeBench('B', { durationMin: 50, suggest: [{ date: '2027-05-15', rank: 1 }] });
+    const r = proposeReplacement(baseInput({ dropped, dayItems: [dropped], benchIdeas: [idea], gap: { startMin: 600, endMin: 660 } }))!;
+    const entry = r.undo.entries.find((e) => e.itemId === 'B')!;
+    expect(entry.kind).toBe('bench');
+    const placed = { ...idea, kind: 'anchor' as const, startMin: 600, endMin: 650 };
+    const out = undoReflow([placed], r.undo);
+    expect(out.items[0].kind).toBe('bench');
+  });
+});

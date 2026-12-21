@@ -32,6 +32,8 @@ export interface FeedbackRow {
   message: string;
   diagnostics: string | null;
   app_version: string;
+  /** Which app on the shared project wrote the row; delete_my_app_data scopes on it. */
+  app_id: 'improv';
 }
 
 export function isFeedbackTopic(value: string): value is FeedbackTopic {
@@ -66,6 +68,7 @@ export function buildFeedbackRow(draft: FeedbackDraft, userId: string): Feedback
     message,
     diagnostics,
     app_version: APP_VERSION,
+    app_id: 'improv',
   };
 }
 
@@ -96,7 +99,16 @@ export class FeedbackService {
       throw new Error('Feedback needs an account connection, which this build does not have.');
     }
     const row = buildFeedbackRow(draft, userId ?? '');
-    const { error } = await this.client.schema('public').from('feedback').insert(row);
+    const table = this.client.schema('public').from('feedback');
+    let { error } = await table.insert(row);
+    // Until the app_id column migration (collision pack C3) is applied the
+    // table has no such column; send the row without it rather than lose the
+    // traveler's message. Rows written that way carry no app_id.
+    if (error && /app_id/i.test(error.message)) {
+      const { app_id: _omit, ...legacy } = row;
+      void _omit;
+      ({ error } = await table.insert(legacy as FeedbackRow));
+    }
     if (error) throw new Error('Feedback could not be sent. ' + error.message);
   }
 }

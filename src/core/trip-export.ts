@@ -10,6 +10,7 @@
 // exported file round-trips through parseItineraryJson without a
 // second translation layer.
 
+import { writeKindFields } from './booking-fields';
 import type { Repo } from '../services/repo';
 import type { Item, Branch, Day } from '../core/types';
 
@@ -90,6 +91,7 @@ function exportItemToFileShape(
     if (item.booking.toCode) b.to = item.booking.toCode;
     if (item.booking.ticketNumber) b.ticketNumber = item.booking.ticketNumber;
     if (item.booking.paidWith) b.paidWith = item.booking.paidWith;
+    Object.assign(b, writeKindFields(item.booking));
     if (item.booking.cutoffs && item.booking.cutoffs.length > 0) {
       b.cutoffs = item.booking.cutoffs.map((c) => ({
         label: c.label,

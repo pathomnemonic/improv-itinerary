@@ -300,7 +300,7 @@ describe('learn view', () => {
     const handle = mount(container as unknown as HTMLElement, { trip, days, items });
 
     const headings = findAll(container, 'h3').map((h) => h.textContent);
-    expect(headings).toEqual(['Day 1 · 2027-01-01', 'Day 2 · 2027-01-02']);
+    expect(headings).toEqual(['Day 1 · Fri, Jan 1', 'Day 2 · Sat, Jan 2']);
     const cards = findAll(container, 'li');
     const plan = buildLearnPlan(trip, days, items);
     expect(cards).toHaveLength(plan.days.flatMap((d) => d.lessons).length);
@@ -308,7 +308,7 @@ describe('learn view', () => {
     expect(container.textContent).toContain('For your ride: Taxi to the hotel on Day 1');
 
     handle.update({ trip, days: [days[0]], items });
-    expect(findAll(container, 'h3').map((h) => h.textContent)).toEqual(['Day 1 · 2027-01-01']);
+    expect(findAll(container, 'h3').map((h) => h.textContent)).toEqual(['Day 1 · Fri, Jan 1']);
 
     handle.destroy();
     expect(container.children).toHaveLength(0);

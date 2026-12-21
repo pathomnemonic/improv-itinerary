@@ -224,11 +224,16 @@ export class SupabaseAuthService implements AuthService {
     const trimmed = email.trim();
     if (!trimmed) throw new Error('Email is required');
     if (!password) throw new Error('Password is required');
-    const { error } = await this.client.auth.signInWithPassword({
+    // Give a failed boot init one more chance to register the auth listener.
+    await this.init().catch(() => undefined);
+    const { data, error } = await this.client.auth.signInWithPassword({
       email: trimmed,
       password,
     });
     if (error) throw error;
+    // Apply the returned session directly, so a sign in is seen even when
+    // no auth subscription exists (debug pass M11).
+    if (data?.session) this.applySession(data.session);
   }
 
   async signUpWithPassword(email: string, password: string): Promise<void> {

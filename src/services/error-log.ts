@@ -179,7 +179,11 @@ export function getErrorLog(): ErrorLog {
 export function currentContext(): string {
   try {
     const hash = (globalThis as { location?: Location }).location?.hash ?? '';
-    return hash ? 'route ' + hash : 'route (home)';
+    // Only an app route is recorded. A sign in return carries tokens in the
+    // hash, and query parts can carry more; neither belongs in a shareable log.
+    if (!hash) return 'route (home)';
+    if (!hash.startsWith('#/')) return 'route (other)';
+    return 'route ' + hash.split('?')[0];
   } catch {
     return 'route unknown';
   }

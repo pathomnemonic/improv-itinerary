@@ -110,7 +110,12 @@ export async function nativeSafetyFs(): Promise<SafetyFs | null> {
 }
 
 /** Keep the copy fresh: once soon after start, then whenever the app is put away. */
+let safetyCopyStarted = false;
+
 export function startSafetyCopy(store: Store, win: Pick<Window, 'addEventListener'> & { document: Pick<Document, 'visibilityState' | 'addEventListener'> }): void {
+  // A boot retry calls this again; the first start keeps running.
+  if (safetyCopyStarted) return;
+  safetyCopyStarted = true;
   void (async () => {
     const fs = await nativeSafetyFs();
     if (!fs) return;

@@ -6,6 +6,7 @@
 // is a real anchor to the maps URL when one is provided, and a booking
 // reference is a button that opens the booking through the host.
 
+import { detailRows } from '../core/booking-fields';
 import { withoutPhotoLines } from '../core/photo-lines';
 import type { BookingCutoff, BookingDetails, Check, Item } from '../core/types';
 import type { PlanB } from '../core/plan-b';
@@ -1568,6 +1569,7 @@ export function mount(container: HTMLElement, options: ExpansionOptions): Expans
       }
       if (booking && booking.ticketNumber) rows.push({ label: 'Ticket number', value: booking.ticketNumber });
       if (booking && booking.paidWith) rows.push({ label: 'Paid with', value: booking.paidWith });
+      for (const row of detailRows(booking)) rows.push(row);
     };
     const pushCutoffs = (list: BookingCutoff[], flightBooking?: BookingDetails): void => {
       for (const cutoff of list)

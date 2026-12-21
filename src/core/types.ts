@@ -6,6 +6,8 @@
 
 export type ItemKind = 'anchor' | 'bench' | 'booking';
 export type BookingSubtype = 'flight' | 'hotel' | 'tour' | 'transport' | 'other';
+/** What a booking is, beyond its coarse subtype. Flights and stays are told apart by subtype. */
+export type BookingKind = 'train' | 'bus' | 'ferry' | 'cruise' | 'car' | 'taxi' | 'transfer' | 'event' | 'restaurant' | 'activity';
 // A loose time of day preference for a bench pick: the part of the day
 // the traveler means to do it in, never an appointment. The windows
 // themselves live in core/builder.ts (DAYPART_WINDOWS), the same ones
@@ -164,6 +166,24 @@ export interface BookingDetails {
   seat?: string;
   section?: string;
   row?: string;
+  // Structured detail for every booking type (Dec 21, 2026, one deliberate
+  // additive model change, table driven by core/booking-fields.ts).
+  // bookingKind says which kind of thing this is beyond the coarse subtype
+  // (a train, a ferry, a rental car, an event, a table); the fields below
+  // appear only for the kinds that use them. Like the ground transport
+  // fields above they are the traveler's own booking data and are NOT part
+  // of any share or edition allowlist.
+  bookingKind?: BookingKind;
+  vessel?: string; // the ship or ferry as printed
+  cabin?: string;
+  deck?: string;
+  platform?: string; // platform, bay or stop
+  vehicle?: string; // the car or vehicle class booked
+  fareClass?: string; // "2nd class", "Economy"
+  entrance?: string; // gate or door for an event
+  ticketType?: string; // "General admission", "Adult"
+  partySize?: number; // seats, tickets, passengers or guests
+  language?: string; // the language a tour is given in
   // Stay fields.
   checkInDate?: string; // ISO date
   checkOutDate?: string; // ISO date

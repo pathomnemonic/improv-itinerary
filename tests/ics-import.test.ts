@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseIcs } from '../src/parse/ics';
+import { parseIcs, distinctUids } from '../src/parse/ics';
 import { applyCalendarEvents } from '../src/parse/apply-ics';
 import { parseShareTargetParams, sharedText } from '../src/parse/share-target';
 import { MemoryStore } from '../src/services/store';
@@ -739,5 +739,14 @@ describe('ics parsing: value range validation', () => {
     expect(events[0].dateIso).toBe('2028-02-29');
     expect(events[0].startMin).toBe(10 * 60);
     expect(events[0].endMin).toBe(12 * 60);
+  });
+
+  it('two events sharing a UID stay two events with distinct queue keys (debug pass M5)', () => {
+    const ev = (day: string) =>
+      'BEGIN:VEVENT\r\nUID:same@example\r\nSUMMARY:Sample class\r\nDTSTART:202701' + day + 'T100000Z\r\nDTEND:202701' + day + 'T110000Z\r\nEND:VEVENT\r\n';
+    const r = parseIcs(icsFile(ev('06') + ev('13')));
+    const uids = distinctUids(r.events).map((e) => e.uid);
+    expect(uids).toHaveLength(2);
+    expect(new Set(uids).size).toBe(2);
   });
 });

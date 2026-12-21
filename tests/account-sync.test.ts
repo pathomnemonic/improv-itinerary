@@ -416,3 +416,26 @@ describe('account sync toggle on', () => {
     expect(controller2.isEnabled()).toBe(false);
   });
 });
+
+describe('a failed sync store start falls back to local only (debug pass M12)', () => {
+  it('turns the gate off again when remote.init throws', async () => {
+    const local = new MemoryStore();
+    await local.init();
+    await local.put('settings', { id: 'account-sync', enabled: true });
+    let syncEnabled: boolean | null = null;
+    const remote = {
+      setSyncEnabled: (v: boolean) => {
+        syncEnabled = v;
+      },
+      init: async () => {
+        throw new Error('idb aborted');
+      },
+    } as unknown as SupabaseStore;
+    const auth = { init: async () => undefined, currentUser: () => null } as unknown as AuthService;
+    const gate = new SyncGateStore(local, remote, auth);
+    const controller = new AccountSyncController({ local, gate, remote, auth });
+    await expect(controller.init()).rejects.toThrow('idb aborted');
+    expect(controller.isEnabled()).toBe(false);
+    expect(syncEnabled).toBe(false);
+  });
+});

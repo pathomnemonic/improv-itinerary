@@ -8,6 +8,8 @@ import {
   buildMoneyView,
   formatCents,
   moneySummaryCard,
+  perPersonTotals,
+  splitSharesForSplit,
 } from '../core/money';
 import {
   EMPTY_FX_SETTINGS,
@@ -20,11 +22,12 @@ import {
   type FxSettings,
 } from '../core/fx';
 import { dateLabel } from '../core/time';
+import type { BudgetBucket, BudgetView } from '../core/budget';
 import { OWNER_COMPANION_ID } from '../core/votes';
 import { convertCentsEcb } from '../core/ecb';
 import { expenseBalances, expenseShareError, resolveExpenseShares, settleUpPayments } from '../core/expenses';
 import type { EcbRatesResult } from '../services/ecb-rates';
-import type { Companion, Expense, ExpenseCategory, Trip } from '../core/types';
+import type { Companion, CostSplit, Expense, ExpenseCategory, Item, Trip } from '../core/types';
 import { segmentedGroupHtml } from './segmented';
 
 function esc(text: string): string {
@@ -625,3 +628,252 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   shopping: 'Shopping',
   other: 'Other',
 };
+
+// The ECB freshness note shared by the expense and budget
+// sections: fresh rates name the latest published date; stale
+// rates say plainly that the live feed could not be reached and
+// the last cached copy is what conversions used.
+export function ecbRateNote(ecb: EcbRatesResult): string {
+  if (ecb.table.latestDate === null) {
+    return '<p class="muted">No European Central Bank rates are available yet, so amounts are shown in their own currencies.</p>';
+  }
+  if (ecb.stale) {
+    return (
+      '<p class="muted">The live ECB feed could not be reached, so conversions use the last cached rates' +
+      (ecb.fetchedOn ? ' (fetched ' + esc(ecb.fetchedOn) + ')' : '') +
+      ', latest published ' +
+      esc(ecb.table.latestDate) +
+      '.</p>'
+    );
+  }
+  return (
+    '<p class="muted">Conversions use European Central Bank reference rates, latest published ' +
+    esc(ecb.table.latestDate) +
+    '.</p>'
+  );
+}
+
+// One budget bucket as a line: home totals when a home currency is
+// chosen, the native per currency amounts when it is not, and any
+// amounts no ECB rate could convert named in their own currency.
+function budgetBucketLine(label: string, bucket: BudgetBucket, homeCurrency: string | null): string {
+  const side = (
+    home: number | null,
+    unconverted: { currency: string; amountCents: number }[],
+  ): string => {
+    const parts: string[] = [];
+    if (home !== null) parts.push(formatCents(home) + ' ' + (homeCurrency ?? ''));
+    for (const u of unconverted) parts.push(formatCents(u.amountCents) + ' ' + u.currency);
+    return parts.length > 0 ? parts.join(' + ') : '0.00' + (homeCurrency ? ' ' + homeCurrency : '');
+  };
+  return (
+    '<li><span class="money__budget-label">' +
+    esc(label) +
+    '</span> <span class="money__budget-planned">Planned ' +
+    esc(
+      bucket.plannedCents !== null &&
+        bucket.plannedMaxCents !== null &&
+        bucket.plannedMaxCents > bucket.plannedCents &&
+        bucket.unconvertedPlanned.length === 0
+        ? formatCents(bucket.plannedCents) + ' to ' + formatCents(bucket.plannedMaxCents) + ' ' + (homeCurrency ?? '')
+        : side(bucket.plannedCents, bucket.unconvertedPlanned),
+    ) +
+    '</span><span class="money__budget-spent">Spent ' +
+    esc(side(bucket.spentCents, bucket.unconvertedSpent)) +
+    '</span></li>'
+  );
+}
+
+// The budget section of the Money view (money completion): planned
+// versus spent per day and per category in the home currency.
+export function moneyBudgetSectionHtml(budget: BudgetView, ecb: EcbRatesResult): string {
+  let out = '<section class="card money__budget"><h2>Budget</h2>';
+  if (budget.homeCurrency === null) {
+    out +=
+      '<p class="muted">Pick a home currency above to total in one currency.</p>';
+  }
+  out +=
+    '<h3>Day by day</h3><ul class="plain money__budget-days">' +
+    budget.days.map((d) => budgetBucketLine(dateLabel(d.date), d, budget.homeCurrency)).join('') +
+    '</ul>' +
+    '<h3>By category</h3><ul class="plain money__budget-categories">' +
+    budget.categories
+      .map((c) => budgetBucketLine(EXPENSE_CATEGORY_LABELS[c.category], c, budget.homeCurrency))
+      .join('') +
+    '</ul>' +
+    '<ul class="plain money__budget-totals">' +
+    budgetBucketLine('Whole trip', budget.totals, budget.homeCurrency) +
+    '</ul>';
+  if (budget.expensesOffTripDays > 0) {
+    out +=
+      '<p class="muted">' +
+      budget.expensesOffTripDays +
+      (budget.expensesOffTripDays === 1 ? ' expense is' : ' expenses are') +
+      ' dated outside the trip days: counted in the categories and the whole trip, in no day row.</p>';
+  }
+  if (budget.missingCurrencyItemIds.length > 0) {
+    out +=
+      '<p class="muted">' +
+      budget.missingCurrencyItemIds.length +
+      (budget.missingCurrencyItemIds.length === 1 ? ' item has' : ' items have') +
+      ' a cost but no currency, so those amounts are not in the budget.</p>';
+  }
+  out += ecbRateNote(ecb);
+  out += '</section>';
+  return out;
+}
+
+// The Split costs section of the Money view: per person totals and, once
+// there are companions and costed items, a split form per item. A pure
+// function of the data the caller has already loaded.
+export function moneySplitSectionHtml(
+  trip: Trip,
+  items: Item[],
+  companions: Companion[],
+  splits: CostSplit[],
+): string {
+  const splitByItem = new Map(splits.map((sp) => [sp.itemId, sp] as const));
+  const people: { id: string; name: string }[] = [
+    { id: OWNER_COMPANION_ID, name: 'You' },
+    ...companions.map((c) => ({ id: c.id, name: c.name })),
+  ];
+  const nameOf = (id: string): string => companionDisplayName(companions, id);
+  const costed = items.filter(
+    (i) => i.status !== 'dropped' && i.costAmount !== null && Number.isFinite(i.costAmount),
+  );
+
+  const totals = perPersonTotals(items, splits);
+  const totalsLines = people
+    .map((person) => {
+      const mine = totals.filter((t) => t.companionId === person.id);
+      if (mine.length === 0) return '';
+      return (
+        '<li>' +
+        esc(person.name) +
+        ' owes ' +
+        mine
+          .map(
+            (t) =>
+              formatCents(t.outstandingAmountCents) +
+              ' ' +
+              esc(t.currency) +
+              ' outstanding' +
+              (t.settledAmountCents > 0
+                ? ', ' + formatCents(t.settledAmountCents) + ' ' + esc(t.currency) + ' settled'
+                : ''),
+          )
+          .join(', ') +
+        '</li>'
+      );
+    })
+    .filter(Boolean)
+    .join('');
+  const totalsHtml = totalsLines
+    ? '<h3>Per person</h3><ul class="plain money__split-totals">' + totalsLines + '</ul>'
+    : '';
+
+  if (companions.length === 0) {
+    return (
+      '<section class="card money__split"><h2>Split costs</h2>' +
+      '<p class="muted">Add the people travelling with you to split costs with them.</p>' +
+      '<p><a class="button" data-action="goto-companions" href="#/trip/' +
+      esc(trip.id) +
+      '/trip">Add companions</a></p>' +
+      totalsHtml +
+      '</section>'
+    );
+  }
+  if (costed.length === 0) {
+    return (
+      '<section class="card money__split"><h2>Split costs</h2>' +
+      '<p class="muted">No costs recorded yet, so there is nothing to split.</p>' +
+      totalsHtml +
+      '</section>'
+    );
+  }
+
+  const rows = costed
+    .map((item) => {
+      const split = splitByItem.get(item.id);
+      const inSplit = new Set(split?.companionIds ?? []);
+      const boxes = people
+        .map(
+          (person) =>
+            '<label><input type="checkbox" name="split-' +
+            item.id +
+            '" value="' +
+            person.id +
+            '"' +
+            (inSplit.has(person.id) ? ' checked' : '') +
+            ' /> ' +
+            esc(person.name) +
+            '</label>',
+        )
+        .join(' ');
+      const shares =
+        split && item.costCurrency
+          ? '<div class="split-shares">' +
+            splitSharesForSplit(Math.round((item.costAmount ?? 0) * 100), split)
+              .map((share) => {
+                const displayName = nameOf(share.companionId);
+                const possessive =
+                  share.companionId === OWNER_COMPANION_ID ? 'your' : displayName + "'s";
+                const action = share.settled ? 'split-unsettle' : 'split-settle';
+                const label = share.settled
+                  ? "Mark " + possessive + ' share as unpaid'
+                  : "Mark " + possessive + ' share as paid';
+                return (
+                  '<div class="split-share">' +
+                  '<span>' +
+                  esc(displayName) +
+                  ' ' +
+                  formatCents(share.amountCents) +
+                  ' ' +
+                  esc(item.costCurrency!.toUpperCase()) +
+                  (share.settled ? ' · settled' : ' · outstanding') +
+                  '</span> ' +
+                  '<button class="btn-tertiary" data-action="' +
+                  action +
+                  '" data-split="' +
+                  split.id +
+                  '" data-companion="' +
+                  esc(share.companionId) +
+                  '">' +
+                  esc(label) +
+                  '</button></div>'
+                );
+              })
+              .join('') +
+            '</div>'
+          : '';
+      return (
+        '<li><span class="title">' +
+        esc(item.title) +
+        '</span> <span class="muted">' +
+        item.costAmount +
+        ' ' +
+        esc(item.costCurrency ?? '') +
+        '</span><div class="split-people">' +
+        boxes +
+        '</div>' +
+        shares +
+        '<p><button class="btn-secondary" data-action="split-save" data-item="' +
+        item.id +
+        '">Save split</button>' +
+        (split
+          ? ' <button class="btn-tertiary" data-action="split-clear" data-split="' + split.id + '">Clear split</button>'
+          : '') +
+        '</p></li>'
+      );
+    })
+    .join('');
+  return (
+    '<section class="card money__split"><h2>Split costs</h2>' +
+    '<p class="muted">Tick who shares each cost, then save. Shares are equal; an odd cent goes to the earliest people ticked. When a share is paid, mark it settled with one tap.</p>' +
+    '<ul class="plain money__split-rows">' +
+    rows +
+    '</ul>' +
+    totalsHtml +
+    '</section>'
+  );
+}

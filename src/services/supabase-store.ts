@@ -660,6 +660,19 @@ export class SupabaseStore implements Store {
     if (this.closed) throw new Error('SupabaseStore is closed');
     if (this.initialized) return;
     this.initialized = true;
+    try {
+      await this.initInner();
+    } catch (err) {
+      // A failed start can be retried: undo what it registered (debug pass M12).
+      this.initialized = false;
+      this.detach?.();
+      this.detach = null;
+      if (typeof window !== 'undefined') window.removeEventListener('online', this.onOnline);
+      throw err;
+    }
+  }
+
+  private async initInner(): Promise<void> {
     await this.local.init();
     const loaded = await this.persistence.load();
     this.state = loaded ?? emptyState();

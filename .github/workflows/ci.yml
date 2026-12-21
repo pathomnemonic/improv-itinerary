@@ -73,10 +73,27 @@ jobs:
           npm --prefix tools/capture install
           cd tools/capture && npx playwright install --with-deps chromium
 
-      - name: Route smoke at phone and desktop width
+      - name: Route smoke at phone, tablet and desktop width
         run: |
           STRICT=1 node tools/route-smoke.mjs
+          STRICT=1 WIDTH=820 HEIGHT=1180 node tools/route-smoke.mjs
           STRICT=1 WIDTH=1440 HEIGHT=900 node tools/route-smoke.mjs
+
+      # Coarse screenshot comparison of eleven routes at phone and desktop.
+      # Non-blocking until it has run green on CI once (the runner's fonts may
+      # differ from where the baselines were made); then drop continue-on-error.
+      # If it differs on purpose, run `UPDATE=1 node tools/visual-baseline.mjs`.
+      - name: Visual baselines
+        continue-on-error: true
+        run: STRICT=1 node tools/visual-baseline.mjs
+
+      - name: Upload visual baseline output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-baseline-out
+          path: visual-out
+          if-no-files-found: ignore
 
       - name: Design audit at normal text
         run: STRICT=1 OUT=design-audit-out node tools/design-audit.mjs

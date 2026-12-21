@@ -192,6 +192,7 @@ describe('feedback: shaping and sending', () => {
       message: 'it broke',
       diagnostics: null,
       app_version: '1.0.0',
+      app_id: 'improv',
     });
     const withLog = buildFeedbackRow(
       { topic: 'Idea', message: 'x', diagnostics: '{"entries":[]}' },
@@ -205,6 +206,31 @@ describe('feedback: shaping and sending', () => {
     expect(() => buildFeedbackRow({ topic: 'Bug', message: '   ' }, 'u')).toThrow();
     expect(() => buildFeedbackRow({ topic: 'Bug', message: 'x'.repeat(4001) }, 'u')).toThrow();
     expect(() => buildFeedbackRow({ topic: 'Bug', message: 'x' }, '')).toThrow();
+  });
+
+  it('retries without app_id only while the column does not exist yet', async () => {
+    const seen: Record<string, unknown>[] = [];
+    let first = true;
+    const fake = {
+      schema: () => ({
+        from: () => ({
+          insert: async (row: Record<string, unknown>) => {
+            seen.push(row);
+            if (first) {
+              first = false;
+              return { error: { message: "Could not find the 'app_id' column of 'feedback'" } };
+            }
+            return { error: null };
+          },
+        }),
+      }),
+    };
+    await new FeedbackService(fake as never).submit({ topic: 'Bug', message: 'x' }, 'u');
+    expect(seen).toHaveLength(2);
+    expect(seen[0].app_id).toBe('improv');
+    expect('app_id' in seen[1]).toBe(false);
+    const other = { schema: () => ({ from: () => ({ insert: async () => ({ error: { message: 'permission denied' } }) }) }) };
+    await expect(new FeedbackService(other as never).submit({ topic: 'Bug', message: 'x' }, 'u')).rejects.toThrow('permission denied');
   });
 
   it('submits through the public schema, and refuses signed out', async () => {
@@ -228,6 +254,7 @@ describe('feedback: shaping and sending', () => {
     const svc = new FeedbackService(fake as never);
     await svc.submit({ topic: 'Praise', message: 'lovely' }, 'user-9');
     expect(seen).toHaveLength(1);
+    expect(seen[0].app_id).toBe('improv');
     await expect(svc.submit({ topic: 'Praise', message: 'lovely' }, null)).rejects.toThrow();
     const unbuilt = new FeedbackService(null);
     expect(unbuilt.available).toBe(false);

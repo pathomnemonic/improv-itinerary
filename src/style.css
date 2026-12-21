@@ -162,7 +162,11 @@
   box-sizing: border-box;
 }
 
+/* The app's own text size: every type token is rem, so the root carries it. */
+html[data-text='large'] { --root-scale: 112.5%; }
+html[data-text='larger'] { --root-scale: 125%; }
 html {
+  font-size: var(--root-scale, 100%);
   scroll-behavior: smooth;
   /* Quickbar clearance: every scroll target on the page lands
      var(--quickbar-clearance) clear of the viewport top, never
@@ -15652,9 +15656,8 @@ main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
   border-bottom: 1px solid var(--hairline);
   padding: var(--space-3) 0;
 }
-.checks-row:last-child {
-  border-bottom: 0;
-}
+/* (A last-child rule here removed the last card's bottom border once rows were
+   boxed cards; the box border now stays on every row.) */
 
 .import-hub__tips > summary {
   justify-content: space-between;
@@ -16162,8 +16165,11 @@ ul.plain > li.trip-row { position: relative; }
 .btn-tertiary.btn-danger { background: transparent; color: var(--danger, #b3261e); text-decoration: none; }
 .back-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-weight: 700; }
 ul.plain > li.trip-row .trip-row__more {
-  color: rgba(255, 255, 255, 0.86);
-  background: rgba(20, 12, 6, 0.38);
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(20, 12, 6, 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  padding: 0 var(--space-3);
   font-size: var(--type-caption);
   font-weight: 600;
   top: 4px;
@@ -16243,7 +16249,7 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 
 /* Tab labels scale with text size, but stop at a width five tabs can hold. */
 :root {
-  --type-tab: clamp(10px, 0.7rem, 14px);
+  --type-tab: clamp(10px, 0.7rem, 12px);
 }
 
 /* The safe status line: three calm facts, a small green dot. */
@@ -16594,7 +16600,10 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
   font-size: var(--type-caption);
 }
 .hub-card a.button + .hub-card__extra-link {
-  display: inline-block;
+  /* Keep the pill's own inline-flex centring (the later .card rule); this
+     rule only spaces it below the button. inline-block here pushed the label
+     to the top of the pill and crowded its chevron. */
+  display: inline-flex;
   margin-top: var(--space-3);
 }
 .idea-list .idea-list__rows > .idea-list__row {
@@ -16899,7 +16908,7 @@ main[data-day-map-sheet='on'] .day-view__content {
   main:has(> .hub-card),
   main.trip-hub {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: var(--space-4);
     align-items: start;
   }
@@ -17431,6 +17440,26 @@ body::before {
 .today-checks__complete,
 .today-checks__complete.checks-row__toggle {
   color: #fff4e2;
+}
+
+/* Checklist row actions: visible chips, not loose text. The tertiary button's
+   border is transparent, so Reserve time, Put on the plan and Does not apply
+   read as captions and wrapped unevenly. A hairline gives each an edge (and
+   a left edge that lines up with the title); the rarest action stays the
+   quietest. Tap height stays the 44px token. */
+.checks-row .checks-row__reserve,
+.checks-row .checks-row__plan,
+.checks-row .checks-row__close {
+  border-color: var(--hairline-strong);
+  color: var(--ink);
+  margin: 0;
+}
+.checks-row .checks-row__close {
+  border-color: var(--hairline);
+  color: var(--muted);
+}
+.checks-row .checks-row__reserved {
+  padding: 0 var(--space-1);
 }
 
 /* Wrapped follows the palette's ground, so its section labels use the
@@ -20091,3 +20120,100 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .archive__duplicate { margin-inline-start: var(--space-2); font-size: var(--type-small); }
 /* Voice guidance toggle on the walking guide. */
 #nav-voice { margin-top: var(--space-2); }
+
+
+/* Money at tablet and desktop width: the currency totals sit side by side
+   (one per column, wrapping) instead of each stretching across the page with
+   most of it empty. The home currency bottom line, when there is one, keeps
+   the whole first row. Phone width is unchanged. */
+@media (min-width: 820px) {
+  .money__hero {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: stretch;
+  }
+  .money__hero > .money__bottomline {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Budget rows: the day (or category) and what was spent on one line, what was
+   planned quieter beneath, instead of one run on sentence. */
+.money__budget ul.plain > li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'label spent' 'planned planned';
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.money__budget ul.plain > li:last-child {
+  border-bottom: 0;
+}
+.money__budget-label {
+  grid-area: label;
+  font-weight: 700;
+}
+.money__budget-spent {
+  grid-area: spent;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.money__budget-planned {
+  grid-area: planned;
+  color: var(--muted);
+  font-size: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Story cards: the big line sized to its text. The number size is for "4" or
+   "0%"; a trip name or "12 hours 50 minutes" at that size broke mid word
+   ("Lisbo / n and / Porto") and ran off the card. Words wrap whole. */
+:root {
+  --type-story-medium: calc(var(--type-story) * 0.55);
+  --type-story-long: calc(var(--type-story) * 0.38);
+}
+.wrapped__story-big--medium {
+  font-size: var(--type-story-medium);
+  line-height: 1.05;
+  overflow-wrap: break-word;
+}
+.wrapped__story-big--long {
+  font-size: var(--type-story-long);
+  line-height: 1.1;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+/* Album cover: the gradient (and the scrim over a photo) is fixed and dark in
+   every palette, so its text needs a fixed light ink. --ink-shell follows the
+   palette and is dark in the light ones, which put dark brown text on a brown
+   gradient. */
+.album__page--cover,
+.album__page--cover .album__cover-title,
+.album__page--cover .album__cover-dates,
+.album__page--cover .album__cover-places,
+.album__page--cover .album__credit,
+.album__page--cover .album__credit a {
+  color: #fff7ec;
+}
+
+/* Today at a glance: the card lines up with the header above it (the
+   page used to add its own 16px inside the shell's padding) and stops
+   at a readable width on a wide screen instead of spanning 1,150px. */
+main.glance-page { padding-inline: 0; }
+.glance-page .glance-card { max-width: 560px; }
+
+/* Settings hub: the generic plain list rule drew a rule between the boxed
+   rows (it out-ranked the reset above), and on a wide screen each row ran
+   the full width. Rows are cards, so no divider, and the list stops at a
+   readable width. */
+ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow: none; }
+@media (min-width: 820px) { .settings-hub { max-width: 720px; } }
+
+/* Trails on a wide screen: the route and poster sit beside the share and
+   received-route panel instead of leaving the right half empty. */
+@media (min-width: 1000px) {
+  main:has(> #trails-mount) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+}

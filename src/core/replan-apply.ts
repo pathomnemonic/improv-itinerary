@@ -24,6 +24,9 @@ export function buildReplanRequest(input: {
     if (!timed && i.durationMin === null) continue;
     // Bench ideas only count when they are on the day's plan with a time.
     if (i.kind === 'bench' && !timed) continue;
+    // A locked block with no time has nothing to hold still and nothing a
+    // proposal could match, so it stays out of the request (debug pass M8).
+    if (!timed && (i.kind === 'booking' || timeFlexOf(i) === 'fixed')) continue;
     blocks.push({
       id: i.id,
       kind: i.kind === 'booking' ? 'booking' : i.kind === 'bench' ? 'bench' : 'anchor',

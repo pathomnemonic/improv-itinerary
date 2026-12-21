@@ -80,3 +80,67 @@ describe('backup', () => {
     expect(r.kept).toBe(0);
   });
 });
+
+// Debug pass H1 and M16.
+import { isDeviceOnlySetting } from '../src/services/backup';
+import { SYNC_JOURNAL_PREFIX } from '../src/services/supabase-store';
+import { ACCOUNT_SYNC_SETTING_ID } from '../src/services/account-sync';
+
+describe('device-only settings stay out of backups (H1)', () => {
+  it('recognizes every device-only record, including the real constants', () => {
+    expect(isDeviceOnlySetting('day-track:day-1')).toBe(true);
+    expect(isDeviceOnlySetting('calfeed-feed-abc')).toBe(true);
+    expect(isDeviceOnlySetting('calfeed-state-feed-abc')).toBe(true);
+    expect(isDeviceOnlySetting(SYNC_JOURNAL_PREFIX + 'items:i1')).toBe(true);
+    expect(isDeviceOnlySetting(ACCOUNT_SYNC_SETTING_ID)).toBe(true);
+    expect(isDeviceOnlySetting('prefs')).toBe(false);
+  });
+
+  it('createBackup leaves out feeds, the sync toggle and journal entries, and keeps ordinary settings', async () => {
+    const store = new MemoryStore();
+    await store.put('settings', { id: 'calfeed-feed-1', url: 'https://calendar.example/secret-SENTINEL.ics' });
+    await store.put('settings', { id: ACCOUNT_SYNC_SETTING_ID, enabled: true });
+    await store.put('settings', { id: SYNC_JOURNAL_PREFIX + 'items:i1', op: 'put' });
+    await store.put('settings', { id: 'prefs', clock: '24h' });
+    const { json } = await createBackup(store);
+    expect(json).not.toContain('SENTINEL');
+    expect(json).not.toContain('calfeed-');
+    expect(json).not.toContain(ACCOUNT_SYNC_SETTING_ID);
+    expect(json).not.toContain('sync-journal:');
+    expect(json).toContain('"prefs"');
+  });
+
+  it('restore skips them even from an older file that holds them', async () => {
+    const file = JSON.stringify({
+      format: 'improv-itinerary-backup', version: 1, createdISO: '2026-12-01T00:00:00Z',
+      collections: { settings: [
+        { id: 'calfeed-feed-1', url: 'https://calendar.example/secret.ics' },
+        { id: ACCOUNT_SYNC_SETTING_ID, enabled: true },
+        { id: 'prefs', clock: '24h' },
+      ] },
+    });
+    const store = new MemoryStore();
+    const r = await restoreBackup(store, file);
+    expect(r).toMatchObject({ ok: true, added: 1 });
+    expect(await store.get('settings', 'calfeed-feed-1')).toBeFalsy();
+    expect(await store.get('settings', ACCOUNT_SYNC_SETTING_ID)).toBeFalsy();
+    expect(await store.get('settings', 'prefs')).toBeTruthy();
+  });
+});
+
+describe('a failed restore does not leave a mixed state (M16)', () => {
+  it('undoes what it wrote and says so', async () => {
+    const store = new MemoryStore();
+    const realPut = store.put.bind(store);
+    let n = 0;
+    store.put = (async (c: never, r: never) => { if (++n === 2) throw new Error('disk full'); return realPut(c, r); }) as typeof store.put;
+    const file = JSON.stringify({
+      format: 'improv-itinerary-backup', version: 1, createdISO: '2026-12-01T00:00:00Z',
+      collections: { settings: [{ id: 'a', v: 1 }, { id: 'b', v: 2 }, { id: 'c', v: 3 }] },
+    });
+    const r = await restoreBackup(store, file);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason).toContain('nothing was changed');
+    expect(await store.all('settings')).toEqual([]);
+  });
+});

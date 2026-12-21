@@ -16,7 +16,8 @@
 // back into their AI.
 
 import { addDays, labelToMinutes, monthNumber, validCalendarDate } from '../core/time';
-import type { GuideSection, ItemCategory } from '../core/types';
+import type { BookingDetails, BookingKind, GuideSection, ItemCategory } from '../core/types';
+import { BOOKING_KINDS, KIND_FIELDS, isBookingKind, readKindFields } from '../core/booking-fields';
 import { normalizeCategory } from '../core/item-category';
 import { isGuideSection } from '../core/guide';
 import { dayGeographyWarnings } from './day-geography';
@@ -38,6 +39,10 @@ export interface PlanBooking {
   toCode: string;
   ticketNumber: string;
   paidWith: string;
+  // What kind of booking this is beyond its subtype, and that kind's own
+  // fields (core/booking-fields.ts). Absent when the file names no mode.
+  mode?: BookingKind;
+  kindFields?: Partial<BookingDetails>;
   // Deadlines the booking carries (check in closes, free cancellation
   // ends, bag drop closes): the app only ever flags a booking with them.
   cutoffs: { label: string; at: string }[];
@@ -240,8 +245,16 @@ export function extractJsonText(raw: string): string | null {
     const obj = firstBalancedObject(m[1]);
     if (obj) candidates.push(obj);
   }
-  const loose = firstBalancedObject(text);
-  if (loose) candidates.push(loose);
+  // Every top level object in the prose is a candidate, so a brace in a note
+  // ahead of the real object ("{draft} first. {...}") cannot hide it.
+  let from = 0;
+  for (let n = 0; n < 20; n++) {
+    const rest = text.slice(from);
+    const obj = firstBalancedObject(rest);
+    if (!obj) break;
+    candidates.push(obj);
+    from += rest.indexOf(obj) + obj.length;
+  }
   if (candidates.length === 0) return null;
   // A reply can hold an example or a note beside the real itinerary:
   // prefer the block that looks like one (the format marker, then a days
@@ -509,6 +522,9 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
     if (statedKindStr && !SUBTYPES.includes(statedKindStr.toLowerCase() as PlanBookingSubtype)) {
       warnings.push('"' + title + '" has a booking kind of "' + statedKindStr + '", which is not one of flight, hotel, tour, transport or other. It was read as "' + subtype + '".');
     }
+    const modeRaw = str(pick(b, 'mode', 'bookingKind')).toLowerCase();
+    const mode = isBookingKind(modeRaw) ? modeRaw : undefined;
+    if (modeRaw && !mode) warnings.push('"' + title + '" has a mode of "' + modeRaw + '", which is not one of ' + BOOKING_KINDS.join(', ') + '. It was read as a plain booking.');
     booking = {
       subtype,
       provider: str(pick(b, 'provider', 'company', 'carrier')),
@@ -520,6 +536,7 @@ function readItem(raw: unknown, where: string, warnings: string[], forceType?: P
       toCode: str(pick(b, 'toCode', 'to')).toUpperCase().slice(0, 4),
       ticketNumber: str(pick(b, 'ticketNumber', 'ticket')),
       paidWith: str(pick(b, 'paidWith', 'card', 'payment')),
+      ...(mode ? { mode, kindFields: readKindFields(mode, b) } : {}),
       cutoffs: readCutoffs(b.cutoffs),
     };
   }
@@ -1236,6 +1253,11 @@ const RULES = [
   // ── PRICES AND BOOKINGS ───────────────────────────────────────────
   'PRICES AND BOOKINGS. Never invent booking references, confirmation numbers or prices; use "" for a reference you do not have. A price you are estimating from general knowledge must say "Estimate:" in the notes. "cost": {"amount": 8, "max": 12, "currency": "EUR"} when the price is a range (amount is the low end). A booking may carry "ticketNumber" and "paidWith" (a label like "Amex ending 1234", never a full card number) and "cutoffs": deadlines the booking has, as [{"label": "Online check in closes", "at": "2027-05-14T06:40"}] (a date or a date and time): check in or bag drop closing, free cancellation ending, a pickup window, a ticket that must be collected. Only include cutoffs that were stated or that are standard for that kind of booking, and say which.',
 
+  // ── BOOKING MODES ──────────────────────────────────────────
+  'BOOKING MODES. A booking may also carry "mode", which says what kind of thing it is, and then the fields that mode uses, all as text except party sizes (whole numbers). Only include fields the confirmation states; never guess. Modes and fields: ' +
+    BOOKING_KINDS.map((k) => '"' + k + '": ' + KIND_FIELDS[k].map((x) => '"' + (x.key === 'fromName' ? 'from' : x.key === 'toName' ? 'to' : x.key) + '"').join(', ')).join('; ') +
+    '. Use "kind": "transport" for train, bus, ferry, cruise, car, taxi and transfer; "kind": "tour" for activity; "kind": "other" for event and restaurant.\n' +
+
   // ── COORDINATES ───────────────────────────────────────────────────
   'COORDINATES. For every item with a place you are sure of, add "lat" and "lng" in decimal degrees at the item top level (for example "lat": 38.7139, "lng": -9.1294), so the app can draw the day on a map, show what is closest and work out travel time. Use the real location of that exact place, to four decimals or more. If you are not sure of a place\'s position, leave both out: never guess and never use the city centre for a specific place.',
 
@@ -1320,7 +1342,7 @@ export function itineraryPromptText(mode: PromptMode = 'plan', briefLines?: stri
 /**
  * Joins a later part of the same trip onto the first. Days with the same date
  * are combined (entries appended, rest spans appended, the first title and
- * note kept unless empty); everything else is appended with exact duplicates
+ * note kept unless empty, a differing later note appended); everything else is appended with exact duplicates
  * dropped. The result is partial only if the later part says it is.
  */
 export function mergeImportPlans(first: ImportPlan, next: ImportPlan): ImportPlan {
@@ -1333,7 +1355,8 @@ export function mergeImportPlans(first: ImportPlan, next: ImportPlan): ImportPla
       continue;
     }
     have.title = have.title || d.title;
-    have.note = have.note || d.note;
+    // Notes from both parts are kept, as the parser's own same date merge does.
+    have.note = [have.note, d.note].filter((n, i, a) => n && a.indexOf(n) === i).join('\n');
     have.entries.push(...d.entries);
     have.rest.push(...d.rest);
   }
@@ -1361,7 +1384,7 @@ export function mergeImportPlans(first: ImportPlan, next: ImportPlan): ImportPla
     contacts: uniq([...first.contacts, ...next.contacts], json),
     warnings: uniq([...first.warnings, ...next.warnings], (x) => x),
     partial: next.partial,
-    ...(first.delta && next.delta ? { delta: true } : {}),
+    ...(first.delta || next.delta ? { delta: true } : {}),
   };
 }
 

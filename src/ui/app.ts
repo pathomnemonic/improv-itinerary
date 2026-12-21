@@ -19,7 +19,7 @@ import { reviewFlagsFor } from '../parse/review-flags';
 import { keptBackDiffs, reimportBookingLabel } from '../parse/reimport-diff';
 import type { ParsedBooking, ParsedTier1Booking } from '../parse/tier1';
 import { tier1BookingDate } from '../parse/tier1';
-import { parseIcs, type IcsEvent } from '../parse/ics';
+import { parseIcs, distinctUids, type IcsEvent } from '../parse/ics';
 import { applyCalendarEvents } from '../parse/apply-ics';
 import { looksLikeTruncatedJson } from '../parse/itinerary-json';
 import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
@@ -59,6 +59,9 @@ import { attachDayCollapse, dayCollapseButtonHtml, isDayCollapsed } from './day-
 import { attachScrollBar } from './scroll-bar';
 import { playHaptic, tickHaptic } from '../services/haptics-capacitor';
 import { navDirection } from './nav-direction';
+import { routeReturn } from '../core/route-return';
+import { applyKindForm, bookingFormHtml, kindFieldsHtml } from './booking-fields-form';
+import { isBookingKind } from '../core/booking-fields';
 import { attachReorder } from './reorder-drag';
 import { attachRetimeDrag } from './retime-drag';
 import { wireCaptureExtras } from './capture-extras';
@@ -75,7 +78,7 @@ import { applyDisplayPrefs } from './display-prefs';
 import { attachPullDown } from './pull-down';
 import { attachPinchZoom } from './pinch-zoom';
 import { attachDayDrop } from './day-drop';
-import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
+import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, moneyBudgetSectionHtml as buildBudgetSectionHtml, moneySplitSectionHtml as buildSplitSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
 import { applyHiddenCards, attachCardMute, hiddenCardsHtml, wireHiddenCards } from './card-mute';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
@@ -418,7 +421,7 @@ import {
   expensesToCsv,
   parseAmountToCents,
 } from '../core/expenses';
-import { buildBudgetView, type BudgetBucket, type BudgetView } from '../core/budget';
+import { buildBudgetView, type BudgetView } from '../core/budget';
 import { convertCentsEcb, type EcbRateTable } from '../core/ecb';
 import { resolveServerShare } from '../services/server-share';
 import { ensureEcbRates, fetchEcbText, type EcbFetcher, type EcbRatesResult } from '../services/ecb-rates';
@@ -1258,6 +1261,10 @@ export class App {
   // The last hash rendered, so an action re render on the same route
   // keeps the traveler's scroll position instead of jumping to the top.
   private lastHash = '';
+  // Scroll position per history entry, so returning lands where you left.
+  private scrollByEntry = new Map<string, number>();
+  private entryKey: string | null = null;
+  private entryCounter = 0;
   // The default travel time provider is OSRM routing over OpenStreetMap
   // data (free sources first). It only answers through the seam when
   // both ends of a leg resolve to catalog coordinates; every other leg
@@ -1449,6 +1456,7 @@ export class App {
     // field initializer's routed provider stands, unchanged.
     if (forecast !== null) this.forecast = forecast;
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
+    if (typeof root.addEventListener === 'function') this.wireFxAutoSave();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
     if (typeof root.addEventListener === 'function') {
       root.addEventListener('toggle', (e) => {
@@ -1607,7 +1615,24 @@ export class App {
     // Transitions API, skipped under reduced motion and where the
     // browser lacks it). Data driven re-renders do not animate.
     let lastHash = location.hash;
+    // Tapping the tab you are already on goes back to the top of it. When
+    // the tab is showing one of its own sub pages the link navigates to
+    // the tab root as usual.
+    document.addEventListener('click', (ev) => {
+      const link = (ev.target as Element | null)?.closest?.('a.tab-bar__link--active') as HTMLAnchorElement | null;
+      if (!link || ev.defaultPrevented) return;
+      if (link.getAttribute('href') !== location.hash) return;
+      ev.preventDefault();
+      window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
+    });
     window.addEventListener('hashchange', () => {
+      if (this.entryKey !== null) {
+        this.scrollByEntry.set(this.entryKey, window.scrollY);
+        if (this.scrollByEntry.size > 60) {
+          const oldest = this.scrollByEntry.keys().next().value;
+          if (oldest !== undefined) this.scrollByEntry.delete(oldest);
+        }
+      }
       document.documentElement.dataset.navDir = navDirection(lastHash, location.hash);
       lastHash = location.hash;
       const doc = document as Document & {
@@ -1928,7 +1953,23 @@ export class App {
     hydrateVoices(this.root);
     if (location.hash !== this.lastHash) {
       this.lastHash = location.hash;
-      window.scrollTo(0, 0);
+      // Coming back lands where you left: a history entry visited before
+      // keeps its scroll position; a fresh navigation starts at the top.
+      const hasHistory = typeof history !== 'undefined';
+      const key = hasHistory ? (history.state as { k?: string } | null)?.k : undefined;
+      const saved = key !== undefined ? this.scrollByEntry.get(key) : undefined;
+      if (key !== undefined && saved !== undefined) {
+        this.entryKey = key;
+        window.scrollTo(0, saved);
+      } else {
+        window.scrollTo(0, 0);
+        this.entryKey = 'e' + ++this.entryCounter + '-' + Math.random().toString(36).slice(2, 7);
+        try {
+          if (hasHistory) history.replaceState({ ...(history.state ?? {}), k: this.entryKey }, '');
+        } catch {
+          /* a sandboxed frame; the entry just starts at the top next time */
+        }
+      }
     }
     if (this.scrollToDay) {
       const id = this.scrollToDay;
@@ -2064,6 +2105,26 @@ export class App {
     }
     if (day !== original) await this.repo.saveDayUndoable(day, 'Day order changed');
     await this.render();
+  }
+
+  /** Exchange rates commit when you leave a field, like a phone setting. The
+   *  Save button still works. Focus is put back on the field you moved to. */
+  private wireFxAutoSave(): void {
+    this.root.addEventListener('change', (e) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.matches?.('.fx-rate-input, #fx-home, #fx-fee')) return;
+      setTimeout(() => {
+        const active = document.activeElement as HTMLElement | null;
+        const key = active?.id
+          ? '#' + active.id
+          : active?.classList?.contains('fx-rate-input') && active.dataset.currency
+            ? '.fx-rate-input[data-currency="' + active.dataset.currency + '"]'
+            : null;
+        void this.handleAction({ action: 'fx-save' } as DOMStringMap, el).then(() => {
+          if (key) this.root.querySelector<HTMLElement>(key)?.focus();
+        });
+      }, 0);
+    });
   }
 
   private wireSwipeRows(): void {
@@ -3390,7 +3451,7 @@ export class App {
       '<section class="card settings-card settings-card--diagnostics"><details><summary class="settings-link settings-link">Diagnostics<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       diagnosticsSectionHtml(productDeps) +
       '</div></details></section>' +
-      '<section class="card settings-card settings-card--data"><details><summary class="settings-link settings-link">Your data<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
+      '<section class="card settings-card settings-card--data"><details><summary class="settings-link settings-link">Backup, erase and delete<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       dataSectionHtml({ canDeleteServerData: !!account && account.canDeleteMyAppData() }) +
       '</div></details></section>' +
       '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p><p><a class="settings-link" href="terms.html">Terms of use<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>' +
@@ -4419,13 +4480,12 @@ export class App {
     });
   }
 
-  // ---------- App chrome: the four tabs and their section strips ----------
+  // ---------- App chrome: the five tabs and their section strips ----------
   //
-  // Navigation (clean round IA consensus, UI-SPEC.md): four bottom
-  // tabs. Today is the live day. Plan is the itinerary and builder,
-  // with the bench and Highlights and Learn the trip as its sections.
-  // Kit groups Tasks (checks, readiness, packing), Documents,
-  // Essentials, and Money. Trip holds companions and group votes,
+  // Navigation: five bottom tabs. Today is the live day. Itinerary
+  // is the plan and builder, with the bench as a section. Wallet
+  // (Kit) groups Tasks (checks, readiness, packing), Documents,
+  // Essentials, and Money. Explore holds Highlights and Learn. Trip holds companions and group votes,
   // Share my itinerary and exports, Memories, and Settings. Every
   // older route keeps working; the tabs and strips are presentation
   // over the same routes, never a second copy of a feature.
@@ -6460,7 +6520,7 @@ export class App {
       })
       .join('');
 
-    const timed = authoredDayOrder(visible.filter((i) => i.kind !== 'bench'));
+    const timed = authoredDayOrder(visible.filter((i) => i.kind !== 'bench' && i.status !== 'dropped'));
 
     // Defect 30: build the standby map ONCE in dayCard scope.
     // standbysByTarget: target item id → bench ideas standing by for it on this card.
@@ -8155,9 +8215,12 @@ export class App {
     // Fog of war: foreground track recording while Today is open.
     // Starts only when this trip's opt in is on and location is on;
     // any other state stops a recording left running.
-    if (trackEnabled && locationEnabled()) {
-      const { startRecording, isRecording } = await import('../services/track-recording');
-      if (!isRecording()) {
+    // A previewed day (not the real today) never records, and a
+    // recording left on another day is re-targeted or stopped.
+    if (trackEnabled && locationEnabled() && previewDate === null) {
+      const { startRecording, recordingTarget } = await import('../services/track-recording');
+      const target = recordingTarget();
+      if (!target || target.tripId !== trip.id || target.dayId !== day.id) {
         startRecording(this.repo.rawStore(), trip.id, day.id);
       }
     } else {
@@ -8259,7 +8322,7 @@ export class App {
                 // Replan engine: propose a replacement from the bench.
                 const replanGap = gapForDropped(target);
                 if (replanGap && detailEl) {
-                  const replanBench = items.filter(
+                  const replanBench = visible.filter(
                     (i: Item) => i.kind === 'bench' && i.startMin === null && i.status === 'planned',
                   );
                   const replanPlace = cityForDay(day, items)?.city ?? null;
@@ -8934,7 +8997,7 @@ export class App {
             // Replan engine: propose a replacement from the bench.
             const replanGap = gapForDropped(it);
             if (replanGap && detailEl) {
-              const replanBench = items.filter(
+              const replanBench = visible.filter(
                 (i: Item) => i.kind === 'bench' && i.startMin === null && i.status === 'planned',
               );
               const replanPlace = cityForDay(day, items)?.city ?? null;
@@ -11380,7 +11443,7 @@ export class App {
       if (!file) return;
       void file.text().then((text) => {
         const result = parseIcs(text);
-        this.icsEvents = result.events;
+        this.icsEvents = distinctUids(result.events);
         this.icsNotes = result.notes;
         this.icsHandled = new Set();
         void this.render();
@@ -12506,30 +12569,6 @@ export class App {
   // item, see what each person owes. People are the owner ("You") plus
   // the trip's companions; with no companions there is nobody to split
   // with yet, and the section says where to add them.
-  // The ECB freshness note shared by the expense and budget
-  // sections: fresh rates name the latest published date; stale
-  // rates say plainly that the live feed could not be reached and
-  // the last cached copy is what conversions used.
-  private ecbRateNote(ecb: EcbRatesResult): string {
-    if (ecb.table.latestDate === null) {
-      return '<p class="muted">No European Central Bank rates are available yet, so amounts are shown in their own currencies.</p>';
-    }
-    if (ecb.stale) {
-      return (
-        '<p class="muted">The live ECB feed could not be reached, so conversions use the last cached rates' +
-        (ecb.fetchedOn ? ' (fetched ' + esc(ecb.fetchedOn) + ')' : '') +
-        ', latest published ' +
-        esc(ecb.table.latestDate) +
-        '.</p>'
-      );
-    }
-    return (
-      '<p class="muted">Conversions use European Central Bank reference rates, latest published ' +
-      esc(ecb.table.latestDate) +
-      '.</p>'
-    );
-  }
-
   // The shared expense ledger section lives in ui/money-view.ts; this
   // keeps the class surface the tests and callers already use.
   private moneyExpensesSection(
@@ -12542,223 +12581,16 @@ export class App {
     return buildExpensesSectionHtml(trip, expenses, companions, homeCurrency, ecb, this.expenseError);
   }
 
-  // One budget bucket as a line: home totals when a home currency is
-  // chosen, the native per currency amounts when it is not, and any
-  // amounts no ECB rate could convert named in their own currency.
-  private budgetBucketLine(label: string, bucket: BudgetBucket, homeCurrency: string | null): string {
-    const side = (
-      home: number | null,
-      unconverted: { currency: string; amountCents: number }[],
-    ): string => {
-      const parts: string[] = [];
-      if (home !== null) parts.push(formatCents(home) + ' ' + (homeCurrency ?? ''));
-      for (const u of unconverted) parts.push(formatCents(u.amountCents) + ' ' + u.currency);
-      return parts.length > 0 ? parts.join(' + ') : '0.00' + (homeCurrency ? ' ' + homeCurrency : '');
-    };
-    return (
-      '<li><span class="money__budget-label">' +
-      esc(label) +
-      '</span> <span class="money__budget-planned">Planned ' +
-      esc(
-        bucket.plannedCents !== null &&
-          bucket.plannedMaxCents !== null &&
-          bucket.plannedMaxCents > bucket.plannedCents &&
-          bucket.unconvertedPlanned.length === 0
-          ? formatCents(bucket.plannedCents) + ' to ' + formatCents(bucket.plannedMaxCents) + ' ' + (homeCurrency ?? '')
-          : side(bucket.plannedCents, bucket.unconvertedPlanned),
-      ) +
-      '</span> · <span class="money__budget-spent">Spent ' +
-      esc(side(bucket.spentCents, bucket.unconvertedSpent)) +
-      '</span></li>'
-    );
-  }
-
-  // The budget section of the Money view (money completion): planned
-  // versus spent per day and per category in the home currency.
+  // The budget section lives in ui/money-view.ts.
   private moneyBudgetSection(budget: BudgetView, ecb: EcbRatesResult): string {
-    let out = '<section class="card money__budget"><h2>Budget</h2>';
-    if (budget.homeCurrency === null) {
-      out +=
-        '<p class="muted">Pick a home currency above to total in one currency.</p>';
-    }
-    out +=
-      '<h3>Day by day</h3><ul class="plain money__budget-days">' +
-      budget.days.map((d) => this.budgetBucketLine(d.date, d, budget.homeCurrency)).join('') +
-      '</ul>' +
-      '<h3>By category</h3><ul class="plain money__budget-categories">' +
-      budget.categories
-        .map((c) => this.budgetBucketLine(EXPENSE_CATEGORY_LABELS[c.category], c, budget.homeCurrency))
-        .join('') +
-      '</ul>' +
-      '<ul class="plain money__budget-totals">' +
-      this.budgetBucketLine('Whole trip', budget.totals, budget.homeCurrency) +
-      '</ul>';
-    if (budget.expensesOffTripDays > 0) {
-      out +=
-        '<p class="muted">' +
-        budget.expensesOffTripDays +
-        (budget.expensesOffTripDays === 1 ? ' expense is' : ' expenses are') +
-        ' dated outside the trip days: counted in the categories and the whole trip, in no day row.</p>';
-    }
-    if (budget.missingCurrencyItemIds.length > 0) {
-      out +=
-        '<p class="muted">' +
-        budget.missingCurrencyItemIds.length +
-        (budget.missingCurrencyItemIds.length === 1 ? ' item has' : ' items have') +
-        ' a cost but no currency, so those amounts are not in the budget.</p>';
-    }
-    out += this.ecbRateNote(ecb);
-    out += '</section>';
-    return out;
+    return buildBudgetSectionHtml(budget, ecb);
   }
 
+  // The split section lives in ui/money-view.ts; this loads its data.
   private async moneySplitSection(trip: Trip, items: Item[]): Promise<string> {
     const companions = await this.repo.listCompanions(trip.id);
     const splits = await this.repo.listCostSplits(trip.id);
-    const splitByItem = new Map(splits.map((sp) => [sp.itemId, sp] as const));
-    const people: { id: string; name: string }[] = [
-      { id: OWNER_COMPANION_ID, name: 'You' },
-      ...companions.map((c) => ({ id: c.id, name: c.name })),
-    ];
-    const nameOf = (id: string): string => this.companionName(companions, id);
-    const costed = items.filter(
-      (i) => i.status !== 'dropped' && i.costAmount !== null && Number.isFinite(i.costAmount),
-    );
-
-    const totals = perPersonTotals(items, splits);
-    const totalsLines = people
-      .map((person) => {
-        const mine = totals.filter((t) => t.companionId === person.id);
-        if (mine.length === 0) return '';
-        return (
-          '<li>' +
-          esc(person.name) +
-          ' owes ' +
-          mine
-            .map(
-              (t) =>
-                formatCents(t.outstandingAmountCents) +
-                ' ' +
-                esc(t.currency) +
-                ' outstanding' +
-                (t.settledAmountCents > 0
-                  ? ', ' + formatCents(t.settledAmountCents) + ' ' + esc(t.currency) + ' settled'
-                  : ''),
-            )
-            .join(', ') +
-          '</li>'
-        );
-      })
-      .filter(Boolean)
-      .join('');
-    const totalsHtml = totalsLines
-      ? '<h3>Per person</h3><ul class="plain money__split-totals">' + totalsLines + '</ul>'
-      : '';
-
-    if (companions.length === 0) {
-      return (
-        '<section class="card money__split"><h2>Split costs</h2>' +
-        '<p class="muted">Add the people travelling with you to split costs with them.</p>' +
-        '<p><a class="button" data-action="goto-companions" href="#/trip/' +
-        esc(trip.id) +
-        '/trip">Add companions</a></p>' +
-        totalsHtml +
-        '</section>'
-      );
-    }
-    if (costed.length === 0) {
-      return (
-        '<section class="card money__split"><h2>Split costs</h2>' +
-        '<p class="muted">No costs recorded yet, so there is nothing to split.</p>' +
-        totalsHtml +
-        '</section>'
-      );
-    }
-
-    const rows = costed
-      .map((item) => {
-        const split = splitByItem.get(item.id);
-        const inSplit = new Set(split?.companionIds ?? []);
-        const boxes = people
-          .map(
-            (person) =>
-              '<label><input type="checkbox" name="split-' +
-              item.id +
-              '" value="' +
-              person.id +
-              '"' +
-              (inSplit.has(person.id) ? ' checked' : '') +
-              ' /> ' +
-              esc(person.name) +
-              '</label>',
-          )
-          .join(' ');
-        const shares =
-          split && item.costCurrency
-            ? '<div class="split-shares">' +
-              splitSharesForSplit(Math.round((item.costAmount ?? 0) * 100), split)
-                .map((share) => {
-                  const displayName = nameOf(share.companionId);
-                  const possessive =
-                    share.companionId === OWNER_COMPANION_ID ? 'your' : displayName + "'s";
-                  const action = share.settled ? 'split-unsettle' : 'split-settle';
-                  const label = share.settled
-                    ? "Mark " + possessive + ' share as unpaid'
-                    : "Mark " + possessive + ' share as paid';
-                  return (
-                    '<div class="split-share">' +
-                    '<span>' +
-                    esc(displayName) +
-                    ' ' +
-                    formatCents(share.amountCents) +
-                    ' ' +
-                    esc(item.costCurrency!.toUpperCase()) +
-                    (share.settled ? ' · settled' : ' · outstanding') +
-                    '</span> ' +
-                    '<button class="btn-tertiary" data-action="' +
-                    action +
-                    '" data-split="' +
-                    split.id +
-                    '" data-companion="' +
-                    esc(share.companionId) +
-                    '">' +
-                    esc(label) +
-                    '</button></div>'
-                  );
-                })
-                .join('') +
-              '</div>'
-            : '';
-        return (
-          '<li><span class="title">' +
-          esc(item.title) +
-          '</span> <span class="muted">' +
-          item.costAmount +
-          ' ' +
-          esc(item.costCurrency ?? '') +
-          '</span><div class="split-people">' +
-          boxes +
-          '</div>' +
-          shares +
-          '<p><button class="btn-secondary" data-action="split-save" data-item="' +
-          item.id +
-          '">Save split</button>' +
-          (split
-            ? ' <button class="btn-tertiary" data-action="split-clear" data-split="' + split.id + '">Clear split</button>'
-            : '') +
-          '</p></li>'
-        );
-      })
-      .join('');
-    return (
-      '<section class="card money__split"><h2>Split costs</h2>' +
-      '<p class="muted">Tick who shares each cost, then save. Shares are equal; an odd cent goes to the earliest people ticked. When a share is paid, mark it settled with one tap.</p>' +
-      '<ul class="plain money__split-rows">' +
-      rows +
-      '</ul>' +
-      totalsHtml +
-      '</section>'
-    );
+    return buildSplitSectionHtml(trip, items, companions, splits);
   }
 
   // ---------- Ticket view ----------
@@ -13488,6 +13320,35 @@ export class App {
     void playHaptic('arrival');
   }
 
+  /**
+   * Re-render with the screen sliding the way the move points (a later day
+   * comes in from the right, coming back from the left). Falls back to a
+   * plain render without the View Transitions API or under reduced motion.
+   */
+  private async renderSliding(dir: 'fwd' | 'back'): Promise<void> {
+    const doc = (typeof document === 'undefined' ? null : document) as
+      | (Document & {
+          startViewTransition?: (cb: () => Promise<void>) => {
+            ready?: Promise<unknown>;
+            finished?: Promise<unknown>;
+            updateCallbackDone?: Promise<unknown>;
+          };
+        })
+      | null;
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!doc || typeof doc.startViewTransition !== 'function' || reduced) {
+      await this.render();
+      return;
+    }
+    document.documentElement.dataset.navDir = dir;
+    const transition = doc.startViewTransition(() => this.render());
+    const quiet = (): void => undefined;
+    transition.ready?.catch(quiet);
+    transition.finished?.catch(quiet);
+    await transition.updateCallbackDone?.catch(quiet);
+    document.documentElement.dataset.navDir = 'none';
+  }
+
   private async handleAction(data: DOMStringMap, el: HTMLElement): Promise<void> {
     const action = data.action;
     // An armed Drop belongs to its moment: any action other than the
@@ -13500,7 +13361,7 @@ export class App {
     // only the actions that live inside it (its own toggle, and the
     // drop pair, whose armed state holds the overflow open). Any
     // other action closes it.
-    if (action !== 'item-more' && action !== 'item-drop' && action !== 'item-drop-confirm') {
+    if (action !== 'item-drop' && action !== 'item-drop-confirm') {
       this.planOverflowId = null;
     }
     if (action === 'build-bench-dismiss') {
@@ -14249,13 +14110,13 @@ export class App {
       const tripId = this.route()[1];
       if (tripId) {
         this.dayPreview = { tripId, date: data.date };
-        await this.render();
+        await this.renderSliding('fwd');
       }
       return;
     }
     if (action === 'today-peek-back') {
       this.dayPreview = null;
-      await this.render();
+      await this.renderSliding('back');
       return;
     }
     if (action === 'peek-itinerary' && data.trip) {
@@ -15225,14 +15086,6 @@ export class App {
       await this.render();
       return;
     }
-    if (action === 'item-more' && data.item) {
-      // The row's overflow toggle: open this row's secondary
-      // actions, or close them if this row is the open one. No
-      // state outside the session changes.
-      this.planOverflowId = this.planOverflowId === data.item ? null : data.item;
-      await this.render();
-      return;
-    }
     if (action === 'item-drop' && data.item) {
       void playHaptic('warning');
       // First tap only arms the button; nothing is written. The drop
@@ -15660,10 +15513,12 @@ export class App {
       host.innerHTML =
         '<form class="stop-edit" novalidate>' +
         '<label>Name <input class="stop-edit__title" name="title" type="text" maxlength="120" autocomplete="off" value="' + esc(item.title) + '" /></label>' +
-        (timed
-          ? '<span class="stop-edit__times"><label>Starts <input name="start" type="time" autocomplete="off" value="' + timeVal(item.startMin) + '" /></label>' +
-            '<label>Ends <input name="end" type="time" autocomplete="off" value="' + timeVal(item.endMin) + '" /></label></span>'
+        '<span class="stop-edit__times"><label>' + (timed ? 'Starts' : 'Start time (optional)') + ' <input name="start" type="time" autocomplete="off" value="' + timeVal(item.startMin) + '" /></label>' +
+        (timed || item.durationMin === null
+          ? '<label>Ends <input name="end" type="time" autocomplete="off" value="' + timeVal(item.endMin) + '" /></label>'
           : '') +
+        '</span>' +
+        bookingFormHtml(item.booking) +
         '<label>Notes <textarea name="notes" rows="3" maxlength="2000" autocomplete="off">' + esc(item.notes) + '</textarea></label>' +
         '<p class="stop-edit__err muted" role="alert" hidden></p>' +
         '<span class="stop-edit__buttons"><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-stop-cancel>Cancel</button></span></form>';
@@ -15674,6 +15529,12 @@ export class App {
       form.querySelector('[data-stop-cancel]')?.addEventListener('click', cancel);
       form.addEventListener('keydown', (ev) => {
         if ((ev as KeyboardEvent).key === 'Escape') cancel();
+      });
+      // Picking another booking type swaps in that type's own fields.
+      form.querySelector('[name="bkind"]')?.addEventListener('change', (ev) => {
+        const host2 = form.querySelector('[data-kind-fields]');
+        const v = (ev.target as HTMLSelectElement).value;
+        if (host2 && item.booking) host2.innerHTML = kindFieldsHtml(isBookingKind(v) ? v : undefined, item.booking);
       });
       form.addEventListener('submit', (ev) => {
         ev.preventDefault();
@@ -15690,9 +15551,24 @@ export class App {
         }
         let startMin = item.startMin;
         let endMin = item.endMin;
-        if (timed) {
-          const s0 = parse((form.elements.namedItem('start') as HTMLInputElement).value);
-          const e0raw = (form.elements.namedItem('end') as HTMLInputElement).value;
+        const endField = form.elements.namedItem('end') as HTMLInputElement | null;
+        const startRaw = (form.elements.namedItem('start') as HTMLInputElement).value;
+        if (!timed && startRaw === '') {
+          // Still untimed: nothing to change in the times.
+        } else if (!timed && parse(startRaw) !== null) {
+          // Giving an untimed stop a time: keep its own length when it has one.
+          const s0 = parse(startRaw) as number;
+          const e0 = endField && endField.value ? parse(endField.value) : null;
+          if (e0 !== null && e0 <= s0) {
+            err.textContent = 'It has to end after it starts.';
+            err.hidden = false;
+            return;
+          }
+          startMin = s0;
+          endMin = e0 ?? (item.durationMin !== null ? s0 + item.durationMin : null);
+        } else if (timed) {
+          const s0 = parse(startRaw);
+          const e0raw = endField ? endField.value : '';
           const e0 = e0raw ? parse(e0raw) : null;
           if (s0 === null) {
             err.textContent = 'Pick a start time.';
@@ -15709,8 +15585,12 @@ export class App {
         }
         const notes = (form.elements.namedItem('notes') as HTMLTextAreaElement).value;
         void (async () => {
-          if (title !== item.title || notes !== item.notes || startMin !== item.startMin || endMin !== item.endMin) {
-            await this.repo.saveItemUndoable({ ...item, title, notes, startMin, endMin }, 'Stop edited');
+          const booking = item.booking
+            ? applyKindForm(item.booking, (n) => (form.elements.namedItem(n) as HTMLInputElement | null)?.value ?? null)
+            : item.booking;
+          const bookingChanged = JSON.stringify(booking) !== JSON.stringify(item.booking);
+          if (title !== item.title || notes !== item.notes || startMin !== item.startMin || endMin !== item.endMin || bookingChanged) {
+            await this.repo.saveItemUndoable({ ...item, title, notes, startMin, endMin, booking }, 'Stop edited');
             void playHaptic('done');
           }
           await this.render();
@@ -16012,6 +15892,7 @@ export class App {
     let state: ReturnType<typeof follow> = null;
     let off: number[] = [];
     let accuracy: number | undefined;
+    let lastFix: { lat: number; lng: number } | null = null;
     let offRoute = false;
     let following = false;
     let timer: ReturnType<typeof setInterval> | null = null;
@@ -16039,7 +15920,7 @@ export class App {
     const card = this.root.querySelector<HTMLElement>('#nav-card') as HTMLElement;
     const list = this.root.querySelector<HTMLElement>('#nav-steps') as HTMLElement;
     const draw = (): void => {
-      card.innerHTML = liveCardHtml({ steps, state, accuracyM: accuracy, offRoute, following }, total);
+      card.innerHTML = liveCardHtml({ steps, state, accuracyM: accuracy, offRoute, following, returnLine: offRoute && lastFix ? routeReturn(lastFix, line)?.line : undefined }, total);
       list.innerHTML = stepsHtml(steps, following && state && !state.arrived ? state.stepIndex : null);
       card.querySelector('[data-nav-reroute]')?.addEventListener('click', () => void reroute());
     };
@@ -16072,6 +15953,7 @@ export class App {
       const fix = await this.measuredPosition(false);
       if (!fix) return;
       accuracy = fix.accuracyM;
+      lastFix = { lat: fix.lat, lng: fix.lng };
       state = follow({ lat: fix.lat, lng: fix.lng }, line, steps);
       if (state) {
         off = [...off, state.offRouteM].slice(-3);

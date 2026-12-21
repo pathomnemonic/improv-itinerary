@@ -458,3 +458,22 @@ describe('open byte level markup check', () => {
     expect(opened.type).toBe('application/pdf');
   });
 });
+
+describe('sign in after a failed boot init (debug pass M11)', () => {
+  it('a password sign in is seen even though getSession keeps failing', async () => {
+    const session = { user: fakeUser() } as unknown as Session;
+    const client = {
+      auth: {
+        getSession: async () => {
+          throw new Error('storage broke');
+        },
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+        signInWithPassword: async () => ({ data: { session, user: session.user }, error: null }),
+      },
+    } as unknown as SupabaseClient;
+    const auth = new SupabaseAuthService({ client, ...webSeams });
+    await expect(auth.init()).rejects.toThrow('storage broke');
+    await auth.signInWithPassword('traveler@example.com', 'hunter2');
+    expect(auth.currentUser()?.id).toBe('user-1');
+  });
+});

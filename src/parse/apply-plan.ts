@@ -8,6 +8,8 @@
 
 import { checkFromChore, itemIsChore } from '../core/chores';
 import type { Repo } from '../services/repo';
+import type { VaultService } from '../services/vault';
+import { snapshotTrip, undoImport } from '../services/import-undo';
 import type { Branch, BookingDetails, Check, Day, GuideNote, Item, Trip } from '../core/types';
 import { buildEmergencyContact, isDialablePhone } from '../core/emergency-contacts';
 import { buildPackingItemsFromLabels } from '../core/packing';
@@ -58,6 +60,10 @@ function itemFrom(
     if (plan.booking.toCode) booking.toCode = plan.booking.toCode;
     if (plan.booking.ticketNumber) booking.ticketNumber = plan.booking.ticketNumber;
     if (plan.booking.paidWith) booking.paidWith = plan.booking.paidWith;
+    if (plan.booking.mode) {
+      booking.bookingKind = plan.booking.mode;
+      Object.assign(booking, plan.booking.kindFields ?? {});
+    }
   }
   const notes = [plan.place && kind !== 'booking' ? 'Where: ' + plan.place : '', plan.notes]
     .filter(Boolean)
@@ -109,11 +115,42 @@ function itemFrom(
   };
 }
 
+// An import attaches no documents, so cleanup needs no vault.
+const NO_VAULT = {
+  list: async () => [],
+  delete: async () => undefined,
+} as unknown as VaultService;
+
+/** All or nothing: a failure part way removes a half built new trip, or
+ *  puts an existing trip back as it was, then rethrows the original error. */
 export async function applyImportPlan(
   repo: Repo,
   plan: ImportPlan,
   createdBy: string,
   existing?: Trip,
+): Promise<PlanImportResult> {
+  const ctx: { tripId: string | null } = { tripId: null };
+  const canRollBack = typeof repo.rawStore === 'function';
+  const snap = existing && canRollBack ? await snapshotTrip(repo.rawStore(), existing.id) : null;
+  try {
+    return await applyImportPlanInner(repo, plan, createdBy, existing, ctx);
+  } catch (err) {
+    try {
+      if (snap) await undoImport(repo.rawStore(), snap);
+      else if (ctx.tripId && canRollBack) await repo.deleteTrip(NO_VAULT, ctx.tripId);
+    } catch {
+      /* the original error is the one to report */
+    }
+    throw err;
+  }
+}
+
+async function applyImportPlanInner(
+  repo: Repo,
+  plan: ImportPlan,
+  createdBy: string,
+  existing: Trip | undefined,
+  ctx: { tripId: string | null },
 ): Promise<PlanImportResult> {
   const now = new Date().toISOString();
   let trip: Trip;
@@ -137,6 +174,7 @@ export async function applyImportPlan(
       createdAtISO: now,
     };
     await repo.saveTrip(trip);
+    ctx.tripId = trip.id;
     const span = Math.min(daysBetween(plan.startDate, plan.endDate), MAX_DAYS);
     for (let i = 0; i <= span; i++) {
       await repo.saveDay({ id: newId('day'), tripId: trip.id, date: addDays(plan.startDate, i), title: '', note: '' });
