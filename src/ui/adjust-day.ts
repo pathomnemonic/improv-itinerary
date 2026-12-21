@@ -65,6 +65,17 @@ function timeValue(min: number): string {
   return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 }
 
+/** Wraps adjust content in the bottom sheet host markup. */
+export function adjustSheetHtml(innerHtml: string): string {
+  return (
+    '<div class="sheet adjust-sheet" id="adjust-sheet" role="dialog" aria-modal="true" aria-label="Adjust my day">' +
+    '<div class="sheet__scrim"></div>' +
+    '<div class="sheet__panel"><div class="sheet__handle"></div>' +
+    innerHtml +
+    '</div></div>'
+  );
+}
+
 /** Step one: what happened. */
 export function adjustChooseHtml(day: Day, items: Item[], nowMin: number, behindMin: number): string {
   const lates = [15, 30, 45, 60, 90];

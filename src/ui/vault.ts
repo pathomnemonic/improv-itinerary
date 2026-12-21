@@ -6,6 +6,8 @@ import { isVaultLockedError, type LockableVaultService } from '../services/vault
 import { emptyArt } from './states';
 import { WALLET_STRINGS, nonTicketDocuments, walletEntries } from './wallet';
 import { downloadBlob } from './download-file';
+import { renderInlineConfirm } from './inline-confirm';
+import { attachLongPressMenu } from './long-press-menu';
 
 export const VAULT_STRINGS = {
   heading: 'Documents',
@@ -139,6 +141,12 @@ export function mount(
   // state, and the input reset are owned by the single running batch.
   let attachInProgress = false;
 
+  // B8: the documents the list currently shows, by id, so the
+  // long-press menu can resolve a row back to its document.
+  const docsById = new Map<string, VaultDocument>();
+  // B4: the document currently armed for inline confirm delete.
+  let deleteArmId: string | null = null;
+
   function renderLocked(): void {
     lockScreen.hidden = false;
     attachButton.hidden = true;
@@ -227,6 +235,8 @@ export function mount(
   }
 
   function renderList(docs: VaultDocument[]): void {
+    docsById.clear();
+    for (const d of docs) docsById.set(d.id, d);
     let rest = docs;
     if (options.walletItems) {
       const entries = walletEntries(docs, options.walletItems, options.walletDays ?? []);
@@ -325,6 +335,8 @@ export function mount(
   function renderRow(doc: VaultDocument): HTMLLIElement {
     const row = el('li', 'vault-row');
     row.dataset.id = doc.id;
+    // B8: data attribute for long-press menu identification
+    row.dataset.vaultDoc = doc.id;
     const name = el('span', 'vault-name', doc.name);
     const size = el('span', 'vault-size', formatSize(doc.sizeBytes));
 
@@ -336,7 +348,14 @@ export function mount(
     deleteButton.type = 'button';
     deleteButton.addEventListener('click', () => void deleteDoc(doc));
 
-    row.append(name, size, openButton, deleteButton);
+    // B8: visible affordance for the long-press menu
+    const moreBtn = el('button', 'vault-row__more');
+    moreBtn.type = 'button';
+    moreBtn.textContent = '\u22ef';
+    moreBtn.setAttribute('aria-label', 'Actions for ' + doc.name);
+    moreBtn.dataset.vaultMore = doc.id;
+
+    row.append(name, size, moreBtn, openButton, deleteButton);
     return row;
   }
 
@@ -481,17 +500,47 @@ export function mount(
 
   async function deleteDoc(doc: VaultDocument): Promise<void> {
     if (deletionsInFlight.has(doc.id)) return;
-    if (!window.confirm(VAULT_STRINGS.confirmDelete.replace('{name}', doc.name))) return;
-    deletionsInFlight.add(doc.id);
-    showError(null);
-    try {
-      await vault.delete(doc.id);
-    } catch {
-      showError(VAULT_STRINGS.deleteFailed);
-    } finally {
-      deletionsInFlight.delete(doc.id);
+    // B4: the two-step in app confirm replaces the browser dialog. The
+    // first tap arms the row with its consequence written out; only the
+    // armed confirm's own Delete button deletes. Further taps on the
+    // row's Delete button while armed are ignored, so a double tap can
+    // never delete (the pass 3 double tap guard, kept under the new
+    // flow; the hand back's second tap confirms variant was not landed
+    // for exactly this reason).
+    if (deleteArmId === doc.id) return;
+    deleteArmId = doc.id;
+    const row = list.querySelector('[data-vault-doc="' + doc.id + '"]') as HTMLElement | null;
+    if (!row) {
+      deleteArmId = null;
+      return;
     }
-    await refresh();
+    const confirmHost = el('div', 'vault-row__confirm');
+    renderInlineConfirm(confirmHost, {
+      consequence: VAULT_STRINGS.confirmDelete.replace('{name}', doc.name),
+      confirmLabel: VAULT_STRINGS.delete,
+      cancelLabel: 'Cancel',
+      onConfirm: () => {
+        deleteArmId = null;
+        void (async () => {
+          if (deletionsInFlight.has(doc.id)) return;
+          deletionsInFlight.add(doc.id);
+          showError(null);
+          try {
+            await vault.delete(doc.id);
+          } catch {
+            showError(VAULT_STRINGS.deleteFailed);
+          } finally {
+            deletionsInFlight.delete(doc.id);
+          }
+          await refresh();
+        })();
+      },
+      onCancel: () => {
+        deleteArmId = null;
+        confirmHost.remove();
+      },
+    });
+    row.append(confirmHost);
   }
 
   unlockButton.addEventListener('click', () => void unlockVault());
@@ -504,6 +553,22 @@ export function mount(
     if (input.files && input.files.length > 0) void attachFiles(input.files);
   });
 
+  // B8: document rows carry the long-press menu with their existing
+  // actions (open, delete), opened by long press or the row's visible
+  // more button. The row's own buttons keep working as before.
+  const detachDocMenu = attachLongPressMenu(list, {
+    rowSelector: '[data-vault-doc]',
+    affordanceSelector: '[data-vault-more]',
+    actionsFor: (row) => {
+      const doc = docsById.get(row.dataset.vaultDoc ?? '');
+      if (!doc) return [];
+      return [
+        { label: VAULT_STRINGS.open, action: () => void openDoc(doc) },
+        { label: VAULT_STRINGS.delete, danger: true, action: () => void deleteDoc(doc) },
+      ];
+    },
+  });
+
   list.replaceChildren(el('li', 'vault-loading', VAULT_STRINGS.loading));
   void refresh();
 
@@ -511,6 +576,7 @@ export function mount(
     refresh,
     destroy(): void {
       destroyed = true;
+      detachDocMenu();
       container.replaceChildren();
     },
   };

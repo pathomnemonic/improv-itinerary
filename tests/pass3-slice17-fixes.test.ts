@@ -100,8 +100,6 @@ class StubVault implements VaultService {
 
 describe('pass 3 slice 17, finding 2: vault delete double tap', () => {
   it('runs the delete once when Delete is tapped twice during the first delete', async () => {
-    const confirm = vi.fn(() => true);
-    (globalThis as { window?: unknown }).window = { confirm };
     const vault = new StubVault();
     vault.docs = [docNamed('doc_1', 'passport-scan.pdf')];
     let releaseDelete!: () => void;
@@ -115,10 +113,20 @@ describe('pass 3 slice 17, finding 2: vault delete double tap', () => {
       b.className.split(/\s+/).includes('vault-delete'),
     );
     expect(deleteButton).toBeDefined();
+    // B4 flow: Delete taps only arm the inline confirm; nothing is
+    // deleted until the armed confirm's own Delete button is tapped,
+    // and that runs the delete exactly once even when tapped twice
+    // during the first delete.
     click(deleteButton!);
     click(deleteButton!);
+    expect(vault.deleteCalls).toEqual([]);
+    const confirmButton = findAll(container, 'button').find((b) =>
+      b.className.split(/\s+/).includes('inline-confirm__yes'),
+    );
+    expect(confirmButton).toBeDefined();
+    click(confirmButton!);
+    click(confirmButton!);
     expect(vault.deleteCalls).toEqual(['doc_1']);
-    expect(confirm).toHaveBeenCalledTimes(1);
     releaseDelete();
     await ticks(3);
     expect(vault.deleteCalls).toEqual(['doc_1']);

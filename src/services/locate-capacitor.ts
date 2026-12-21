@@ -5,6 +5,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
 import { MapsLinkLocateService } from './capabilities';
+import { showToast } from '../ui/toast';
 import type { LocateService } from './capabilities';
 
 export interface CurrentPosition {
@@ -133,11 +134,9 @@ export class CapacitorLocateService implements PositionLocateService {
 }
 
 /**
- * Default in app explanation: a plain alert. Callers can inject a
+ * Default in app explanation: the shared toast. Callers can inject a
  * custom UI (a bottom sheet, a modal) through the constructor.
  */
 async function defaultShowExplanation(message: string): Promise<void> {
-  if (typeof window !== 'undefined' && typeof window.alert === 'function') {
-    window.alert(message);
-  }
+  showToast({ message, ms: 9000 });
 }

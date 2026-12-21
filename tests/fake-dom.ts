@@ -74,6 +74,44 @@ export class FakeElement {
     this.parent = null;
   }
 
+  get parentElement(): FakeElement | null {
+    return this.parent;
+  }
+
+  get nextElementSibling(): FakeElement | null {
+    if (!this.parent) return null;
+    const at = this.parent.children.indexOf(this);
+    return at >= 0 ? this.parent.children[at + 1] ?? null : null;
+  }
+
+  insertAdjacentElement(position: string, node: FakeElement): FakeElement | null {
+    if (position === 'beforebegin') {
+      if (!this.parent) return null;
+      const at = this.parent.children.indexOf(this);
+      this.parent.children.splice(at, 0, node);
+      node.parent = this.parent;
+      return node;
+    }
+    if (position === 'afterbegin') {
+      this.children.unshift(node);
+      node.parent = this;
+      return node;
+    }
+    if (position === 'beforeend') return this.appendChild(node);
+    if (position === 'afterend') {
+      if (!this.parent) return null;
+      const at = this.parent.children.indexOf(this);
+      this.parent.children.splice(at + 1, 0, node);
+      node.parent = this.parent;
+      return node;
+    }
+    return null;
+  }
+
+  click(): void {
+    this.dispatch('click', { target: this });
+  }
+
   replaceWith(node: FakeElement): void {
     if (!this.parent) return;
     const parent = this.parent;
@@ -176,7 +214,11 @@ export function installFakeDocument(): {
   createElement: (tag: string) => FakeElement;
   createElementNS: (ns: string, tag: string) => FakeElement;
   createTextNode: (text: string) => FakeElement;
+  body: FakeElement;
+  querySelector: (selector: string) => FakeElement | null;
+  querySelectorAll: (selector: string) => FakeElement[];
 } {
+  const body = new FakeElement('body');
   const doc = {
     createElement: (tag: string) => new FakeElement(tag),
     createElementNS: (_ns: string, tag: string) => new FakeElement(tag),
@@ -185,6 +227,9 @@ export function installFakeDocument(): {
       node.textContent = text;
       return node;
     },
+    body,
+    querySelector: (selector: string) => body.querySelector(selector),
+    querySelectorAll: (selector: string) => body.querySelectorAll(selector),
   };
   (globalThis as { document?: unknown }).document = doc;
   return doc;

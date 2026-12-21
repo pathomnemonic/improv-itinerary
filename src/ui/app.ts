@@ -45,6 +45,9 @@ import { applyDocumentImport } from '../parse/apply-doc';
 import { parseShareTargetParams, sharedText } from '../parse/share-target';
 import { safeStatusHtml, currentOnline } from './safe-status';
 import { showUndoBar } from './undo-bar';
+import { showToast } from './toast';
+import { renderInlineConfirm } from './inline-confirm';
+import { attachLongPressMenu } from './long-press-menu';
 import { chromeIntact, routeExpectsTabBar, RESTORE_DELAY_MS } from './chrome-restore';
 import { registerAppStateChange } from '../services/auth-native';
 import { attachSwipe } from './swipe-row';
@@ -354,6 +357,7 @@ import { fixedBadgeHtml } from './fixed-badge';
 import {
   adjustAppliedHtml,
   adjustChooseHtml,
+  adjustSheetHtml,
   adjustHeroHtml,
   adjustReviewHtml,
   type AdjustApplied,
@@ -1114,6 +1118,8 @@ export class App {
     notice: (t) => flashNotice(t),
   });
   private adjustApplied: (AdjustApplied & { undo: import('../core/reflow').ReflowUndo }) | null = null;
+  private adjustOverlay: OverlayHandle | null = null;
+  private tripMenuDetach: (() => void) | null = null;
   // The Itinerary day to scroll to once it renders.
   private scrollToDay: string | null = null;
   // The country whose Essentials block to scroll to once it renders,
@@ -2431,7 +2437,12 @@ export class App {
           esc(t.id) +
           '" aria-label="Delete ' +
           esc(display.title) +
-          '" title="Delete this trip">Delete</button></li>'
+          '" title="Delete this trip">Delete</button>' +
+          '<button type="button" class="trip-row__actions" data-trip-menu="' +
+          esc(t.id) +
+          '" aria-label="Actions for ' +
+          esc(display.title) +
+          '" title="Trip actions">Actions</button></li>'
         );
       }),
     );
@@ -2500,6 +2511,36 @@ export class App {
       s.cancel +
       '</button></p></div></div></main>';
     this.bindCommon();
+    // B8: trip cards carry the long-press menu with the actions the
+    // card already offers (open the trip, delete it), opened from the
+    // visible Actions button on the cover. The card's tap through to
+    // the trip and its Delete in words button stay exactly as they were.
+    const tripListEl = this.root.querySelector('ul.plain') as HTMLElement | null;
+    if (tripListEl) {
+      this.tripMenuDetach?.();
+      this.tripMenuDetach = attachLongPressMenu(tripListEl, {
+        rowSelector: 'li.trip-row',
+        affordanceSelector: '[data-trip-menu]',
+        actionsFor: (row) => {
+          const btn = row.querySelector<HTMLElement>('[data-trip-menu]');
+          const id = btn?.dataset.tripMenu ?? '';
+          if (!id) return [];
+          return [
+            { label: 'Open trip', action: () => { location.hash = '#/trip/' + id + '/today'; } },
+            {
+              label: 'Delete',
+              danger: true,
+              action: () => {
+                const d = document.createElement('div').dataset;
+                d.action = 'trip-delete-ask';
+                d.trip = id;
+                void this.handleAction(d, row);
+              },
+            },
+          ];
+        },
+      });
+    }
     // A cover photo that fails to load removes itself, so the card
     // falls back to its gradient instead of a broken image.
     this.root
@@ -5706,18 +5747,26 @@ export class App {
       '</main>' +
       this.tabBar(trip.id, 'trip');
     this.bindCommon();
+    // B3: each section opens adjacent to the tile that summoned it, as an
+    // accordion under that tile's row of the grid. The section div is moved
+    // into the DOM right after the tile, so it appears where the tile lives.
     this.root.querySelectorAll<HTMLElement>('[data-hub-open]').forEach((tile) => {
       tile.addEventListener('click', () => {
         const want = tile.dataset.hubOpen ?? '';
-        const already = this.root.querySelector<HTMLElement>('.hub-sec[data-sec="' + want + '"]:not([hidden])') !== null;
-        this.root.querySelectorAll<HTMLElement>('.hub-sec').forEach((sec) => {
-          sec.hidden = already || sec.dataset.sec !== want;
+        const sec = this.root.querySelector<HTMLElement>('.hub-sec[data-sec="' + want + '"]');
+        const already = sec ? !sec.hidden : false;
+        this.root.querySelectorAll<HTMLElement>('.hub-sec').forEach((s) => {
+          s.hidden = true;
         });
         this.root.querySelectorAll<HTMLElement>('[data-hub-open]').forEach((t) =>
-          t.setAttribute('aria-expanded', !already && t === tile ? 'true' : 'false'),
+          t.setAttribute('aria-expanded', 'false'),
         );
-        if (!already) {
-          this.root.querySelector<HTMLElement>('.hub-sec[data-sec="' + want + '"]')?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
+        if (!already && sec) {
+          // Move the section to sit right after this tile in the DOM
+          tile.insertAdjacentElement('afterend', sec);
+          sec.hidden = false;
+          tile.setAttribute('aria-expanded', 'true');
+          sec.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
         }
       });
     });
@@ -7728,6 +7777,13 @@ export class App {
       } else {
         adjustSection = adjustHeroHtml(trip.id, day.id);
       }
+      // B2: an open Adjust panel (choose, review, or the applied
+      // confirmation) renders in the bottom sheet, not inline in the
+      // page flow. The hero offer and the AI replan panel keep their
+      // inline homes.
+      if (mine(this.adjustApplied) || mine(this.adjust)) {
+        adjustSection = adjustSheetHtml(adjustSection);
+      }
     }
     this.root.innerHTML =
       '<header><a href="#/trip/' +
@@ -7862,6 +7918,28 @@ export class App {
       '</main>' +
       this.tabBar(trip.id, 'today');
     applyHiddenCards(this.root);
+    // B2: the Adjust sheet takes the sheet overlay contract (focus
+    // moves in, Escape and drag down dismiss, the scrim closes).
+    // Closing it is the adjust-close outcome: the panel state clears
+    // and Today re-renders without the sheet.
+    const adjustSheetEl = this.root.querySelector('#adjust-sheet') as HTMLElement | null;
+    if (adjustSheetEl) {
+      const adjustPanel = adjustSheetEl.querySelector('.sheet__panel') as HTMLElement | null;
+      if (adjustPanel) {
+        this.adjustOverlay?.close();
+        const closeAdjustSheet = (): void => {
+          this.adjust = null;
+          this.adjustApplied = null;
+          this.adjustOverlay = null;
+          void this.render();
+        };
+        this.adjustOverlay = attachOverlayBehavior(adjustPanel, { onClose: closeAdjustSheet });
+        adjustSheetEl.querySelector('.sheet__scrim')?.addEventListener('click', closeAdjustSheet);
+      }
+    } else if (this.adjustOverlay) {
+      this.adjustOverlay.close();
+      this.adjustOverlay = null;
+    }
     void this.mountTodayMoment(trip, day, items, now);
     void this.mountHeadsUp(trip, day, items, now);
     {
@@ -8878,20 +8956,30 @@ export class App {
             const best = rankPhotoMatchSuggestions(meta, [day], items)[0] ?? null;
             if (
               best !== null &&
-              best.item.id !== it.id &&
-              typeof window !== 'undefined' &&
-              typeof window.confirm === 'function'
+              best.item.id !== it.id
             ) {
-              const move = window.confirm(
-                'This photo looks like it was taken during ' +
-                  best.item.title +
-                  ' (' +
-                  timeRange(best.item) +
-                  '). Move it there? Cancel keeps it on ' +
-                  it.title +
-                  '.',
-              );
-              if (move) target = best.item;
+              // B4: in-app two-step confirm instead of the browser dialog.
+              // The consequence renders inline on the detail element and
+              // the flow awaits the traveler's choice.
+              const moveConfirmed = await new Promise<boolean>((resolve) => {
+                const host = document.createElement('div');
+                host.className = 'photo-move-confirm';
+                detailEl.appendChild(host);
+                renderInlineConfirm(host, {
+                  consequence: 'This photo looks like it was taken during ' +
+                    best.item.title +
+                    ' (' +
+                    timeRange(best.item) +
+                    '). Move it there? Cancel keeps it on ' +
+                    it.title +
+                    '.',
+                  confirmLabel: 'Move photo',
+                  cancelLabel: 'Keep here',
+                  onConfirm: () => { host.remove(); resolve(true); },
+                  onCancel: () => { host.remove(); resolve(false); },
+                });
+              });
+              if (moveConfirmed) target = best.item;
             }
             await this.repo.attachPhoto(this.vault, target.id, file, meta);
             if (seqNow === this.renderSeq && detailEl.isConnected) {
@@ -15190,7 +15278,7 @@ export class App {
       const due = val('check-new-due');
       const trip = await this.repo.getTrip(data.trip);
       if (!trip || !title || !due) {
-        showUndoBar({ message: !title ? 'Give the to-do a name first.' : 'Pick a due date first.', onUndo: async () => undefined });
+        showToast({ message: !title ? 'Give the to-do a name first.' : 'Pick a due date first.' });
         return;
       }
       const everyDays = Number(val('check-new-repeat')) || 0;

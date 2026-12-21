@@ -7325,6 +7325,7 @@ section.today-shell > h3 {
   .sheet,
   .today-quickbar,
   .undo-bar,
+  .toast,
   .back-link,
   .day-share {
     display: none !important;
@@ -8741,6 +8742,11 @@ ul.plain > li.trip-row {
   font: inherit;
   color-scheme: light;
   min-height: 44px;
+}
+
+/* B2: the adjust sheet inherits the app's sheet chrome. */
+.adjust-sheet .sheet__panel {
+  max-height: 92dvh;
 }
 
 /* --- Plan: branch options are choice cards -------------------------------
@@ -16103,6 +16109,22 @@ ul.plain > li.trip-row .trip-row__more {
 }
 ul.plain > li.trip-row .trip-row__more:hover,
 ul.plain > li.trip-row .trip-row__more:focus-visible { color: #fff; background: rgba(20, 12, 6, 0.7); }
+ul.plain > li.trip-row .trip-row__actions {
+  position: absolute;
+  top: 4px;
+  left: 92px;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(20, 12, 6, 0.38);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+ul.plain > li.trip-row .trip-row__actions:hover,
+ul.plain > li.trip-row .trip-row__actions:focus-visible { color: #fff; background: rgba(20, 12, 6, 0.7); }
 ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
 
 /* Import review when the AI stopped early: the rest comes first. */
@@ -16180,6 +16202,51 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 }
 .safe-status--offline .safe-status__dot {
   background: var(--amber-text, #ffb84d);
+}
+
+/* The toast: a brief confirmation or error with no undo. */
+.toast {
+  position: fixed;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: calc(var(--tab-bar-reserve) + var(--space-2));
+  z-index: 42;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--type-body);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* B4: inline confirm on vault rows and photo move */
+.inline-confirm {
+  padding: var(--space-2) 0;
+}
+.inline-confirm__consequence {
+  margin: 0 0 var(--space-2);
+  font-size: var(--type-body);
+}
+.inline-confirm__actions {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* B8: vault row more button */
+.vault-row__more {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink-soft, var(--ink));
+  font-size: var(--type-title);
+  cursor: pointer;
+  padding: 0;
 }
 
 /* The undo bar: appears above the tab bar after a delete, gone in 8 seconds. */
