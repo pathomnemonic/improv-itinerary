@@ -10,6 +10,7 @@ import {
   INTEREST_KEYS,
   type Celebrations,
   type Density,
+  type TextSize,
   type InterestKey,
   type DistanceUnit,
   type TempUnit,
@@ -91,6 +92,7 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     select('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), timeOptions(17 * 60, 21 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
     select('tune-wind', 'I usually wind down by', String(p.windDownMin), timeOptions(19 * 60, 25 * 60, 30), 'Finishing later than this costs extra Energy.') +
     select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full'], ['quiet', 'Cards only'], ['off', 'Off']], 'Full adds confetti. Cards only keeps the end of day card.') +
+    select('tune-textsize', 'Text size', p.textSize, [['standard', 'Standard'], ['large', 'Large'], ['larger', 'Larger']], 'Makes the words in the app bigger. Your phone\'s own text size setting still applies on top.') +
     select('tune-density', 'Spacing', p.density, [['comfortable', 'Comfortable'], ['standard', 'Standard'], ['compact', 'Compact']], 'How much room the screens give each row.') +
     select('tune-bench', 'Ideas under each day', p.benchFold, [['auto', 'Long trips'], ['open', 'Open'], ['folded', 'Folded']], 'Long trips scroll a lot. Folded Ideas stay one tap away.') +
     toggle('tune-quiet', 'Quiet mode', p.quiet, 'Hides the greeting, seasonal and phrase lines, tips and celebrations.') +
@@ -153,6 +155,10 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
   on('tune-lunch', (e) => setPrefs({ lunchMin: Number(e.value) }));
   on('tune-dinner', (e) => setPrefs({ dinnerMin: Number(e.value) }));
   on('tune-celebrate', (e) => setPrefs({ celebrations: e.value as Celebrations }));
+  on('tune-textsize', (e) => {
+    setPrefs({ textSize: e.value as TextSize });
+    applyDisplayPrefs();
+  });
   on('tune-density', (e) => {
     setPrefs({ density: e.value as Density });
     applyDisplayPrefs();

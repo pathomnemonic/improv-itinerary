@@ -162,7 +162,11 @@
   box-sizing: border-box;
 }
 
+/* The app's own text size: every type token is rem, so the root carries it. */
+html[data-text='large'] { --root-scale: 112.5%; }
+html[data-text='larger'] { --root-scale: 125%; }
 html {
+  font-size: var(--root-scale, 100%);
   scroll-behavior: smooth;
   /* Quickbar clearance: every scroll target on the page lands
      var(--quickbar-clearance) clear of the viewport top, never
@@ -16181,7 +16185,7 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
 
 /* Tab labels scale with text size, but stop at a width five tabs can hold. */
 :root {
-  --type-tab: clamp(10px, 0.7rem, 14px);
+  --type-tab: clamp(10px, 0.7rem, 12px);
 }
 
 /* The safe status line: three calm facts, a small green dot. */
@@ -20083,3 +20087,4 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 @media (min-width: 1000px) {
   main:has(> #trails-mount) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 }
+

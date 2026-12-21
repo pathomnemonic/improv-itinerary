@@ -61,3 +61,22 @@ describe('tuning prefs', () => {
     expect(p.wakeMin).toBe(240);
   });
 });
+
+describe('text size (audit E12)', () => {
+  it('defaults to standard and rejects anything else', () => {
+    expect(DEFAULT_PREFS.textSize).toBe('standard');
+    expect(normalizePrefs({ textSize: 'large' }).textSize).toBe('large');
+    expect(normalizePrefs({ textSize: 'huge' }).textSize).toBe('standard');
+  });
+  it('is put on the page as an attribute the stylesheet reads', async () => {
+    const { applyDisplayPrefs } = await import('../src/ui/display-prefs');
+    const attrs = new Map<string, string>();
+    const el = { setAttribute: (k: string, v: string) => attrs.set(k, v), removeAttribute: (k: string) => attrs.delete(k) };
+    setPrefsForTest({ ...DEFAULT_PREFS, textSize: 'larger' });
+    applyDisplayPrefs({ documentElement: el } as never);
+    expect(attrs.get('data-text')).toBe('larger');
+    setPrefsForTest(DEFAULT_PREFS);
+    applyDisplayPrefs({ documentElement: el } as never);
+    expect(attrs.has('data-text')).toBe(false);
+  });
+});
