@@ -127,3 +127,18 @@ The design is sound and buildable on, with one blocking conflict, several gaps, 
 
 **Owner ruling, Dec 20, 2026:** the places catalog in src (places.ts, about 150 KB, country keyed, ranked into the bench) stays bundled in the app as a named exception, alongside the emergency numbers table. It does not join the per country downloads, and the migration rule in section 6.3 does not apply to it. It stays bundled permanently, unless the owner rules otherwise.
 
+
+## 7. Owner's rulings of Dec 21, 2026 and slice 1 build record
+
+The gaps listed in section 6.4 were closed by the owner's rulings of Dec 21, 2026, stated in the build commission for slice 1 (Part 1 section 2 of the data packs slice 1 bundle). Slice 1 is built to those rulings. Where Part 1 and this document disagree, Part 1 governs. The rulings:
+
+(a) Downloads happen only on an explicit tap, never in the background.
+(b) Packs are signed (ECDSA P-256 with SHA-256). A tampered pack is rejected.
+(c) Each topic inside a pack names its source.
+(d) An installed pack's data wins over the bundled data for its country.
+(e) The download offer appears only in trip setup, for the country that trip visits.
+(f) Slice 1 must pass the acceptance tests in the build commission's section 11.
+
+Slice 1 scope: practical country facts only (plugs, connectivity, driving, money). Two pilot countries: Portugal and Japan. No entry rules, no medication legality, no embassy directory, no language packs, no delta updates, no Settings country packs browser, no timed reminders.
+
+Slice 1 files: src/core/data-pack.ts, src/services/data-packs.ts, src/ui/data-pack-offer.ts, packs/portugal.json, packs/japan.json, packs/manifest.json, tools/build-pack-manifest.mjs, tests/data-packs.test.ts.

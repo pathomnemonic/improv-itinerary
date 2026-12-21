@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "country": "Portugal",
+  "countryCode": "PT",
+  "version": "1.0.0",
+  "publishedAt": "2026-12-21",
+  "minAppVersion": "1.0.0",
+  "topics": [
+    {
+      "topic": "plugs",
+      "title": "Plugs and power",
+      "body": [
+        "Portugal uses Type F power outlets (the round two pin plug with two earth clips on the side, also called Schuko). Type C plugs (the thinner round two pin, common in most of Europe) also fit.",
+        "The standard voltage is 230 V and the frequency is 50 Hz.",
+        "Travelers from countries that use Type A or B plugs (the flat pin style used in the United States, Canada, Mexico, and Japan) need a plug adapter. Because the voltage is 230 V, also check that your device is rated for 100 to 240 V (most phone chargers, laptops, and camera chargers are). A device rated only for 100 to 120 V needs a voltage converter or it may be damaged."
+      ],
+      "source": "IEC World Plugs reference and Portuguese standards body (DGEG)",
+      "checkedAt": "2026-12-21"
+    },
+    {
+      "topic": "connectivity",
+      "title": "Getting connected",
+      "body": [
+        "Prepaid SIM cards are available from carriers like MEO, NOS, and Vodafone at airport shops, convenience stores, and carrier stores in most cities. You may need to show your passport to register the SIM. Prices for a prepaid tourist SIM with several gigabytes of data start at about 10 to 20 euros.",
+        "eSIM is supported by the major carriers. You can buy a tourist eSIM online before you arrive or at a carrier store.",
+        "WiFi is widely available at hotels, restaurants, and cafes in cities and tourist areas. Coverage in rural areas and smaller villages is less reliable."
+      ],
+      "source": "ANACOM (Portuguese communications regulator) and carrier published plans",
+      "checkedAt": "2026-12-21"
+    },
+    {
+      "topic": "driving",
+      "title": "Driving",
+      "body": "Traffic drives on the right side of the road in Portugal.",
+      "source": "Portuguese road authority (IMT) and Vienna Convention on Road Traffic",
+      "checkedAt": "2026-12-21"
+    },
+    {
+      "topic": "money",
+      "title": "Money",
+      "body": [
+        "The currency is the euro (EUR), symbol \u20ac. Notes come in 5, 10, 20, 50, 100, 200, and 500 euro denominations. Coins come in 1, 2, 5, 10, 20, and 50 cent pieces and 1 and 2 euro coins.",
+        "Card payment is common but not universal; carry some euros for small cafes.",
+        "Tipping is not expected. Rounding up or leaving 5 to 10 percent for good service is appreciated.",
+        "Bargaining is not customary in shops or restaurants. At flea markets or antique markets, polite negotiation is sometimes possible.",
+        "Be aware of common tourist area scams: people offering unsolicited help at ATMs, and restaurant menus without prices (always ask for a menu with prices).",
+        "Use ATMs (Multibanco) attached to banks rather than standalone machines in tourist areas, which may charge higher fees. Multibanco ATMs are reliable and widely available."
+      ],
+      "source": "European Central Bank (currency), widely published travel guidance (customs)",
+      "checkedAt": "2026-12-21"
+    }
+  ]
+}

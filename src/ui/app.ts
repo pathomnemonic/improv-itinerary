@@ -323,6 +323,7 @@ import { headsUpCard } from './heads-up';
 import { whatIfCard } from './what-if-card';
 import { budgetForecastCard } from './budget-forecast';
 import { moneyCustomsCard } from './money-customs';
+import { moneyCustomsFor } from '../data/money-customs';
 import { passportCard } from './passport-card';
 import { packingAdviceCard } from './packing-advice';
 import { packingAdvice } from '../core/packing-advice';
@@ -335,9 +336,12 @@ import { BrowserPhotoTextReader } from '../services/photo-text';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
 import { gazetteerCountries } from '../data/gazetteer';
 import { dayMood, isDayFinished } from '../core/day-wrap';
-import { cityReadiness, nextCityToPrepare } from '../core/city-readiness';
+import { cityReadiness, cityStays, nextCityToPrepare } from '../core/city-readiness';
 import { ESSENTIALS_CONTENT, contentForPlace, essentialsForCountry, essentialsForTrip, uncoveredForTrip } from '../data/essentials-content';
 import { buildOfflineContract } from '../core/offline-contract';
+import { type InstalledPackRecord, countriesForTrip, installedPackForCountry, packStateForCountry, topicBodyText, topicFromPack } from '../core/data-pack';
+import { DataPackService, dataPackStorageFromStore, dataPacksEnabled } from '../services/data-packs';
+import { dataPackReadinessChips, renderFactsSurface, renderOfferSheet, renderReadinessSurface, renderRemovalConfirm, renderUpdatedLine } from '../ui/data-pack-offer';
 import { benchRankingGap, DEFAULT_BENCH_DURATION_MIN, rankBench, stayForDay, type BenchContext } from '../core/bench';
 import { placeHoursLabel } from '../core/place-hours';
 import {
@@ -5950,6 +5954,7 @@ export class App {
     this.root.querySelector('#hub-passport')?.appendChild(passportCard(trip, () => void this.render()));
     void this.mountStampPage(trip);
     void this.mountCityReadiness(trip);
+    void this.mountDataPackOffer(trip);
     const healthHost = this.root.querySelector<HTMLElement>('#hub-health');
     if (healthHost) {
       mountTripHealth(healthHost, trip.id, async () => ({ days: await this.repo.listDays(trip.id), items: await this.allTripItems(trip.id) }), todayIso(), (dayId) => {
@@ -7425,8 +7430,230 @@ export class App {
           )
           .join('') +
         '</ul></section>';
+      // Data pack readiness chips (slice 1)
+      if (dataPacksEnabled()) {
+        try {
+          const dpStorage = dataPackStorageFromStore(this.repo.rawStore());
+          const dpService = new DataPackService({ storage: dpStorage });
+          const dpIndex = await dpService.getIndex();
+          const tripCountries = countriesForTrip(trip.destinations).map((c) => c.country);
+          if (tripCountries.length > 0) {
+            const chips = dataPackReadinessChips(dpIndex, null, tripCountries);
+            if (chips) {
+              const chipEl = document.createElement('div');
+              chipEl.className = 'city-ready__dp-row';
+              chipEl.innerHTML = chips;
+              const section = el.querySelector('.city-ready');
+              if (section) section.appendChild(chipEl);
+            }
+          }
+        } catch {
+          // Data pack readiness is optional; absent rather than wrong.
+        }
+      }
     } catch {
       // Absent rather than wrong.
+    }
+  }
+
+  /** Data packs (slice 1): the download offer, the per country
+   *  readiness lines, and the facts surface, mounted on the trip's
+   *  own hub screen. Every trip setup path lands on this screen: an
+   *  accepted import, a hand created trip, and the screens where a
+   *  leg in a new country is added all end here, so the offer is
+   *  resolved here from the trip's destinations and stay cities.
+   *  Countries are resolved through the gazetteer; a country already
+   *  installed, or declined on this trip, is not offered again.
+   *  Dormant unless VITE_DATA_PACK_BASE_URL is set, and a pack file
+   *  is only ever fetched after a tap on this surface. */
+  private async mountDataPackOffer(trip: Trip): Promise<void> {
+    if (!dataPacksEnabled()) return;
+    const citiesEl = this.root.querySelector('#hub-cities') as HTMLElement | null;
+    if (!citiesEl) return;
+    try {
+      const service = new DataPackService({ storage: dataPackStorageFromStore(this.repo.rawStore()) });
+      const days = await this.repo.listDays(trip.id);
+      const items = await this.allTripItems(trip.id);
+      const places = [...trip.destinations, ...cityStays(days, items).map((s) => s.city)];
+      const resolved = countriesForTrip(places);
+      if (resolved.length === 0) return;
+      const host = document.createElement('div');
+      host.id = 'hub-data-packs';
+      citiesEl.insertAdjacentElement('afterend', host);
+      let noticeHtml = '';
+      let confirming: string | null = null;
+
+      const download = async (country: string): Promise<void> => {
+        const manifest = await service.fetchManifest();
+        const entry = manifest?.packs.find((pk) => pk.name === country) ?? null;
+        if (!entry) {
+          noticeHtml = '<p class="dp-notice">The pack list could not be loaded. Check your connection and try again.</p>';
+          return;
+        }
+        const before = (await service.getIndex()).installedPacks.find((pk) => pk.country === country)?.version ?? null;
+        const result = await service.downloadAndInstall(country, entry, trip.id);
+        if (result.success) {
+          noticeHtml = before && before !== entry.version ? renderUpdatedLine(country, entry.version) : '';
+        } else {
+          noticeHtml = '<p class="dp-notice">' + esc(result.reason ?? 'The pack could not be verified and was not installed.') + '</p>';
+        }
+      };
+
+      const renderSurface = async (): Promise<void> => {
+        const index: InstalledPackRecord = await service.getIndex();
+        const manifest = await service.fetchManifest();
+        const parts: string[] = [];
+        if (noticeHtml) parts.push(noticeHtml);
+        const offerCountries = resolved.filter((c) => {
+          const entry = manifest?.packs.find((pk) => pk.name === c.country);
+          return !!entry && !installedPackForCountry(index, c.country) && !(index.declines[trip.id] ?? []).includes(c.country);
+        });
+        if (manifest && offerCountries.length > 0) {
+          parts.push(
+            renderOfferSheet({
+              trip,
+              countries: offerCountries,
+              manifest,
+              index,
+              onDownload: download,
+              onDownloadAll: async () => {
+                for (const c of offerCountries) await download(c.country);
+              },
+              onDecline: (country) => {
+                void service.declineCountry(trip.id, country);
+              },
+              onLater: () => undefined,
+            }),
+          );
+        }
+        for (const c of resolved) {
+          const state = packStateForCountry(index, manifest, c.country);
+          const installed = installedPackForCountry(index, c.country);
+          const pack = installed && state.kind !== 'withdrawn' ? await service.getPackContent(c.country) : null;
+          const bundled = moneyCustomsFor(c.country)?.customs ?? null;
+          parts.push('<section class="card dp-country"><h2>' + esc(c.country) + ' facts</h2>');
+          parts.push(renderReadinessSurface(c.country, state));
+          parts.push(renderFactsSurface(c.country, pack, state, bundled));
+          if (state.kind === 'update-available') {
+            parts.push(
+              '<p><button type="button" class="dp-update-btn" data-country="' + esc(c.country) + '">Update to version ' + esc(state.newVersion) + '</button></p>',
+            );
+          }
+          if (installed) {
+            if (confirming === c.country) {
+              parts.push(renderRemovalConfirm(c.country, installed.size));
+              parts.push(
+                '<p><button type="button" class="dp-remove-confirm" data-country="' + esc(c.country) + '">Remove the pack</button> ' +
+                  '<button type="button" class="dp-remove-cancel">Keep it</button></p>',
+              );
+            } else {
+              parts.push(
+                '<p><button type="button" class="dp-remove-btn" data-country="' + esc(c.country) + '">Remove the ' + esc(c.country) + ' pack</button></p>',
+              );
+            }
+          }
+          parts.push('</section>');
+        }
+        host.innerHTML = parts.join('');
+        host.querySelectorAll<HTMLButtonElement>('.dp-download-btn').forEach((b) =>
+          b.addEventListener('click', () => {
+            void download(b.dataset.country ?? '').then(renderSurface);
+          }),
+        );
+        host.querySelectorAll<HTMLButtonElement>('.dp-download-all-btn').forEach((b) =>
+          b.addEventListener('click', () => {
+            void (async () => {
+              for (const c of offerCountries) await download(c.country);
+              await renderSurface();
+            })();
+          }),
+        );
+        host.querySelectorAll<HTMLButtonElement>('.dp-later-btn').forEach((b) =>
+          b.addEventListener('click', () => {
+            void (async () => {
+              for (const c of offerCountries) await service.declineCountry(trip.id, c.country);
+              noticeHtml = '';
+              await renderSurface();
+            })();
+          }),
+        );
+        host.querySelectorAll<HTMLButtonElement>('.dp-update-btn').forEach((b) =>
+          b.addEventListener('click', () => {
+            void download(b.dataset.country ?? '').then(renderSurface);
+          }),
+        );
+        host.querySelectorAll<HTMLButtonElement>('.dp-remove-btn').forEach((b) =>
+          b.addEventListener('click', () => {
+            confirming = b.dataset.country ?? null;
+            void renderSurface();
+          }),
+        );
+        host.querySelectorAll<HTMLButtonElement>('.dp-remove-confirm').forEach((b) =>
+          b.addEventListener('click', () => {
+            void (async () => {
+              const country = b.dataset.country ?? '';
+              const res = await service.removePackFromTrip(country, trip.id);
+              confirming = null;
+              noticeHtml =
+                '<p class="dp-notice">' +
+                esc(
+                  res.bytesFreed > 0
+                    ? 'Removed the ' + country + ' pack. This freed ' + res.bytesFreed + ' bytes. The bundled information shows instead.'
+                    : 'Removed the ' + country + ' pack from this trip. It stays on the phone because another trip uses it.',
+                ) +
+                '</p>';
+              await renderSurface();
+            })();
+          }),
+        );
+        host.querySelectorAll<HTMLButtonElement>('.dp-remove-cancel').forEach((b) =>
+          b.addEventListener('click', () => {
+            confirming = null;
+            void renderSurface();
+          }),
+        );
+      };
+      await renderSurface();
+    } catch {
+      // Absent rather than wrong.
+    }
+  }
+
+  /** An installed pack's money topic wins over the bundled money
+   *  customs text where that text is shown today, on the Money view
+   *  (ruling 2(d)). A withdrawn pack leaves the bundled text in
+   *  place, and so does any failure here. */
+  private async applyPackMoneyPrecedence(trip: Trip): Promise<void> {
+    if (!dataPacksEnabled()) return;
+    const card = this.root.querySelector('.money-customs');
+    if (!card) return;
+    try {
+      const service = new DataPackService({ storage: dataPackStorageFromStore(this.repo.rawStore()) });
+      const index = await service.getIndex();
+      if (index.installedPacks.length === 0) return;
+      const manifest = await service.fetchManifest();
+      for (const block of Array.from(card.querySelectorAll<HTMLElement>('.money-customs__country'))) {
+        const name = block.querySelector('h3')?.textContent?.trim() ?? '';
+        if (!installedPackForCountry(index, name)) continue;
+        const state = packStateForCountry(index, manifest, name);
+        if (state.kind === 'withdrawn') continue;
+        const pack = await service.getPackContent(name);
+        const topic = pack ? topicFromPack(pack, 'money') : null;
+        if (!pack || !topic) continue;
+        block.querySelectorAll('p').forEach((el) => el.remove());
+        for (const line of topicBodyText(topic).split('\n')) {
+          if (!line.trim()) continue;
+          const el = document.createElement('p');
+          el.textContent = line;
+          block.appendChild(el);
+        }
+        const src = document.createElement('p');
+        src.className = 'muted';
+        src.textContent = 'Source: ' + topic.source + ', checked ' + topic.checkedAt;
+        block.appendChild(src);
+      }
+    } catch {
+      // The bundled text stays; absent rather than wrong.
     }
   }
 
@@ -12519,6 +12746,7 @@ export class App {
     if (forecastHost && forecastCard) forecastHost.appendChild(forecastCard);
     const customsCard = moneyCustomsCard(trip.destinations);
     if (customsCard) this.root.querySelector('#money-customs')?.appendChild(customsCard);
+    void this.applyPackMoneyPrecedence(trip);
     // The split section's Add companions link lands on the Trip tab;
     // flag the scroll so the companions card is what the traveler
     // arrives at, not the top of a long page.

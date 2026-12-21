@@ -1,0 +1,46 @@
+{
+  "manifestVersion": 1,
+  "generatedAt": "2026-12-21T08:26:34.729Z",
+  "packs": [
+    {
+      "name": "Japan",
+      "countryCode": "JP",
+      "version": "1.0.0",
+      "size": 3594,
+      "sha256": "0108134e29e42bc091067f70b490718947457b8d26d2780822d59a905f71a580",
+      "signature": "SLSikwz4O6g8Zds8Ov8dL4wPsmndLenMlK/T0dtDe5uK+BNtsRrptb4a3+G1mqx5dirK9wyhuCMrWjcx9aBMwg==",
+      "publishedAt": "2026-12-21",
+      "minAppVersion": "1.0.0",
+      "withdrawn": false,
+      "severity": "routine",
+      "files": [
+        {
+          "part": "facts",
+          "version": "1.0.0",
+          "hash": "0108134e29e42bc091067f70b490718947457b8d26d2780822d59a905f71a580",
+          "size": 3594
+        }
+      ]
+    },
+    {
+      "name": "Portugal",
+      "countryCode": "PT",
+      "version": "1.0.0",
+      "size": 3212,
+      "sha256": "215b390c0d40e2837f01cb3a34cd6ec13ae5d49f397566531dca50094976bb09",
+      "signature": "793mChoDd9PgMqXxCATMvn7dZzseOsMErCmudpxOQGiJROxXfaxHCBk2hcyZ00vO9MVdB3petpapXYyp4i3Jug==",
+      "publishedAt": "2026-12-21",
+      "minAppVersion": "1.0.0",
+      "withdrawn": false,
+      "severity": "routine",
+      "files": [
+        {
+          "part": "facts",
+          "version": "1.0.0",
+          "hash": "215b390c0d40e2837f01cb3a34cd6ec13ae5d49f397566531dca50094976bb09",
+          "size": 3212
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "country": "Japan",
+  "countryCode": "JP",
+  "version": "1.0.0",
+  "publishedAt": "2026-12-21",
+  "minAppVersion": "1.0.0",
+  "topics": [
+    {
+      "topic": "plugs",
+      "title": "Plugs and power",
+      "body": [
+        "Japan uses Type A power outlets (the flat two pin plug, the same physical shape used in the United States and Canada). Type B plugs (flat two pin with a round grounding pin) are less common but found in some newer buildings.",
+        "The standard voltage is 100 V. The frequency is 50 Hz in eastern Japan (including Tokyo) and 60 Hz in western Japan (including Osaka and Kyoto).",
+        "Travelers from countries that use 220 to 240 V (most of Europe, the United Kingdom, Australia) should check that their devices are rated for 100 to 240 V (most phone chargers, laptops, and camera chargers are). A device rated only for 220 to 240 V needs a voltage converter. Travelers from the United States and Canada generally need no adapter and no converter, since their plugs fit and their voltage is close."
+      ],
+      "source": "Japanese Industrial Standards (JIS C 8303) and IEC World Plugs reference",
+      "checkedAt": "2026-12-21"
+    },
+    {
+      "topic": "connectivity",
+      "title": "Getting connected",
+      "body": [
+        "Prepaid tourist SIM cards are available at airports (look for vending machines and carrier counters at Narita, Haneda, Kansai, and other international airports) and at electronics shops. Major options include IIJmio, Mobal, and carrier branded tourist SIMs.",
+        "eSIM services are available from several providers and can be purchased online before arrival.",
+        "Pocket WiFi rental is popular in Japan and can be reserved online for airport pickup. It provides a portable hotspot you carry with you.",
+        "Free WiFi is available at many train stations, convenience stores, and hotels, but coverage outside these spots can be patchy. Having your own data connection is recommended."
+      ],
+      "source": "Ministry of Internal Affairs and Communications (MIC) Japan and carrier published plans",
+      "checkedAt": "2026-12-21"
+    },
+    {
+      "topic": "driving",
+      "title": "Driving",
+      "body": "Traffic drives on the left side of the road in Japan.",
+      "source": "Japan Road Traffic Act (Article 17) and National Police Agency",
+      "checkedAt": "2026-12-21"
+    },
+    {
+      "topic": "money",
+      "title": "Money",
+      "body": [
+        "The currency is the Japanese yen (JPY), symbol \u00a5. Banknotes come in 1,000, 5,000, and 10,000 yen denominations. Coins come in 1, 5, 10, 50, 100, and 500 yen pieces.",
+        "Cards are accepted in cities, but cash is still common at small restaurants, shrines and rural areas. Carry yen.",
+        "Tipping is not practiced and can cause confusion. Good service is part of the price.",
+        "Bargaining is not customary and is considered impolite in most settings. Prices are fixed.",
+        "Japan is generally very safe, but be cautious of overcharging at some bars in entertainment districts (especially in areas like Kabukicho in Tokyo or Namba in Osaka), where a quoted price at the door may not reflect the final bill.",
+        "Use ATMs at convenience stores (7-Eleven, Family Mart, Lawson) or Japan Post offices, as they reliably accept international cards. Many bank ATMs do not work with foreign cards. Convenience store ATMs are available around the clock."
+      ],
+      "source": "Bank of Japan (currency), widely published travel guidance (customs)",
+      "checkedAt": "2026-12-21"
+    }
+  ]
+}
