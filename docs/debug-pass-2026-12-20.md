@@ -1,6 +1,6 @@
 # Debug pass — Improv Itinerary, Dec 20, 2026
 
-Requested by Mathews, Dec 20, 2026. A read-only audit of the shipped tree; nothing was fixed. Every finding below was verified against the code end to end (file and line evidence, the guard check, and where feasible a running probe) before inclusion. Candidates that could not be verified were discarded.
+Requested by the owner, Dec 20, 2026. A read-only audit of the shipped tree; nothing was fixed. Every finding below was verified against the code end to end (file and line evidence, the guard check, and where feasible a running probe) before inclusion. Candidates that could not be verified were discarded.
 
 **Tree audited:** pathomnemonic/improv-itinerary, main head `9f369ef72392a35ca4beb67e3d55059ff47ddb8d` (re-read at the start of the pass; it had not moved). The working copy was verified blob for blob against that head's tree (`3b0d9027a51e5b6bd6adc3a77ff3388aeef051c2`, 1,416 blobs, 0 mismatches).
 

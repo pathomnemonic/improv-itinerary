@@ -8,7 +8,7 @@ Method: the reference set was built two ways and merged — the feature sets of 
 
 Classes: **BUILT** (in the code, with the place it lives), **PARTIAL** (something real exists, something named is missing), **MISSING** (not in the app).
 
-Builder marks, for every PARTIAL and MISSING row, per Mathews's Dec 20, 2026 ruling: **PANEL BUILDABLE** means small, self contained, and landable end to end by the GenAI panel (bundle, build, settle, land with full local verification) without his Claude touching it, with a one line sizing note. Everything larger, architecturally entangled, native, backend, or needing a provider, a key, or an owner decision is **CLAUDE**.
+Builder marks, for every PARTIAL and MISSING row, per the owner's Dec 20, 2026 ruling: **PANEL BUILDABLE** means small, self contained, and landable end to end by the GenAI panel (bundle, build, settle, land with full local verification) without his Claude touching it, with a one line sizing note. Everything larger, architecturally entangled, native, backend, or needing a provider, a key, or an owner decision is **CLAUDE**.
 
 Not counted as missing, by instruction, because they are already commissioned and tracked separately: the fog of war upgrade, the mobile native audit, the per country data packs, and the debug pass findings (32 local plus 12 fleet confirmed). They are noted as in flight where a row touches them. The five finishing touches (automated device pass, store review rehearsal, performance and size budgets, accessibility pass, crash reporting) live in `pre-launch-finishing-list.md` and are not features in this audit.
 
