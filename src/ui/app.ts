@@ -5,6 +5,7 @@ import { mountScrubber } from './scrubber';
 import { anchorForDeadline, checkIsOpen, checkWhoLine, overdue } from '../core/checks';
 import { wireInviteCodes } from './invite-qr';
 import { mountPlanDetail } from './plan-detail';
+import { isPlannerKey, stepId } from '../core/planner-keys';
 import type { Repo } from '../services/repo';
 import type { SqliteRecoveryInfo } from '../services/store';
 import type { ParseService, ParseOutcome } from '../services/parse';
@@ -5396,7 +5397,23 @@ export class App {
       dedupeNotice +
       importUndoNotice +
       changedReplanHtml +
-      '<div class="plan-split"><div class="plan-days">' + cards.join('') + '</div>' +
+      '<div class="plan-split">' +
+      (simpleView
+        ? ''
+        : '<nav class="plan-rail-pane" id="plan-rail-pane" aria-label="Days of the trip">' +
+          days
+            .map(
+              (d) =>
+                '<button type="button" class="plan-rail-pane__day' +
+                (d.date === todayIso() ? ' plan-rail-pane__day--today' : '') +
+                '" data-action="plan-jump" data-day="' + esc(d.id) + '" tabindex="-1">' +
+                '<span class="plan-rail-pane__date">' + esc(dateLabel(d.date)) + '</span>' +
+                (d.title ? '<span class="plan-rail-pane__title">' + esc(d.title) + '</span>' : '') +
+                '</button>',
+            )
+            .join('') +
+          '</nav>') +
+      '<div class="plan-days">' + cards.join('') + '</div>' +
       '<aside class="plan-map-pane" id="plan-map-pane" aria-label="Map of the day" hidden><h2 class="plan-map-pane__title" id="plan-map-title"></h2><div id="plan-map-host"></div><div id="plan-detail-host"></div></aside></div>' +
       '<div class="plan-after">' +
       readinessHtml +
@@ -17217,6 +17234,43 @@ export class App {
       },
       true,
     );
+    // The day column: the day in view wears aria-current, one tab stop, arrows move between days.
+    const rail = this.root.querySelector<HTMLElement>('#plan-rail-pane');
+    const railDays = (): HTMLElement[] => Array.from(rail?.querySelectorAll<HTMLElement>('.plan-rail-pane__day') ?? []);
+    const markRailDay = (dayId: string): void => {
+      for (const b of railDays()) {
+        const on = b.dataset.day === dayId;
+        b.classList.toggle('plan-rail-pane__day--current', on);
+        if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+        b.tabIndex = on ? 0 : -1;
+      }
+    };
+    rail?.addEventListener('keydown', (ev) => {
+      if (!isPlannerKey(ev.key)) return;
+      const btns = railDays();
+      const from = (document.activeElement as HTMLElement | null)?.dataset.day ?? null;
+      const to = stepId(btns.map((b) => b.dataset.day ?? ''), from, ev.key);
+      if (!to) { ev.preventDefault(); return; }
+      ev.preventDefault();
+      const btn = btns.find((b) => b.dataset.day === to);
+      btn?.focus();
+      btn?.click();
+    });
+    // Arrows between the stop rows of the list, so the middle column is keyboard first too.
+    this.root.querySelector<HTMLElement>('.plan-days')?.addEventListener('keydown', (ev) => {
+      const t = ev.target;
+      if (!(t instanceof HTMLElement) || !t.matches('details[data-item] > summary') || !isPlannerKey(ev.key)) return;
+      const rows = Array.from(this.root.querySelectorAll<HTMLElement>('.plan-days details[data-item] > summary'));
+      const ids = rows.map((r) => r.parentElement?.dataset.item ?? '');
+      const to = stepId(ids, t.parentElement?.dataset.item ?? null, ev.key);
+      ev.preventDefault();
+      if (to) rows[ids.indexOf(to)]?.focus();
+    });
+    // Escape in the place pane hands focus back to the stop it is reading.
+    this.root.querySelector<HTMLElement>('#plan-detail-host')?.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || !this.planDetailSel) return;
+      this.root.querySelector<HTMLElement>('details[data-item="' + this.planDetailSel + '"] > summary')?.focus();
+    });
     let handle: DayMapHandle | null = null;
     let current = '';
     let selected: string | null = null;
@@ -17225,6 +17279,7 @@ export class App {
       const day = days.find((d) => d.id === dayId);
       if (!day) return;
       current = dayId;
+      markRailDay(dayId);
       title.textContent = dateLabel(day.date) + (day.title ? ' \u00b7 ' + day.title : '');
       const city = cityForDay(day, allItems)?.city ?? null;
       const stops = buildDayStops(

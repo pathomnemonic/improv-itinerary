@@ -20536,3 +20536,26 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 .heads-up__art svg { inline-size: 100%; block-size: auto; display: block; }
 .undo-bar__art { flex: 0 0 auto; inline-size: 2rem; }
 .undo-bar__art svg { inline-size: 100%; block-size: auto; display: block; }
+
+/* Three pane planner (wide): days, the timeline, the place. */
+.plan-rail-pane { display: none; }
+@media (min-width: 1100px) {
+  .plan-day-rail { display: none; }
+  .plan-split:has(.plan-rail-pane) { grid-template-columns: minmax(10rem, 13rem) minmax(24rem, 32rem) minmax(0, 1fr); }
+  .plan-rail-pane {
+    display: flex; flex-direction: column; gap: var(--space-1);
+    position: sticky; top: var(--space-4); max-height: calc(100vh - 2 * var(--space-6)); overflow-y: auto;
+  }
+  .plan-rail-pane__day {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+    min-height: var(--tap-min); padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control); border: 1px solid transparent; background: transparent;
+    color: var(--ink-soft); font: inherit; font-size: var(--type-small); cursor: pointer;
+  }
+  .plan-rail-pane__day:hover { background: var(--surface); color: var(--ink); }
+  .plan-rail-pane__day:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  .plan-rail-pane__date { font-weight: 700; color: var(--ink); }
+  .plan-rail-pane__title { color: var(--ink-soft); }
+  .plan-rail-pane__day--today .plan-rail-pane__date::after { content: ' \00b7 today'; font-weight: 500; color: var(--leaf-strong); }
+  .plan-rail-pane__day--current { background: var(--surface); border-color: var(--hairline-strong); box-shadow: inset 3px 0 0 var(--leaf-strong); }
+}
