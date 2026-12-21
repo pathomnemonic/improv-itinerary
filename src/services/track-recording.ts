@@ -3,10 +3,15 @@
 // settings collection. Composes with the existing measuredPosition
 // pattern — it does not replace it. The subscription uses the
 // Capacitor Geolocation watchPosition API; tests inject a watcher.
+//
+// Fog upgrade: each point carries its fix's own timestamp, and the
+// trailing window of the track is run through the shared drift
+// pipeline (core/day-track) before the record is written, so a
+// spike or jitter the pipeline rejects never settles in the track.
 
 import { Geolocation } from '@capacitor/geolocation';
 import type { DayTrack, DayTrackRecord, TrackPoint } from '../core/day-track';
-import { trackRecordId, emptyTrack, appendTrackPoint } from '../core/day-track';
+import { trackRecordId, emptyTrack, appendTrackPoint, filterDriftPipeline } from '../core/day-track';
 
 export interface TrackRecordingStore {
   get<T extends { id: string }>(collection: string, id: string): Promise<T | null>;
@@ -15,7 +20,7 @@ export interface TrackRecordingStore {
 
 export interface GeolocationWatcher {
   watch(
-    callback: (position: { lat: number; lng: number; accuracyM?: number } | null) => void,
+    callback: (position: { lat: number; lng: number; accuracyM?: number; timestamp?: number } | null) => void,
     options?: { interval?: number },
   ): string | number;
   clear(id: string | number): void;
@@ -49,6 +54,7 @@ function defaultWatcher(): GeolocationWatcher | null {
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
             accuracyM: pos.coords.accuracy,
+            timestamp: pos.timestamp,
           });
         },
       )
@@ -136,7 +142,7 @@ export function isRecording(): boolean {
   return activeWatchId !== null;
 }
 
-async function recordPoint(position: { lat: number; lng: number }): Promise<void> {
+async function recordPoint(position: { lat: number; lng: number; accuracyM?: number; timestamp?: number }): Promise<void> {
   if (!activeStore || !activeTripId || !activeDayId) return;
 
   const recordId = trackRecordId(activeDayId);
@@ -155,11 +161,37 @@ async function recordPoint(position: { lat: number; lng: number }): Promise<void
   const point: TrackPoint = {
     lat: position.lat,
     lng: position.lng,
-    t: Date.now(),
+    // The fix's own timestamp when the watcher carries one; the
+    // arrival time only when it does not (test doubles).
+    t: position.timestamp ?? Date.now(),
+    accuracyM: position.accuracyM,
   };
 
-  const updated = appendTrackPoint(track, point);
-  if (updated === track) return;
+  const appended = appendTrackPoint(track, point);
+  if (appended === track) return;
+
+  // Drift pipeline over the trailing window: the new point can only
+  // be judged with its neighbours, so the last three points are re
+  // run through the pipeline and spliced back. A point the pipeline
+  // drops (a spike, a bad fix) leaves the track again here; the
+  // median step smooths what stays.
+  const pts = appended.points;
+  const tailCount = Math.min(3, pts.length);
+  const tail = pts.slice(pts.length - tailCount);
+  const cleaned = filterDriftPipeline(tail);
+  const tailUnchanged =
+    cleaned.length === tail.length &&
+    cleaned.every((p, i) => p.lat === tail[i].lat && p.lng === tail[i].lng && p.t === tail[i].t);
+  const updated: DayTrack = tailUnchanged
+    ? appended
+    : {
+        ...appended,
+        points: [...pts.slice(0, pts.length - tailCount), ...cleaned],
+        endedAt:
+          cleaned.length > 0
+            ? new Date(cleaned[cleaned.length - 1].t).toISOString()
+            : appended.endedAt,
+      };
 
   await activeStore.put('settings', {
     id: recordId,

@@ -26,6 +26,7 @@ import { durationWords } from '../core/time';
 import type { Item } from '../core/types';
 import type { CorridorCandidate, DayStop, LatLng } from '../core/day-map';
 import type { DayRoute } from '../services/day-route';
+import { mountFogLayer, type FogLayerHandle } from './fog-layer';
 
 /**
  * On wide screens the Today page is a side panel over the right of the map, not a sheet over its
@@ -115,6 +116,9 @@ export interface DayMapModel {
   /** Fog of war: the day's walked track, drawn as a polyline layer
    *  over the route. Absent: no track layer. */
   trackPoints?: LatLng[];
+  /** Fog of war: the day's explored cells, encoded (core/fog-grid),
+   *  for the fog layer. Absent or empty: no fog layer. */
+  fogCellsEncoded?: string;
 }
 
 export interface DayMapLive {
@@ -129,6 +133,7 @@ export function buildDayMapModel(
   selectedItemId: string | null,
   live?: DayMapLive,
   trackPoints?: readonly LatLng[],
+  fogCellsEncoded?: string,
 ): DayMapModel {
   const progress = live ? stopProgress(stops, live.relation, live.nowMin) : null;
   const pins: DayMapPin[] = stops.map((stop, i) => ({
@@ -171,7 +176,7 @@ export function buildDayMapModel(
           return cut.map((points, i) => ({ points, state: st[i] }));
         })()
       : undefined;
-  return { pins, linePoints, legs, degraded, summary, ...(segments ? { segments } : {}), ...(live?.you ? { you: live.you } : {}), ...(trackPoints && trackPoints.length > 0 ? { trackPoints: [...trackPoints] } : {}) };
+  return { pins, linePoints, legs, degraded, summary, ...(segments ? { segments } : {}), ...(live?.you ? { you: live.you } : {}), ...(trackPoints && trackPoints.length > 0 ? { trackPoints: [...trackPoints] } : {}), ...(fogCellsEncoded ? { fogCellsEncoded } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -292,6 +297,7 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
     });
     if (usingOfflineTiles()) switchSource();
     let layer: import('leaflet').LayerGroup | null = null;
+    let fogHandle: FogLayerHandle | null = null;
     let bottomInset = 230;
     let lastPoints: LatLng[] = [];
     const fit = (): void => {
@@ -390,6 +396,16 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
         }).addTo(layer);
       }
       layer.addTo(map);
+      // Fog of war: the fog canvas sits over the tiles and the
+      // track polyline (the polyline is drawn under the band, so it
+      // reads dimmed in the fog and clear inside the band).
+      if (m.fogCellsEncoded) {
+        if (fogHandle) fogHandle.update(m.fogCellsEncoded);
+        else fogHandle = mountFogLayer(L, map, m.fogCellsEncoded);
+      } else if (fogHandle) {
+        fogHandle.destroy();
+        fogHandle = null;
+      }
       lastPoints = m.linePoints; // never zoom out to a traveler who is far from the route
       fit();
     };
@@ -402,6 +418,10 @@ export const leafletAdapterFactory: DayMapAdapterFactory = async (canvas, model,
         fit();
       },
       destroy: () => {
+        if (fogHandle) {
+          fogHandle.destroy();
+          fogHandle = null;
+        }
         map.remove();
       },
     };
@@ -438,6 +458,9 @@ export interface DayMapOptions {
    *  traveler can clear: renders the "Clear track" action. The
    *  removal itself is the host's; this button only asks. */
   onClearTrack?: () => void;
+  /** Fog of war: the day's explored cells, encoded (core/fog-grid).
+   *  Absent or empty: no fog layer. */
+  fogCellsEncoded?: string;
 }
 
 export interface DayMapHandle {
@@ -515,7 +538,7 @@ export function mountDayMap(
   }
 
   function render(): void {
-    const model = buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live, state.trackPoints);
+    const model = buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live, state.trackPoints, state.fogCellsEncoded);
     root.className = 'day-map' + (adapterFailed ? ' day-map--fallback' : '');
     summary.textContent = model.summary;
     legsList.replaceChildren();
@@ -568,7 +591,7 @@ export function mountDayMap(
   }
 
   render();
-  void adapterFactory(canvas, buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live, state.trackPoints), {
+  void adapterFactory(canvas, buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live, state.trackPoints, state.fogCellsEncoded), {
     onPinClick: (itemId) => {
       const item = itemById().get(itemId);
       if (item) state.onSelect?.(item);
@@ -584,7 +607,7 @@ export function mountDayMap(
       adapter = handle;
       adapter.setBottomInset?.(inset);
       fallbackEl.replaceChildren();
-      adapter.update(buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live, state.trackPoints));
+      adapter.update(buildDayMapModel(state.stops, state.route, state.selectedItemId, state.live, state.trackPoints, state.fogCellsEncoded));
     } else {
       adapterFailed = true;
       render();

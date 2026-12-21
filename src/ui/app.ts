@@ -526,7 +526,24 @@ import { renderTripSummaryCardPng } from '../services/push-share';
 import { shareBlobFile, shareText } from '../services/push-share/share';
 import { onAppUrlOpen, onNotificationRoute } from '../services/push-share/push';
 import { daySnapshotLines } from '../core/day-snapshot';
-import { trackDistanceKm, trackRecordId } from '../core/day-track';
+import { formatTrackDistance, trackDistanceKm, trackRecordId } from '../core/day-track';
+import {
+  buildFogCellsRecord,
+  computeTripCounts,
+  decodeCells,
+  fogCellsRecordId,
+  isDayWalking,
+  mergeIntoKept,
+  type FogCellsRecord,
+  type KeptCoverageRecord,
+} from '../core/fog-grid';
+import {
+  backgroundExplanationCopy,
+  backgroundStateRecordId,
+  clearWhileRecordingCopy,
+  tripDeleteAskCopy,
+  type BackgroundStateRecord,
+} from '../services/background-recording';
 import { safetyConfigured } from '../core/push-events';
 import { buildGhostTrail } from '../core/trails';
 import { buildLinePoster } from '../core/line-poster';
@@ -5863,6 +5880,27 @@ export class App {
           .join('') +
         '</ul>'
       : '';
+    // Fog upgrade: this trip's recorded counts, from the stored
+    // day tracks of its days. Counts only: how far was recorded,
+    // and on how many days. Shown in the Manage card below.
+    const hubTracks: { points: { lat: number; lng: number; t: number }[] }[] = [];
+    for (const hubDay of await this.repo.listDays(trip.id)) {
+      const hubTrack = await this.repo.rawStore().get<{
+        id: string;
+        points: { lat: number; lng: number; t: number }[];
+      }>('settings', trackRecordId(hubDay.id));
+      if (hubTrack) hubTracks.push(hubTrack);
+    }
+    const hubCounts = computeTripCounts(hubTracks);
+    const hubCountsHtml =
+      hubCounts.daysWithRecordings > 0
+        ? '<p class="muted">Recorded on this trip: ' +
+          esc(formatTrackDistance(hubCounts.totalDistanceKm)) +
+          ' over ' +
+          hubCounts.daysWithRecordings +
+          (hubCounts.daysWithRecordings === 1 ? ' day' : ' days') +
+          '.</p>'
+        : '';
     const memoryLink = (href: string, label: string): string =>
       '<li><a href="' + href + '">' + label + '</a></li>';
     this.root.innerHTML =
@@ -5902,7 +5940,9 @@ export class App {
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
-      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-health"></div><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2><p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
+      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-health"></div><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2>' +
+      hubCountsHtml +
+      '<p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
       esc(trip.id) +
       '">Download trip</button></p><div class="trip-delete" data-trip-delete="' +
       esc(trip.id) +
@@ -8139,6 +8179,17 @@ export class App {
     );
     const trackEnabled = trackOptInRecord?.enabled === true;
 
+    // Fog upgrade: this trip's background recording state record,
+    // present only if the traveler turned background recording on
+    // as its own act. Its presence changes the explanation copy
+    // below; it never starts anything by itself, and the landed
+    // foreground opt in above stays the only record that starts
+    // the foreground recording on this render.
+    const backgroundRecord = await this.repo.rawStore().get<BackgroundStateRecord>(
+      'settings',
+      backgroundStateRecordId(trip.id),
+    );
+
     // Adjust my day: the hero button, or the open panel (choose, review,
     // or the applied confirmation with its undo).
     let adjustSection = '';
@@ -8226,9 +8277,15 @@ export class App {
       // behavior: foreground only recording on Today, the track in
       // the device local settings collection, excluded from exports
       // and backups, clearable per day from the map, and removed
-      // with the trip when the trip is deleted.
+      // with the trip when the trip is deleted. A trip with
+      // background recording on gets its own paragraph, stating
+      // what background recording does instead.
       (trackEnabled
-        ? '<p class="today-track-explain muted">Your location is recorded every few seconds while Today is open and drawn on the day\u2019s map. Recording stops when you leave Today or close the app. Your track stays on this phone only and is never included in any export or backup. You can clear a day\u2019s track from the map, or delete all tracks by deleting the trip.</p>'
+        ? '<p class="today-track-explain muted">' +
+          (backgroundRecord && backgroundRecord.state !== 'Finished'
+            ? esc(backgroundExplanationCopy(backgroundRecord.mode))
+            : 'Your location is recorded every few seconds while Today is open and drawn on the day\u2019s map. Recording stops when you leave Today or close the app. Your track stays on this phone only and is never included in any export or backup. You can clear a day\u2019s track from the map, or delete all tracks by deleting the trip.') +
+          '</p>'
         : '') +
       '<main>' +
       this.previewBanner(trip.id, day, previewDate !== null) +
@@ -8538,6 +8595,26 @@ export class App {
     }>('settings', trackRecordId(day.id));
     const trackPoints: { lat: number; lng: number }[] =
       dayTrackRecord?.points?.map((p) => ({ lat: p.lat, lng: p.lng })) ?? [];
+    // Fog upgrade: the day's explored cells, rebuilt from the track
+    // whenever the stored record is absent or stale, and read here
+    // for the day map's fog layer. The record lives beside the
+    // track in the device local settings collection and travels
+    // the same ways the track does: never (no sync, no backup, no
+    // export, no share).
+    let fogCellsEncoded: string | undefined;
+    if (dayTrackRecord && dayTrackRecord.points.length > 0) {
+      const builtFog = buildFogCellsRecord(day.id, dayTrackRecord.points);
+      const storedFog = await this.repo.rawStore().get<FogCellsRecord>(
+        'settings',
+        fogCellsRecordId(day.id),
+      );
+      if (!storedFog || storedFog.cells !== builtFog.cells) {
+        await this.repo.rawStore().put('settings', builtFog);
+        fogCellsEncoded = builtFog.cells;
+      } else {
+        fogCellsEncoded = storedFog.cells;
+      }
+    }
     if (seq !== this.renderSeq) return;
     const travelFromHere = async (item: Item): Promise<number | null> => {
       if (!positionQuery) return null;
@@ -9998,6 +10075,8 @@ export class App {
             initialMapOn: true,
             // Fog of war: the day's walked track as a polyline layer.
             trackPoints: trackPoints.length > 0 ? trackPoints : undefined,
+            // Fog upgrade: the day's explored cells for the fog layer.
+            fogCellsEncoded,
             // Fog of war: clearing the day's track from the map.
             // Present only when the day has a track; removes the
             // record and re-renders, so the polyline and the
@@ -10006,7 +10085,24 @@ export class App {
               ? {
                   onClearTrack: () => {
                     void (async () => {
+                      // Fog upgrade: clearing a day that is still
+                      // recording asks first, and the choice offered
+                      // first is clear and pause, so the cleared day
+                      // does not refill at once. Clearing also
+                      // removes the day's fog cells with its track.
+                      const { recordingTarget, stopRecording } = await import('../services/track-recording');
+                      const target = recordingTarget();
+                      if (target && target.dayId === day.id) {
+                        const copy = clearWhileRecordingCopy();
+                        const choice = await this.askChoiceBar({
+                          message: copy.message,
+                          choices: [{ key: 'clear', label: copy.clearAndPauseLabel }],
+                        });
+                        if (choice !== 'clear') return;
+                        stopRecording();
+                      }
                       await this.repo.rawStore().remove('settings', 'day-track:' + day.id);
+                      await this.repo.rawStore().remove('settings', fogCellsRecordId(day.id));
                       await this.render();
                     })();
                   },
@@ -10605,6 +10701,13 @@ export class App {
           walkedKm:
             dayTrackRecord && dayTrackRecord.points.length > 1
               ? trackDistanceKm(dayTrackRecord.points)
+              : undefined,
+          // Fog upgrade: background capture includes transit and
+          // driving, so a day whose movement was not walking reads
+          // as a recorded route here, never as a walk.
+          walkedLabel:
+            dayTrackRecord && dayTrackRecord.points.length > 1 && !isDayWalking(dayTrackRecord.points)
+              ? 'Recorded route'
               : undefined,
           tomorrowDecision,
           onSwapTomorrowDecision: swapTomorrowBranch,
@@ -13657,6 +13760,57 @@ export class App {
     document.documentElement.dataset.navDir = 'none';
   }
 
+  /** Fog upgrade: a small choice bar at the foot of the screen, in
+   *  the undo bar's shape and classes: a plain message and one
+   *  button per choice, plus Cancel. Resolves with the chosen key,
+   *  or null on Cancel. Opening a new bar settles an open one as
+   *  null, so a traveler who moves on is never left with a live
+   *  promise behind them. Used by the two asks the upgrade adds:
+   *  clear a day that is still recording, and keep or remove a
+   *  deleted trip's coverage. */
+  private fogChoiceSettle: (() => void) | null = null;
+
+  private askChoiceBar(opts: {
+    message: string;
+    choices: { key: string; label: string }[];
+  }): Promise<string | null> {
+    this.fogChoiceSettle?.();
+    return new Promise((resolve) => {
+      const bar = document.createElement('div');
+      bar.className = 'undo-bar fog-choice-bar';
+      bar.setAttribute('role', 'alertdialog');
+      const text = document.createElement('span');
+      text.className = 'undo-bar__text';
+      text.textContent = opts.message;
+      bar.append(text);
+      let done = false;
+      const finish = (key: string | null): void => {
+        if (done) return;
+        done = true;
+        if (this.fogChoiceSettle === settle) this.fogChoiceSettle = null;
+        bar.remove();
+        resolve(key);
+      };
+      const settle = (): void => finish(null);
+      this.fogChoiceSettle = settle;
+      for (const choice of opts.choices) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'undo-bar__btn';
+        btn.textContent = choice.label;
+        btn.addEventListener('click', () => finish(choice.key));
+        bar.append(btn);
+      }
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'undo-bar__btn';
+      cancel.textContent = 'Cancel';
+      cancel.addEventListener('click', () => finish(null));
+      bar.append(cancel);
+      document.body.append(bar);
+    });
+  }
+
   private async handleAction(data: DOMStringMap, el: HTMLElement): Promise<void> {
     const action = data.action;
     // An armed Drop belongs to its moment: any action other than the
@@ -13886,9 +14040,11 @@ export class App {
     if (action === 'clear-track' && data.day) {
       // Fog of war: remove the day's track record and re-render;
       // the map polyline goes because the track load reads null.
+      // The fog upgrade removes the day's fog cells with it.
       void (async () => {
         const dayId = data.day as string;
         await this.repo.rawStore().remove('settings', 'day-track:' + dayId);
+        await this.repo.rawStore().remove('settings', fogCellsRecordId(dayId));
         await this.render();
       })();
       return;
@@ -14451,6 +14607,50 @@ export class App {
       const trip = await this.repo.getTrip(data.trip);
       if (!trip) return;
       const tripId = trip.id;
+      // Fog upgrade: a trip with recorded coverage is asked about at
+      // the moment of deletion, in plain words: keep the coverage
+      // outline, or remove everything with the trip. No standing
+      // policy; the ask is the policy. It comes before the undo
+      // bar, because the answer changes what the commit does. A
+      // trip with no coverage deletes exactly as before.
+      const coverageCellSets: Set<number>[] = [];
+      let hasCoverage = false;
+      for (const coverageDay of await this.repo.listDays(tripId)) {
+        const coverageTrack = await this.repo.rawStore().get<{ id: string; points: unknown[] }>(
+          'settings',
+          trackRecordId(coverageDay.id),
+        );
+        if (coverageTrack && coverageTrack.points.length > 0) hasCoverage = true;
+        const coverageCells = await this.repo.rawStore().get<FogCellsRecord>(
+          'settings',
+          fogCellsRecordId(coverageDay.id),
+        );
+        if (coverageCells && coverageCells.cells) {
+          hasCoverage = true;
+          coverageCellSets.push(decodeCells(coverageCells.cells));
+        }
+      }
+      const coverageBg = await this.repo.rawStore().get<BackgroundStateRecord>(
+        'settings',
+        backgroundStateRecordId(tripId),
+      );
+      if (coverageBg) hasCoverage = true;
+      let keepCoverage = false;
+      if (hasCoverage) {
+        const ask = tripDeleteAskCopy(trip.title);
+        const choice = await this.askChoiceBar({
+          message: ask.message,
+          choices: [
+            { key: 'keep', label: ask.keepLabel },
+            { key: 'remove', label: ask.removeLabel },
+          ],
+        });
+        if (choice === null) {
+          await this.render();
+          return;
+        }
+        keepCoverage = choice === 'keep';
+      }
       this.pendingTripDelete = tripId;
       showUndoBar({
         message: 'Deleted ' + trip.title + '.',
@@ -14459,6 +14659,21 @@ export class App {
           await this.render();
         },
         onCommit: async () => {
+          if (keepCoverage) {
+            // The detailed record still goes with the trip (tracks,
+            // timestamps, recording state, per day cells). Only a
+            // thinned, timestamp free outline of the cells is kept,
+            // merged into the one device local kept coverage
+            // record, which carries no trip name, date, or point.
+            const existingKept = await this.repo.rawStore().get<KeptCoverageRecord>(
+              'settings',
+              'fog-kept',
+            );
+            await this.repo.rawStore().put(
+              'settings',
+              mergeIntoKept(existingKept, coverageCellSets),
+            );
+          }
           await this.repo.deleteTrip(this.vault, tripId);
           if (this.pendingTripDelete === tripId) this.pendingTripDelete = null;
         },

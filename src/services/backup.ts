@@ -27,12 +27,20 @@ export interface BackupCounts {
 
 /** Settings records that belong to this device and never travel in a backup file:
  *  - day-track:  location tracks (the privacy model says they never leave the phone);
+ *  - fog-cells: and fog-kept: the fog of war coverage cells, derived from the
+ *    tracks at street level precision, so they stay on the device for the
+ *    same reason the tracks do;
+ *  - recording-background: one trip's background recording state and counters
+ *    on this device, meaningless and misleading on another;
  *  - calfeed-    calendar feeds (the URL is a secret link) and their cached events;
  *  - account-sync the sync toggle, which must not be flipped on another device by a restore;
  *  - sync-journal: pending sync entries of this device's own offline session. */
 export function isDeviceOnlySetting(id: string): boolean {
   return (
     id.startsWith('day-track:') ||
+    id.startsWith('fog-cells:') ||
+    id === 'fog-kept' ||
+    id.startsWith('recording-background:') ||
     id.startsWith('calfeed-') ||
     id.startsWith('sync-journal:') ||
     id === 'account-sync'

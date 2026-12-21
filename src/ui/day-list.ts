@@ -1244,6 +1244,9 @@ export interface DayViewMapOptions {
   /** Fog of war: clears the day's recorded track. Present only
    *  when the day has one; the map offers the action. */
   onClearTrack?: () => void;
+  /** Fog upgrade: the day's explored cells, encoded (core/fog-grid),
+   *  for the map's fog layer. Absent or empty: no fog layer. */
+  fogCellsEncoded?: string;
 }
 
 export interface DayViewOptions extends JourneyOptions {
@@ -1353,6 +1356,7 @@ export function mountDayView(
       ...(state.map?.live ? { live: state.map.live } : {}),
       ...(state.map?.onLocate ? { onLocate: state.map.onLocate } : {}),
       ...(state.map?.trackPoints ? { trackPoints: state.map.trackPoints } : {}),
+      ...(state.map?.fogCellsEncoded ? { fogCellsEncoded: state.map.fogCellsEncoded } : {}),
       ...(state.map?.onClearTrack ? { onClearTrack: state.map.onClearTrack } : {}),
       ...(state.map?.buildOptimizeProposal
         ? { onOptimize: () => void runOptimize() }

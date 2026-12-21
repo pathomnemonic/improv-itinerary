@@ -287,6 +287,12 @@ export class Repo {
    *  records, which are removed with it below. This is local only; a
    *  synced copy is not touched. */
   async deleteTrip(vault: VaultService, tripId: string): Promise<void> {
+    // This trip's day ids, read before anything is removed: the fog
+    // cell records in settings are keyed by day id, and the cleanup
+    // at the end of this method needs the ids after the days are gone.
+    const tripDayIds = new Set(
+      (await this.store.allByTrip<{ id: string }>('days', tripId)).map((d) => d.id),
+    );
     for (const photo of await listPhotosForTrip(this.store, tripId)) {
       try {
         await removePhoto(this.store, vault, photo.id);
@@ -308,12 +314,22 @@ export class Repo {
     // Clean up fog-of-war track and opt-in records for this trip.
     // These live in the settings collection, which the loop above
     // skips (settings holds device-wide records too). Track records
-    // carry tripId, so only this trip's are removed.
+    // carry tripId, so only this trip's are removed. The fog upgrade
+    // adds two more: the background recording state record (carries
+    // tripId) and the per day fog cell records (keyed by day id, so
+    // this trip's day ids decide). The device wide kept coverage
+    // record (fog-kept) is not this trip's detail and stays: it is
+    // written only when the traveler chose to keep the outline at
+    // deletion time, and it carries no dates or points.
     const allSettings = await this.store.all<{ id: string; tripId?: string }>('settings');
     for (const record of allSettings) {
       if (
-        record.tripId === tripId &&
-        (record.id.startsWith('day-track:') || record.id.startsWith('track-recording:'))
+        (record.tripId === tripId &&
+          (record.id.startsWith('day-track:') ||
+            record.id.startsWith('track-recording:') ||
+            record.id.startsWith('recording-background:'))) ||
+        (record.id.startsWith('fog-cells:') &&
+          tripDayIds.has(record.id.slice('fog-cells:'.length)))
       ) {
         await this.store.remove('settings', record.id);
       }

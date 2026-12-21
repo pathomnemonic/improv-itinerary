@@ -94,10 +94,10 @@ function makeStore(): TrackRecordingStore & { data: Map<string, unknown> } {
 }
 
 function makeMockWatcher(): GeolocationWatcher & {
-  callbacks: ((pos: { lat: number; lng: number; accuracyM?: number } | null) => void)[];
+  callbacks: ((pos: { lat: number; lng: number; accuracyM?: number; timestamp?: number } | null) => void)[];
   cleared: (string | number)[];
 } {
-  const callbacks: ((pos: { lat: number; lng: number; accuracyM?: number } | null) => void)[] = [];
+  const callbacks: ((pos: { lat: number; lng: number; accuracyM?: number; timestamp?: number } | null) => void)[] = [];
   const cleared: (string | number)[] = [];
   let nextId = 1;
   return {
@@ -123,15 +123,15 @@ describe('track-recording service', () => {
     expect(watcher.callbacks).toHaveLength(1);
 
     // Send a good point
-    watcher.callbacks[0]({ lat: 38.72, lng: -9.14, accuracyM: 10 });
+    watcher.callbacks[0]({ lat: 38.72, lng: -9.14, accuracyM: 10, timestamp: 1_700_000_000_000 });
     await new Promise((r) => setTimeout(r, 10));
 
     // Send a jittery point (accuracy > 50m)
-    watcher.callbacks[0]({ lat: 38.73, lng: -9.13, accuracyM: 100 });
+    watcher.callbacks[0]({ lat: 38.73, lng: -9.13, accuracyM: 100, timestamp: 1_700_000_010_000 });
     await new Promise((r) => setTimeout(r, 10));
 
     // Send another good point
-    watcher.callbacks[0]({ lat: 38.74, lng: -9.12, accuracyM: 15 });
+    watcher.callbacks[0]({ lat: 38.74, lng: -9.12, accuracyM: 15, timestamp: 1_700_000_020_000 });
     await new Promise((r) => setTimeout(r, 10));
 
     stopRecording(watcher);
@@ -153,11 +153,11 @@ describe('track-recording service', () => {
     startRecording(store, 'trip1', 'day1', watcher);
 
     // Send three points
-    watcher.callbacks[0]({ lat: 38.72, lng: -9.14 });
+    watcher.callbacks[0]({ lat: 38.72, lng: -9.14, timestamp: 1_700_000_000_000 });
     await new Promise((r) => setTimeout(r, 10));
-    watcher.callbacks[0]({ lat: 38.73, lng: -9.13 });
+    watcher.callbacks[0]({ lat: 38.73, lng: -9.13, timestamp: 1_700_000_010_000 });
     await new Promise((r) => setTimeout(r, 10));
-    watcher.callbacks[0]({ lat: 38.74, lng: -9.12 });
+    watcher.callbacks[0]({ lat: 38.74, lng: -9.12, timestamp: 1_700_000_020_000 });
     await new Promise((r) => setTimeout(r, 10));
 
     stopRecording(watcher);
@@ -176,7 +176,7 @@ describe('track-recording service', () => {
     startRecording(store, 'trip1', 'day1', watcher);
     watcher.callbacks[0](null);
     await new Promise((r) => setTimeout(r, 10));
-    watcher.callbacks[0]({ lat: 38.72, lng: -9.14 });
+    watcher.callbacks[0]({ lat: 38.72, lng: -9.14, timestamp: 1_700_000_000_000 });
     await new Promise((r) => setTimeout(r, 10));
     stopRecording(watcher);
 
