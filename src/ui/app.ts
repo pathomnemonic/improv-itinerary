@@ -66,6 +66,7 @@ import { wholeDayLabel } from '../core/day-fold';
 import { cityCenter } from '../core/city-center';
 import { sunPosition, skyLook, type SkyLook } from '../core/sun';
 import { itemCoords } from '../core/item-coords';
+import { presenceFor, presenceLine, leaveNowFrom, leaveNowLine, type Fix, type StopPoint } from '../core/stop-presence';
 import { chooseMode, nextMode, modeFoldsDay, MODE_LABEL, type ModeChoice, type TodayMode } from '../core/today-mode';
 import { arrivalKey, markSeen, shouldRise } from '../core/arrival-ceremony';
 import { askThenRun } from './permission-ask';
@@ -8995,6 +8996,7 @@ export class App {
         headerTravelMin = await travelFromHere(headerTarget);
         if (seq !== this.renderSeq) return;
       }
+      this.mountPresence(todayPosition, visible, previewDate === null, headerTarget ?? null, now);
       const headerFacts: TodayHeaderFacts = buildTodayHeader({
         ...headerInput,
         travelMin: headerTravelMin,
@@ -14236,6 +14238,41 @@ export class App {
     }
     const mid = cityCenter(city);
     return mid ? skyLook(sunPosition(mid.lat, mid.lng, Date.now())) : null;
+  }
+
+  /** C6: recent fixes while the app is open, kept in memory only, never saved. */
+  private recentFixes: Fix[] = [];
+  private mountPresence(pos: { lat: number; lng: number } | null, items: readonly Item[], isToday: boolean, next: Item | null, nowMin: number): void {
+    if (!isToday || !pos) return;
+    const t = Date.now();
+    this.recentFixes = [...this.recentFixes, { lat: pos.lat, lng: pos.lng, atMs: t }].filter((f) => t - f.atMs <= 40 * 60000).slice(-40);
+    const stops: StopPoint[] = [];
+    for (const it of items) {
+      if (it.status === 'dropped' || it.status === 'done') continue;
+      const c = itemCoords(it);
+      if (c) stops.push({ id: it.id, title: it.title, coords: c, endMin: it.endMin });
+    }
+    const presence = presenceFor(this.recentFixes, stops);
+    const line = presenceLine(presence, stops);
+    const nextCoords = next ? itemCoords(next) : null;
+    const lateLine = leaveNowLine(leaveNowFrom(pos, nextCoords, nowMin, next?.startMin ?? null));
+    const host = this.root.querySelector('.today-mode');
+    if (!host || (!line && !lateLine)) return;
+    const el = document.createElement('p');
+    el.className = 'today-presence';
+    el.setAttribute('role', 'status');
+    el.textContent = [line, lateLine].filter(Boolean).join(' ');
+    if (presence.kind === 'dwelled') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'today-presence__done';
+      b.dataset.action = 'item-done';
+      b.dataset.item = presence.stopId;
+      b.textContent = 'Mark done';
+      b.addEventListener('click', () => void this.handleAction({ ...b.dataset } as DOMStringMap, b));
+      el.append(' ', b);
+    }
+    host.after(el);
   }
 
   private bindCommon(): void {

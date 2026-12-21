@@ -21439,3 +21439,8 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 }
 .today-mode__change:focus-visible { outline: 3px solid var(--leaf-strong); outline-offset: 2px; }
 .today-mode .today-mode__change { box-shadow: none; background: transparent; border-radius: 12px; }
+
+/* C6: a suggestion from where the traveler is. Waits for a tap, never acts alone. */
+.today-presence { margin: var(--space-2) 0 0; font-size: var(--type-caption); line-height: 1.45; color: var(--ink); }
+.today-presence .today-presence__done { min-block-size: var(--tap-min); padding-inline: var(--space-3); border: 1px solid var(--hairline-strong); border-radius: 12px; background: transparent; box-shadow: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.today-presence .today-presence__done:focus-visible { outline: 3px solid var(--leaf-strong); outline-offset: 2px; }
