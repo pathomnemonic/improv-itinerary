@@ -264,7 +264,7 @@ export async function boot(steps: BootSteps = defaultSteps()): Promise<void> {
       new EngineVaultService({
         engine: new EncryptedVaultEngine(engine, new KeyVault()),
       }),
-      { gate: new PinFallbackGate(isNative() ? new NativeBiometricGate() : new WebAuthnGate(), new PinStore(localStorage), promptPin) },
+      { gate: new PinFallbackGate(isNative() ? new NativeBiometricGate() : new WebAuthnGate(), new PinStore(localStorage), promptPin, undefined, () => auth.currentUser() !== null) },
     );
   } catch (err: unknown) {
     getErrorLog().record('boot', err, 'createVaultEngine');
@@ -278,7 +278,7 @@ export async function boot(steps: BootSteps = defaultSteps()): Promise<void> {
         new EngineVaultService({
           engine: new EncryptedVaultEngine(engine, new KeyVault()),
         }),
-        { gate: new PinFallbackGate(isNative() ? new NativeBiometricGate() : new WebAuthnGate(), new PinStore(localStorage), promptPin) },
+        { gate: new PinFallbackGate(isNative() ? new NativeBiometricGate() : new WebAuthnGate(), new PinStore(localStorage), promptPin, undefined, () => auth.currentUser() !== null) },
       );
     });
   }

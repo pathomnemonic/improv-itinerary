@@ -114,9 +114,19 @@ export const promptPin: PinPrompt = (opts) =>
       const forgot = el('button', 'btn-tertiary', 'Forgot PIN');
       forgot.type = 'button';
       forgot.addEventListener('click', () => {
-        opts.onForgot?.();
-        finish(null);
-        status.textContent = '';
+        forgot.disabled = true;
+        void (async () => {
+          const result = await (opts.onForgot?.() ?? Promise.resolve<true | string>(true)).catch(
+            () => 'Could not confirm it is you. Try again.',
+          );
+          if (result === true) {
+            finish(null);
+            status.textContent = '';
+            return;
+          }
+          forgot.disabled = false;
+          status.textContent = result;
+        })();
       });
       actions.append(forgot);
     }

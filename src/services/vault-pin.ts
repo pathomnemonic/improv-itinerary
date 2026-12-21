@@ -81,8 +81,12 @@ export type PinPrompt = (opts: {
   /** Why the PIN is being asked, in plain words. */
   note: string;
   verify?: (pin: string) => Promise<boolean>;
-  /** Offered on the enter screen: forget the PIN so a new one can be set. */
-  onForgot?: () => void;
+  /**
+   * Offered on the enter screen: forget the PIN so a new one can be set, but
+   * only after the traveler proves it is them. Resolves true once the PIN is
+   * cleared, or a plain sentence saying why it was not.
+   */
+  onForgot?: () => Promise<true | string>;
 }) => Promise<string | null>;
 
 export class UnlockCancelled extends Error {
@@ -101,7 +105,31 @@ export class PinFallbackGate implements BiometricGate {
     private readonly pins: PinStore,
     private readonly prompt: PinPrompt,
     private readonly timeoutMs = 15_000,
+    private readonly signedIn: () => boolean = () => false,
   ) {}
+
+  /**
+   * Forgot PIN is never a free reset. Where the device has biometrics the
+   * traveler passes the device check first. Where it has none, the reset is
+   * only offered to a traveler who is signed in to their account.
+   */
+  async resetPin(): Promise<true | string> {
+    if (await this.primary.isAvailable().catch(() => false)) {
+      try {
+        const r = await Promise.race([
+          this.primary.unlock(),
+          new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), this.timeoutMs)),
+        ]);
+        if (r.method === 'none') return 'The device check did not confirm it is you. Try again.';
+      } catch {
+        return 'The device check did not confirm it is you. Try again.';
+      }
+    } else if (!this.signedIn()) {
+      return 'To reset your PIN, sign in to your account first. This device has no fingerprint or face check to confirm it is you.';
+    }
+    this.pins.clear();
+    return true;
+  }
 
   isAvailable(): Promise<boolean> {
     return this.primary.isAvailable();
@@ -128,7 +156,7 @@ export class PinFallbackGate implements BiometricGate {
         mode: 'enter',
         note: note.startsWith('The device') ? note : 'Enter your PIN to unlock.',
         verify: (p) => this.pins.verify(p),
-        onForgot: () => this.pins.clear(),
+        onForgot: () => this.resetPin(),
       });
       if (pin !== null) return { method: 'pin' };
       // Forgot PIN clears it, and the traveler goes straight on to choose a new one.

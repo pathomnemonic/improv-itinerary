@@ -63,3 +63,41 @@ describe('the gate', () => {
     await expect(g.unlock()).rejects.toBeInstanceOf(UnlockCancelled);
   });
 });
+
+describe('Forgot PIN is never a free reset', () => {
+  const noPrompt = async (): Promise<string | null> => {
+    throw new Error('no prompt expected');
+  };
+  it('with biometrics, clears the PIN only after the device check passes', async () => {
+    const pins = new PinStore(mem());
+    await pins.set('4821');
+    expect(await new PinFallbackGate(works, pins, noPrompt).resetPin()).toBe(true);
+    expect(pins.has()).toBe(false);
+  });
+  it('with biometrics that fail or cancel, keeps the PIN and says why', async () => {
+    const pins = new PinStore(mem());
+    await pins.set('4821');
+    const fails: BiometricGate = { ...works, unlock: async () => { throw new Error('cancelled'); } };
+    expect(typeof (await new PinFallbackGate(fails, pins, noPrompt).resetPin())).toBe('string');
+    expect(typeof (await new PinFallbackGate(never, pins, noPrompt, 20).resetPin())).toBe('string');
+    expect(pins.has()).toBe(true);
+  });
+  it('with no biometrics, needs a signed in account', async () => {
+    const pins = new PinStore(mem());
+    await pins.set('4821');
+    const refused = await new PinFallbackGate(absent, pins, noPrompt, 15_000, () => false).resetPin();
+    expect(typeof refused).toBe('string');
+    expect(pins.has()).toBe(true);
+    expect(await new PinFallbackGate(absent, pins, noPrompt, 15_000, () => true).resetPin()).toBe(true);
+    expect(pins.has()).toBe(false);
+  });
+  it('the enter screen hands the pad the proof step, not a bare clear', async () => {
+    const pins = new PinStore(mem());
+    await pins.set('4821');
+    let forgot: (() => Promise<true | string>) | undefined;
+    const g = new PinFallbackGate(absent, pins, async (o) => { forgot = o.onForgot; return null; }, 15_000, () => false);
+    await expect(g.unlock()).rejects.toThrow();
+    expect(typeof (await forgot!())).toBe('string');
+    expect(pins.has()).toBe(true);
+  });
+});
