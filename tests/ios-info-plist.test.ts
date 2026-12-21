@@ -36,11 +36,16 @@ describe('iOS usage descriptions', () => {
       expect(s && s.length > 30, k).toBe(true);
     }
   });
-  it('never asks for always-on location, in either platform', () => {
+  it('never asks for always-on location on iOS; Android background location is the fog fork opt in only', () => {
     expect(plist).not.toContain('NSLocationAlwaysAndWhenInUseUsageDescription');
     expect(plist).not.toContain('NSLocationAlwaysUsageDescription');
     expect(plist).not.toMatch(/<string>location<\/string>/);
-    expect(manifest).not.toContain('ACCESS_BACKGROUND_LOCATION');
+    // Android differs by settled design (fog of war upgrade, Dec 21,
+    // 2026): ACCESS_BACKGROUND_LOCATION is declared and is asked only
+    // from the recording control, after the in app disclosure, for a
+    // trip the traveler turned recording on for. iOS background
+    // recording is not built, so no Always string exists there.
+    expect(manifest).toContain('ACCESS_BACKGROUND_LOCATION');
   });
   it('declares no microphone, speech or contacts use the web layer cannot reach on iOS', () => {
     // Speech and contacts pickers are web APIs WKWebView does not provide; if a native plugin

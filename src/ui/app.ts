@@ -541,10 +541,21 @@ import {
 import {
   backgroundExplanationCopy,
   backgroundStateRecordId,
+  checkForStall,
+  checkLowBattery,
   clearWhileRecordingCopy,
+  currentDayId,
+  drainNativeQueue,
+  isInsideWindow,
+  runConsentFlow,
+  serviceNotificationCopy,
+  stateLabel,
   tripDeleteAskCopy,
   type BackgroundStateRecord,
+  type RecordingMode,
 } from '../services/background-recording';
+import { createProductionBridges } from '../services/background-geolocation-native';
+import { createDisclosureSheet } from './disclosure-sheet';
 import { safetyConfigured } from '../core/push-events';
 import { buildGhostTrail } from '../core/trails';
 import { buildLinePoster } from '../core/line-poster';
@@ -8259,7 +8270,38 @@ export class App {
       '<nav class="today-quickbar" aria-label="Today options"><button class="today-quickbar__btn" data-action="track-recording" data-trip="' + esc(trip.id) + '">' +
     icon('plan') +
     (trackEnabled ? 'Recording walk' : 'Record walk') +
-    '</button><button class="today-quickbar__btn" data-action="low-power">' +
+    '</button>' +
+    // Background recording controls (fog fork build): only when the
+    // production bridge reports available on this device. With the
+    // foreground opt in on and no background record, one enable
+    // button; with a record, its state word, the mode choice, pause
+    // or resume, and the off button. When the bridge is unavailable
+    // nothing here renders and the quickbar is exactly the landed one.
+    ((): string => {
+      const prodBridges = createProductionBridges();
+      if (!prodBridges.bridge.isAvailable()) return '';
+      if (!trackEnabled) return '';
+      if (!backgroundRecord) {
+        return '<button class="today-quickbar__btn" data-action="track-background-enable" data-trip="' + esc(trip.id) + '">Record in background</button>';
+      }
+      const st = backgroundRecord.state;
+      let html = '<span class="today-quickbar__state">' + esc(stateLabel(st)) + '</span>';
+      const modes: RecordingMode[] = ['light', 'balanced', 'detailed'];
+      html += '<span class="today-quickbar__modes">';
+      for (const m of modes) {
+        const current = m === backgroundRecord.mode;
+        html += '<button class="today-quickbar__btn' + (current ? ' today-quickbar__btn--current' : '') + '" data-action="track-background-mode" data-trip="' + esc(trip.id) + '" data-mode="' + m + '"' + (current ? ' aria-current="true"' : '') + '>' + (m.charAt(0).toUpperCase() + m.slice(1)) + '</button>';
+      }
+      html += '</span>';
+      if (st === 'Recording' || st === 'Stationary') {
+        html += '<button class="today-quickbar__btn" data-action="track-background-pause" data-trip="' + esc(trip.id) + '">Pause</button>';
+      } else if (st === 'Paused') {
+        html += '<button class="today-quickbar__btn" data-action="track-background-resume" data-trip="' + esc(trip.id) + '">Resume</button>';
+      }
+      html += '<button class="today-quickbar__btn" data-action="track-background-off" data-trip="' + esc(trip.id) + '">Turn off background</button>';
+      return html;
+    })() +
+    '<button class="today-quickbar__btn" data-action="low-power">' +
       icon('eye') +
       // The button is labeled by what it does (iteration 9,
       // leg D): one tap switches Today to the simple view (the
@@ -8295,6 +8337,13 @@ export class App {
           // The fog battery check mounts here, under the explanation:
           // it belongs to this recording surface and nowhere else.
           '<div id="today-battery-report"></div>'
+        : '') +
+      // Fog fork: the low battery offer's mount point. The Today
+      // wiring below fills it when a background record is recording
+      // and the battery check offers; otherwise it stays empty.
+      (backgroundRecord &&
+      (backgroundRecord.state === 'Recording' || backgroundRecord.state === 'Stationary')
+        ? '<div id="today-low-battery-offer" data-trip="' + esc(trip.id) + '"></div>'
         : '') +
       '<main>' +
       this.previewBanner(trip.id, day, previewDate !== null) +
@@ -8646,6 +8695,93 @@ export class App {
     } else {
       const { stopRecording, isRecording } = await import('../services/track-recording');
       if (isRecording()) stopRecording();
+    }
+    // Fog fork: background recording on this render. When this trip
+    // has a background record in Recording or Stationary, re arm the
+    // watcher if this process has none, drain the native queue into
+    // the day tracks through the landed drain, move the record's
+    // counters from what the drain reports, and run the stall check.
+    // A record whose window has ended is finished here, and a
+    // Scheduled record whose window has begun starts here. None of
+    // this runs, and no bridge call is made, for a trip with no
+    // background record or with a record in Finished, and a failure
+    // in it never breaks the render.
+    if (backgroundRecord && previewDate === null) {
+      if (
+        backgroundRecord.state === 'Scheduled' &&
+        isInsideWindow(backgroundRecord.windowStart, backgroundRecord.windowEnd, backgroundRecord.timeZone) === 'inside'
+      ) {
+        backgroundRecord.state = 'Recording';
+        backgroundRecord.lastTransitionAt = new Date().toISOString();
+        await this.repo.rawStore().put('settings', { ...backgroundRecord });
+      }
+      const bgState = backgroundRecord.state;
+      if (bgState === 'Recording' || bgState === 'Stationary') {
+        try {
+          const prodBridges = createProductionBridges();
+          if (!prodBridges.hasWatcher()) {
+            const notif = serviceNotificationCopy(trip.title);
+            await prodBridges.bridge.start({
+              mode: backgroundRecord.mode,
+              tripName: trip.title,
+              notificationTitle: notif.title,
+              notificationText: notif.text,
+            });
+          }
+          let latestFixT = 0;
+          const countingQueue = {
+            drain: async () => {
+              const fixes = await prodBridges.queue.drain();
+              for (const f of fixes) if (f.t > latestFixT) latestFixT = f.t;
+              return fixes;
+            },
+          };
+          const drained = await drainNativeQueue(
+            countingQueue,
+            this.repo.rawStore(),
+            trip.id,
+            (t: number, tz: string) => currentDayId(tz, new Date(t)),
+            backgroundRecord.timeZone,
+          );
+          if (drained > 0) {
+            backgroundRecord.fixesTaken += drained;
+            if (latestFixT > 0) {
+              backgroundRecord.lastFixAt = new Date(latestFixT).toISOString();
+            }
+          }
+          if (checkForStall(backgroundRecord)) {
+            backgroundRecord.state = 'Interrupted';
+          }
+          if (isInsideWindow(backgroundRecord.windowStart, backgroundRecord.windowEnd, backgroundRecord.timeZone) === 'after') {
+            await prodBridges.bridge.stop();
+            backgroundRecord.state = 'Finished';
+          }
+          await this.repo.rawStore().put('settings', { ...backgroundRecord });
+        } catch {
+          // Best effort: a failure here never breaks the Today render.
+        }
+      }
+      // Low battery offer: fills the placeholder the quickbar block
+      // rendered, when the battery API exists and the level is low.
+      // The mode never changes without a tap on the offer itself.
+      if (backgroundRecord.state === 'Recording' || backgroundRecord.state === 'Stationary') {
+        void (async () => {
+          try {
+            const prodBridges = createProductionBridges();
+            const offer = await checkLowBattery(prodBridges.battery);
+            const el = document.getElementById('today-low-battery-offer');
+            if (el && offer.offered) {
+              el.innerHTML =
+                '<p class="muted">Your battery is low. ' +
+                '<button class="today-quickbar__btn" data-action="track-background-mode" data-trip="' + esc(trip.id) + '" data-mode="light">Use Light mode</button> ' +
+                '<button class="today-quickbar__btn" data-action="track-background-pause" data-trip="' + esc(trip.id) + '">Pause</button>' +
+                '</p>';
+            }
+          } catch {
+            // Battery API absent: nothing renders, nothing throws.
+          }
+        })();
+      }
     }
     // Load the day's track for rendering on the map and the recap.
     const dayTrackRecord = await this.repo.rawStore().get<{
@@ -14092,6 +14228,158 @@ export class App {
         const { stopRecording } = await import('../services/track-recording');
         stopRecording();
       }
+      await this.render();
+      return;
+    }
+    if (action === 'track-background-enable' && data.trip) {
+      // Fog fork: turn background recording on for this trip. The
+      // landed consent flow runs in its own order: the disclosure
+      // sheet first, then fine location, then background location as
+      // its own step. A grant writes the state record and starts the
+      // watcher; a decline leaves the foreground opt in exactly as it
+      // was and says so in one plain line; a dismissed sheet changes
+      // nothing.
+      const tripId = data.trip;
+      const tripRecord = await this.repo.getTrip(tripId);
+      if (!tripRecord) { await this.render(); return; }
+      const prodBridges = createProductionBridges();
+      const disclosureSheet = createDisclosureSheet();
+      const mode: RecordingMode = 'balanced';
+      const consent = await runConsentFlow(tripRecord.title, mode, disclosureSheet, prodBridges.bridge);
+      if (consent.granted) {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const windowPos = isInsideWindow(tripRecord.startDate, tripRecord.endDate, tz);
+        const bgRecord: BackgroundStateRecord = {
+          id: backgroundStateRecordId(tripId),
+          tripId,
+          mode,
+          state: windowPos === 'inside' ? 'Recording' : 'Scheduled',
+          windowStart: tripRecord.startDate,
+          windowEnd: tripRecord.endDate,
+          timeZone: tz,
+          paused: false,
+          pausedAt: null,
+          fixesTaken: 0,
+          fixesDropped: 0,
+          sleepWakeTransitions: 0,
+          recordingMinutesByMode: { light: 0, balanced: 0, detailed: 0 },
+          lastFixAt: null,
+          lastTransitionAt: null,
+          enabledAt: new Date().toISOString(),
+        };
+        try {
+          const notif = serviceNotificationCopy(tripRecord.title);
+          await prodBridges.bridge.start({
+            mode,
+            tripName: tripRecord.title,
+            notificationTitle: notif.title,
+            notificationText: notif.text,
+          });
+        } catch {
+          // The service was not ready: the record must not claim
+          // Recording. It says Permission needed, and so does the
+          // traveler facing line.
+          bgRecord.state = 'Permission needed';
+          await this.repo.rawStore().put('settings', bgRecord);
+          flashNotice('Background recording could not start. Try again from the recording control.');
+          await this.render();
+          return;
+        }
+        await this.repo.rawStore().put('settings', bgRecord);
+      } else if (consent.foregroundFallback) {
+        // Declined: the foreground opt in is untouched, and the one
+        // plain fallback line says what stays on.
+        flashNotice('Background recording is off. Recording stays on while Today is open.');
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'track-background-mode' && data.trip && data.mode) {
+      const tripId = data.trip;
+      const newMode = data.mode as RecordingMode;
+      const bgRecord = await this.repo.rawStore().get<BackgroundStateRecord>(
+        'settings',
+        backgroundStateRecordId(tripId),
+      );
+      if (!bgRecord) { await this.render(); return; }
+      bgRecord.mode = newMode;
+      await this.repo.rawStore().put('settings', { ...bgRecord });
+      if (bgRecord.state === 'Recording' || bgRecord.state === 'Stationary') {
+        try {
+          const prodBridges = createProductionBridges();
+          await prodBridges.bridge.stop();
+          const tripRecord = await this.repo.getTrip(tripId);
+          const notif = serviceNotificationCopy(tripRecord?.title ?? 'Trip');
+          await prodBridges.bridge.start({
+            mode: newMode,
+            tripName: tripRecord?.title ?? 'Trip',
+            notificationTitle: notif.title,
+            notificationText: notif.text,
+          });
+        } catch {
+          // Best effort: the record already carries the new mode.
+        }
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'track-background-pause' && data.trip) {
+      const tripId = data.trip;
+      const bgRecord = await this.repo.rawStore().get<BackgroundStateRecord>(
+        'settings',
+        backgroundStateRecordId(tripId),
+      );
+      if (!bgRecord) { await this.render(); return; }
+      bgRecord.paused = true;
+      bgRecord.pausedAt = new Date().toISOString();
+      bgRecord.state = 'Paused';
+      await this.repo.rawStore().put('settings', { ...bgRecord });
+      try {
+        const prodBridges = createProductionBridges();
+        await prodBridges.bridge.stop();
+      } catch { /* best effort */ }
+      await this.render();
+      return;
+    }
+    if (action === 'track-background-resume' && data.trip) {
+      const tripId = data.trip;
+      const bgRecord = await this.repo.rawStore().get<BackgroundStateRecord>(
+        'settings',
+        backgroundStateRecordId(tripId),
+      );
+      if (!bgRecord) { await this.render(); return; }
+      bgRecord.paused = false;
+      bgRecord.pausedAt = null;
+      bgRecord.state = isInsideWindow(bgRecord.windowStart, bgRecord.windowEnd, bgRecord.timeZone) === 'inside'
+        ? 'Recording'
+        : 'Scheduled';
+      bgRecord.lastTransitionAt = new Date().toISOString();
+      await this.repo.rawStore().put('settings', { ...bgRecord });
+      if (bgRecord.state === 'Recording') {
+        try {
+          const prodBridges = createProductionBridges();
+          const tripRecord = await this.repo.getTrip(tripId);
+          const notif = serviceNotificationCopy(tripRecord?.title ?? 'Trip');
+          await prodBridges.bridge.start({
+            mode: bgRecord.mode,
+            tripName: tripRecord?.title ?? 'Trip',
+            notificationTitle: notif.title,
+            notificationText: notif.text,
+          });
+        } catch { /* best effort */ }
+      }
+      await this.render();
+      return;
+    }
+    if (action === 'track-background-off' && data.trip) {
+      const tripId = data.trip;
+      try {
+        const prodBridges = createProductionBridges();
+        await prodBridges.bridge.stop();
+      } catch { /* best effort */ }
+      // Remove the background record entirely; the foreground opt in
+      // and the day tracks are left exactly as they were.
+      await this.repo.rawStore().remove('settings', backgroundStateRecordId(tripId));
       await this.render();
       return;
     }
