@@ -21118,3 +21118,193 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 /* A6: the day swipe lives on the Today header. Without this the browser claims a sideways drag
    for itself (pointercancel) and a real finger never changes day; vertical scrolling stays native. */
 .today-header { touch-action: pan-y; }
+
+/* Teaching empty states (ui/empty-demos.ts): a tiny ghost version of the move, made once by hand. */
+.empty-demo {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  max-inline-size: 20rem;
+  margin-block-start: var(--space-4);
+}
+.empty-demo__show-me {
+  min-block-size: var(--tap-min, 44px);
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--teal);
+  font: inherit;
+  font-weight: 700;
+  box-shadow: none;
+  cursor: pointer;
+}
+.empty-demo__show-me:hover, .empty-demo__show-me:focus-visible { background: var(--hairline); }
+
+/* a day to drop onto, an idea to drop */
+.empty-demo-day { grid-template-columns: 1fr; }
+.empty-demo-day__target {
+  display: grid;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 4rem;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--teal) 7%, transparent);
+  transition: background-color var(--motion-base) ease, border-color var(--motion-base) ease;
+}
+.empty-demo-day__target--over { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 18%, transparent); }
+.empty-demo-day__target--filled { border-color: var(--teal); background: color-mix(in srgb, var(--teal) 12%, var(--surface)); }
+.empty-demo-day__solid {
+  color: var(--ink);
+  font-weight: 700;
+  text-align: start;
+  animation: empty-demo-land var(--motion-base) var(--spring, ease) both;
+}
+.empty-demo-day__bench { display: grid; gap: var(--space-2); inline-size: 100%; }
+.empty-demo-day__ghost, .empty-demo-ideas__card {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+  transition: transform var(--motion-base) var(--spring, ease), box-shadow var(--motion-fast) ease, opacity var(--motion-base) ease;
+}
+.empty-demo-day__ghost:hover, .empty-demo-ideas__card:hover, .empty-demo-day__ghost:focus-visible, .empty-demo-ideas__card:focus-visible {
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.1);
+}
+.empty-demo-day__ghost--dragging { opacity: 0.55; }
+.empty-demo-day__ghost--flying { transform: translateY(-5.5rem) scale(0.96); opacity: 0.4; }
+
+/* a pass that flips to its back */
+.empty-demo-docs__shelf { display: grid; justify-items: center; inline-size: 100%; perspective: 900px; }
+.empty-demo-docs__card {
+  position: relative;
+  inline-size: min(17rem, 100%);
+  block-size: 7.5rem;
+  border-radius: 14px;
+  transform-style: preserve-3d;
+  transition: transform var(--motion-slow) var(--spring, ease);
+  cursor: pointer;
+}
+.empty-demo-docs__card--flipped { transform: rotateY(180deg); }
+.empty-demo-docs__card--static { transition: none; }
+.empty-demo-docs__face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  background: #fffdf8;
+  color: #17353d;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  text-align: start;
+}
+.empty-demo-docs__face--back { transform: rotateY(180deg); justify-items: center; text-align: center; }
+.empty-demo-docs__kind { font-size: var(--type-caption); letter-spacing: 0.1em; text-transform: uppercase; color: #5c6b70; }
+.empty-demo-docs__title { font-size: var(--type-heading, 1.25rem); font-weight: 700; }
+.empty-demo-docs__ref { font-variant-numeric: tabular-nums; color: #5c6b70; }
+.empty-demo-docs__barcode {
+  inline-size: 80%;
+  block-size: 2.75rem;
+  background: repeating-linear-gradient(90deg, #17353d 0 2px, transparent 2px 5px, #17353d 5px 6px, transparent 6px 10px);
+}
+.empty-demo-docs__scan-line { font-size: var(--type-caption); color: #5c6b70; }
+
+/* an idea swiped toward a day */
+.empty-demo-ideas { position: relative; inline-size: 100%; }
+.empty-demo-ideas__ghost-day {
+  justify-self: end;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--teal) 14%, transparent);
+  color: var(--ink);
+  font-size: var(--type-caption);
+  font-weight: 700;
+}
+.empty-demo-ideas__card { inline-size: 100%; }
+.empty-demo-ideas__card--flying, .empty-demo-ideas__card--swiped { transform: translateX(38%) rotate(3deg); opacity: 0.35; }
+.empty-demo-ideas__card--static { transition: none; }
+
+/* a to do you tick */
+.empty-demo-tasks__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  transition: background-color var(--motion-base) ease;
+}
+.empty-demo-tasks__row--done { background: color-mix(in srgb, var(--teal) 10%, var(--surface)); }
+.empty-demo-tasks__circle {
+  position: relative;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.empty-demo-tasks__circle::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 2px solid var(--hairline-strong);
+  border-radius: var(--radius-pill);
+  transition: background-color var(--motion-base) ease, border-color var(--motion-base) ease;
+}
+.empty-demo-tasks__circle::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 15px;
+  inset-inline-start: 17px;
+  inline-size: 7px;
+  block-size: 12px;
+  border: solid #fff8f1;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform var(--motion-base) var(--spring, ease);
+}
+.empty-demo-tasks__circle--done::before { background: var(--teal); border-color: var(--teal); }
+.empty-demo-tasks__circle--done::after { transform: rotate(45deg) scale(1); }
+.empty-demo-tasks__label { text-align: start; color: var(--ink); }
+.empty-demo-tasks__label--done { color: var(--muted); text-decoration: line-through; }
+
+/* the first empty state: a looping picture, not a control */
+.empty-demo-trips svg { max-inline-size: 100%; block-size: auto; }
+
+.empty-demo-trips__line { fill: var(--hairline-strong); }
+.empty-demo-trips__day { fill: color-mix(in srgb, var(--teal) 8%, transparent); stroke: var(--hairline-strong); stroke-width: 1.5; }
+.empty-demo-trips__stop { fill: var(--teal); opacity: 0.85; }
+.empty-demo-trips__chip { fill: color-mix(in srgb, var(--teal) 16%, transparent); stroke: var(--teal); stroke-width: 1.5; }
+.empty-demo-trips__chip-dot { fill: var(--teal); }
+/* three beats on a six second loop: a line is pasted, a stop lands on a day, a chip fills */
+.empty-demo-trips__step { animation: empty-demo-beat 6s ease-in-out infinite both; }
+.empty-demo-trips__step--land { animation-delay: 1.4s; }
+.empty-demo-trips__step--fill { animation-delay: 2.8s; }
+.empty-demo-trips__svg--static .empty-demo-trips__step { animation: none; }
+@keyframes empty-demo-beat { 0%, 8% { opacity: 0.15; } 20%, 80% { opacity: 1; } 100% { opacity: 0.15; } }
+
+@keyframes empty-demo-land { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .empty-demo-day__target, .empty-demo-day__ghost, .empty-demo-ideas__card, .empty-demo-docs__card,
+  .empty-demo-tasks__row, .empty-demo-tasks__circle::before, .empty-demo-tasks__circle::after { transition: none; }
+  .empty-demo-day__solid { animation: none; }
+  .empty-demo-trips__step { animation: none; }
+}
