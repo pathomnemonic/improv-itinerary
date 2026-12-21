@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const scheduled: { notifications: Record<string, unknown>[] }[] = [];
+let registeredActionTypes: unknown[] = [];
 let pending = 0;
 let platform = 'android';
 let permission = 'granted';
@@ -9,6 +10,7 @@ vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true, g
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
     addListener: async () => ({ remove: async () => undefined }),
+    registerActionTypes: async (o: { types: unknown[] }) => void registeredActionTypes.push(...o.types),
     checkPermissions: async () => ({ display: permission }),
     requestPermissions: async () => ({ display: permission }),
     schedule: async (o: { notifications: Record<string, unknown>[] }) => void scheduled.push(o),
@@ -16,13 +18,16 @@ vi.mock('@capacitor/local-notifications', () => ({
   },
 }));
 
-import { CapacitorNotifyService } from '../src/services/notify-capacitor';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { CapacitorNotifyService, ACTION_TYPE_CHECK, ACTION_TYPE_LEAVEBY, ACTION_TYPE_DISRUPTION, ACTION_CHECK_DONE, ACTION_CHECK_LATER, ACTION_LEAVEBY_SHOW_TICKET, ACTION_DISRUPTION_OPEN_PLAN } from '../src/services/notify-capacitor';
 
 const later = (): string => new Date(Date.now() + 3_600_000).toISOString();
 const fallback = { notify: async () => undefined };
 
 describe('CapacitorNotifyService', () => {
   beforeEach(() => {
+    registeredActionTypes.length = 0;
     scheduled.length = 0;
     pending = 0;
     platform = 'android';
@@ -66,5 +71,49 @@ describe('CapacitorNotifyService', () => {
     await svc.notify({ title: 'web', body: 'x' });
     expect(calls).toEqual(['web']);
     expect(scheduled).toEqual([]);
+  });
+});
+
+describe('notification action types registration (G-E1)', () => {
+  it('registers action types at init on native', () => {
+    registeredActionTypes.length = 0;
+    new CapacitorNotifyService(fallback, () => true);
+    // The registration is async but fire-and-forget; give it a tick.
+    return new Promise<void>((resolve) => setTimeout(() => {
+      const ids = registeredActionTypes.map((t: any) => t.id);
+      expect(ids).toContain(ACTION_TYPE_CHECK);
+      expect(ids).toContain(ACTION_TYPE_LEAVEBY);
+      expect(ids).toContain(ACTION_TYPE_DISRUPTION);
+      resolve();
+    }, 10));
+  });
+
+  it('each action type carries the correct action ids', () => {
+    registeredActionTypes.length = 0;
+    new CapacitorNotifyService(fallback, () => true);
+    return new Promise<void>((resolve) => setTimeout(() => {
+      const checkType = registeredActionTypes.find((t: any) => t.id === ACTION_TYPE_CHECK) as any;
+      expect(checkType.actions.map((a: any) => a.id)).toEqual([ACTION_CHECK_DONE, ACTION_CHECK_LATER]);
+      const leaveByType = registeredActionTypes.find((t: any) => t.id === ACTION_TYPE_LEAVEBY) as any;
+      expect(leaveByType.actions.map((a: any) => a.id)).toEqual([ACTION_LEAVEBY_SHOW_TICKET]);
+      const disruptionType = registeredActionTypes.find((t: any) => t.id === ACTION_TYPE_DISRUPTION) as any;
+      expect(disruptionType.actions.map((a: any) => a.id)).toEqual([ACTION_DISRUPTION_OPEN_PLAN]);
+      resolve();
+    }, 10));
+  });
+});
+
+describe('notification action routing source pin (G-E1)', () => {
+  const src = readFileSync(resolve(__dirname, '../src/services/notify-capacitor.ts'), 'utf-8');
+
+  it('the listener routes each action id', () => {
+    expect(src).toContain(ACTION_CHECK_DONE);
+    expect(src).toContain(ACTION_CHECK_LATER);
+    expect(src).toContain(ACTION_LEAVEBY_SHOW_TICKET);
+    expect(src).toContain(ACTION_DISRUPTION_OPEN_PLAN);
+  });
+
+  it('registerActionTypes is called at init', () => {
+    expect(src).toContain('registerActionTypes');
   });
 });

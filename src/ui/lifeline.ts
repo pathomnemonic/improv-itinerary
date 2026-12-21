@@ -57,6 +57,12 @@ export function mount(container: HTMLElement, options: LifelineOptions): Lifelin
     heading.textContent = S.heading;
     root.appendChild(heading);
 
+    // Inline preview of the rendered lifeline image.
+    const preview = document.createElement('div');
+    preview.className = 'lifeline__preview';
+    preview.innerHTML = state.lifeline.svg;
+    root.appendChild(preview);
+
     const download = document.createElement('button');
     download.type = 'button';
     download.className = 'btn-secondary lifeline__download';

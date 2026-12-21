@@ -157,3 +157,26 @@ describe('confirm waits for diff before writing (Defect 27)', () => {
     expect(handler).toContain("'error' in diffResult");
   });
 });
+
+describe('gated Paste button in step 3 (G-E10)', () => {
+  it('the import hub step 3 markup contains the paste button', () => {
+    const html = importHubHtml();
+    expect(html).toContain('id="import-paste-btn"');
+    // The button is hidden by default (gated).
+    const tag = html.slice(html.indexOf('import-paste-btn') - 100, html.indexOf('import-paste-btn') + 50);
+    expect(tag).toContain('hidden');
+  });
+
+  it('the paste button uses the same plausibility gate as capture', () => {
+    const hub = readFileSync(join(process.cwd(), 'src/ui/import-hub.ts'), 'utf8');
+    expect(hub).toContain('looksLikeBooking');
+    // The paste button wire must check looksLikeBooking before showing.
+    const pasteRegion = hub.slice(hub.indexOf('import-paste-btn'));
+    expect(pasteRegion).toContain('looksLikeBooking');
+  });
+
+  it('the import-hub imports looksLikeBooking from clipboard-sniff', () => {
+    const hub = readFileSync(join(process.cwd(), 'src/ui/import-hub.ts'), 'utf8');
+    expect(hub).toContain("from '../core/clipboard-sniff'");
+  });
+});

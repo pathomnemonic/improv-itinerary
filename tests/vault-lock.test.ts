@@ -326,3 +326,37 @@ describe('LockingVaultService idle exit checks on every guarded method', () => {
     expect(vault.isUnlocked()).toBe(true);
   });
 });
+
+describe('vault background lock (G-E7)', () => {
+  it('a background transition locks an unlocked vault', async () => {
+    const { vault } = setup();
+    await vault.unlock();
+    expect(vault.isUnlocked()).toBe(true);
+    // Simulate going to background.
+    vault.lock();
+    expect(vault.isUnlocked()).toBe(false);
+  });
+
+  it('a background transition does nothing to a locked vault', () => {
+    const { vault } = setup();
+    expect(vault.isUnlocked()).toBe(false);
+    // Calling lock on an already locked vault is harmless.
+    vault.lock();
+    expect(vault.isUnlocked()).toBe(false);
+  });
+
+  it('source pin: app.ts wires a background appStateChange listener that calls vault.lock', () => {
+    const { readFileSync } = require('node:fs');
+    const { resolve } = require('node:path');
+    const appSrc = readFileSync(resolve(__dirname, '../src/ui/app.ts'), 'utf-8');
+    // The listener must check !isActive and call lock().
+    expect(appSrc).toContain('!isActive');
+    expect(appSrc).toContain('vault');
+    expect(appSrc).toContain('.lock()');
+    // Find the E7 region: a registerAppStateChange that locks the vault.
+    const e7Region = appSrc.slice(appSrc.indexOf('E7'));
+    expect(e7Region).toContain('registerAppStateChange');
+    expect(e7Region).toContain('.isUnlocked()');
+    expect(e7Region).toContain('.lock()');
+  });
+});

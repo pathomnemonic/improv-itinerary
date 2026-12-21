@@ -24,17 +24,24 @@ interface WallpaperPluginApi {
 // too. This is the shipped pattern, as in ondevice-ai.ts.)
 const plugin = registerPlugin<WallpaperPluginApi>('Wallpaper');
 
+export interface WallpaperResult {
+  ok: boolean;
+  message: string;
+}
+
 /**
  * Set the device's lock screen wallpaper to the given Lifeline.
  * On Android: rasterizes the SVG and calls WallpaperManager, then
  * caches the SVG for the daily background worker.
  * On iOS/web: resolves silently (no-op).
+ *
+ * Returns a result describing what happened.
  */
 export async function setWallpaper(
   lifeline: Lifeline,
   dimensions?: LifelineDimensions,
-): Promise<void> {
-  if (!plugin) return;
+): Promise<WallpaperResult> {
+  if (!plugin) return { ok: false, message: 'Wallpaper setting is not available on this device.' };
   const dims = dimensions ?? { width: 1080, height: 1920, dpr: 1 };
   const svg = renderLifelineSvg(lifeline, dims);
   const width = dims.width * (dims.dpr ?? 1);
@@ -46,8 +53,10 @@ export async function setWallpaper(
     // Best-effort: a cache failure is swallowed and the foreground
     // set above stands regardless.
     await plugin.cacheSvg({ svg, width, height }).catch(() => {});
-  } catch {
-    // Plugin not available on this platform; silent no-op.
+    return { ok: true, message: 'Lock screen wallpaper set.' };
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : 'unknown error';
+    return { ok: false, message: 'Could not set the wallpaper: ' + reason + '.' };
   }
 }
 

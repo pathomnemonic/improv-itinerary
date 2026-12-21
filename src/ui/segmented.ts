@@ -3,6 +3,7 @@
 // choice. The group element reports its choice as .value (and
 // data-value), so a form that reads a select's value reads this the
 // same way. Styles are the shared .seg rules.
+import { selectionChangedHaptic } from '../services/haptics-capacitor';
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -42,6 +43,7 @@ export function wireSegmentedGroups(root: ParentNode): void {
       });
       group.dataset.value = btn.dataset.seg;
       if (focus) btn.focus();
+      void selectionChangedHaptic();
       group.dispatchEvent(new Event('change', { bubbles: true }));
     };
     group.addEventListener('click', (e) => pick((e.target as HTMLElement).closest('.seg__opt')));

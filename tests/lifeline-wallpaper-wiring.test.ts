@@ -114,3 +114,29 @@ describe('wallpaper worker cache contract', () => {
     expect(workerSrc).toContain('WallpaperManager.FLAG_LOCK');
   });
 });
+
+describe('lifeline preview and wallpaper outcome (G-E9)', () => {
+  const lifelineSrc = readFileSync(resolve(__dirname, '../src/ui/lifeline.ts'), 'utf-8');
+  const wallpaperSrc = readFileSync(resolve(__dirname, '../src/services/wallpaper.ts'), 'utf-8');
+
+  it('the lifeline card renders an inline preview of the SVG', () => {
+    expect(lifelineSrc).toContain('lifeline__preview');
+    expect(lifelineSrc).toContain('state.lifeline.svg');
+    // The preview div is created before the download buttons.
+    const previewIdx = lifelineSrc.indexOf('lifeline__preview');
+    const downloadIdx = lifelineSrc.indexOf('lifeline__download');
+    expect(previewIdx).toBeLessThan(downloadIdx);
+  });
+
+  it('a wallpaper set attempt surfaces its outcome line', () => {
+    expect(appSrc).toContain('lifeline-wallpaper__outcome');
+    expect(appSrc).toContain('result.message');
+  });
+
+  it('the wallpaper service returns a result with ok and message', () => {
+    expect(wallpaperSrc).toContain('WallpaperResult');
+    expect(wallpaperSrc).toContain('ok: true');
+    expect(wallpaperSrc).toContain('ok: false');
+    expect(wallpaperSrc).toContain('message:');
+  });
+});

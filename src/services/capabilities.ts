@@ -10,6 +10,8 @@ export interface NotifyMessage {
   atISO?: string;
   /** An in-app hash route to open when the notification is tapped, e.g. '#/trip/x/arrive'. */
   route?: string;
+  /** The registered action type offering buttons on this notification (E1). */
+  actionTypeId?: string;
 }
 
 export interface NotifyService {

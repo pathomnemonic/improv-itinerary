@@ -346,3 +346,21 @@ describe('fail closed', () => {
     );
   });
 });
+
+describe('share buttons source pin (G-E8)', () => {
+  const { readFileSync } = require('node:fs');
+  const { resolve } = require('node:path');
+  const appSrc = readFileSync(resolve(__dirname, '../src/ui/app.ts'), 'utf-8');
+
+  it('the share itinerary surface calls the shared share helper', () => {
+    expect(appSrc).toContain('share-share-text');
+    expect(appSrc).toContain("import('../services/push-share/share')");
+  });
+
+  it('the location sharing deliver path routes through the shared helper', () => {
+    // The deliver function must import and call shareText from the shared helper.
+    const deliverRegion = appSrc.slice(appSrc.indexOf('deliver: async (text, phone)'));
+    expect(deliverRegion).toContain("import('../services/push-share/share')");
+    expect(deliverRegion).toContain('shareHelper');
+  });
+});

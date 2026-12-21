@@ -4,6 +4,7 @@
 import type { Item } from '../core/types';
 import { scrubAt, scrubRange } from '../core/scrub';
 import { minutesToLabel } from '../core/time';
+import { selectionChangedHaptic } from '../services/haptics-capacitor';
 
 const STEP = 15;
 
@@ -35,7 +36,10 @@ export function mountScrubber(host: HTMLElement, items: readonly Item[], nowMin:
     out.textContent = scrubAt(items, m).label;
     input.setAttribute('aria-valuetext', minutesToLabel(m) + '. ' + out.textContent);
   };
-  input.addEventListener('input', update);
+  input.addEventListener('input', () => {
+    update();
+    void selectionChangedHaptic();
+  });
   update();
   wrap.append(input, out);
   host.replaceChildren(wrap);

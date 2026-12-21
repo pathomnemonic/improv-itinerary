@@ -18,6 +18,7 @@ import { geocodeImportItems } from '../parse/geocode';
 import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, applyTickedMoves, type PlanDiff } from '../parse/plan-diff';
 import { dateLabel } from '../core/time';
 import { snapshotTrip, undoImport } from '../services/import-undo';
+import { looksLikeBooking } from '../core/clipboard-sniff';
 import { getDefaultEmailInboxService, type EmailInboxService, type HeldEmailSummary, type LocalEmailDraft } from '../services/email-inbox';
 
 function esc(s: string): string {
@@ -187,6 +188,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<div class="import-step" data-step="3" hidden><section class="import-hub__paste"><h3 role="heading" aria-level="2">Paste the AI reply here</h3>' +
     '<label class="sr-only" for="doc-import-text">Paste here</label>' +
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here" autocomplete="off"></textarea>' +
+    '<button type="button" class="btn-secondary import-hub__paste-btn" id="import-paste-btn" hidden>Paste what you copied</button>' +
     '<p class="muted">Only got part of the reply? <button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button></p>' +
     '<div class="import-hub__file-alt">' +
     '<p class="import-hub__file"><label class="btn-primary import-hub__file-label"><span aria-hidden="true">\u2B06</span> Open the file from your AI<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,.pdf,message/rfc822,text/plain,text/html,application/json,application/pdf" class="sr-only"/></label></p>' +
@@ -329,6 +331,25 @@ let _cachedSummaries: HeldEmailSummary[] | null = null;
 export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Promise<void> {
   const text = root.querySelector('#doc-import-text') as HTMLTextAreaElement | null;
   const file = root.querySelector('#doc-import-file') as HTMLInputElement | null;
+  // E10: gated Paste button in step 3, same plausibility gate as capture.
+  const pasteBtn = root.querySelector('#import-paste-btn') as HTMLButtonElement | null;
+  if (pasteBtn && text) {
+    const clipRead = (navigator as { clipboard?: { readText?: () => Promise<string> } }).clipboard?.readText;
+    if (typeof clipRead === 'function') {
+      void navigator.clipboard.readText().then(
+        (copied) => {
+          if (!looksLikeBooking(copied).yes) return;
+          pasteBtn.hidden = false;
+          pasteBtn.addEventListener('click', () => {
+            text.value = text.value ? text.value + copied : copied;
+            text.dispatchEvent(new Event('input'));
+            pasteBtn.hidden = true;
+          });
+        },
+        () => undefined,
+      );
+    }
+  }
   const err = root.querySelector('#doc-import-error') as HTMLElement | null;
   const copied = root.querySelector('#import-copied') as HTMLElement | null;
   const review = root.querySelector('#import-hub-review') as HTMLElement | null;

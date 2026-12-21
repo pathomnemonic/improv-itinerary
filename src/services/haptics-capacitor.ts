@@ -77,3 +77,14 @@ export async function playHaptic(name: HapticName): Promise<void> {
     // Decoration only.
   }
 }
+
+/** Fire Haptics.selectionChanged: a subtle tick for scrubbers and segmented controls. */
+export async function selectionChangedHaptic(): Promise<void> {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.selectionChanged();
+    }
+  } catch {
+    // Decoration only.
+  }
+}

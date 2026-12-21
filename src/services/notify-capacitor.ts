@@ -21,6 +21,16 @@ const NOTIFICATION_SMALL_ICON = 'ic_notification';
 export const IOS_PENDING_LIMIT = 60;
 const NOTIFICATION_ICON_COLOR = '#0E5566';
 
+/** Action type ids registered at init and routed in the tap listener. */
+export const ACTION_TYPE_CHECK = 'check-actions';
+export const ACTION_TYPE_LEAVEBY = 'leaveby-actions';
+export const ACTION_TYPE_DISRUPTION = 'disruption-actions';
+
+export const ACTION_CHECK_DONE = 'check-done';
+export const ACTION_CHECK_LATER = 'check-later';
+export const ACTION_LEAVEBY_SHOW_TICKET = 'leaveby-show-ticket';
+export const ACTION_DISRUPTION_OPEN_PLAN = 'disruption-open-plan';
+
 export class CapacitorNotifyService implements NotifyService {
   sent: NotifyMessage[] = [];
   private readonly fallback: NotifyService;
@@ -34,11 +44,49 @@ export class CapacitorNotifyService implements NotifyService {
     this.fallback = fallback;
     this.isNative = isNative;
     this.idCounter = Date.now() % MAX_ID;
-    // A tapped notification opens the screen it names.
     if (isNative()) {
+      // Register action types so notifications can offer buttons.
+      void LocalNotifications.registerActionTypes({
+        types: [
+          {
+            id: ACTION_TYPE_CHECK,
+            actions: [
+              { id: ACTION_CHECK_DONE, title: 'Done' },
+              { id: ACTION_CHECK_LATER, title: 'Later' },
+            ],
+          },
+          {
+            id: ACTION_TYPE_LEAVEBY,
+            actions: [
+              { id: ACTION_LEAVEBY_SHOW_TICKET, title: 'Show ticket' },
+            ],
+          },
+          {
+            id: ACTION_TYPE_DISRUPTION,
+            actions: [
+              { id: ACTION_DISRUPTION_OPEN_PLAN, title: 'Open plan' },
+            ],
+          },
+        ],
+      }).catch(() => undefined);
+      // A tapped notification or action button opens the screen it names.
       void LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
-        const route = (e.notification.extra as { route?: unknown } | undefined)?.route;
-        if (typeof route === 'string' && route.startsWith('#/')) location.hash = route;
+        const extra = e.notification.extra as { route?: unknown; checkId?: unknown; dayRoute?: unknown } | undefined;
+        const actionId = e.actionId;
+        const route = typeof extra?.route === 'string' ? extra.route : null;
+
+        if (actionId === ACTION_CHECK_DONE && typeof extra?.checkId === 'string') {
+          // Route to the checks screen; the app completes the check.
+          if (route && route.startsWith('#/')) location.hash = route;
+        } else if (actionId === ACTION_CHECK_LATER && route && route.startsWith('#/')) {
+          location.hash = route;
+        } else if (actionId === ACTION_LEAVEBY_SHOW_TICKET && route && route.startsWith('#/')) {
+          location.hash = route;
+        } else if (actionId === ACTION_DISRUPTION_OPEN_PLAN && typeof extra?.dayRoute === 'string' && extra.dayRoute.startsWith('#/')) {
+          location.hash = extra.dayRoute;
+        } else if (route && route.startsWith('#/')) {
+          location.hash = route;
+        }
       }).catch(() => undefined);
     }
   }
@@ -63,6 +111,7 @@ export class CapacitorNotifyService implements NotifyService {
           smallIcon: NOTIFICATION_SMALL_ICON,
           iconColor: NOTIFICATION_ICON_COLOR,
           ...(message.route ? { extra: { route: message.route } } : {}),
+          ...(message.actionTypeId ? { actionTypeId: message.actionTypeId } : {}),
           // allowWhileIdle: Android defers ordinary alarms in Doze, which is exactly when a phone is in a pocket.
           ...(at ? { schedule: { at, allowWhileIdle: true } } : {}),
         },

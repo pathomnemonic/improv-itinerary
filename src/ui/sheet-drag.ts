@@ -6,6 +6,8 @@
 
 // 'quarter' leaves the top quarter of the sheet's height as map: where
 // the day opens when the map and the day share one screen.
+import { playHaptic } from '../services/haptics-capacitor';
+
 export type SnapName = 'peek' | 'half' | 'quarter' | 'full';
 export const SNAPS: readonly SnapName[] = ['peek', 'half', 'quarter', 'full'];
 
@@ -57,6 +59,7 @@ export function attachSheetDrag(sheet: HTMLElement, handle: HTMLElement, initial
   const snap = (name: SnapName): void => {
     current = name;
     sheet.dataset.snap = name;
+    void playHaptic('tick');
     const o = offsets();
     apply(o[name]);
     const h = (sheet.getBoundingClientRect?.().height ?? 0) || sheet.offsetHeight || 0;

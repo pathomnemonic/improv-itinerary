@@ -2,7 +2,7 @@ import { buildRibbon } from '../core/trip-ribbon';
 import { tripRibbonHtml } from './trip-ribbon';
 import { SETTINGS_GROUPS, applySettingsGroup, isSettingsGroup, settingsHubHtml, type SettingsGroupKey } from './settings-groups';
 import { mountScrubber } from './scrubber';
-import { anchorForDeadline, checkIsOpen, checkWhoLine } from '../core/checks';
+import { anchorForDeadline, checkIsOpen, checkWhoLine, overdue } from '../core/checks';
 import { wireInviteCodes } from './invite-qr';
 import { mountPlanDetail } from './plan-detail';
 import type { Repo } from '../services/repo';
@@ -217,6 +217,8 @@ import { planAlerts } from '../core/alerts';
 import { dispatchAlerts } from '../services/alert-dispatch';
 import { mount as mountVault } from './vault';
 import { mountWallet, walletItemIdsFor } from './wallet-deck';
+import { walletEntries } from './wallet';
+import type { LockableVaultService } from '../services/vault-lock';
 import { isWalletDocument } from '../core/wallet';
 import { wireBundledModelSettings } from './bundled-model-settings';
 import { cloudParseSectionHtml } from './pro-settings';
@@ -2713,6 +2715,7 @@ export class App {
         };
       },
       onImported: (tripId) => {
+        void playHaptic('done');
         closeDocSheet();
         this.dedupedTripIds.add(tripId);
         location.hash = '#/trip/' + tripId;
@@ -3074,6 +3077,23 @@ export class App {
         this.restoreChrome();
       }
     });
+
+    // E7: lock the vault when the app moves to the background. The
+    // lockable service is detected the way the vault view detects it,
+    // since App.vault is typed as the plain VaultService.
+    const unsubVaultBgLock = registerAppStateChange((isActive) => {
+      if (!isActive) {
+        const lockable = this.vault as Partial<LockableVaultService>;
+        if (
+          typeof lockable.isUnlocked === 'function' &&
+          typeof lockable.lock === 'function' &&
+          lockable.isUnlocked()
+        ) {
+          lockable.lock();
+        }
+      }
+    });
+    void unsubVaultBgLock;
     // The unsubscribe is not needed for the app's lifetime, but
     // keeping the reference prevents the listener from being
     // garbage collected on some engines.
@@ -3421,7 +3441,7 @@ export class App {
         }
       });
     });
-    wireTuningSettings(this.root, () => void this.renderSettings(), tuneSuggestions);
+    wireTuningSettings(this.root, () => { void playHaptic('done'); void this.renderSettings(); }, tuneSuggestions);
     // Email forwarding settings: load state and render into the mount.
     void (async () => {
       const { getEmailForwardingState, emailForwardingSectionHtml, wireEmailForwardingSettings } = await import('./email-forwarding-settings');
@@ -4423,6 +4443,9 @@ export class App {
     trip: icon('trip', { size: 19 }),
   };
 
+  private tabBarOverdueCount = 0;
+  private tabBarHasNextPass = false;
+
   private tabBar(tripId: string, active: TabKey): string {
     const tab = (
       key: TabKey,
@@ -4454,9 +4477,9 @@ export class App {
         : '') +
       '<nav class="tab-bar" aria-label="Trip sections">' +
       tab('home', '#/', s.trips) +
-      tab('today', '#/trip/' + tripId + '/today', s.today) +
+      tab('today', '#/trip/' + tripId + '/today', s.today + (this.tabBarOverdueCount > 0 ? ' <span class="tab-bar__badge" aria-label="' + this.tabBarOverdueCount + ' overdue">' + this.tabBarOverdueCount + '</span>' : '')) +
       tab('plan', '#/trip/' + tripId, s.plan) +
-      tab('wallet', '#/trip/' + tripId + '/kit', s.wallet) +
+      tab('wallet', '#/trip/' + tripId + '/kit', s.wallet + (this.tabBarHasNextPass ? ' <span class="tab-bar__badge tab-bar__badge--dot" aria-label="Next pass ready"></span>' : '')) +
       tab('explore', '#/trip/' + tripId + '/highlights', s.explore) +
       tab('trip', '#/trip/' + tripId + '/trip', s.tripTab) +
       '</nav>'
@@ -7986,7 +8009,14 @@ export class App {
       );
     }
     const allChecks = dedupeChecks(await this.repo.listChecks(tripId));
+    // D2: the tab bar badge figures, from the same derivations the
+    // checks view and the wallet use. The tab bar re-renders with the
+    // page, so the badges ride the next render after this mount.
+    this.tabBarOverdueCount = overdue(allChecks, new Date().toISOString()).length;
     const tripItems = await this.repo.listTripItems(tripId);
+    const walletDocs = await this.vault.list({ tripId }).catch(() => []);
+    if (seq !== this.renderSeq) return;
+    this.tabBarHasNextPass = walletEntries(walletDocs, tripItems, days).length > 0;
     // Defect 13: a placeholder trip (auto-created by the startup
     // flow, no user content) must not render live trip copy in the
     // evening section: no recap, no tomorrow pack, no tonight card,
@@ -8200,6 +8230,17 @@ export class App {
         ...headerInput,
         travelMin: headerTravelMin,
       });
+      // D1: the leave by moment. The Today header's leave by is a
+      // minute, not a status; when now reaches it for the header's
+      // next stop, the leaveNow haptic fires (once per stop per
+      // session, through leaveNowBuzz).
+      if (
+        headerFacts.next?.item &&
+        headerFacts.leaveBy?.kind === 'known' &&
+        now >= headerFacts.leaveBy.leaveByMin
+      ) {
+        this.leaveNowBuzz(headerFacts.next.item.id);
+      }
       const headerNext = headerFacts.next?.item ?? null;
       this.mounts.push(
         mountTodayHeader(headerEl as HTMLElement, {
@@ -10294,8 +10335,19 @@ export class App {
         const setBtn = wallpaperControls.querySelector('[data-action="set-wallpaper"]') as HTMLButtonElement;
         setBtn.addEventListener('click', () => {
           void (async () => {
+            setBtn.disabled = true;
+            setBtn.textContent = 'Setting wallpaper\u2026';
             const { setWallpaper } = await import('../services/wallpaper');
-            await setWallpaper(lifelineData);
+            const result = await setWallpaper(lifelineData);
+            setBtn.disabled = false;
+            setBtn.textContent = 'Set as wallpaper';
+            const outcome = document.createElement('p');
+            outcome.className = 'lifeline-wallpaper__outcome muted';
+            outcome.textContent = result.message;
+            // Replace any previous outcome line.
+            const prev = wallpaperControls.querySelector('.lifeline-wallpaper__outcome');
+            if (prev) prev.remove();
+            wallpaperControls.appendChild(outcome);
           })();
         });
         // Daily auto-update toggle.
@@ -11350,6 +11402,7 @@ export class App {
         };
       },
       onImported: (id) => {
+        void playHaptic('done');
         this.dedupedTripIds.add(id);
         location.hash = '#/trip/' + id;
       },
@@ -11907,7 +11960,7 @@ export class App {
         : '<p class="share-preview__label">What the recipient sees</p><pre class="share-preview" tabindex="0" aria-label="What the recipient sees">' +
           esc(shareText) +
           '</pre>' +
-          '<p><button type="button" class="button share-download" data-action="download-share-text">Download the text</button> ' + '</p>');
+          '<p><button type="button" class="button share-download" data-action="download-share-text">Download the text</button> ' + '<button type="button" class="button share-share" data-action="share-share-text">Share</button></p>');
 
     const snapshotHtml = (
       label: { readonly lines: readonly string[] } | null | undefined,
@@ -13421,6 +13474,13 @@ export class App {
     });
   }
 
+  private buzzedLeaveNow = new Set<string>();
+  private leaveNowBuzz(itemId: string): void {
+    if (this.buzzedLeaveNow.has(itemId)) return;
+    this.buzzedLeaveNow.add(itemId);
+    void playHaptic('leaveNow');
+  }
+
   private buzzedArrivals = new Set<string>();
   private arrivalBuzz(tripId: string): void {
     if (this.buzzedArrivals.has(tripId)) return;
@@ -13535,17 +13595,23 @@ export class App {
         newId: () => newId('share'),
         onClose: () => void this.render(),
         deliver: async (text, phone) => {
-          const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
-          try {
-            if (typeof nav.share === 'function') await nav.share({ text });
-            else if (phone) location.href = smsUrl(phone, text);
-            else await navigator.clipboard.writeText(text);
-          } catch {
-            // The person closed the share sheet: nothing to do.
+          const { shareText: shareHelper } = await import('../services/push-share/share');
+          const channel = await shareHelper({ text });
+          if (channel === 'none' && phone) {
+            location.href = smsUrl(phone, text);
           }
         },
       });
       this.startShareWatch();
+      return;
+    }
+    if (action === 'share-share-text') {
+      const shareTextEl = this.root.querySelector('.share-preview');
+      const textToShare = shareTextEl?.textContent ?? '';
+      if (textToShare) {
+        const { shareText } = await import('../services/push-share/share');
+        await shareText({ title: 'My itinerary', text: textToShare });
+      }
       return;
     }
     if (action === 'plan-expand-all') {
@@ -13585,9 +13651,13 @@ export class App {
         const next = input.value.trim();
         void (async () => {
           if (isDay && day) {
-            if (next !== day.title) await this.repo.saveDayUndoable({ ...day, title: next }, 'Day renamed');
+            if (next !== day.title) {
+              await this.repo.saveDayUndoable({ ...day, title: next }, 'Day renamed');
+              void playHaptic('done');
+            }
           } else if (trip && next !== '' && next !== trip.title) {
             await this.repo.saveTripUndoable({ ...trip, title: next }, 'Trip renamed');
+            void playHaptic('done');
           }
           await this.render();
         })();
@@ -15641,6 +15711,7 @@ export class App {
         void (async () => {
           if (title !== item.title || notes !== item.notes || startMin !== item.startMin || endMin !== item.endMin) {
             await this.repo.saveItemUndoable({ ...item, title, notes, startMin, endMin }, 'Stop edited');
+            void playHaptic('done');
           }
           await this.render();
         })();
