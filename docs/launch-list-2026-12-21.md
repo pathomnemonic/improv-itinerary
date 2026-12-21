@@ -8,7 +8,7 @@ Everything below is to be done before the Dec 27 trip. There is no post trip win
 - **Specs.** For every `Fleet` item the spec comes from me (`docs/specs/<id>.md`), written as the bundle is wanted. Items with a settled design already in the tree say so.
 - **Rules that apply to every item.** Examples and fixtures are generic and fictional, never modelled on a real person's trip. `src/core/types.ts` is the data model truth; a new field is a deliberate, tested change made once. No rebuild rule: native capabilities sit behind owned interfaces. Bookings never move in reflow. The share sanitizer stays an allowlist that fails closed. Every gesture has a mouse and keyboard equivalent. Every motion has a reduced motion version. Every UI slice is judged at phone (320 to 430), tablet (about 820) and desktop (1440). `tests/design-ratchet.test.ts` and `tests/no-unbuilt-copy.test.ts` still apply.
 - **Landing rule.** Nothing lands without tests passing, the privacy scan clean, route smoke and the gesture smoke green, and baselines refreshed where the picture deliberately changed. Launch sign-off stays withheld until the device, native, purchase and store items are confirmed by their owners.
-- **The one gate.** The fog of war build waits on the build 18 device check, which waits on the owner's Play Console password update. Fog shows counts only, no percentages. The battery design is about 4 percent a day with a hard 5 percent ceiling proven on a real phone.
+- **Device gates are release gates, not build gates.** Nothing waits on a device check to be built. The fog of war build goes ahead now, with the build 18 device check and the real phone battery proof carried as release gates: they decide whether the feature ships, not whether it is built. The same holds for every native item: build first, prove on the phone when the build reaches it. Fog shows counts only, no percentages. The battery design is about 4 percent a day with a hard 5 percent ceiling proven on a real phone before ship.
 
 ## 0. Held audit restructures (now unheld, before Dec 27)
 
@@ -23,7 +23,7 @@ These are the audit items previously held until after the trip. Their number is 
 | Audit B7 | Settings groups as pushed screens | Mine | Swing A2 |
 | Audit B9 | Action sheets for daypart, how it counts, photo source | Mine | Swing A2 |
 | Tap in experience | Tap in at a stop (arrive confirmation) | Mine, native half Fleet | Pairs with Swing C6 and Delight stamp |
-| Fog of war | Counts only fog on the map | Fleet, design Mine | Gated on build 18 device check |
+| Fog of war | Counts only fog on the map | Fleet, design Mine | Build now; the device check and battery proof are release gates |
 
 ## 0b. Older open items folded into the swings
 
