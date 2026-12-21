@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "build:ondevice": "tsc --noEmit && VITE_ONDEVICE_SCORE=1 vite build",
     "preview": "vite preview",
-    "generate-pdf-fixtures": "tsx scripts/generate-pdf-fixtures.ts"
+    "generate-pdf-fixtures": "tsx scripts/generate-pdf-fixtures.ts",
+    "perf": "node tools/perf-check.mjs"
   },
   "keywords": [],
   "author": "",

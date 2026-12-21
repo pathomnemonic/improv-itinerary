@@ -8,7 +8,8 @@ import { mountPlanDetail } from './plan-detail';
 import type { Repo } from '../services/repo';
 import type { SqliteRecoveryInfo } from '../services/store';
 import type { ParseService, ParseOutcome } from '../services/parse';
-import type { LocateService, NotifyService } from '../services/capabilities';
+import { WebBatteryService, type LocateService, type NotifyService } from '../services/capabilities';
+import { renderBatteryReport } from './battery-report';
 import {
   applyChangedConfirmation,
   applyParsedBookings,
@@ -996,6 +997,11 @@ export class App {
   // day card can offer the link again and revoke it. The foundation
   // row is the record; this map is only the session's handle on it.
   private dayShareLinks = new Map<string, { id: string; token: string; path: string }>();
+  // Battery levels the traveler typed into the fog battery check, by
+  // trip id, held for this session only. The background recording state
+  // record's shape is settled and gains no fields, so typed levels are
+  // never written into it; they live here and are gone with the session.
+  private batteryTypedLevels = new Map<string, { start: number | null; end: number | null }>();
   // The safety card's last word on the trip hub.
   private safetyMessage = '';
   /** Collaboration foundation (parity build step 1): membership,
@@ -8285,7 +8291,10 @@ export class App {
           (backgroundRecord && backgroundRecord.state !== 'Finished'
             ? esc(backgroundExplanationCopy(backgroundRecord.mode))
             : 'Your location is recorded every few seconds while Today is open and drawn on the day\u2019s map. Recording stops when you leave Today or close the app. Your track stays on this phone only and is never included in any export or backup. You can clear a day\u2019s track from the map, or delete all tracks by deleting the trip.') +
-          '</p>'
+          '</p>' +
+          // The fog battery check mounts here, under the explanation:
+          // it belongs to this recording surface and nowhere else.
+          '<div id="today-battery-report"></div>'
         : '') +
       '<main>' +
       this.previewBanner(trip.id, day, previewDate !== null) +
@@ -8400,6 +8409,55 @@ export class App {
       if (scrubHost) {
         mountScrubber(scrubHost, items.filter((i) => i.dayId === day.id), now);
         if (scrubHost.firstChild) showHintOnce(scrubHost, 'scrub');
+      }
+    }
+    {
+      // Fog battery check (ui/battery-report.ts): the on device report
+      // for background recording, mounted under the track explanation.
+      // It reads the trip's background recording state record (already
+      // read above for the explanation copy) and the current battery
+      // level through the capability seam; where the platform exposes
+      // no level, the report offers its typed level fields instead.
+      // Recorded hours are the record's own recording minutes stated as
+      // hours; nothing is estimated. Typed levels are held in memory
+      // for the session only (see batteryTypedLevels): the state
+      // record's shape is settled and gains no fields from this surface.
+      const batteryEl = this.root.querySelector('#today-battery-report') as HTMLElement | null;
+      if (batteryEl) {
+        const currentLevel = await new WebBatteryService().levelPoints();
+        if (seq !== this.renderSeq) return;
+        const typed = this.batteryTypedLevels.get(trip.id) ?? { start: null, end: null };
+        const batteryRecord = backgroundRecord
+          ? {
+              tripId: backgroundRecord.tripId,
+              counters: {
+                fixesTaken: backgroundRecord.fixesTaken,
+                fixesDropped: backgroundRecord.fixesDropped,
+                sleepWakeTransitions: backgroundRecord.sleepWakeTransitions,
+                recordingMinutesByMode: { ...backgroundRecord.recordingMinutesByMode },
+              },
+              batteryAtStart: typed.start,
+              batteryAtEnd: currentLevel ?? typed.end,
+              recordedHours:
+                Math.round(
+                  (Object.values(backgroundRecord.recordingMinutesByMode).reduce((sum, m) => sum + m, 0) / 60) * 10,
+                ) / 10,
+            }
+          : null;
+        renderBatteryReport(
+          batteryEl,
+          batteryRecord,
+          days.length,
+          (text) => {
+            void shareText({ title: 'Battery check for background recording', text }).catch(() => undefined);
+          },
+          (field, value) => {
+            const entry = this.batteryTypedLevels.get(trip.id) ?? { start: null as number | null, end: null as number | null };
+            entry[field] = value;
+            this.batteryTypedLevels.set(trip.id, entry);
+            void this.render();
+          },
+        );
       }
     }
     void this.prefetchDayLegs(day, items);
