@@ -60,6 +60,15 @@ export const GTFS_FEEDS: GtfsFeedSource[] = [
       'Ruter regional timetable extract the project hosts and re-uploads roughly weekly; timetables can lag the live service by days.',
     approxMb: 42,
   },
+  {
+    city: 'Helsinki',
+    country: 'Finland',
+    agency: 'HSL',
+    feedUrl: 'https://infopalvelut.storage.hsldev.com/gtfs/hsl.zip',
+    licenseNote:
+      'HSL open data under Creative Commons BY 4.0; no key or registration required.',
+    approxMb: 88,
+  },
 ];
 
 /**

@@ -14,6 +14,7 @@ import {
   transitLegBetween,
 } from '../src/core/gtfs';
 import { GTFS_FEEDS, gtfsFeedForCity } from '../src/data/gtfs-registry';
+import { LIVE_FEEDS } from '../src/data/transit-live-registry';
 import { GtfsFeedService, unzipGtfs } from '../src/services/gtfs-feed';
 import { it as test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -291,9 +292,29 @@ test('service: a registered city parses and caches, an unknown city is null', as
   assert.equal(fetches, 1);
 });
 
-test('registry: Amsterdam (GVB) and Oslo (Ruter) resolve; Helsinki stays unlisted', () => {
+test('registry: Amsterdam (GVB) and Oslo (Ruter) resolve; Helsinki (HSL) resolves', () => {
   assert.equal(gtfsFeedForCity('Amsterdam')?.agency, 'GVB');
   assert.equal(gtfsFeedForCity('oslo')?.agency, 'Ruter');
-  assert.equal(gtfsFeedForCity('Helsinki'), null);
+  assert.equal(gtfsFeedForCity('Helsinki')?.agency, 'HSL');
+  assert.equal(gtfsFeedForCity('helsinki')?.city, 'Helsinki');
   assert.ok((gtfsFeedForCity('Oslo')?.approxMb ?? 0) >= 40);
+  assert.ok((gtfsFeedForCity('Helsinki')?.approxMb ?? 0) >= 80);
+});
+
+// ---------- G2: every live city has a static entry, every static feedUrl is https ----------
+
+test('G2: every city in the live registry has a static registry entry with an https feedUrl', () => {
+  for (const live of LIVE_FEEDS) {
+    const staticEntry = gtfsFeedForCity(live.city);
+    assert.ok(staticEntry, 'Live city ' + live.city + ' has no static registry entry');
+    assert.ok(
+      staticEntry.feedUrl.startsWith('https://'),
+      'Static feedUrl for ' + live.city + ' does not start with https://',
+    );
+  }
+  // Helsinki specifically resolves through gtfsFeedForCity by catalog name.
+  const helsinki = gtfsFeedForCity('Helsinki');
+  assert.ok(helsinki);
+  assert.equal(helsinki.agency, 'HSL');
+  assert.ok(helsinki.feedUrl.startsWith('https://'));
 });

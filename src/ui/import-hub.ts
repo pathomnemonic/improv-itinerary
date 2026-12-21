@@ -189,7 +189,7 @@ export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
     '<textarea id="doc-import-text" rows="8" placeholder="Paste the AI reply here" autocomplete="off"></textarea>' +
     '<p class="muted">Only got part of the reply? <button type="button" class="btn-secondary" data-import-rest>Copy: ask my AI to send the rest</button></p>' +
     '<div class="import-hub__file-alt">' +
-    '<p class="import-hub__file"><label class="btn-primary import-hub__file-label"><span aria-hidden="true">\u2B06</span> Open the file from your AI<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,message/rfc822,text/plain,text/html,application/json" class="sr-only"/></label></p>' +
+    '<p class="import-hub__file"><label class="btn-primary import-hub__file-label"><span aria-hidden="true">\u2B06</span> Open the file from your AI<input type="file" id="doc-import-file" accept=".json,.geojson,.csv,.kml,.gpx,.txt,.md,.html,.htm,.eml,.pdf,message/rfc822,text/plain,text/html,application/json,application/pdf" class="sr-only"/></label></p>' +
     '<p class="muted">Best for long plans. Ask your AI to save its answer as a .json file, then open it here. A file never gets cut off the way a long paste can.</p>' +
     '</div>' +
     '<details class="import-hub__beta"><summary>Import a document or plain text instead <span class="import-hub__badge">Beta</span></summary>' +
@@ -606,6 +606,25 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
   file?.addEventListener('change', () => {
     const f = file.files?.[0];
     if (!f) return;
+    // PDF files: extract text on device using pdfjs-dist, lazily loaded.
+    if (f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf') {
+      if (err) err.textContent = '';
+      void import('../services/pdf-extract').then(({ extractPdfText }) =>
+        extractPdfText(f).then(
+          (extracted) => {
+            if (extracted === null) {
+              if (err) err.textContent = 'This PDF has no readable text. Try the photo route or paste the text instead.';
+              return;
+            }
+            if (text) text.value = extracted;
+          },
+          () => {
+            if (err) err.textContent = 'This file could not be read.';
+          },
+        ),
+      );
+      return;
+    }
     void f.text().then((t) => {
       // A saved email is read into its text first, so a confirmation
       // dragged out of a mail app imports like pasted text.
