@@ -16485,7 +16485,10 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
   font-size: var(--type-caption);
 }
 .hub-card a.button + .hub-card__extra-link {
-  display: inline-block;
+  /* Keep the pill's own inline-flex centring (the later .card rule); this
+     rule only spaces it below the button. inline-block here pushed the label
+     to the top of the pill and crowded its chevron. */
+  display: inline-flex;
   margin-top: var(--space-3);
 }
 .idea-list .idea-list__rows > .idea-list__row {

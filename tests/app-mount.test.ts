@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { mountApp, SAMPLE_TRIP_ID, STRAY_TEXT, type MountedApp } from './helpers/app-harness';
 
 // The whole App, mounted for real: every route of the sample trip renders
@@ -11,6 +11,10 @@ const ROUTES = [
   TRIP + '/exports', TRIP + '/money', TRIP + '/trails', TRIP + '/learn', TRIP + '/highlights',
   TRIP + '/discover', TRIP + '/packing', TRIP + '/kit', TRIP + '/trip', TRIP + '/book', TRIP + '/wallet',
 ];
+
+// The whole shell mounts here; under the full parallel suite a route can pass
+// the 5 s default, so this file asks for more room (it takes about 1 s alone).
+vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 
 let m: MountedApp;
 beforeAll(async () => {
