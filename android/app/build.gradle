@@ -68,6 +68,12 @@ dependencies {
     // the settlement: the delivery's file list did not include
     // this build file.)
     implementation 'com.google.android.gms:play-services-wearable:18.1.0'
+    // Scanner plugin (ScannerPlugin, F10/C5): ML Kit document scanner,
+    // barcode scanning (via Google code scanner), and text recognition.
+    // All three are free on device libraries with no usage metering.
+    implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1'
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
 }
 
 apply from: 'capacitor.build.gradle'

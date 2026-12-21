@@ -1,6 +1,7 @@
 import Capacitor
 import Foundation
 import Photos
+import PhotosUI
 import UniformTypeIdentifiers
 
 // TripMediaLibrary: the native half of the web layer's photo library
@@ -20,6 +21,9 @@ import UniformTypeIdentifiers
 //     the photo carries a position.
 //   read({id}) -> { base64, mimeType } the photo's bytes, fetched
 //     only for kept photos.
+//   pick({multiple}) -> { assets } opens the system photo picker
+//     (PHPickerViewController). No library permission is requested
+//     for a pick.
 //
 // BUILD NOTE (Dec 4, 2026): this file has NOT been compiled. This
 // environment has no Xcode and no Swift toolchain, the same limit the
@@ -35,7 +39,10 @@ public class TripMediaLibraryPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestPermission", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "list", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise),
     ]
+
+    private var pickCall: CAPPluginCall?
 
     private func wallClockFormatter() -> DateFormatter {
         let f = DateFormatter()
@@ -110,5 +117,69 @@ public class TripMediaLibraryPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve(["base64": data.base64EncodedString(), "mimeType": mime])
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // pick: PHPickerViewController (system photo picker, no permission needed)
+    // -----------------------------------------------------------------------
+
+    @objc func pick(_ call: CAPPluginCall) {
+        let multiple = call.getBool("multiple") ?? false
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.pickCall = call
+            var config = PHPickerConfiguration()
+            config.filter = .images
+            config.selectionLimit = multiple ? 0 : 1  // 0 = unlimited
+            config.preferredAssetRepresentationMode = .current
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            self.bridge?.viewController?.present(picker, animated: true)
+        }
+    }
+}
+
+// MARK: - PHPickerViewControllerDelegate
+
+extension TripMediaLibraryPlugin: PHPickerViewControllerDelegate {
+    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let call = pickCall else { return }
+        pickCall = nil
+
+        if results.isEmpty {
+            call.resolve(["assets": [] as [[String: Any]]])
+            return
+        }
+
+        let formatter = wallClockFormatter()
+        var assets: [[String: Any]] = []
+        let group = DispatchGroup()
+
+        for result in results {
+            // Try to get the PHAsset for metadata (location, date).
+            var entry: [String: Any] = [:]
+            if let assetId = result.assetIdentifier {
+                entry["id"] = assetId
+                let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: [assetId], options: nil)
+                if let asset = fetchResult.firstObject {
+                    if let resource = PHAssetResource.assetResources(for: asset).first {
+                        entry["name"] = resource.originalFilename
+                    }
+                    if let taken = asset.creationDate {
+                        entry["takenAt"] = formatter.string(from: taken)
+                    }
+                    if let location = asset.location {
+                        entry["lat"] = location.coordinate.latitude
+                        entry["lng"] = location.coordinate.longitude
+                    }
+                }
+            } else {
+                entry["id"] = UUID().uuidString
+            }
+            assets.append(entry)
+        }
+
+        call.resolve(["assets": assets])
     }
 }

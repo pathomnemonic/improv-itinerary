@@ -32,6 +32,9 @@ public class MainActivity extends BridgeActivity {
         // App local plugin: the lock screen wallpaper setter and
         // daily refresh via WorkManager.
         registerPlugin(WallpaperPlugin.class);
+        // App local plugin: document scanning, barcode scanning, and
+        // text recognition behind the Scanner bridge (F10, C5).
+        registerPlugin(ScannerPlugin.class);
         super.onCreate(savedInstanceState);
         // A share that cold started the app: deposit it before the web
         // layer's first drain of the share inbox.

@@ -290,3 +290,20 @@ export class WebBatteryService implements BatteryService {
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Scanner port (F10, C5). A document scanner, a barcode / QR scanner, and a
+// live text reader, all processing on the device. No image leaves the device
+// and no frame is kept after the call returns.
+
+export interface ScannerPort {
+  scanDocument(): Promise<{ image: Blob; corners?: number[] } | null>;
+  scanCode(): Promise<{ format: string; text: string } | null>;
+}
+
+export interface LiveTextPort {
+  readFrame(image: Blob): Promise<{
+    text: string;
+    boxes: { text: string; x: number; y: number; w: number; h: number }[];
+  }>;
+}
