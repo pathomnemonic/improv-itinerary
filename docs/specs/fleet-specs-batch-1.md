@@ -74,6 +74,8 @@ interface PermissionsPort {
 
 **Build.** `tools/enrich-place-hours*.mjs` already exist; extend them to produce a diff report (`docs/data-drift-report.md`, generated, never auto applied). Free sources only (open map data). A "last verified" date per entry is a request for me to add to the data files, not a model change.
 
+**Free only.** Open data and the traveler's own corrections only. A metered places or reviews source is out: it would break the rule that nothing on the list may cost money to run. Say in the report which open source each field came from.
+
 **Must not.** Overwrite data automatically or call a paid API.
 
 ---

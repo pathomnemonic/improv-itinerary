@@ -68,6 +68,8 @@ Each item names the owned interface to add, what the web side (mine) will call, 
 
 **Build.** A presence channel per trip over Supabase Realtime (the free tier allows it): `presence` carries `{ memberId, name, color, lastStopId?, lat?, lon? }`, with `lat` and `lon` only present when that member has switched on location sharing for this trip. Reactions and nudges are rows in an existing collaboration table or one new table `daybench.trip_reactions (trip_id, item_id, member_id, kind, created_at)`; migration is a SQL file Orion applies on his own say. Conflict free merging: last writer wins per field with the field confirmations already in `relational-sync.ts`; do not add a CRDT library.
 
+**Throttle (from the free tier cost review).** Supabase Free allows 200 concurrent Realtime connections and 2 million messages a month. So: presence and cursor updates are sent at most once per 2 to 5 seconds (default 3), only while the shared screen is open, as ephemeral broadcast, never written as rows. Unsubscribe from the channel when the screen closes or the app backgrounds. Reactions and nudges are rare, durable events and may be rows. Add a test that a burst of 100 local movements produces at most one broadcast per throttle window.
+
 **Must not.** Broadcast location by default. Keep presence after the last member leaves for more than 60 seconds.
 
 **Cost.** One realtime channel per open trip; stay inside the free tier's concurrent connection limit and say how many travelers that supports in `docs/cost-review.md`.
@@ -103,3 +105,14 @@ Each item names the owned interface to add, what the web side (mine) will call, 
 ## F20. Release gate list the fleet carries (native)
 
 For every native item above, a release gate row in `docs/device-checklist.md` stating what to press on a real phone and what pass looks like. Orion adds them as each item lands; nothing ships to the store until its row is ticked by the owner.
+
+---
+
+## F21. Map tiles and open data only (rule from the cost review, applies to fog, C3, folding map, offline map art)
+
+Every map feature on the launch list draws from the app's own tile source: self hosted Protomaps on Cloudflare R2's free tier. No feature may call `tile.openstreetmap.org` or any metered places or geocoding service. Facts about today's code the fleet should fix as part of this:
+
+- `src/ui/day-map.ts` falls back to `https://tile.openstreetmap.org/{z}/{x}/{y}.png` when `VITE_TILE_URL` is unset (the Leaflet path). Make the production build always set `VITE_TILE_URL` (and `VITE_TILE_ATTRIBUTION`) to the R2 Protomaps source, and make the fallback fail closed (a plain blank background with the attribution line) instead of reaching the public OSM server.
+- `src/services/ofm.ts` and the MapLibre path use OpenFreeMap today; move them to the same R2 source once it is live, behind the same `ofm://` offline protocol, and keep the offline pack tests green.
+- `src/parse/geocode.ts` uses the public Nominatim service; it has a strict usage policy (one request a second, no heavy use). Keep it rate limited and user initiated, or move to a self hosted source; say which in the cost review.
+- `src/core/tile-policy.ts` stays as the guard: bulk downloads only from a host that allows them.
