@@ -162,6 +162,7 @@ Deno.serve(async (req) => {
     return json({ ok: true, valid: true, revoked: false, granted: true });
   } catch (e) {
     console.error('improv-iap-verify failed', e instanceof Error ? e.message : e);
-    return json({ error: 'Something went wrong.' }, 400);
+    // A server side fault is a 500, never a 400: the request was not malformed.
+    return json({ error: 'Something went wrong.' }, 500);
   }
 });

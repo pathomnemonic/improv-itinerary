@@ -269,3 +269,17 @@ describe('closed bench ideas are not proposed (M7)', () => {
     expect(proposeReplacement(mk([makeBench('b1', { durationMin: 30, notes: 'Closed Tuesdays' })]))).not.toBeNull();
   });
 });
+
+describe('fleet F-N5: undoing a replacement restores the idea to a bench item', () => {
+  it('undo entry carries the original kind and undoReflow applies it', async () => {
+    const { undoReflow } = await import('../src/core/reflow');
+    const dropped = makeItem('A', { startMin: 600, endMin: 660 });
+    const idea = makeBench('B', { durationMin: 50, suggest: [{ date: '2027-05-15', rank: 1 }] });
+    const r = proposeReplacement(baseInput({ dropped, dayItems: [dropped], benchIdeas: [idea], gap: { startMin: 600, endMin: 660 } }))!;
+    const entry = r.undo.entries.find((e) => e.itemId === 'B')!;
+    expect(entry.kind).toBe('bench');
+    const placed = { ...idea, kind: 'anchor' as const, startMin: 600, endMin: 650 };
+    const out = undoReflow([placed], r.undo);
+    expect(out.items[0].kind).toBe('bench');
+  });
+});

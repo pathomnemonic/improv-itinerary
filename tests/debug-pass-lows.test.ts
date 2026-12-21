@@ -38,3 +38,16 @@ describe('L7: the error log never records a token bearing hash', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('fleet F-N2 and F-N4: merging the parts of a reply', () => {
+  it('keeps delta when either part carries it, and keeps both day notes', async () => {
+    const { mergeImportPlans } = await import('../src/parse/itinerary-json');
+    const a = parseItineraryJson(ITINERARY_JSON_EXAMPLE);
+    if (!a.ok) throw new Error('fixture');
+    const first = { ...a.plan, delta: true, days: a.plan.days.map((d) => ({ ...d, note: 'one' })) };
+    const next = { ...a.plan, delta: undefined, days: a.plan.days.map((d) => ({ ...d, note: 'two' })) };
+    const merged = mergeImportPlans(first, next);
+    expect(merged.delta).toBe(true);
+    expect(merged.days[0].note).toBe('one\ntwo');
+  });
+});

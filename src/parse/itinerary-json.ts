@@ -1328,7 +1328,7 @@ export function itineraryPromptText(mode: PromptMode = 'plan', briefLines?: stri
 /**
  * Joins a later part of the same trip onto the first. Days with the same date
  * are combined (entries appended, rest spans appended, the first title and
- * note kept unless empty); everything else is appended with exact duplicates
+ * note kept unless empty, a differing later note appended); everything else is appended with exact duplicates
  * dropped. The result is partial only if the later part says it is.
  */
 export function mergeImportPlans(first: ImportPlan, next: ImportPlan): ImportPlan {
@@ -1341,7 +1341,8 @@ export function mergeImportPlans(first: ImportPlan, next: ImportPlan): ImportPla
       continue;
     }
     have.title = have.title || d.title;
-    have.note = have.note || d.note;
+    // Notes from both parts are kept, as the parser's own same date merge does.
+    have.note = [have.note, d.note].filter((n, i, a) => n && a.indexOf(n) === i).join('\n');
     have.entries.push(...d.entries);
     have.rest.push(...d.rest);
   }
@@ -1369,7 +1370,7 @@ export function mergeImportPlans(first: ImportPlan, next: ImportPlan): ImportPla
     contacts: uniq([...first.contacts, ...next.contacts], json),
     warnings: uniq([...first.warnings, ...next.warnings], (x) => x),
     partial: next.partial,
-    ...(first.delta && next.delta ? { delta: true } : {}),
+    ...(first.delta || next.delta ? { delta: true } : {}),
   };
 }
 

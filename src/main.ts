@@ -5,10 +5,6 @@ import { applyTheme, watchSystemTheme } from './ui/theme-settings';
 import { watchCalm } from './ui/calm-mode';
 import { watchDaylight } from './ui/daylight';
 
-applyTheme();
-watchSystemTheme();
-watchCalm();
-watchDaylight();
 import { Repo } from './services/repo';
 import { SqliteStore } from './services/store';
 import { TieredParseService } from './services/parse';
@@ -38,7 +34,6 @@ import { PushShareService, SupabasePushShareGateway } from './services/push-shar
 import { CollaborationService } from './services/collaboration';
 import { createFeedbackService } from './services/feedback';
 import {
-  currentContext,
   getErrorLog,
   installErrorCapture,
 } from './services/error-log';
@@ -57,6 +52,11 @@ import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 // device log (services/error-log.ts), where Settings can show and
 // export them. Nothing is transmitted anywhere.
 installErrorCapture(getErrorLog());
+// Theme watchers run after error capture exists, so a throw in one is logged.
+applyTheme();
+watchSystemTheme();
+watchCalm();
+watchDaylight();
 
 // Boot resilience (Defect 35): the boot steps are injectable so tests
 // can force failures without a device. The BootSteps interface names

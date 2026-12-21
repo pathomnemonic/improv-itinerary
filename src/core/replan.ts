@@ -290,6 +290,7 @@ export function proposeReplacement(input: ReplanInput): ReplanProposal | null {
         startMin: replacement.startMin,
         endMin: replacement.endMin,
         status: replacement.status as 'planned',
+        kind: replacement.kind,
         after: { startMin: after.startMin, endMin: after.endMin, status: after.status as 'planned' },
       });
       continue;

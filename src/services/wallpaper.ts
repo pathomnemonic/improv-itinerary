@@ -34,11 +34,12 @@ export async function setWallpaper(
   lifeline: Lifeline,
   dimensions?: LifelineDimensions,
 ): Promise<void> {
-  if (!plugin) return;
-  const dims = dimensions ?? { width: 1080, height: 1920, dpr: 1 };
+  // One dpr for both the SVG and the bitmap size, so they cannot disagree.
+  const given = dimensions ?? { width: 1080, height: 1920, dpr: 1 };
+  const dims = { ...given, dpr: given.dpr ?? 1 };
   const svg = renderLifelineSvg(lifeline, dims);
-  const width = dims.width * (dims.dpr ?? 1);
-  const height = dims.height * (dims.dpr ?? 1);
+  const width = dims.width * dims.dpr;
+  const height = dims.height * dims.dpr;
   try {
     await plugin.setLockScreen({ svg, width, height });
     // Cache the SVG for the background worker so it can set the
@@ -56,7 +57,6 @@ export async function setWallpaper(
  * On non-Android platforms: resolves silently.
  */
 export async function enableAutoWallpaper(): Promise<void> {
-  if (!plugin) return;
   try {
     await plugin.enableDaily({});
   } catch {
@@ -69,7 +69,6 @@ export async function enableAutoWallpaper(): Promise<void> {
  * On non-Android platforms: resolves silently.
  */
 export async function disableAutoWallpaper(): Promise<void> {
-  if (!plugin) return;
   try {
     await plugin.disableDaily({});
   } catch {

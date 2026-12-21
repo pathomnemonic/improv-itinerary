@@ -108,6 +108,9 @@ export interface ReflowUndoEntry {
   startMin: number | null;
   endMin: number | null;
   status: ItemStatus;
+  // The kind the item had before, when the change altered it (a bench idea
+  // placed as an anchor). Optional: older entries never changed a kind.
+  kind?: Item['kind'];
   // The state the reflow left this item in. undoReflow restores the
   // pre reflow state only while the item still matches it; an item the
   // traveler edited after the reflow is skipped, never clobbered.
@@ -618,7 +621,13 @@ export function undoReflow(
       skipped.push(i.id);
       return i;
     }
-    const next: Item = { ...i, startMin: e.startMin, endMin: e.endMin, status: e.status };
+    const next: Item = {
+      ...i,
+      startMin: e.startMin,
+      endMin: e.endMin,
+      status: e.status,
+      ...(e.kind ? { kind: e.kind } : {}),
+    };
     events.push(makeEvent(next, 'restored', detail, atISO, makeId));
     return next;
   });
