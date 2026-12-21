@@ -22,8 +22,21 @@ export function landmarkPath(kind: Landmark, x: number): string {
   }
 }
 
+/** B3: the city's quiet texture as an SVG pattern laid over the rooftops. '' for none. */
+export function texturePatternSvg(texture: string): string {
+  const id = 'city-tex-' + texture;
+  const body: Record<string, string> = {
+    tile: '<pattern id="%" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0H3V3H0Z" fill="none" stroke="currentColor" stroke-width="0.3"/></pattern>',
+    cobble: '<pattern id="%" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.55" fill="currentColor"/><circle cx="2.5" cy="2.5" r="0.4" fill="currentColor"/></pattern>',
+    grid: '<pattern id="%" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 0H2.5M0 0V2.5" fill="none" stroke="currentColor" stroke-width="0.2"/></pattern>',
+    wave: '<pattern id="%" width="4" height="3" patternUnits="userSpaceOnUse"><path d="M0 1.5Q1 0.3 2 1.5T4 1.5" fill="none" stroke="currentColor" stroke-width="0.3"/></pattern>',
+  };
+  const t = body[texture];
+  return t ? '<defs>' + t.replace('%', id) + '</defs>' : '';
+}
+
 /** The band as an SVG string, or '' when the city is unknown. Pure: the caller inserts it. */
-export function citySkylineHtml(city: string | null | undefined): string {
+export function citySkylineHtml(city: string | null | undefined, opts: { rise?: boolean } = {}): string {
   const p = personalityFor(city);
   if (!p) return '';
   const spots = landmarkSpots(p.landmarks.length);
@@ -32,7 +45,10 @@ export function citySkylineHtml(city: string | null | undefined): string {
     .join('');
   const marks = p.landmarks.map((k, i) => `<path d="${landmarkPath(k, spots[i])}"/>`).join('');
   return (
-    `<svg class="city-skyline" data-texture="${p.texture}" style="--city-hue:${p.hue}" viewBox="0 0 120 ${BASE}" aria-hidden="true" focusable="false">` +
-    `<g class="city-skyline__roofs">${roofs}</g><g class="city-skyline__marks">${marks}</g></svg>`
+    `<svg class="city-skyline${opts.rise ? ' city-skyline--rise' : ''}" data-texture="${p.texture}" style="--city-hue:${p.hue}" viewBox="0 0 120 ${BASE}" aria-hidden="true" focusable="false">` +
+    texturePatternSvg(p.texture) +
+    `<g class="city-skyline__roofs">${roofs}</g>` +
+    (p.texture === 'none' ? '' : `<g class="city-skyline__tex" fill="url(#city-tex-${p.texture})">${roofs}</g>`) +
+    `<g class="city-skyline__marks">${marks}</g></svg>`
   );
 }

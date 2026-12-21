@@ -21360,3 +21360,13 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 .today-whole-toggle:focus-visible { outline: 3px solid var(--leaf-strong); outline-offset: 2px; }
 .today-whole-day[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .today-whole-toggle::after { transition: none; } }
+
+/* B3: the city's texture drawn over its rooftops, in the city's own ink. */
+.city-skyline__tex { color: var(--city-ink); opacity: 0.75; pointer-events: none; }
+
+/* B3: the arrival ceremony. The skyline rises from the baseline once, buildings a beat apart. */
+@media (prefers-reduced-motion: no-preference) {
+  .city-skyline--rise { transform-origin: bottom; animation: city-rise var(--motion-slow) ease-out both; }
+  .city-skyline--rise .city-skyline__marks { transform-box: fill-box; transform-origin: bottom; animation: city-rise var(--motion-slow) ease-out 180ms both; }
+  @keyframes city-rise { from { opacity: 0; transform: translateY(8px) scaleY(0.4); } to { opacity: 1; transform: none; } }
+}

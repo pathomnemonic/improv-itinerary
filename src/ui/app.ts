@@ -63,6 +63,7 @@ import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
 import { attachStopLadder } from './stop-ladder';
 import { dayIsFolded, wholeDayLabel } from '../core/day-fold';
+import { arrivalKey, markSeen, shouldRise } from '../core/arrival-ceremony';
 import { askThenRun } from './permission-ask';
 import { attachDayCollapse, dayCollapseButtonHtml, isDayCollapsed } from './day-collapse';
 import { attachScrollBar } from './scroll-bar';
@@ -8469,7 +8470,7 @@ export class App {
       // The moment card (a new stamp, the day's wrap, day one) lives in the page body, not the
       // header: with the map sheet on, the header is hidden, and a celebration nobody can see is
       // not a celebration.
-      (getPrefs().showGreeting ? citySkylineHtml(cityForDay(day, items)?.city ?? null) : '') +
+      (getPrefs().showGreeting ? citySkylineHtml(cityForDay(day, items)?.city ?? null, { rise: this.skylineRises(trip.id, cityForDay(day, items)?.city ?? null, previewDate === null && !!this.arrivals().active(trip.id)) }) : '') +
       '<div id="today-moment"></div>' +
       '<div id="today-header"></div>' +
       // The answer comes first; the offer to adjust and the Energy meter sit right under it.
@@ -14178,6 +14179,17 @@ export class App {
   }
   private wholeDayAttrs(isToday: boolean, hasNext: boolean): string {
     return ' id="today-whole-day"' + (this.wholeDayFolded(isToday, hasNext) ? ' hidden' : '');
+  }
+
+  /** B3: the skyline rises once per arrival in a city; the seen list is device local. */
+  private skylineRises(tripId: string, city: string | null, arrivalActive: boolean): boolean {
+    if (!city) return false;
+    const key = arrivalKey(tripId, city);
+    let seen: string[] = [];
+    try { seen = JSON.parse(localStorage.getItem('arrival-ceremony-seen') ?? '[]') as string[]; } catch { /* no storage */ }
+    if (!shouldRise({ arrivalActive, key, seen })) return false;
+    try { localStorage.setItem('arrival-ceremony-seen', JSON.stringify(markSeen(seen, key))); } catch { /* no storage */ }
+    return true;
   }
 
   private bindCommon(): void {
