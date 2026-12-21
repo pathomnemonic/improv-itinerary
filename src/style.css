@@ -20904,3 +20904,24 @@ html[data-surfaces='plain'] .wax-seal { filter: none; }
   35% { transform: rotate(-3deg) translate(-3px, 8px); opacity: 1; }
   100% { transform: rotate(-0.5deg) translateY(2px); opacity: 0.9; }
 }
+
+/* Window seat: the view while a flight is in the air. */
+.wseat { display: grid; grid-template-columns: 5.5rem 1fr; align-items: center; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--hairline); }
+.wseat__window { inline-size: 5.5rem; max-inline-size: none; block-size: auto; }
+.wseat__frame { fill: color-mix(in srgb, var(--ink) 14%, var(--surface)); stroke: var(--hairline-strong); stroke-width: 0.6; }
+.wseat__clouds ellipse { fill: #fff; opacity: 0.85; animation: wseat-drift 36s linear infinite alternate; }
+.wseat__clouds ellipse:nth-child(even) { animation-duration: 52s; opacity: 0.65; }
+.wseat__stars circle { fill: #fff; }
+.wseat__wing { fill: color-mix(in srgb, #cfd6dc 90%, #000); }
+.wseat__shade { fill: color-mix(in srgb, var(--ink) 22%, transparent); }
+.wseat__words { min-inline-size: 0; }
+.wseat__words > p { margin: 0; }
+.wseat__kicker { font-size: var(--type-caption); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.wseat__route { font-size: var(--type-title); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.wseat__left { font-size: var(--type-body); color: var(--ink-soft); }
+.wseat__arc { inline-size: 100%; max-inline-size: 12rem; block-size: auto; margin-block-start: var(--space-2); overflow: visible; }
+.wseat__arc path { fill: none; stroke: var(--hairline-strong); stroke-width: 1.5; stroke-linecap: round; }
+.wseat__arc circle { fill: var(--amber); }
+@keyframes wseat-drift { from { transform: translateX(-4px); } to { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .wseat__clouds ellipse { animation: none; } }
+html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }

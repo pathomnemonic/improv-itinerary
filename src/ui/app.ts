@@ -330,6 +330,8 @@ import { flightCarbon, tripCarbonTotal } from '../core/carbon';
 import { compensationForItem, parseDelayMinutes, parseCancellation, withDelayMinutes, withCancellation } from '../core/compensation';
 import { mealFindings } from '../core/meal-gaps';
 import { headsUpCard } from './heads-up';
+import { windowSeatCard } from './window-seat';
+import { windowSeatFor } from '../core/window-seat';
 import { whatIfCard } from './what-if-card';
 import { budgetForecastCard } from './budget-forecast';
 import { moneyCustomsCard } from './money-customs';
@@ -7834,7 +7836,8 @@ export class App {
       const jetPlanFindings = jetPlan ? jetPlan.entries.map((e) => ({ kind: 'jet-lag-plan' as const, severity: 'note' as const, itemIds: [] as string[], text: e.suggestion })) : [];
       const card = headsUpCard([...lintDay(day, dayItems, { todayISO: todayIso(), previousDayItems }), ...guard, ...(jet ? [jet] : []), ...jetPlanFindings, ...mealFindings(dayItems, day.date === todayIso() ? nowMin : undefined)].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1)));
       const ask = whatIfCard(dayItems);
-      const kids = [card, ask].filter((x): x is HTMLElement => x !== null);
+      const seat = day.date === todayIso() ? windowSeatFor(dayItems, nowMin) : null;
+      const kids = [seat ? windowSeatCard(seat) : null, card, ask].filter((x): x is HTMLElement => x !== null);
       if (kids.length) host.replaceChildren(...kids);
     } catch {
       // Decoration only.
