@@ -82,6 +82,7 @@ import { attachRetimeDrag } from './retime-drag';
 import { wireCaptureExtras } from './capture-extras';
 import { mountPointHome } from './point-home';
 import { attachShakeUndo } from './shake-undo';
+import { attachFaceDownQuiet } from './face-down';
 import { gestureHelpHtml, showHintOnce, wireGestureHelp } from './gesture-help';
 import { tripPhase } from '../core/trip-phase';
 import { authoredDayOrder } from '../core/day-order';
@@ -1566,6 +1567,7 @@ export class App {
     if (typeof root.addEventListener === 'function') attachStopLadder(root);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') attachScrollBar(window, root, '.plan-bar');
     if (typeof root.addEventListener === 'function') attachShakeUndo(root);
+    attachFaceDownQuiet();
     if (typeof root.addEventListener === 'function') attachCardMute(root, () => void this.render());
     if (typeof root.addEventListener === 'function') attachPinchZoom(root);
     if (typeof root.addEventListener === 'function') attachPullDown(root, '[data-action="adjust-open"]');

@@ -106,3 +106,11 @@ For the watch bridge and any native haptic engine (Fleet): map the three new nam
 - `turnRight`: three quick light taps.
 - `turnAround`: light, medium, heavy in quick succession.
 An unknown name must fall back to a single tick, never to silence and never to `warning`. Device check: walk a leg with the phone in a pocket and confirm left and right can be told apart without looking. Not verified on a device; the web layer only emits the words.
+
+## C8 sensors and system surfaces: what is built and what is native (Dec 21, 2026)
+
+Built in the web layer: face down Quiet (`core/face-down.ts`, `ui/face-down.ts`): the phone laid screen down for 1.5 seconds hides the same decorative cards as Quiet mode until it is picked up; temporary, nothing stored; on iPhone it starts only after motion was allowed in context. Screen awake while a QR pass is open already exists (`ScreenAwakeService`).
+
+Native, for Fleet, none verified on a device: step count for the walked-today line (HealthKit and Health Connect behind an owned interface, read only, optional, with a free manual route); Wallet passes for boarding passes and tickets (PassKit and Google Wallet, built from data already in the app); a quick settings tile and a home screen shortcut for Add a stop; NFC read for transit passes only if a free route exists; Siri and Assistant shortcuts for "what is next". No microphone use anywhere, by owner ruling.
+
+Device checks: face down at a restaurant table with the screen going quiet and returning on pickup, no flicker when the phone is set down sideways, no effect on an Android tablet lying flat on a lap.
