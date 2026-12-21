@@ -29,3 +29,11 @@ describe('audit C3: the stop editor can give an untimed stop a time', () => {
     expect(app).toContain("!timed && startRaw === ''");
   });
 });
+
+describe('audit D3: a day peek slides the way it points', () => {
+  it('peek and peek-back render through the direction-aware view transition', () => {
+    expect(app).toContain("await this.renderSliding('fwd')");
+    expect(app).toContain("await this.renderSliding('back')");
+    expect(app).toContain('private async renderSliding');
+  });
+});

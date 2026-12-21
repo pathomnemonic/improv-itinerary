@@ -12882,6 +12882,35 @@ export class App {
     void playHaptic('arrival');
   }
 
+  /**
+   * Re-render with the screen sliding the way the move points (a later day
+   * comes in from the right, coming back from the left). Falls back to a
+   * plain render without the View Transitions API or under reduced motion.
+   */
+  private async renderSliding(dir: 'fwd' | 'back'): Promise<void> {
+    const doc = (typeof document === 'undefined' ? null : document) as
+      | (Document & {
+          startViewTransition?: (cb: () => Promise<void>) => {
+            ready?: Promise<unknown>;
+            finished?: Promise<unknown>;
+            updateCallbackDone?: Promise<unknown>;
+          };
+        })
+      | null;
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!doc || typeof doc.startViewTransition !== 'function' || reduced) {
+      await this.render();
+      return;
+    }
+    document.documentElement.dataset.navDir = dir;
+    const transition = doc.startViewTransition(() => this.render());
+    const quiet = (): void => undefined;
+    transition.ready?.catch(quiet);
+    transition.finished?.catch(quiet);
+    await transition.updateCallbackDone?.catch(quiet);
+    document.documentElement.dataset.navDir = 'none';
+  }
+
   private async handleAction(data: DOMStringMap, el: HTMLElement): Promise<void> {
     const action = data.action;
     // An armed Drop belongs to its moment: any action other than the
@@ -13657,13 +13686,13 @@ export class App {
       const tripId = this.route()[1];
       if (tripId) {
         this.dayPreview = { tripId, date: data.date };
-        await this.render();
+        await this.renderSliding('fwd');
       }
       return;
     }
     if (action === 'today-peek-back') {
       this.dayPreview = null;
-      await this.render();
+      await this.renderSliding('back');
       return;
     }
     if (action === 'peek-itinerary' && data.trip) {
