@@ -21413,3 +21413,29 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
     }
   }
 }
+
+/* D5: which situation Today read, why, and a way to change it. */
+.today-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-caption);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.today-mode__label { font-weight: 700; color: var(--ink); }
+.today-mode__change {
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--leaf-strong);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.today-mode__change:focus-visible { outline: 3px solid var(--leaf-strong); outline-offset: 2px; }
+.today-mode .today-mode__change { box-shadow: none; background: transparent; border-radius: 12px; }

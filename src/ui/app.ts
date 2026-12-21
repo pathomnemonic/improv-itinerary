@@ -62,10 +62,11 @@ import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
 import { attachStopLadder } from './stop-ladder';
-import { dayIsFolded, wholeDayLabel } from '../core/day-fold';
+import { wholeDayLabel } from '../core/day-fold';
 import { cityCenter } from '../core/city-center';
 import { sunPosition, skyLook, type SkyLook } from '../core/sun';
 import { itemCoords } from '../core/item-coords';
+import { chooseMode, nextMode, modeFoldsDay, MODE_LABEL, type ModeChoice, type TodayMode } from '../core/today-mode';
 import { arrivalKey, markSeen, shouldRise } from '../core/arrival-ceremony';
 import { askThenRun } from './permission-ask';
 import { attachDayCollapse, dayCollapseButtonHtml, isDayCollapsed } from './day-collapse';
@@ -8503,6 +8504,7 @@ export class App {
       // on an untimed carried item is exactly that case), and
       // showDetail has nowhere to render without the host.
       '<div id="today-next-detail"></div>' +
+      (this.todayModeFor(previewDate === null, now, next, visible), this.todayModeChipHtml()) +
       this.wholeDayToggleHtml(previewDate === null, !!next, visible.length) +
       '<div class="today-whole-day"' + this.wholeDayAttrs(previewDate === null, !!next) + '>' +
       '<h3>' +
@@ -8628,6 +8630,11 @@ export class App {
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays
     // its atmospheric wash over the shell.
+    this.root.querySelector('[data-action="today-mode-change"]')?.addEventListener('click', () => {
+      this.todayModeOverride = nextMode(this.todayModeChoice.mode);
+      this.wholeDayOpen = null;
+      void this.render();
+    });
     const wholeToggle = this.root.querySelector<HTMLButtonElement>('.today-whole-toggle');
     const wholeBody = this.root.querySelector<HTMLElement>('#today-whole-day');
     wholeToggle?.addEventListener('click', () => {
@@ -14169,8 +14176,34 @@ export class App {
 
   /** B7: the Today answer comes first; the whole day is one tap away while it is under way. */
   private wholeDayOpen: boolean | null = null;
+  private todayModeOverride: TodayMode | null = null;
+  private todayModeChoice: ModeChoice = { mode: 'planning', why: '' };
   private wholeDayFolded(isToday: boolean, hasNext: boolean): boolean {
-    return dayIsFolded({ isToday, hasNowOrNext: hasNext, userOpen: this.wholeDayOpen });
+    if (this.wholeDayOpen !== null) return !this.wholeDayOpen;
+    void hasNext;
+    return isToday && modeFoldsDay(this.todayModeChoice.mode);
+  }
+  /** D5: read the situation, honour the traveler's override, and say why. */
+  private todayModeFor(isToday: boolean, nowMin: number, next: Item | null | undefined, under: readonly Item[]): TodayMode {
+    const nextStart = next?.startMin ?? null;
+    const choice = chooseMode({
+      isToday,
+      nowMin,
+      nextInMin: nextStart !== null && nextStart > nowMin ? nextStart - nowMin : null,
+      inStop: under.some((i) => i.status !== 'dropped' && i.startMin !== null && i.startMin <= nowMin && nowMin < (i.endMin ?? i.startMin + (i.durationMin ?? 0))),
+    });
+    this.todayModeChoice = this.todayModeOverride
+      ? { mode: this.todayModeOverride, why: 'You chose this view.' }
+      : choice;
+    return this.todayModeChoice.mode;
+  }
+  private todayModeChipHtml(): string {
+    const c = this.todayModeChoice;
+    return (
+      '<p class="today-mode" data-mode="' + c.mode + '"><span class="today-mode__label">' + esc(MODE_LABEL[c.mode]) +
+      '</span> <span class="today-mode__why">' + esc(c.why) + '</span> ' +
+      '<button type="button" class="today-mode__change" data-action="today-mode-change">Change</button></p>'
+    );
   }
   private wholeDayToggleHtml(isToday: boolean, hasNext: boolean, count: number): string {
     const folded = this.wholeDayFolded(isToday, hasNext);
