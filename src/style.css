@@ -20029,3 +20029,22 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
   font-size: var(--type-caption);
   font-variant-numeric: tabular-nums;
 }
+
+/* Story cards: the big line sized to its text. The number size is for "4" or
+   "0%"; a trip name or "12 hours 50 minutes" at that size broke mid word
+   ("Lisbo / n and / Porto") and ran off the card. Words wrap whole. */
+:root {
+  --type-story-medium: calc(var(--type-story) * 0.55);
+  --type-story-long: calc(var(--type-story) * 0.38);
+}
+.wrapped__story-big--medium {
+  font-size: var(--type-story-medium);
+  line-height: 1.05;
+  overflow-wrap: break-word;
+}
+.wrapped__story-big--long {
+  font-size: var(--type-story-long);
+  line-height: 1.1;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}

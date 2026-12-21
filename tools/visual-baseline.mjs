@@ -43,7 +43,7 @@ const UPDATE = process.env.UPDATE === '1';
 const FAIL_RATIO = Number(process.env.FAIL_RATIO || 0.04);
 const BLOCK_DELTA = Number(process.env.BLOCK_DELTA || 28);
 const TRIP = 'trip-sample-lisbon-porto';
-const ALL_ROUTES = ['today', '', 'checks', 'essentials', 'money', 'packing', 'kit', 'trip'];
+const ALL_ROUTES = ['today', '', 'checks', 'essentials', 'money', 'packing', 'kit', 'trip', 'wrapped', 'highlights', 'album'];
 const ROUTES = process.env.ROUTES ? process.env.ROUTES.split(',') : ALL_ROUTES;
 const SIZES = [
   { name: 'phone', width: 390, height: 844 },
