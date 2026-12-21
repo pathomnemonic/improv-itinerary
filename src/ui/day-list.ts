@@ -44,7 +44,7 @@
 
 import { withoutPhotoLines } from '../core/photo-lines';
 import { deriveDaySpan, protectedSpansOf } from '../core/derive';
-import { attachSheetDrag, type SheetHandle } from './sheet-drag';
+import { attachSheetDrag, DAY_DETENTS, type SheetHandle } from './sheet-drag';
 import {
   buildDayStops,
   corridorCandidates,
@@ -1265,6 +1265,12 @@ export interface DayViewHandle {
 // The sheet stops this far below the top when fully open: the three floating
 // quick buttons live in that strip, over the map.
 const FLOAT_BAR_CLEARANCE = 60;
+/** The pills float over the top of the sheet; when they wrap to a second row the sheet stops below them. */
+function floatBarClearance(): number {
+  const bar = typeof document !== 'undefined' ? document.querySelector('.today-quickbar') : null;
+  const bottom = bar && typeof bar.getBoundingClientRect === 'function' ? bar.getBoundingClientRect().bottom : 0;
+  return Math.max(FLOAT_BAR_CLEARANCE, Math.round(bottom) + 8);
+}
 
 export function mountDayView(
   container: HTMLElement,
@@ -1563,7 +1569,7 @@ export function mountDayView(
         sheetCtl = attachSheetDrag(sheetEl, sheetHandle, page ? 'quarter' : 'half', page ? 168 : 252, (_name, visible) => {
           lastVisible = visible;
           mapHandle?.setBottomInset(visible);
-        }, page ? FLOAT_BAR_CLEARANCE : 0);
+        }, page ? floatBarClearance : 0, page ? DAY_DETENTS : undefined, !!page);
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => sheetCtl?.snap(sheetCtl.current()));
       }
       if (sheetEl === content) {

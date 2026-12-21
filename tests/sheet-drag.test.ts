@@ -33,3 +33,26 @@ describe('peek height', () => {
     expect(snapOffsets(600).peek).toBe(432);
   });
 });
+
+import { dragOwner, DAY_DETENTS } from '../src/ui/sheet-drag';
+describe('day canvas detents and drag arbitration', () => {
+  it('has three detents and cycles through them', () => {
+    expect(DAY_DETENTS).toEqual(['peek', 'quarter', 'full']);
+    expect(nextSnap('peek', DAY_DETENTS)).toBe('quarter');
+    expect(nextSnap('quarter', DAY_DETENTS)).toBe('full');
+    expect(nextSnap('full', DAY_DETENTS)).toBe('peek');
+  });
+  it('finger up raises the sheet until detail, then scrolls', () => {
+    expect(dragOwner(0, -40, 'peek', 0)).toBe('sheet');
+    expect(dragOwner(0, -40, 'quarter', 0)).toBe('sheet');
+    expect(dragOwner(0, -40, 'full', 0)).toBe('scroll');
+  });
+  it('finger down lowers the sheet only from detail at the top; at list it is left for Adjust my day', () => {
+    expect(dragOwner(0, 40, 'full', 0)).toBe('sheet');
+    expect(dragOwner(0, 40, 'full', 120)).toBe('scroll');
+    expect(dragOwner(0, 40, 'quarter', 0)).toBe('scroll');
+  });
+  it('a mostly sideways drag is never the sheet', () => {
+    expect(dragOwner(60, -40, 'quarter', 0)).toBe('scroll');
+  });
+});

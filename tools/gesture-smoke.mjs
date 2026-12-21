@@ -78,6 +78,18 @@ const freeY = (page) =>
     return 100;
   });
 
+
+const snapOf = (page) => page.evaluate(() => document.querySelector('main[data-day-map-sheet]')?.dataset.snap ?? null);
+/** A y on the sheet's own paper (below the map), not on a control. */
+const sheetY = (page) =>
+  page.evaluate(() => {
+    for (let y = Math.round(window.innerHeight * 0.5); y < window.innerHeight - 120; y += 6) {
+      const e = document.elementFromPoint(window.innerWidth / 2, y);
+      if (e && !e.closest('button,a,input,select,textarea,.day-map,[data-no-pull]') && e.closest('main')) return y;
+    }
+    return Math.round(window.innerHeight * 0.6);
+  });
+
 const adjustOpen = (page) =>
   page.evaluate(() => !!document.querySelector('.adjust-panel, .adjust, [data-action^="adjust-"]:not([data-action="adjust-open"])'));
 const pullState = (page) =>
@@ -128,6 +140,28 @@ const CHECKS = [
       await f.up();
       await page.waitForTimeout(500);
       return (await adjustOpen(page)) ? ['released after pulling back and it still opened'] : [];
+    },
+  },
+  {
+    name: 'a swipe up on the day sheet raises it to detail, and a swipe down at the top brings it back to list',
+    route: '#/trip/' + TRIP + '/today',
+    async run({ page, f, w }) {
+      const problems = [];
+      const start = await snapOf(page);
+      if (start !== 'quarter') problems.push('Today did not open at list (saw ' + start + ')');
+      const y = await sheetY(page);
+      await f.drag(w / 2, y, Math.max(60, y - 260), 10);
+      await f.up();
+      await page.waitForTimeout(700);
+      const up = await snapOf(page);
+      if (up !== 'full') problems.push('swipe up did not reach detail (saw ' + up + ')');
+      const y2 = await sheetY(page);
+      await f.drag(w / 2, y2, y2 + 200, 10);
+      await f.up();
+      await page.waitForTimeout(700);
+      const down = await snapOf(page);
+      if (down !== 'quarter') problems.push('swipe down at the top did not return to list (saw ' + down + ')');
+      return problems;
     },
   },
   {
