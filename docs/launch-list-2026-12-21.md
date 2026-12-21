@@ -39,7 +39,7 @@ Earlier to do items still open are covered here, not duplicated: lock screen and
 | A3 | A "now" layer that works with the app closed: one glance card design shared by lock screen widgets, Live Activity, watch and the top of Today. | Design Mine; widgets, Live Activity, watch Fleet |
 | A4 | Mascot as the single voice with a point of view: heads up cards, moment cards, toasts and banners under one narrator and one pose language. | Mine |
 | A5 | Full three pane planner on wide screens: days left, timeline middle, place or editor right, keyboard first. | Mine |
-| A6 | Real touch gesture harness in CI: every gesture through real touch input in Chromium at phone and tablet widths. First slice is `tools/gesture-smoke.mjs`. | Mine (CI wiring Fleet) |
+| A6 | Real touch gesture harness in CI: every gesture through real touch input in Chromium at phone and tablet widths. Done Dec 21: `tools/gesture-smoke.mjs` drives 16 checks (swipe rows, time slider, day swipe, pinch, fold, hold a card, hold to confirm and the earlier set) and `tests/gesture-smoke-coverage.test.ts` fails if a listed gesture has no check. It found the Today header day swipe being cancelled by the browser on a real finger (fixed with `touch-action: pan-y`). | Mine (CI wiring Fleet) |
 
 ## 2. Swings B (beauty)
 

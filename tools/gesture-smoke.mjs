@@ -60,10 +60,18 @@ function finger(cdp) {
     down: (x, y) => send('touchStart', x, y),
     move: (x, y) => send('touchMove', x, y),
     up: () => send('touchEnd', 0, 0),
+    /** Two fingers at once: pts is [[x,y],[x,y]]. */
+    two: (type, pts) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : pts.map(([x, y], id) => ({ x, y, id })) }),
     /** Drag from a to b in small steps, as a thumb does. */
     async drag(x, ay, by, steps = 8) {
       await send('touchStart', x, ay);
       for (let i = 1; i <= steps; i++) await send('touchMove', x, ay + ((by - ay) * i) / steps);
+    },
+    /** Drag sideways from ax to bx at height y. */
+    async dragX(ax, bx, y, steps = 10) {
+      await send('touchStart', ax, y);
+      for (let i = 1; i <= steps; i++) await send('touchMove', ax + ((bx - ax) * i) / steps, y);
     },
   };
 }
@@ -101,6 +109,7 @@ const pullState = (page) =>
 const CHECKS = [
   {
     name: 'pull down past the line arms, and releasing opens Adjust my day',
+    covers: ['pull'],
     route: '#/trip/' + TRIP + '/today',
     async run({ page, f, w }) {
       const y = await freeY(page);
@@ -144,6 +153,7 @@ const CHECKS = [
   },
   {
     name: 'a swipe up on the day sheet raises it to detail, and a swipe down at the top brings it back to list',
+    covers: ['sheet'],
     route: '#/trip/' + TRIP + '/today',
     async run({ page, f, w }) {
       const problems = [];
@@ -166,6 +176,7 @@ const CHECKS = [
   },
   {
     name: 'long press on a stop shows the peek card and lifting keeps it',
+    covers: ['peek'],
     route: '#/trip/' + TRIP,
     async run({ page, f }) {
       const pt = await page.evaluate(() => {
@@ -190,6 +201,7 @@ const CHECKS = [
   },
   {
     name: 'holding a stop then sliding onto a day chip lights the chip and moves the stop on release',
+    covers: ['daydrop'],
     route: '#/trip/' + TRIP,
     async run({ page, f }) {
       const pt = await page.evaluate(() => {
@@ -257,6 +269,229 @@ const CHECKS = [
   },
 ];
 
+/** Centre of the first element matching sel, scrolled into view. */
+const centreOf = (page, sel) =>
+  page.evaluate((q) => {
+    const el = document.querySelector(q);
+    if (!el) return null;
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, left: r.left, h: r.height };
+  }, sel);
+const MOVABLE = 'li.plan-row[id^="item-"]:not(.plan-row--booking):not(.plan-row--bench):not(.done):not(.dropped)';
+
+CHECKS.push(
+  {
+    name: 'swipe right on a planned stop finishes it, and a vertical scroll over the same row does not',
+    covers: ['swipe'],
+    route: '#/trip/' + TRIP,
+    async run({ page, f }) {
+      const pt = await centreOf(page, MOVABLE);
+      if (!pt) return ['no planned stop row found'];
+      const id = await page.evaluate((q) => document.querySelector(q).id, MOVABLE);
+      const problems = [];
+      // A scroll first: must not mark anything.
+      await f.drag(pt.x, pt.y + 20, pt.y - 60, 8);
+      await f.up();
+      await page.waitForTimeout(300);
+      const after = await centreOf(page, '#' + id);
+      if (await page.evaluate((i) => document.getElementById(i)?.classList.contains('done'), id)) problems.push('a vertical scroll finished the stop');
+      const p2 = after || pt;
+      await f.dragX(p2.left + 24, p2.left + p2.w * 0.8, p2.y, 12);
+      const mid = await page.evaluate((i) => document.getElementById(i)?.dataset.swipe ?? null, id);
+      await f.up();
+      await page.waitForTimeout(700);
+      const done = await page.evaluate((i) => document.getElementById(i)?.classList.contains('done') ?? 'gone', id);
+      if (mid !== 'right') problems.push('the row did not follow the finger (data-swipe was ' + mid + ')');
+      if (done !== true) problems.push('swiping right past the line did not finish the stop (' + done + ')');
+      return problems;
+    },
+  },
+  {
+    name: 'a short sideways nudge on a stop snaps back and changes nothing',
+    covers: ['swipe'],
+    route: '#/trip/' + TRIP,
+    async run({ page, f }) {
+      const pt = await centreOf(page, MOVABLE);
+      if (!pt) return ['no planned stop row found'];
+      const id = await page.evaluate((q) => document.querySelector(q).id, MOVABLE);
+      await f.dragX(pt.left + 24, pt.left + 64, pt.y, 6);
+      await f.up();
+      await page.waitForTimeout(500);
+      const st = await page.evaluate((i) => { const e = document.getElementById(i); return e ? { done: e.classList.contains('done'), dropped: e.classList.contains('dropped') } : null; }, id);
+      return !st || st.done || st.dropped ? ['a 40px nudge changed the stop'] : [];
+    },
+  },
+  {
+    name: 'sliding a finger on the Today time slider moves it and reads out the moment',
+    covers: ['scrub'],
+    route: '#/trip/' + TRIP + '/today',
+    async run({ page, f }) {
+      const pt = await centreOf(page, '.scrub__input');
+      if (!pt) return ['no time slider on Today'];
+      const before = await page.evaluate(() => ({ v: document.querySelector('.scrub__input').value, t: document.querySelector('.scrub__label').textContent }));
+      await f.dragX(pt.left + pt.w * 0.15, pt.left + pt.w * 0.85, pt.y, 12);
+      await f.up();
+      await page.waitForTimeout(300);
+      const after = await page.evaluate(() => ({ v: document.querySelector('.scrub__input').value, t: document.querySelector('.scrub__label').textContent }));
+      const problems = [];
+      if (after.v === before.v) problems.push('the slider did not move under a finger (' + before.v + ')');
+      if (after.v !== before.v && after.t === before.t) problems.push('the slider moved but the readout did not change');
+      return problems;
+    },
+  },
+  {
+    name: 'a swipe sideways on the Today header changes day',
+    covers: ['day'],
+    route: '#/trip/' + TRIP + '/today',
+    async run({ page, f, w }) {
+      const pt = await centreOf(page, '.today-header');
+      if (!pt) return ['no Today header'];
+      const before = await page.evaluate(() => document.querySelector('.today-header').textContent);
+      const peekBefore = await page.evaluate(() => !!document.querySelector('[data-action="today-peek-back"]'));
+      await f.dragX(w * 0.8, w * 0.2, pt.y, 12);
+      await f.up();
+      await page.waitForTimeout(800);
+      const after = await page.evaluate(() => document.querySelector('.today-header')?.textContent ?? '');
+      const peekAfter = await page.evaluate(() => !!document.querySelector('[data-action="today-peek-back"]'));
+      return after === before && peekAfter === peekBefore ? ['a left swipe on the header changed nothing'] : [];
+    },
+  },
+  {
+    name: 'pinching in on the itinerary folds to the overview and spreading brings the detail back',
+    covers: ['zoom'],
+    route: '#/trip/' + TRIP,
+    async run({ page, f, w }) {
+      const pt = await centreOf(page, '.plan-days');
+      if (!pt) return ['no itinerary list'];
+      const y = await page.evaluate(() => Math.round(window.innerHeight / 2));
+      const zoomOf = () => page.evaluate(() => document.querySelector('.plan-days').getAttribute('data-zoom'));
+      const problems = [];
+      const cx = w / 2;
+      await f.two('touchStart', [[cx - 120, y], [cx + 120, y]]);
+      for (let i = 1; i <= 8; i++) await f.two('touchMove', [[cx - 120 + i * 12, y], [cx + 120 - i * 12, y]]);
+      await f.two('touchEnd', []);
+      await page.waitForTimeout(400);
+      if ((await zoomOf()) !== 'overview') problems.push('pinching in did not reach the overview (data-zoom ' + (await zoomOf()) + ')');
+      await f.two('touchStart', [[cx - 24, y], [cx + 24, y]]);
+      for (let i = 1; i <= 8; i++) await f.two('touchMove', [[cx - 24 - i * 12, y], [cx + 24 + i * 12, y]]);
+      await f.two('touchEnd', []);
+      await page.waitForTimeout(400);
+      if ((await zoomOf()) !== null) problems.push('spreading did not bring the detail back (data-zoom ' + (await zoomOf()) + ')');
+      return problems;
+    },
+  },
+  {
+    name: 'swiping up on a day title folds the day and swiping down opens it',
+    covers: ['fold'],
+    route: '#/trip/' + TRIP,
+    async run({ page, f }) {
+      const free = (head) =>
+        page.evaluate((q) => {
+          const t = document.querySelector(q);
+          if (!t) return null;
+          t.scrollIntoView({ block: 'center' });
+          const r = t.getBoundingClientRect();
+          for (let x = r.left + 6; x < r.right - 6; x += 10) {
+            for (let y = r.top + 8; y < r.bottom - 8; y += 8) {
+              const e = document.elementFromPoint(x, y);
+              if (e && t.contains(e) && !e.closest('button,a,input,select,textarea')) return { x, y };
+            }
+          }
+          return null;
+        }, head).then(async (r) => { await page.waitForTimeout(600); return r && free2(head); });
+      const free2 = (head) =>
+        page.evaluate((q) => {
+          const t = document.querySelector(q);
+          const r = t.getBoundingClientRect();
+          for (let x = r.left + 6; x < r.right - 6; x += 10) {
+            for (let y = r.top + 8; y < r.bottom - 8; y += 8) {
+              const e = document.elementFromPoint(x, y);
+              if (e && t.contains(e) && !e.closest('button,a,input,select,textarea')) return { x, y };
+            }
+          }
+          return null;
+        }, head);
+      const pt = await free('.day > .title-edit');
+      if (!pt) return ['no free spot on a day title'];
+      const secId = await page.evaluate(() => document.querySelector('.day > .title-edit').parentElement.id);
+      const shut = () => page.evaluate((i) => document.getElementById(i)?.classList.contains('day--collapsed'), secId);
+      const problems = [];
+      await f.drag(pt.x, pt.y, pt.y - 56, 8);
+      await f.up();
+      await page.waitForTimeout(400);
+      if (!(await shut())) problems.push('swiping up on the title did not fold the day');
+      const pt2 = await free('#' + secId + ' > .title-edit');
+      if (pt2) {
+        await f.drag(pt2.x, pt2.y, pt2.y + 56, 8);
+        await f.up();
+        await page.waitForTimeout(400);
+        if (await shut()) problems.push('swiping down on the title did not open the day');
+      }
+      return problems;
+    },
+  },
+  {
+    name: 'holding an optional Today card for a second offers to hide it, and a scroll swipe does not',
+    covers: ['mute'],
+    route: '#/trip/' + TRIP + '/today',
+    async run({ page, f }) {
+      const sel = '#today-heads-up, #today-jit, #today-weather-swap, #today-collab, #today-recap, #today-pack, #today-tonight, #today-lifeline';
+      const pt = await page.evaluate((q) => {
+        for (const el of document.querySelectorAll(q)) {
+          if (el.childElementCount === 0) continue;
+          el.scrollIntoView({ block: 'center' });
+          const r = el.getBoundingClientRect();
+          for (let dy = 8; dy < r.height; dy += 8) {
+            const e = document.elementFromPoint(r.left + 16, r.top + dy);
+            if (e && el.contains(e) && !e.closest('button,a,input,select,textarea')) return { x: r.left + 16, y: r.top + dy };
+          }
+        }
+        return null;
+      }, sel);
+      if (!pt) return [];  // no optional card on this day: nothing to hold (not a failure)
+      await f.down(pt.x, pt.y);
+      await page.waitForTimeout(1300);
+      const asked = await page.evaluate(() => !!document.querySelector('.card-mute'));
+      await f.up();
+      return asked ? [] : ['holding an optional card did not offer to hide it'];
+    },
+  },
+  {
+    name: 'releasing the erase button early does nothing, holding it through the ring confirms',
+    covers: ['hold'],
+    route: '#/settings/data',
+    async run({ page, f }) {
+      await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+      const startSel = '.data-erase[data-erase="device"] .data-erase__start, .data-erase__start';
+      const st = await centreOf(page, startSel);
+      if (!st) return ['no erase button on Your data'];
+      await page.evaluate((q) => document.querySelector(q).click(), startSel);
+      await page.waitForTimeout(200);
+      const pt = await centreOf(page, '.data-erase__confirm');
+      if (!pt) return ['starting an erase did not show the hold button'];
+      const problems = [];
+      await f.down(pt.x, pt.y);
+      await page.waitForTimeout(250);
+      const holding = await page.evaluate(() => !!document.querySelector('.hold-confirm--holding'));
+      await f.up();
+      await page.waitForTimeout(300);
+      const dead = await page.evaluate(() => document.querySelector('.data-erase__confirm')?.disabled);
+      if (!holding) problems.push('the ring did not start filling on touch');
+      if (dead) problems.push('a quick tap confirmed the erase');
+      const pt2 = await centreOf(page, '.data-erase__confirm');
+      if (pt2) {
+        await f.down(pt2.x, pt2.y);
+        await page.waitForTimeout(1300);
+        const confirmed = await page.evaluate(() => document.querySelector('.data-erase__confirm')?.disabled ?? 'reloaded');
+        await f.up();
+        if (!confirmed) problems.push('holding for 1.3 seconds did not confirm');
+      }
+      return problems;
+    },
+  },
+);
+
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
@@ -286,6 +521,7 @@ for (const [w, h] of SIZES) {
     await ctx.close();
   }
 }
+if (process.env.LIST === '1') { console.log(JSON.stringify([...new Set(CHECKS.flatMap((c) => c.covers || []))])); process.exit(0); }
 console.log(failures === 0 ? 'gesture smoke: clean' : 'gesture smoke: ' + failures + ' finding(s)');
 await browser.close();
 server.close();
