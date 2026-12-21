@@ -5,7 +5,7 @@
 // (LocalNotifyService), so the web build behaves exactly as before.
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { LocalNotifyService } from './capabilities';
+import { ACTION_ALERT_OPEN_TODAY, ACTION_TYPE_ALERT, LocalNotifyService } from './capabilities';
 import type { NotifyMessage, NotifyService } from './capabilities';
 
 // Android notification ids must fit in a 32-bit signed int.
@@ -22,6 +22,7 @@ export const IOS_PENDING_LIMIT = 60;
 const NOTIFICATION_ICON_COLOR = '#0E5566';
 
 /** Action type ids registered at init and routed in the tap listener. */
+export { ACTION_TYPE_ALERT, ACTION_ALERT_OPEN_TODAY };
 export const ACTION_TYPE_CHECK = 'check-actions';
 export const ACTION_TYPE_LEAVEBY = 'leaveby-actions';
 export const ACTION_TYPE_DISRUPTION = 'disruption-actions';
@@ -59,6 +60,12 @@ export class CapacitorNotifyService implements NotifyService {
             id: ACTION_TYPE_LEAVEBY,
             actions: [
               { id: ACTION_LEAVEBY_SHOW_TICKET, title: 'Show ticket' },
+            ],
+          },
+          {
+            id: ACTION_TYPE_ALERT,
+            actions: [
+              { id: ACTION_ALERT_OPEN_TODAY, title: 'Open today' },
             ],
           },
           {

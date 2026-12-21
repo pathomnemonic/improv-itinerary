@@ -84,6 +84,9 @@ describe('notification action types registration (G-E1)', () => {
       expect(ids).toContain(ACTION_TYPE_CHECK);
       expect(ids).toContain(ACTION_TYPE_LEAVEBY);
       expect(ids).toContain(ACTION_TYPE_DISRUPTION);
+      expect(ids).toContain('alert-actions');
+      const alertType = registeredActionTypes.find((t: any) => t.id === 'alert-actions') as any;
+      expect(alertType.actions.map((a: any) => a.title)).toEqual(['Open today']);
       resolve();
     }, 10));
   });
