@@ -20583,3 +20583,18 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 .gcard--idle, .gcard--done { background: transparent; }
 .gcard__kicker { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .gcard__verb { font-weight: 700; color: var(--ink); }
+
+/* Pass stub: a row of punched dots where the stub tears off, and a slightly deeper
+   paper under it, drawn as background layers so the grain and sheen above are untouched. */
+.wallet-pass {
+  --stub-h: 44px;
+  background-color: var(--surface);
+  background-image:
+    radial-gradient(circle, var(--hairline-strong) 1.3px, transparent 1.7px),
+    linear-gradient(to top, color-mix(in srgb, var(--ink) 5%, transparent) var(--stub-h), transparent var(--stub-h));
+  background-size: 9px 5px, 100% 100%;
+  background-repeat: repeat-x, no-repeat;
+  background-position: 0 calc(100% - var(--stub-h) - 2px), 0 0;
+}
+.wallet-pass__cta { position: absolute; inset-inline-end: 16px; bottom: 12px; margin: 0; }
+.wallet-pass__cta::after { content: ' \203A'; }
