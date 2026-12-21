@@ -29,7 +29,7 @@ Worked Dec 21, 2026 on branch `claude/amazing-brown-tkzqui`. Every fix carries a
 | M7 | Fixed | Replan skips ideas closed on the day. |
 | M8 | Fixed | An untimed locked block stays out of the AI replan request, so valid proposals can pass. |
 | M9 | Fixed | A kept block stretched past its span is rejected (engine and its byte-identical edge function copy). |
-| M10 | **Open** | Today repick across zones that disagree on the date. Needs a loop or a consistent fallback in `renderToday`; touching it blind is risky, so I left it for a focused change. |
+| M10 | **Open, rare** | Only reachable when two adjacent days sit in zones about 22 hours apart (the report's Auckland then Honolulu). There the repick can oscillate between the two days, so a loop does not converge; it needs a rule for which day wins at that instant. Not a concern for a single region trip. |
 | M11 | Fixed | A password sign in applies the returned session and retries a failed boot init first. Magic link, Google and Apple return through the auth listener or deep link and are not changed. |
 | M12 | Fixed | A failed sync store start turns the gate off and can be retried. |
 | M13 | Fixed | Attach that crosses a lock is taken back; delete that already happened is reported as done. Link is unchanged (metadata only). |
