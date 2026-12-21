@@ -673,7 +673,7 @@ function budgetBucketLine(label: string, bucket: BudgetBucket, homeCurrency: str
         ? formatCents(bucket.plannedCents) + ' to ' + formatCents(bucket.plannedMaxCents) + ' ' + (homeCurrency ?? '')
         : side(bucket.plannedCents, bucket.unconvertedPlanned),
     ) +
-    '</span> · <span class="money__budget-spent">Spent ' +
+    '</span><span class="money__budget-spent">Spent ' +
     esc(side(bucket.spentCents, bucket.unconvertedSpent)) +
     '</span></li>'
   );
@@ -689,7 +689,7 @@ export function moneyBudgetSectionHtml(budget: BudgetView, ecb: EcbRatesResult):
   }
   out +=
     '<h3>Day by day</h3><ul class="plain money__budget-days">' +
-    budget.days.map((d) => budgetBucketLine(d.date, d, budget.homeCurrency)).join('') +
+    budget.days.map((d) => budgetBucketLine(dateLabel(d.date), d, budget.homeCurrency)).join('') +
     '</ul>' +
     '<h3>By category</h3><ul class="plain money__budget-categories">' +
     budget.categories

@@ -16794,7 +16794,7 @@ main[data-day-map-sheet='on'] .day-view__content {
   main:has(> .hub-card),
   main.trip-hub {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: var(--space-4);
     align-items: start;
   }
@@ -19985,3 +19985,48 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .money__expense-members input[name^="exp-percent-"] { display: none; }
 .money__expense-members[data-mode="custom"] input[name^="exp-custom-"],
 .money__expense-members[data-mode="percent"] input[name^="exp-percent-"] { display: inline-block; }
+
+/* Money at tablet and desktop width: the currency totals sit side by side
+   (one per column, wrapping) instead of each stretching across the page with
+   most of it empty. The home currency bottom line, when there is one, keeps
+   the whole first row. Phone width is unchanged. */
+@media (min-width: 820px) {
+  .money__hero {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: stretch;
+  }
+  .money__hero > .money__bottomline {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Budget rows: the day (or category) and what was spent on one line, what was
+   planned quieter beneath, instead of one run on sentence. */
+.money__budget ul.plain > li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'label spent' 'planned planned';
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.money__budget ul.plain > li:last-child {
+  border-bottom: 0;
+}
+.money__budget-label {
+  grid-area: label;
+  font-weight: 700;
+}
+.money__budget-spent {
+  grid-area: spent;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.money__budget-planned {
+  grid-area: planned;
+  color: var(--muted);
+  font-size: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
