@@ -62,6 +62,14 @@ jobs:
           VITE_OSRM_URL: https://routing.openstreetmap.de/routed-car
           VITE_FLIGHT_STATUS_URL: https://replaqmcwynrxclunkck.supabase.co/functions/v1/flight-status
 
+      # Serve the data packs at /improv-itinerary/packs/ so the app can
+      # download the signed country packs (manifest.json and the pack
+      # files). Additive only: the packs are copied into the built site
+      # after the Vite build, so they never enter the Capacitor bundles
+      # and no existing page or asset changes.
+      - name: Add data packs to the site
+        run: cp -r packs dist/packs
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

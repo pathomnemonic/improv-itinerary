@@ -111,6 +111,7 @@ workflows:
         VITE_TILE_ATTRIBUTION: © OpenStreetMap contributors
         VITE_OSRM_URL: https://routing.openstreetmap.de/routed-car
         VITE_FLIGHT_STATUS_URL: https://replaqmcwynrxclunkck.supabase.co/functions/v1/flight-status
+        VITE_DATA_PACK_BASE_URL: https://pathomnemonic.github.io/improv-itinerary/packs
       groups:
         - improv_build   # secure variables: GCLOUD_SERVICE_ACCOUNT_CREDENTIALS (see setup note 2 above)
       android_signing:
