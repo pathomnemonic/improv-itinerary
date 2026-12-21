@@ -126,4 +126,18 @@ describe('the update request in the import hub', () => {
     const fresh = importHubHtml();
     expect(fresh).not.toContain('data-import-prompt="update"');
   });
+
+  it('a top level idea sent as dropped is a requested removal (debug pass M6)', async () => {
+    const { repo, tripId } = await setup();
+    const days = await repo.listDays(tripId);
+    await repo.saveItem({
+      id: 'idea-cooking', tripId, dayId: days[0].id, kind: 'bench', status: 'planned',
+      title: 'Sample cooking class', startMin: null, endMin: null, visibility: 'private',
+      createdAtISO: '2026-12-01T00:00:00Z',
+    } as never);
+    const json = JSON.stringify({ format: 'improv-itinerary', version: 1, update: true, title: 'Sample coast trip', startDate: '2027-03-10', endDate: '2027-03-12', days: [], ideas: [{ title: 'Sample cooking class', status: 'dropped' }] });
+    const { diff } = await diffOf(repo, tripId, json);
+    expect(diff.removals).toHaveLength(1);
+    expect(diff.removals[0]).toMatchObject({ title: 'Sample cooking class', requested: true });
+  });
 });

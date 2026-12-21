@@ -109,6 +109,10 @@ describe('proposal parsing and rules', () => {
     const short = { blocks: [{ ref: 'b1', startMin: 900, endMin: 1000 }, { ref: 'b2', startMin: 765, endMin: 825 }, { ref: 'b3', startMin: 830, endMin: 850 }], dropped: [] };
     expect(validateProposal(payload, short).join()).toMatch(/b3 lost duration/);
   });
+  it('rejects a kept block stretched past its span (debug pass M9)', () => {
+    const stretched = { blocks: [{ ref: 'b1', startMin: 900, endMin: 1000 }, { ref: 'b2', startMin: 765, endMin: 825 }, { ref: 'b3', startMin: 1000, endMin: 1300 }], dropped: [] };
+    expect(validateProposal(payload, stretched).join()).toMatch(/b3 was stretched/);
+  });
   it('lets a non locked block be dropped and rejects a start before now', () => {
     const ok = { blocks: [{ ref: 'b1', startMin: 900, endMin: 1000 }, { ref: 'b2', startMin: 765, endMin: 825 }], dropped: ['b3'] };
     expect(validateProposal(payload, ok)).toEqual([]);

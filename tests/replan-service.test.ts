@@ -34,6 +34,11 @@ describe('request and apply', () => {
     const r = buildReplanRequest({ day: DAY, items: [item({ status: 'dropped', startMin: 1, endMin: 2 }), item({ kind: 'bench' })], nowMin: 0, reason: 'free-form' });
     expect(r.blocks).toEqual([]);
   });
+  it('leaves an untimed locked block out of the request (debug pass M8)', () => {
+    const stay = item({ id: 'stay', kind: 'booking', title: 'Hotel', durationMin: 60 });
+    const r = buildReplanRequest({ day: DAY, items: [stay, lunch], nowMin: 0, reason: 'free-form' });
+    expect(r.blocks.map((b) => b.id)).toEqual(['lu']);
+  });
   it('changes never include a booking, even when named', () => {
     const c = changesFor(items, { blocks: [{ id: 'fl', startMin: 1, endMin: 2 }], dropped: ['fl'] });
     expect(c).toEqual([]);

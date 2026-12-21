@@ -654,3 +654,15 @@ export function parseIcs(text: string, opts: { zone?: string } = {}): IcsParseRe
   );
   return { events, calendarZone, notes };
 }
+
+/** For a one off file import: events that share a UID (a moved occurrence, a
+ *  reused id) each get their own queue key, so adding one never hides the other.
+ *  Calendar feeds keep their own "last printing wins" rule and do not use this. */
+export function distinctUids(events: IcsEvent[]): IcsEvent[] {
+  const seen = new Map<string, number>();
+  return events.map((e) => {
+    const n = (seen.get(e.uid) ?? 0) + 1;
+    seen.set(e.uid, n);
+    return n === 1 ? e : { ...e, uid: e.uid + '#' + n };
+  });
+}

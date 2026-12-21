@@ -19,7 +19,7 @@ import { reviewFlagsFor } from '../parse/review-flags';
 import { keptBackDiffs, reimportBookingLabel } from '../parse/reimport-diff';
 import type { ParsedBooking, ParsedTier1Booking } from '../parse/tier1';
 import { tier1BookingDate } from '../parse/tier1';
-import { parseIcs, type IcsEvent } from '../parse/ics';
+import { parseIcs, distinctUids, type IcsEvent } from '../parse/ics';
 import { applyCalendarEvents } from '../parse/apply-ics';
 import { looksLikeTruncatedJson } from '../parse/itinerary-json';
 import type { CalendarSyncProposalRecord } from '../services/calendar-sync';
@@ -11043,7 +11043,7 @@ export class App {
       if (!file) return;
       void file.text().then((text) => {
         const result = parseIcs(text);
-        this.icsEvents = result.events;
+        this.icsEvents = distinctUids(result.events);
         this.icsNotes = result.notes;
         this.icsHandled = new Set();
         void this.render();

@@ -202,6 +202,7 @@ export function validateProposal(payload: ReplanPayload, p: Proposal): string[] 
       if (pb.startMin < payload.nowMin && src.startMin !== pb.startMin) v.push(pb.ref + ' starts before now');
       const span = spanOf(src);
       if (span !== null && pb.endMin - pb.startMin < span) v.push(pb.ref + ' lost duration');
+      if (span !== null && pb.endMin - pb.startMin > span) v.push(pb.ref + ' was stretched');
     }
   }
   for (const d of p.dropped) {
