@@ -21477,3 +21477,25 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 .stop-social__send > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .stop-social__notes { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
 .stop-social__who { min-height: 44px; }
+
+/* The Today quick bar follows the sheet it floats over: after the rail on a tablet, over the map and clear of the side panel on a wide screen. */
+@media (min-width: 768px) and (max-width: 999px) {
+  #app:has(main[data-day-map-sheet='on']) .today-quickbar {
+    left: var(--rail-w);
+    right: 0;
+    max-width: 640px;
+  }
+}
+@media (min-width: 1000px) {
+  #app:has(main[data-day-map-sheet='on']) .today-quickbar {
+    left: calc(var(--rail-w) + var(--space-4));
+    right: calc(460px + 2 * var(--space-4));
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  #app:has(main[data-day-map-sheet='on']) .today-quickbar .today-quickbar__btn {
+    flex: 0 0 auto;
+    padding-inline: var(--space-5);
+  }
+}
