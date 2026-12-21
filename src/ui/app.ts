@@ -3216,6 +3216,7 @@ export class App {
       '<section class="card settings-card settings-card--cloud-parse">' +
       cloudParseSectionHtml(proState) +
       '</section>' +
+      '<section class="card settings-card settings-card--email-forwarding" id="email-forwarding-mount"><p class="muted">Loading...</p></section>' +
       '<div id="pro-upgrade-mount"></div>' +
       '<section class="card settings-card settings-card--calendar-sync"><h2>Calendar sync</h2><div id="calendar-sync-body"><p class="muted">Loading…</p></div></section>' +
       '<section class="card settings-card settings-card--notifications"><h2>Notifications</h2><div id="push-share-body"><p class="muted">Loading…</p></div></section>' +
@@ -3277,6 +3278,21 @@ export class App {
       });
     });
     wireTuningSettings(this.root, () => void this.renderSettings(), tuneSuggestions);
+    // Email forwarding settings: load state and render into the mount.
+    void (async () => {
+      const { getEmailForwardingState, emailForwardingSectionHtml, wireEmailForwardingSettings } = await import('./email-forwarding-settings');
+      try {
+        const efState = await getEmailForwardingState(proState);
+        const mount = this.root.querySelector('#email-forwarding-mount');
+        if (mount) {
+          mount.innerHTML = emailForwardingSectionHtml(efState);
+          void wireEmailForwardingSettings(mount as HTMLElement, () => void this.renderSettings());
+        }
+      } catch {
+        const mount = this.root.querySelector('#email-forwarding-mount');
+        if (mount) mount.innerHTML = '<h2>Email forwarding</h2><p class="muted">Could not load email forwarding settings.</p>';
+      }
+    })();
     wireGestureHelp(this.root);
     wireHiddenCards(this.root, () => void this.renderSettings());
     this.root.querySelector('#home-country')?.addEventListener('change', (ev) => {

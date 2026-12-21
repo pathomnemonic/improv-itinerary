@@ -166,6 +166,8 @@
           Improv Itinerary keeps your trips on your device. The app works
           offline and needs no account. Sync is optional and off by
           default. Your trips are only ever uploaded to us if you turn sync on.
+          If you enable email forwarding, we hold the email body temporarily
+          until your device picks it up or for at most seven days.
           A few features ask public services for map tiles, routes, weather,
           holidays and exchange rates; they are listed below, with exactly what
           each one sees. We run no analytics, show no advertising, do no
@@ -268,6 +270,7 @@
           <li><strong>Replan with AI</strong>: this helper is not active yet. When it is switched on, and only when you tap Replan with AI and have the cloud helper setting on, the times, lengths and place names of the one day you are replanning are sent to our server, and on to an AI model provider (Google or Groq) to propose a new order. Never your name, a booking or a booking reference: bookings are sent only as "Booked item". Nothing is sent until the helper is active.</li>
           <li><strong>Optional on device model download</strong> (Hugging Face): downloaded only if you turn that feature on.</li>
           <li><strong>Optional cloud reading of a confirmation</strong>: the text you choose to read with it is sent to our server to be parsed, and only when you use that feature.</li>
+          <li><strong>Optional email forwarding.</strong> If you enable forwarding, Cloudflare Email Routing and our Cloudflare Worker receive messages sent to your private forwarding address. The Worker discards attachments, including PDFs and images, and passes only the sender, the subject, the date, and the readable email body to our backend. We hold that content until your device has saved it and confirmed pickup, until you dismiss it, or until seven days after it arrives, whichever comes first; a cleanup job that runs every 15 minutes deletes what has expired. We keep content free delivery identifiers for seven days and short lived counters so a retried delivery cannot create a duplicate and abuse can be limited. Reading a booking out of an email happens on your device, and nothing is added to a trip without your review. Only if you have Pro and tap to try cloud reading on an email is that email's text sent through our server to Anthropic. Copies held in our providers' own backups follow their retention policies.</li>
           <li><strong>Feedback</strong>: only what you type, and the error log only if you tick the box to attach it.</li>
         </ul>
         <p>

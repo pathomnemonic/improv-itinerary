@@ -1,0 +1,10 @@
+name = "improv-email-router"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+
+[vars]
+# IMPROV_EMAIL_FUNCTION_URL is set at deploy time or via wrangler secret.
+
+# Secrets (set via `wrangler secret put`):
+# IMPROV_EMAIL_RECEIVER_SECRET
+# IMPROV_EMAIL_FUNCTION_URL

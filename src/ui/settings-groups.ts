@@ -48,6 +48,7 @@ export function groupOfCard(className: string): SettingsGroupKey | null {
       'settings-card--calendar-sync',
       'settings-card--notifications',
       'settings-card--cloud-parse',
+      'settings-card--email-forwarding',
       'settings-card--bundled-model',
     )
   ) {

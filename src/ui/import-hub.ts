@@ -18,6 +18,7 @@ import { geocodeImportItems } from '../parse/geocode';
 import { diffPlanAgainstTrip, diffReviewHtml, planAddsOnly, applyTickedMoves, type PlanDiff } from '../parse/plan-diff';
 import { dateLabel } from '../core/time';
 import { snapshotTrip, undoImport } from '../services/import-undo';
+import { getDefaultEmailInboxService, type EmailInboxService, type HeldEmailSummary, type LocalEmailDraft } from '../services/email-inbox';
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -60,11 +61,79 @@ function stepperHtml(add: boolean): string {
   );
 }
 
+function daysLeft(expiresAt: string): string {
+  const ms = new Date(expiresAt).getTime() - Date.now();
+  const days = Math.max(0, Math.ceil(ms / 86_400_000));
+  if (days === 0) return 'expires today';
+  if (days === 1) return '1 day left';
+  return days + ' days left';
+}
+
+function emailSectionHtml(
+  summaries: HeldEmailSummary[],
+  drafts: LocalEmailDraft[],
+  offline: boolean,
+  stale: boolean,
+): string {
+  const activeDrafts = drafts.filter((d) => d.state !== 'imported' && d.state !== 'dismissed');
+  if (summaries.length === 0 && activeDrafts.length === 0 && !offline) return '';
+
+  let body = '';
+
+  if (offline && summaries.length === 0 && activeDrafts.length === 0) {
+    body = '<p class="muted">You are offline. Your waiting emails will show when you are back online.</p>';
+  } else {
+    if (stale && summaries.length > 0) {
+      body += '<p class="muted">These may be out of date. The app will check when you are back online.</p>';
+    }
+
+    for (const s of summaries) {
+      body +=
+        '<div class="import-hub__email-row" data-email-id="' + esc(s.id) + '">' +
+        '<p><b>' + esc(s.subject || '(no subject)') + '</b><br>' +
+        '<span class="muted">' + esc(s.senderDisplay) + ' · ' + esc(daysLeft(s.expiresAt)) + '</span></p>' +
+        '<button type="button" class="btn-primary btn-sm" data-email-pickup="' + esc(s.id) + '">Read this email</button> ' +
+        '<button type="button" class="btn-tertiary btn-sm" data-email-dismiss-remote="' + esc(s.id) + '">Dismiss</button>' +
+        '</div>';
+    }
+
+    for (const d of activeDrafts) {
+      body +=
+        '<div class="import-hub__email-row" data-draft-id="' + esc(d.draftId) + '">' +
+        '<p><b>' + esc(d.subject || '(no subject)') + '</b> <span class="muted">(saved on this device)</span><br>' +
+        '<span class="muted">' + esc(d.senderDisplay) + '</span></p>';
+      if (!d.bodyAvailable) {
+        body +=
+          '<p class="muted">No supported booking was found in the email body. Attachments were not read. Nothing has been added to your trip.</p>' +
+          '<button type="button" class="btn-tertiary btn-sm" data-email-dismiss-draft="' + esc(d.draftId) + '">Dismiss</button>';
+      } else if (d.state === 'saved' || d.state === 'review_ready') {
+        body +=
+          '<button type="button" class="btn-primary btn-sm" data-email-review-draft="' + esc(d.draftId) + '">Review this email</button> ' +
+          '<button type="button" class="btn-tertiary btn-sm" data-email-dismiss-draft="' + esc(d.draftId) + '">Dismiss</button>';
+      } else if (d.state === 'needs_help') {
+        body +=
+          '<p class="muted">No supported booking was found in the email body. Attachments were not read. Nothing has been added to your trip.</p>' +
+          '<button type="button" class="btn-tertiary btn-sm" data-email-dismiss-draft="' + esc(d.draftId) + '">Dismiss</button>';
+      }
+      body += '</div>';
+    }
+  }
+
+  return (
+    '<section class="import-hub__emails" data-step1-only>' +
+    '<h3 role="heading" aria-level="2">Emails waiting</h3>' +
+    body +
+    '</section>'
+  );
+}
+
 export function importHubHtml(opts: { addToTrip?: boolean } = {}): string {
   const add = !!opts.addToTrip;
   return (
     '<div class="import-hub' + (add ? ' import-hub--add' : '') + '" data-first-step="' + (add ? 2 : 1) + '">' +
     stepperHtml(add) +
+    // Email section placeholder, populated by wiring.
+    '<div id="import-hub-emails"></div>' +
     (add
       ? ''
       : '<section class="import-step" data-step="1"><h3 role="heading" aria-level="2">What are you doing?</h3><div class="import-hub__intent" role="group" aria-label="What are you doing?">' +
@@ -214,7 +283,7 @@ export interface ImportHubDeps {
   repo: Repo;
   author: string;
   // Text that is not this app's own format goes to the document reader.
-  onOtherText: (text: string) => void;
+  onOtherText: (text: string, source?: { kind: 'email'; draftId: string }) => void;
   // After an import: where to go.
   onImported: (tripId: string) => void;
   // Called when the post-import dedupe removed duplicates.
@@ -226,6 +295,8 @@ export interface ImportHubDeps {
   // Add mode: the trip as it stands now (the app's own export, with the
   // traveler's edits), for the "update my trip with my AI" request.
   currentTripJson?: () => Promise<string>;
+  // Email inbox service override for tests.
+  emailInboxService?: EmailInboxService | null;
 }
 
 export async function copyText(text: string): Promise<boolean> {
@@ -252,6 +323,9 @@ export function showCutOffNote(root: ParentNode, textarea?: HTMLTextAreaElement 
   }
 }
 
+// Cache of held summaries for offline display.
+let _cachedSummaries: HeldEmailSummary[] | null = null;
+
 export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Promise<void> {
   const text = root.querySelector('#doc-import-text') as HTMLTextAreaElement | null;
   const file = root.querySelector('#doc-import-file') as HTMLInputElement | null;
@@ -259,6 +333,143 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
   const copied = root.querySelector('#import-copied') as HTMLElement | null;
   const review = root.querySelector('#import-hub-review') as HTMLElement | null;
   const form = root.querySelector('.import-hub') as HTMLElement | null;
+
+  // --- Email section wiring ---
+  const emailMount = root.querySelector('#import-hub-emails') as HTMLElement | null;
+  let emailService: EmailInboxService | null = deps.emailInboxService ?? null;
+  // Track the active email draftId so markImported can reach it from the import completion.
+  let activeEmailDraftId: string | null = null;
+
+  const renderEmailSection = (summaries: HeldEmailSummary[], drafts: LocalEmailDraft[], offline: boolean, stale: boolean): void => {
+    if (!emailMount) return;
+    emailMount.innerHTML = emailSectionHtml(summaries, drafts, offline, stale);
+    wireEmailActions();
+  };
+
+  const refreshEmails = async (): Promise<void> => {
+    if (!emailMount) return;
+    // Lazy resolve service.
+    if (!emailService && deps.emailInboxService === undefined) {
+      try {
+        emailService = await getDefaultEmailInboxService();
+      } catch {
+        emailService = null;
+      }
+    }
+    if (!emailService) {
+      emailMount.innerHTML = '';
+      return;
+    }
+
+    let summaries: HeldEmailSummary[] = [];
+    let offline = false;
+    let stale = false;
+    try {
+      summaries = await emailService.refresh();
+      _cachedSummaries = summaries;
+    } catch {
+      offline = true;
+      if (_cachedSummaries) {
+        summaries = _cachedSummaries;
+        stale = true;
+      }
+    }
+
+    let drafts: LocalEmailDraft[] = [];
+    try {
+      drafts = await emailService.drafts();
+    } catch { /* empty */ }
+
+    renderEmailSection(summaries, drafts, offline, stale);
+  };
+
+  const wireEmailActions = (): void => {
+    if (!emailMount || !emailService) return;
+    const svc = emailService;
+
+    emailMount.querySelectorAll<HTMLElement>('[data-email-pickup]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.emailPickup!;
+        btn.textContent = 'Saving...';
+        (btn as HTMLButtonElement).disabled = true;
+        void (async () => {
+          try {
+            const draft = await svc.pickup(id);
+            if (!draft.bodyAvailable) {
+              // Show guidance inline, re-render.
+              void refreshEmails();
+              return;
+            }
+            // Run through emlToText for consistency with the .eml path.
+            const bodyForParse = emlToText(
+              'From: ' + draft.senderDisplay + '\n' +
+              'Subject: ' + draft.subject + '\n' +
+              (draft.bodyText ? '\n' + draft.bodyText : ''),
+            );
+            activeEmailDraftId = draft.draftId;
+            deps.onOtherText(bodyForParse, { kind: 'email', draftId: draft.draftId });
+          } catch (e) {
+            if (err) err.textContent = 'Could not download the email. Try again.';
+          }
+        })();
+      });
+    });
+
+    emailMount.querySelectorAll<HTMLElement>('[data-email-review-draft]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const draftId = btn.dataset.emailReviewDraft!;
+        void (async () => {
+          try {
+            const drafts = await svc.drafts();
+            const draft = drafts.find((d) => d.draftId === draftId);
+            if (!draft) return;
+            if (!draft.bodyAvailable) {
+              void refreshEmails();
+              return;
+            }
+            const bodyForParse = emlToText(
+              'From: ' + draft.senderDisplay + '\n' +
+              'Subject: ' + draft.subject + '\n' +
+              (draft.bodyText ? '\n' + draft.bodyText : ''),
+            );
+            activeEmailDraftId = draft.draftId;
+            deps.onOtherText(bodyForParse, { kind: 'email', draftId: draft.draftId });
+          } catch {
+            if (err) err.textContent = 'Could not read the saved email.';
+          }
+        })();
+      });
+    });
+
+    emailMount.querySelectorAll<HTMLElement>('[data-email-dismiss-remote]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.emailDismissRemote!;
+        void (async () => {
+          try {
+            await svc.dismissRemote(id);
+            void refreshEmails();
+          } catch {
+            if (err) err.textContent = 'Could not dismiss the email. Try again.';
+          }
+        })();
+      });
+    });
+
+    emailMount.querySelectorAll<HTMLElement>('[data-email-dismiss-draft]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const draftId = btn.dataset.emailDismissDraft!;
+        void (async () => {
+          try {
+            await svc.dismissDraft(draftId);
+            void refreshEmails();
+          } catch { /* ignore */ }
+        })();
+      });
+    });
+  };
+
+  // Refresh emails on hub open.
+  void refreshEmails();
 
   // The trip brief: a draft kept on this device, folded into the plan prompt.
   const store = (() => {
@@ -570,6 +781,13 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
                 }
               } catch {
                 // A cleanup failure never breaks the import completion.
+              }
+              // Mark email draft as imported if this was an email import.
+              if (activeEmailDraftId && emailService) {
+                try {
+                  await emailService.markImported(activeEmailDraftId);
+                } catch { /* non-fatal */ }
+                activeEmailDraftId = null;
               }
               deps.onImported(res.trip.id);
             },
