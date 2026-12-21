@@ -52,3 +52,11 @@ Response to `docs/feature-completeness-audit-2026-12-20.md`, CLAUDE rows only. T
 - **E12 text size:** Settings, Make it yours, has Standard, Large and Larger; checked at 320 px with no horizontal overflow.
 - **Row 20, now built:** structured fields for every booking type (train, bus, ferry, cruise, car, taxi, transfer, event, restaurant, activity), table driven in `src/core/booking-fields.ts`; see `docs/import-format.md`.
 - **Feedback `app_id`:** the client sends `app_id='improv'`. Apply the `app_id` migration before the `delete_my_app_data` change; rows written earlier have a null `app_id` and the scoped delete skips them.
+
+## Update, Dec 21 (after the landing)
+
+- **A5, pull down on Today (owner ruling):** opens Adjust my day on release only; the space the pull opens carries the label, past the threshold it reads "Release to open" with one tick, and releasing short or pulling back up closes it. `src/ui/pull-down.ts` keeps the fleet's damping and progress and uses touch events for input: the pointer event version never progressed or opened under touch in Chromium, because the browser cancels the pointer stream when it takes a vertical drag at the top of a page.
+- **E1 caller side:** planned alerts carry a route to today's plan and a registered action type with one Open today button (`alert-actions`). Native behavior is unverified until a device build.
+- **Wallpaper (F-N3, F-N10, F-N11, F-N6):** WebView freed on a stalled page, `setLockScreen` validates its input and resolves after the set, the daily job runs every 24 hours with UPDATE, `renderLifelineSvg` defaults dpr to 1. Kotlin not compiled in the sandbox; needs a Codemagic or device build.
+- **CI:** the two PDF import worker tests were a real failure on the runner (worker path `/node_modules/...` under Vitest), fixed by `workerSource` in `src/services/pdf-extract.ts`. CI has no native build step, so no Kotlin or Swift is compiled there.
+- **Held until after Dec 27 (owner's risk call, relayed by Orion):** A3, A4, B1, B6, B7, B9.
