@@ -395,6 +395,11 @@ export function companionDisplayName(companions: Companion[], companionId: strin
 // completion): every expense with its resolved shares, the running
 // balance per member, the settle up payments, and the add form.
 // Guests are companions: nobody here needs an account.
+/** The expense form's currency list, exported for reuse by the profile (C8). */
+export const EXPENSE_CURRENCY_LIST: readonly string[] = [
+  'USD', 'EUR', 'GBP', 'JPY', 'THB', 'VND', 'KHR', 'INR', 'AUD', 'CAD',
+];
+
 export function moneyExpensesSectionHtml(
   trip: Trip,
   expenses: Expense[],

@@ -34,6 +34,31 @@ export class FakeElement {
     this.tagName = tag.toUpperCase();
   }
 
+  get classList(): {
+    add: (...names: string[]) => void;
+    remove: (...names: string[]) => void;
+    contains: (name: string) => boolean;
+  } {
+    const el = this;
+    const names = (): string[] => el.className.split(/\s+/).filter(Boolean);
+    return {
+      add: (...ns: string[]) => {
+        const cur = names();
+        for (const n of ns) if (!cur.includes(n)) cur.push(n);
+        el.className = cur.join(' ');
+      },
+      remove: (...ns: string[]) => {
+        el.className = names().filter((n) => !ns.includes(n)).join(' ');
+      },
+      contains: (n: string) => names().includes(n),
+    };
+  }
+
+  dispatchEvent(event: { type: string }): boolean {
+    this.dispatch(event.type, event);
+    return true;
+  }
+
   setAttribute(name: string, value: string): void {
     this.attributes.set(name, value);
   }

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Check, Day, Item } from '../src/core/types';
 import { buildSearchIndex, searchTrip } from '../src/core/search';
 import type { SearchGroup, SearchResult } from '../src/core/search';
-import { formatDate } from '../src/ui/search';
+import { readFileSync } from 'node:fs';
+import { formatDate, mountSearchView } from '../src/ui/search';
+import { FakeElement, installFakeDocument } from './fake-dom';
 
 const TRIP = 'trip-1';
 
@@ -222,5 +224,51 @@ describe('formatDate (search view)', () => {
   it('still formats the date part of a full timestamp', () => {
     expect(formatDate('2025-05-10T09:00:00Z')).toBe('Sat, May 10');
     expect(formatDate('2027-02-31T09:00:00Z')).toBe('2027-02-31T09:00:00Z');
+  });
+});
+
+// Gate G-C6: search input type and result routing.
+describe('search view rendering (G-C6)', () => {
+  it('renders the search input as type="search"', () => {
+    installFakeDocument();
+    const root = document.createElement('div') as unknown as FakeElement;
+    const handle = mountSearchView(root as unknown as HTMLElement, {
+      index: buildSearchIndex([], [], []),
+      onSelect: () => {},
+    });
+    const input = root.querySelector('input') as unknown as { type: string };
+    expect(input).not.toBeNull();
+    expect(input.type).toBe('search');
+    handle.destroy();
+  });
+
+  it('passes both dayId and itemId to the onSelect callback', () => {
+    installFakeDocument();
+    const root = document.createElement('div') as unknown as FakeElement;
+    let receivedDayId: string | null = null;
+    let receivedItemId: string | null = null;
+    const handle = mountSearchView(root as unknown as HTMLElement, {
+      index,
+      onSelect: (dayId: string | null, itemId: string | null) => {
+        receivedDayId = dayId;
+        receivedItemId = itemId;
+      },
+    });
+    const input = root.querySelector('input') as unknown as FakeElement & { value: string };
+    input.value = 'Alfama';
+    input.dispatch('input', {});
+    const button = root.querySelector('.search__result-button') as unknown as FakeElement;
+    expect(button).not.toBeNull();
+    button.click();
+    expect(receivedDayId).toBe('d1');
+    expect(receivedItemId).toBe('a1');
+    handle.destroy();
+  });
+
+  it('the app search callback routes to the item element (source pin)', () => {
+    const appSource = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
+    expect(appSource).toContain('onSelect: (dayId, itemId)');
+    expect(appSource).toContain("document.getElementById('item-' + itemId)");
+    expect(appSource).toContain('plan-item--highlight');
   });
 });

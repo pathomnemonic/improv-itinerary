@@ -5,6 +5,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { EMPTY_ACCOUNT_PROFILE, type AccountProfile } from '../core/profile';
 import { LocalProfileCache, ProfileService, SupabaseProfileRemote, type ProfileStatus } from '../services/profile-service';
+import { EXPENSE_CURRENCY_LIST } from './money-view';
 
 export const PROFILE_KEY = 'improv-itinerary.profile';
 export type Profile = AccountProfile;
@@ -52,13 +53,21 @@ function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-export function profileCardHtml(p: Profile, homeCurrency: string | null, status: ProfileStatus = 'signed-out'): string {
+export function profileCardHtml(p: Profile, homeCurrency: string | null, status: ProfileStatus = 'signed-out', countries: readonly string[] = []): string {
+  const passportValue = p.passport;
+  const currencyValue = homeCurrency || p.homeCurrency;
   return (
     '<section class="card settings-card settings-card--profile"><h2>Your profile</h2>' +
     '<p class="muted" id="profile-status">' + esc(profileStatusLine(status)) + '</p>' +
     '<label class="profile__field">Name<input id="profile-name" type="text" autocomplete="off" maxlength="80" value="' + esc(p.name) + '" /></label>' +
-    '<label class="profile__field">Passport (country)<input id="profile-passport" type="text" autocomplete="off" maxlength="80" placeholder="e.g. Portugal" value="' + esc(p.passport) + '" /></label>' +
-    '<label class="profile__field">Home currency<input id="profile-currency" type="text" autocomplete="off" maxlength="3" placeholder="e.g. EUR" value="' + esc(homeCurrency || p.homeCurrency) + '" /></label>' +
+    '<label class="profile__field">Passport (country)<select id="profile-passport" autocomplete="off">' +
+    '<option value=""' + (passportValue === '' ? ' selected' : '') + '>Not set</option>' +
+    countries.map((c) => '<option value="' + esc(c) + '"' + (c === passportValue ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
+    '</select></label>' +
+    '<label class="profile__field">Home currency<select id="profile-currency" autocomplete="off">' +
+    '<option value=""' + (currencyValue === '' ? ' selected' : '') + '>Not set</option>' +
+    EXPENSE_CURRENCY_LIST.map((c) => '<option value="' + esc(c) + '"' + (c === currencyValue ? ' selected' : '') + '>' + esc(c) + '</option>').join('') +
+    '</select></label>' +
     '</section>'
   );
 }

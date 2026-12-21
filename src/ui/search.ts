@@ -141,7 +141,7 @@ export function mountSearchView(
 
   const label = el('label', 'search__label', s.label);
   const input = document.createElement('input');
-  input.type = 'text';
+  input.type = 'search';
   input.className = 'search__input';
   input.placeholder = s.placeholder;
   input.setAttribute('aria-label', s.label);

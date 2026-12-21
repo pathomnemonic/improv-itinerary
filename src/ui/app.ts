@@ -3308,7 +3308,7 @@ export class App {
       '</header><main class="settings-page"><div data-settings-always>' +
       this.safeRecoveryNoticeHtml() +
       '</div>' + settingsHubHtml() +
-      profileCardHtml(loadProfile(profileStore()), profileService().get().homeCurrency || null, profileService().status()) +
+      profileCardHtml(loadProfile(profileStore()), profileService().get().homeCurrency || null, profileService().status(), gazetteerCountries()) +
       '<section class="card settings-card settings-card--traveler"><h2>Your traveler</h2><p class="muted">Who walks your day. Friends on shared trips see it by your name.</p>' + avatarPickerHtml({ avatar: profileService().get().avatar || readLook().avatar, skin: profileService().get().skin || readLook().skin } as import('./avatar').AvatarLook) + '</section>' +
       '<section class="card settings-card settings-card--appearance"><h2>Appearance</h2>' +
       '<p class="muted">Pick the colors that read best where you are. Stored on this device only.</p>' +
@@ -3352,7 +3352,7 @@ export class App {
       'screen where anyone holding the phone can see it. Plan titles are yours and can carry ' +
       'addresses or references, so you can keep them off the widget: it will show a plain label ' +
       'and the time instead. Stored on this device only.</p>' +
-      '<label class="settings-toggle"><input type="checkbox" id="glance-hide-titles"' +
+      '<label class="settings-toggle"><input type="checkbox" class="switch" id="glance-hide-titles"' +
       (readGlanceHideTitles() ? ' checked' : '') +
       ' /> Hide plan titles on the widget</label>' +
       '</section>' +
@@ -5460,7 +5460,15 @@ export class App {
         mountSearchView(searchEl as HTMLElement, {
           index: buildSearchIndex(days, allItems, allChecks),
           ask: (q) => askTrip(buildSearchIndex(days, allItems, allChecks), q, todayIso()),
-          onSelect: (dayId) => {
+          onSelect: (dayId, itemId) => {
+            if (itemId) {
+              const itemEl = document.getElementById('item-' + itemId);
+              if (itemEl) {
+                itemEl.scrollIntoView({ behavior: preferredScrollBehavior() });
+                itemEl.classList.add('plan-item--highlight');
+                return;
+              }
+            }
             if (dayId) {
               document.getElementById('day-' + dayId)?.scrollIntoView({ behavior: preferredScrollBehavior() });
             }

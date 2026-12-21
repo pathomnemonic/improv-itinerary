@@ -46,15 +46,22 @@ function select(id: string, label: string, value: string, options: readonly (rea
 
 function toggle(id: string, label: string, on: boolean, help?: string): string {
   return (
-    '<label class="tune__row tune__row--toggle"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' /> <span class="tune__label">' + esc(label) + '</span></label>' +
+    '<label class="tune__row tune__row--toggle settings-toggle"><input type="checkbox" class="switch" id="' + id + '"' + (on ? ' checked' : '') + ' /> <span class="tune__label">' + esc(label) + '</span></label>' +
     (help ? '<p class="muted tune__help">' + esc(help) + '</p>' : '')
   );
 }
 
-function timeOptions(from: number, to: number, step: number): (readonly [string, string])[] {
-  const out: (readonly [string, string])[] = [];
-  for (let m = from; m <= to; m += step) out.push([String(m), minutesToLabel(m)]);
-  return out;
+/** Render a time input for the tuning card. The value is stored as minutes since
+ *  midnight; the input shows and returns an HH:MM string. */
+function timeInput(id: string, label: string, valueMin: string, help?: string): string {
+  const minutes = Number(valueMin);
+  const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const mm = String(minutes % 60).padStart(2, '0');
+  return (
+    '<label class="tune__row" for="' + id + '"><span class="tune__label">' + esc(label) + '</span>' +
+    '<input type="time" id="' + id + '" autocomplete="off" class="tune__time" value="' + hh + ':' + mm + '" />' +
+    '</label>' + (help ? '<p class="muted tune__help">' + esc(help) + '</p>' : '')
+  );
 }
 
 function suggestionsHtml(list: readonly PrefSuggestion[]): string {
@@ -86,10 +93,10 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     select('tune-distance', 'Distance', p.distanceUnit, [['km', 'Kilometres'], ['mi', 'Miles']]) +
     select('tune-temp', 'Temperature', p.tempUnit, [['c', 'Celsius'], ['f', 'Fahrenheit']]) +
     select('tune-pace', 'I walk', p.walkPace, [['slow', 'Slow'], ['average', 'Average'], ['fast', 'Fast']], 'Changes the walking times the app works out for you.') +
-    select('tune-wake', 'My day usually starts at', String(p.wakeMin), timeOptions(5 * 60, 11 * 60, 30), 'Starts earlier than this cost extra Energy.') +
-    select('tune-lunch', 'Lunch is usually around', String(p.lunchMin), timeOptions(11 * 60, 15 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
-    select('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), timeOptions(17 * 60, 21 * 60, 30), 'Used to warn when a day leaves no room to eat.') +
-    select('tune-wind', 'I usually wind down by', String(p.windDownMin), timeOptions(19 * 60, 25 * 60, 30), 'Finishing later than this costs extra Energy.') +
+    timeInput('tune-wake', 'My day usually starts at', String(p.wakeMin), 'Starts earlier than this cost extra Energy.') +
+    timeInput('tune-lunch', 'Lunch is usually around', String(p.lunchMin), 'Used to warn when a day leaves no room to eat.') +
+    timeInput('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), 'Used to warn when a day leaves no room to eat.') +
+    timeInput('tune-wind', 'I usually wind down by', String(p.windDownMin), 'Finishing later than this costs extra Energy.') +
     select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full'], ['quiet', 'Cards only'], ['off', 'Off']], 'Full adds confetti. Cards only keeps the end of day card.') +
     select('tune-density', 'Spacing', p.density, [['comfortable', 'Comfortable'], ['standard', 'Standard'], ['compact', 'Compact']], 'How much room the screens give each row.') +
     select('tune-bench', 'Ideas under each day', p.benchFold, [['auto', 'Long trips'], ['open', 'Open'], ['folded', 'Folded']], 'Long trips scroll a lot. Folded Ideas stay one tap away.') +
@@ -101,6 +108,12 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     '<p><button type="button" class="btn-tertiary" id="tune-reset">Put everything back</button></p>' +
     '</section>'
   );
+}
+
+/** Parse an HH:MM time string back to minutes since midnight. */
+function timeToMinutes(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + (m || 0);
 }
 
 export function wireTuningSettings(root: ParentNode, onChange: () => void, suggestions: readonly PrefSuggestion[] = []): void {
@@ -147,11 +160,11 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
   on('tune-distance', (e) => setPrefs({ distanceUnit: e.value as DistanceUnit }));
   on('tune-temp', (e) => setPrefs({ tempUnit: e.value as TempUnit }));
   on('tune-pace', (e) => setPrefs({ walkPace: e.value as WalkPace }));
-  on('tune-wake', (e) => setPrefs({ wakeMin: Number(e.value) }));
-  on('tune-wind', (e) => setPrefs({ windDownMin: Number(e.value) }));
+  on('tune-wake', (e) => setPrefs({ wakeMin: timeToMinutes(e.value) }));
+  on('tune-wind', (e) => setPrefs({ windDownMin: timeToMinutes(e.value) }));
   for (const k of INTEREST_KEYS) on('tune-int-' + k, (e) => setPrefs({ interestWeights: { [k]: Number(e.value) } as never }));
-  on('tune-lunch', (e) => setPrefs({ lunchMin: Number(e.value) }));
-  on('tune-dinner', (e) => setPrefs({ dinnerMin: Number(e.value) }));
+  on('tune-lunch', (e) => setPrefs({ lunchMin: timeToMinutes(e.value) }));
+  on('tune-dinner', (e) => setPrefs({ dinnerMin: timeToMinutes(e.value) }));
   on('tune-celebrate', (e) => setPrefs({ celebrations: e.value as Celebrations }));
   on('tune-density', (e) => {
     setPrefs({ density: e.value as Density });

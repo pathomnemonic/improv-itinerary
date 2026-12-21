@@ -30,7 +30,7 @@ export function locationCardHtml(enabled: boolean): string {
     '<p class="muted">' +
     LOCATION_EXPLANATION.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
     '</p>' +
-    '<label class="settings-toggle"><input type="checkbox" id="location-share"' +
+    '<label class="settings-toggle"><input type="checkbox" class="switch" id="location-share"' +
     (enabled ? ' checked' : '') +
     ' /> Show where I am</label>' +
     '<p class="muted" id="location-status" role="status"></p>' +

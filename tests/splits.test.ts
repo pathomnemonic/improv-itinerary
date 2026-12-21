@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { formatCents, perPersonTotals, splitCost } from '../src/core/money';
+import { moneyExpensesSectionHtml } from '../src/ui/money-view';
+import type { Companion, Expense, Trip } from '../src/core/types';
+import { EMPTY_ECB_TABLE } from '../src/core/ecb';
+import type { EcbRatesResult } from '../src/services/ecb-rates';
 import type { CostSplit, Item } from '../src/core/types';
 
 // Split costs for group trips: integer cents, remainder to the earliest
@@ -161,5 +166,48 @@ describe('formatCents', () => {
     expect(formatCents(1200)).toBe('12.00');
     expect(formatCents(33)).toBe('0.33');
     expect(formatCents(0)).toBe('0.00');
+  });
+});
+
+// Gate G-C7: the expense form hides the split mode you did not choose.
+// On current main the mechanism is the members container's data-mode:
+// bindCommon syncs it from the Split segmented control, and style.css
+// shows only the matching mode's share inputs. (The MN3 hand back's
+// alternate mechanism, data-split-mode attributes with an inline
+// display:none on the percent input, was not landed: the inline style
+// would override the data-mode CSS and percent inputs could never
+// appear. Settlement: build-mn3-settlement.md.)
+describe('expense form split mode visibility (G-C7)', () => {
+  const trip: Trip = {
+    id: 'trip_test',
+    title: 'Test',
+    startDate: '2027-06-01',
+    endDate: '2027-06-02',
+    destinations: ['Testville'],
+    createdBy: 'u1',
+    createdAtISO: '2027-01-01T00:00:00Z',
+  };
+  const companions: Companion[] = [{ id: 'c1', tripId: 'trip_test', name: 'Ana', createdBy: 'u1' }];
+  const ecb: EcbRatesResult = { table: EMPTY_ECB_TABLE, stale: true, fetchedOn: null };
+
+  it('renders both modes of share inputs inside the members container', () => {
+    const html = moneyExpensesSectionHtml(trip, [] as Expense[], companions, 'EUR', ecb);
+    expect(html).toContain('money__expense-members');
+    expect(html).toContain('name="exp-custom-');
+    expect(html).toContain('name="exp-percent-');
+    // No inline hiding: visibility belongs to the data-mode CSS alone.
+    expect(html).not.toContain('style="display:none"');
+  });
+
+  it('style.css hides both share inputs until data-mode names one', () => {
+    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+    expect(css).toContain('.money__expense-members input[name^="exp-custom-"]');
+    expect(css).toContain('.money__expense-members[data-mode="custom"] input[name^="exp-custom-"]');
+    expect(css).toContain('.money__expense-members[data-mode="percent"] input[name^="exp-percent-"]');
+  });
+
+  it('the app syncs the container data-mode from the Split control', () => {
+    const app = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
+    expect(app).toContain("members.dataset.mode = modeGroup.dataset.value || 'equal'");
   });
 });
