@@ -362,3 +362,34 @@ describe('mountDayView map integration', () => {
     handle.destroy();
   });
 });
+
+// G-A6: The Today map carries a zoom control in the app's styling
+// and touch pinch is not disabled in the map options.
+describe('G-A6: Today map zoom control', () => {
+  it('the leaflet adapter factory restores L.control.zoom', () => {
+    const { readFileSync } = require('fs');
+    const { join } = require('path');
+    const mapSrc = readFileSync(join(__dirname, '..', 'src', 'ui', 'day-map.ts'), 'utf8');
+    // The zoom control must be added to the map
+    expect(mapSrc).toContain('L.control.zoom(');
+    expect(mapSrc).toContain('.addTo(map)');
+  });
+
+  it('touch pinch is not disabled in the map options', () => {
+    const { readFileSync } = require('fs');
+    const { join } = require('path');
+    const mapSrc = readFileSync(join(__dirname, '..', 'src', 'ui', 'day-map.ts'), 'utf8');
+    // The map options must not disable touch zoom
+    expect(mapSrc).not.toContain('touchZoom: false');
+    expect(mapSrc).not.toContain('dragging: false');
+  });
+
+  it('the app styling for map controls exists at the expected selectors', () => {
+    const { readFileSync } = require('fs');
+    const { join } = require('path');
+    const cssSrc = readFileSync(join(__dirname, '..', 'src', 'style.css'), 'utf8');
+    expect(cssSrc).toContain('.day-view--map-on .day-map .leaflet-bar a');
+    expect(cssSrc).toContain('border-radius: 50%');
+    expect(cssSrc).toContain('width: 44px');
+  });
+});

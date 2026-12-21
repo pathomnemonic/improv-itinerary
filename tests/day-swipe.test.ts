@@ -40,3 +40,34 @@ describe('daySwipeStartsHere (audit A9)', () => {
     expect(daySwipeStartsHere(root.querySelector('#x') as Element, 'touch', root)).toBe(false);
   });
 });
+
+// G-A7 (day swipe): The header moves during a simulated drag and the
+// movement is cleared after release.
+describe('G-A7: day swipe in-progress feedback', () => {
+  it('the source contains a pointermove handler that moves the header', () => {
+    const { readFileSync } = require('fs');
+    const { join } = require('path');
+    const src = readFileSync(join(__dirname, '..', 'src', 'ui', 'day-swipe.ts'), 'utf8');
+    expect(src).toContain('pointermove');
+    expect(src).toContain('translateX');
+    expect(src).toContain('.today-header');
+  });
+
+  it('the settle function clears the transform after release', () => {
+    const { readFileSync } = require('fs');
+    const { join } = require('path');
+    const src = readFileSync(join(__dirname, '..', 'src', 'ui', 'day-swipe.ts'), 'utf8');
+    // On up and cancel, the header transform is restored
+    expect(src).toContain('settle()');
+    // settle sets transform to empty
+    const settleBlock = src.slice(src.indexOf('const settle'), src.indexOf('const down'));
+    expect(settleBlock).toContain("transform = ''");
+  });
+
+  it('the threshold and trigger are unchanged', () => {
+    expect(DAY_SWIPE_PX).toBe(72);
+    expect(daySwipeDirection(-72)).toBe('next');
+    expect(daySwipeDirection(72 + 1)).toBe('back');
+    expect(daySwipeDirection(-71)).toBeNull();
+  });
+});

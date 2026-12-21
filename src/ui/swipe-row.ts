@@ -116,7 +116,13 @@ export function attachSwipe(row: HTMLElement, options: SwipeOptions): SwipeHandl
   const onDown = (e: PointerEvent): void => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     // Never start a swipe from a control: taps on buttons stay taps.
-    if ((e.target as HTMLElement | null)?.closest('button, a, input, select, textarea, summary')) return;
+    // A plan row's face is its summary, so a drag may start there: the
+    // axis lock below keeps scrolls and taps (which still toggle the
+    // row) exactly as they were, and only a clearly horizontal drag
+    // becomes a swipe.
+    const t = e.target as HTMLElement | null;
+    if (t?.closest('button, a, input, select, textarea')) return;
+    if (t?.closest('summary') && !row.classList.contains('plan-row')) return;
     active = true;
     axis = 'undecided';
     pointerId = e.pointerId;
