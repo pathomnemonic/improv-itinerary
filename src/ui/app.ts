@@ -204,7 +204,7 @@ import {
   talliesFor,
 } from '../core/votes';
 import { strings as s } from '../i18n/en';
-import { buildSearchIndex } from '../core/search';
+import { buildSearchIndex, searchTrip } from '../core/search';
 import { checksDueOn, dueTodayLabel } from '../core/day-context';
 import { stayCheckOutsForDay, stayNightLabel, stayPresenceForDay, stayingAtLine, type StayPresence } from '../core/stay-days';
 import { mountSearchView } from './search';
@@ -2454,6 +2454,7 @@ export class App {
       // path the secondary (iteration 8, shell and review leg):
       // the guided builder is the product's distinctive promise,
       // so the filled style sits on it, not on the blank start.
+      '<section class="card" id="past-trips-section"></section>' +
       '<div class="home-create">' +
       // The AI route leads: it is the most accurate way to get a whole
       // trip, so it carries the primary treatment (Dec 5, 2026). It
@@ -2559,8 +2560,104 @@ export class App {
       });
     });
     this.root.querySelectorAll('[data-doc-sheet-close]').forEach((el) => {
-      el.addEventListener('click', closeDocSheet);
-    });
+          el.addEventListener('click', closeDocSheet);
+        });
+        // F2 item 97: Duplicate form handler is on the class (showDuplicateForm).
+    // F2: Past trips archive and search
+    {
+      const archiveMount = this.root.querySelector('#past-trips-section') as HTMLElement | null;
+      if (archiveMount) {
+        const todayStr = todayIso();
+        const pastTrips = visibleTrips
+          .filter((t) => t.endDate < todayStr)
+          .sort((a, b) => b.endDate.localeCompare(a.endDate));
+        if (pastTrips.length > 0) {
+          const heading = document.createElement('h2');
+          heading.textContent = 'Past trips';
+          archiveMount.appendChild(heading);
+
+          const searchBox = document.createElement('input');
+          searchBox.type = 'search';
+          searchBox.className = 'archive__search';
+          searchBox.placeholder = 'Search past trips';
+          searchBox.setAttribute('autocomplete', 'off');
+          archiveMount.appendChild(searchBox);
+
+          const resultsDiv = document.createElement('div');
+          resultsDiv.className = 'archive__results';
+          archiveMount.appendChild(resultsDiv);
+
+          const listEl = document.createElement('ul');
+          listEl.className = 'plain archive__list';
+          for (const t of pastTrips) {
+            const li = document.createElement('li');
+            li.className = 'trip-row';
+            const link = document.createElement('a');
+            link.href = '#/trip/' + t.id + '/today';
+            link.className = 'trip-row__link';
+            link.textContent = t.title + ' · ' + t.startDate + ' to ' + t.endDate;
+            li.appendChild(link);
+
+            // F2 item 97: Duplicate action
+            const dupBtn = document.createElement('button');
+            dupBtn.type = 'button';
+            dupBtn.className = 'btn-secondary archive__duplicate';
+            dupBtn.textContent = 'Duplicate';
+            dupBtn.addEventListener('click', () => {
+              this.showDuplicateForm(t.id, t.title);
+            });
+            li.appendChild(dupBtn);
+
+            listEl.appendChild(li);
+          }
+          archiveMount.appendChild(listEl);
+
+          // Search handler
+          let archiveIndices: Map<string, ReturnType<typeof buildSearchIndex>> | null = null;
+          const buildIndices = async () => {
+            if (archiveIndices) return archiveIndices;
+            const map = new Map<string, ReturnType<typeof buildSearchIndex>>();
+            for (const t of pastTrips) {
+              const days = await this.repo.listDays(t.id);
+              const items = await this.repo.listTripItems(t.id);
+              const checks = await this.repo.listChecks(t.id);
+              map.set(t.id, buildSearchIndex(days, items, checks));
+            }
+            archiveIndices = map;
+            return map;
+          };
+          searchBox.addEventListener('input', async () => {
+            const q = searchBox.value.trim();
+            resultsDiv.replaceChildren();
+            if (!q) return;
+            const indices = await buildIndices();
+            for (const t of pastTrips) {
+              const idx = indices.get(t.id);
+              if (!idx) continue;
+              const groups = searchTrip(idx, q);
+              if (groups.length === 0) continue;
+              const tripHead = document.createElement('h3');
+              tripHead.textContent = t.title;
+              resultsDiv.appendChild(tripHead);
+              for (const group of groups) {
+                for (const result of group.results) {
+                  const p = document.createElement('p');
+                  const link = document.createElement('a');
+                  link.href = group.dayId
+                    ? '#/trip/' + t.id + '/day/' + group.dayId
+                    : '#/trip/' + t.id + '/today';
+                  link.textContent =
+                    result.title +
+                    (group.date ? ' (day ' + group.date + ')' : '');
+                  p.appendChild(link);
+                  resultsDiv.appendChild(p);
+                }
+              }
+            }
+          });
+        }
+      }
+    }
     const docError = this.root.querySelector('#doc-import-error') as HTMLElement | null;
     wireImportHub(this.root, {
       repo: this.repo,
@@ -10734,7 +10831,55 @@ export class App {
     }
   }
 
-  // ---------- Discover view ----------
+  // ---------- Duplicate trip ----------
+
+    private showDuplicateForm(sourceTripId: string, sourceTitle: string): void {
+      const overlay = document.createElement('div');
+      overlay.className = 'sheet';
+      overlay.innerHTML =
+        '<div class="sheet__scrim"></div>' +
+        '<div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Duplicate trip">' +
+        '<div class="sheet__handle" aria-hidden="true"></div>' +
+        '<h2>Duplicate trip</h2>' +
+        '<form id="duplicate-form">' +
+        '<p class="muted">Creates a copy with new dates. Photos, expenses and recaps are not copied.</p>' +
+        '<label>Title <input name="title" value="' + sourceTitle + ' again" autocomplete="off" /></label>' +
+        '<label>New start date <input name="start" type="date" required autocomplete="off" /></label>' +
+        '<button type="submit" class="btn-primary">Duplicate</button>' +
+        '<button type="button" class="btn-secondary" data-dup-close>Cancel</button>' +
+        '</form></div>';
+      this.root.appendChild(overlay);
+      const startInput = overlay.querySelector('input[name="start"]') as HTMLInputElement;
+      startInput.valueAsDate = new Date();
+      overlay.querySelector('[data-dup-close]')?.addEventListener('click', () => overlay.remove());
+      overlay.querySelector('.sheet__scrim')?.addEventListener('click', () => overlay.remove());
+      const form = overlay.querySelector('#duplicate-form') as HTMLFormElement;
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(form);
+        const title = (fd.get('title') as string)?.trim() || (sourceTitle + ' again');
+        const start = fd.get('start') as string;
+        if (!start) return;
+        const { duplicateTrip } = await import('../core/trip-duplicate');
+        const result = await duplicateTrip(this.repo, sourceTripId, start, {
+          title,
+          createdBy: 'local',
+          nowISO: new Date().toISOString(),
+        });
+        await this.repo.saveTrip(result.trip);
+        for (const d of result.days) await this.repo.saveDay(d);
+        for (const i of result.items) await this.repo.saveItem(i);
+        for (const b of result.branches) await this.repo.saveBranch(b);
+        for (const c of result.checks) await this.repo.saveCheck(c);
+        for (const p of result.packing) await this.repo.savePackingItem(p);
+        for (const g of result.guide) await this.repo.saveGuideNote(g);
+        for (const ct of result.contacts) await this.repo.saveEmergencyContact(ct);
+        overlay.remove();
+        await this.render();
+      });
+    }
+
+    // ---------- Discover view ----------
 
   // The catalog for the trip's destinations, grouped by kind, with
   // on device recommendations for a chosen day (ui/discover.ts over

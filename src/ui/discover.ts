@@ -20,6 +20,8 @@ import {
   recommendForDay,
   type DiscoverKind,
 } from '../core/discover';
+// F2: collections
+import { collectionsForCity, type CityCollection } from '../core/collections';
 
 export const DISCOVER_STRINGS = {
   heading: 'Find new',
@@ -33,6 +35,7 @@ export const DISCOVER_STRINGS = {
   all: 'All',
   stayWhy: 'Why here',
   stayNear: 'Near',
+  collections: 'Collections', // F2
 };
 
 const S = DISCOVER_STRINGS;
@@ -105,15 +108,13 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
   let city: string | null = saved.city;
   let kind: DiscoverKind | null = saved.kind;
   let dayId: string | null = saved.dayId;
+  // F2: when a collection is selected, its name; null means show the main view
+  let activeCollection: string | null = null;
 
   const root = document.createElement('section');
   root.className = 'discover';
   container.appendChild(root);
 
-  /** The catalog city a name resolves to, or null when the catalog
-   *  does not cover it. A day's derived city is often not a catalog
-   *  city at all: cityForDay falls back to the day's own title when
-   *  no booking on the day yields a place. */
   const catalogCityCache = new Map<string, string | null>();
   function catalogCity(name: string | null | undefined): string | null {
     if (!name) return null;
@@ -124,8 +125,6 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     return result;
   }
 
-  // A day's derived city, computed once per render pass (the cache is
-  // cleared when a render starts), not once per day per prior day.
   const dayCityCache = new Map<string, string | null>();
   function derivedCatalogCity(day: Day): string | null {
     if (dayCityCache.has(day.id)) return dayCityCache.get(day.id) ?? null;
@@ -134,13 +133,6 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     return result;
   }
 
-  /** The place a day belongs to on this screen: the day's own
-   *  derived catalog city, else the nearest earlier day in the trip
-   *  whose derivation yields one (a boat day between two Bangkok
-   *  days is still a Bangkok day), else the trip's first catalog
-   *  city. The day picker, the catalog on show, the picked set, and
-   *  the recommendations gate all read the day through this, so
-   *  changing the day always changes the screen. */
   function resolvedCityForDay(day: Day, cities: readonly string[]): string | null {
     const own = derivedCatalogCity(day);
     if (own) return own;
@@ -218,10 +210,6 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
       toBench.addEventListener('click', () => {
         if (forDay) state.onAddToBench(candidate, forDay);
       });
-      // With no day to land on (a trip that has destinations but no
-      // days yet), dayId is null and the handlers above can only
-      // swallow the tap. Render the buttons disabled instead of live
-      // and silent (code review pass 3, slice 15, finding 4).
       if (forDay === null) {
         toDay.disabled = true;
         toBench.disabled = true;
@@ -234,8 +222,6 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
 
   function render(): void {
     if (destroyed) return;
-    // A render rebuilds every control, so remember which one had focus
-    // (by its class and label) and give it back afterwards.
     const focused = document.activeElement as HTMLElement | null;
     const focusKey =
       focused && root.contains(focused) ? { cls: focused.className, label: focused.textContent ?? '', tag: focused.tagName } : null;
@@ -263,7 +249,6 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     }
     if (city === null || !cities.includes(city)) city = cities[0];
     if (dayId === null || !state.days.some((d) => d.id === dayId)) {
-      // A day in the city on show, or none: never a day in another city.
       const inCity = state.days.find((d) => resolvedCityForDay(d, cities) === city);
       dayId = inCity?.id ?? null;
     }
@@ -279,7 +264,8 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
         chip.addEventListener('click', () => {
           city = c;
           dayId = null;
-          kind = null; // a new city opens unfiltered
+          kind = null;
+          activeCollection = null; // F2: reset collection on city change
           render();
         });
         cityRow.appendChild(chip);
@@ -287,8 +273,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
       root.appendChild(cityRow);
     }
 
-    // The target day: every add lands here, and recommendations
-    // are ranked for it.
+    // The target day picker
     const picker = document.createElement('label');
     picker.className = 'discover__day-picker';
     const select = document.createElement('select');
@@ -329,6 +314,35 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
       root.appendChild(note);
     }
 
+    // F2: If a collection is active, render its places and a back button
+    if (activeCollection && city) {
+      const collections = collectionsForCity(city);
+      const col = collections.find((c) => c.name === activeCollection);
+      if (col) {
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'discover__chip discover__chip--back';
+        back.textContent = 'Back to Discover';
+        back.addEventListener('click', () => {
+          activeCollection = null;
+          render();
+        });
+        root.appendChild(back);
+
+        const heading = document.createElement('h2');
+        heading.textContent = col.name;
+        root.appendChild(heading);
+
+        const picked = new Set(pickedCandidatesInTrip(state.items, city).map((c) => c.id));
+        for (const candidate of col.places) {
+          root.appendChild(placeCard(candidate, picked, undefined, dayId));
+        }
+        return;
+      }
+      // Collection not found (city changed?), fall through to main view
+      activeCollection = null;
+    }
+
     const kindRow = document.createElement('div');
     kindRow.className = 'discover__kinds';
     const allChip = document.createElement('button');
@@ -353,14 +367,37 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
     }
     root.appendChild(kindRow);
 
+    // F2: Collections section for this city
+    if (city) {
+      const collections = collectionsForCity(city);
+      if (collections.length > 0) {
+        const colSection = document.createElement('section');
+        colSection.className = 'discover__collections';
+        const colHeading = document.createElement('h2');
+        colHeading.textContent = S.collections;
+        colSection.appendChild(colHeading);
+        const colRow = document.createElement('div');
+        colRow.className = 'discover__collections-row';
+        for (const col of collections) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'discover__collection-entry';
+          btn.textContent = col.name + ' (' + col.places.length + ')';
+          btn.addEventListener('click', () => {
+            activeCollection = col.name;
+            render();
+          });
+          colRow.appendChild(btn);
+        }
+        colSection.appendChild(colRow);
+        root.appendChild(colSection);
+      }
+    }
+
     const picked = new Set(pickedCandidatesInTrip(state.items, city).map((c) => c.id));
     const targetDay = state.days.find((d) => d.id === dayId) ?? null;
     let recommendedIds = new Set<string>();
 
-    // Recommendations for the target day, when the day resolves to
-    // the city on show. The strip stays above the groups under a
-    // kind filter too, so the chosen day drives the screen either
-    // way. Every card carries its reason line.
     if (targetDay && resolvedCityForDay(targetDay, cities) === city) {
       const recommendations = recommendForDay({
         day: targetDay,
@@ -403,12 +440,6 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
         card.append(name, why, near);
         section.appendChild(card);
       }
-      // A place already on the itinerary is not a suggestion any
-      // more, so it leaves the group. The one exception: when every
-      // place in the group is already picked, they stay with their
-      // Added treatment rather than the group vanishing.
-      // A place already shown in the recommendations strip is not shown
-      // a second time.
       const fresh = group.places.filter((c) => !picked.has(c.id) && !recommendedIds.has(c.id));
       const shown = fresh.length > 0 ? fresh : group.places.filter((c) => !recommendedIds.has(c.id));
       for (const candidate of shown) {

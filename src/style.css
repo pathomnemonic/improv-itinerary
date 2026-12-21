@@ -7740,8 +7740,7 @@ section.today-shell > h3 {
 
 .startup__bv { font-size: var(--type-body); font-weight: 800; }
 
-/* =====================================================================
-   UI phase 3 (Nov 30, 2026): the system pass from the Gemini set B
+/* ==============================================================   UI phase 3 (Nov 30, 2026): the system pass from the Gemini set B
    verdict. One token layer with semantic roles, a display face paired
    with the UI sans, tabular numerals on every time bearing element, a
    4pt spacing grid with one card anatomy, a real segmented control,
@@ -8093,8 +8092,7 @@ button {
   color: var(--role-choice-dark);
 }
 
-/* =====================================================================
-   UI phase 3, pass 2 (Nov 30, 2026): the convergent panel points from
+/* ==============================================================   UI phase 3, pass 2 (Nov 30, 2026): the convergent panel points from
    Gemini, GenAI Claude Opus 4.6, and GenAI GPT 6.1 Sol on set B.
    GPT's layout contract first, then solid cards over dashed debug
    outlines, a thinner journey route with smaller nodes, destination
@@ -8220,8 +8218,7 @@ ul.plain > li.trip-row {
   margin: var(--space-3) 0;
 }
 
-/* =====================================================================
-   UI phase 3, pass 3 (iteration 3, Nov 30, 2026): the panel synthesis
+/* ==============================================================   UI phase 3, pass 3 (iteration 3, Nov 30, 2026): the panel synthesis
    on set D (Gemini, GenAI Claude Opus 4.6, GenAI GPT 6.1 Sol).
    Correctness first, then the sequence timeline, then the system:
    type roles with the serif kept for trip names and day titles only,
@@ -8915,8 +8912,7 @@ ul.plain > li.trip-row {
   display: flex;
 }
 
-/* =====================================================================
-   Iteration 4 pass (panel synthesis, Nov 30, 2026). One button system
+/* ==============================================================   Iteration 4 pass (panel synthesis, Nov 30, 2026). One button system
    (item 1): the primary is the filled teal everywhere, the secondary
    is a 1px outline with a transparent fill on light ground, and the
    danger action is red text only at rest, with no fill and no border.
@@ -9308,8 +9304,7 @@ main[data-day-map-sheet='on'] .journey__gap-line {
 .today-shell[data-tod='night'] .journey {
   background: linear-gradient(180deg, rgba(64, 84, 178, 0.14), rgba(6, 10, 30, 0.1) 60%, transparent);
 }
-/* =====================================================================
-   UI phase 3, leg E (Nov 30, 2026): Settings and the Trip hub join
+/* ==============================================================   UI phase 3, leg E (Nov 30, 2026): Settings and the Trip hub join
    the system. Page and card titles take the title token instead of
    the ad hoc 24px and 19px sizes, the half step sizes leave the
    settings rows and the hub link lists, form controls take a role
@@ -9527,8 +9522,7 @@ main.trip-hub .card ul.plain.hub-links li a::after {
     transition: none;
   }
 }
-/* =====================================================================
-   UI phase 3, Documents and vault leg (Nov 30, 2026): the Documents
+/* ==============================================================   UI phase 3, Documents and vault leg (Nov 30, 2026): the Documents
    page in every state (loading, empty, populated, locked), the ticket
    wallet section above its list (populated and empty), the ticket
    pass in its flight, stay, and transport forms (with a document and
@@ -9912,8 +9906,7 @@ main.trip-hub .card ul.plain.hub-links li a::after {
     transition: none;
   }
 }
-/* =====================================================================
-   UI phase 3, Kit and phrases leg (Nov 30, 2026): the Kit hub, the
+/* ==============================================================   UI phase 3, Kit and phrases leg (Nov 30, 2026): the Kit hub, the
    Tasks page, Packing, Essentials (safety card, entry forms, Where
    am I), survival phrases and the phrase show card, and Learn the
    trip come onto the system. Every size below is a type token, every
@@ -10537,8 +10530,7 @@ a.where-am-i__action {
   }
 }
 
-/* =====================================================================
-   UI phase 3, import and add leg (Nov 30, 2026): the Builder steps,
+/* ==============================================================   UI phase 3, import and add leg (Nov 30, 2026): the Builder steps,
    the Plan page's Add to this trip tools (paste review, calendar
    file offers, the changed reimport notice, flag sources), the
    bench overflow notice, the share target receive page, and the
@@ -10809,8 +10801,7 @@ a.where-am-i__action {
   }
 }
 
-/* =====================================================================
-   UI phase 3, share and export leg (Nov 30, 2026): the Exports page,
+/* ==============================================================   UI phase 3, share and export leg (Nov 30, 2026): the Exports page,
    the Share receive pages, and the Trip hub Share card join the
    system. Their component rules above keep their structure; this
    layer brings their type onto the scale (no half steps), their
@@ -11220,8 +11211,7 @@ a.where-am-i__action {
   margin: 0 0 var(--space-2);
 }
 
-/* =====================================================================
-   UI fleet leg F (Nov 30, 2026): Onboarding and empty states.
+/* ==============================================================   UI fleet leg F (Nov 30, 2026): Onboarding and empty states.
    The startup flow (steps 1 to 4), the global fallback states (trip
    not found, Today with no days), and the day list empty state join
    the phase 3 system. This layer governs those surfaces only: type
@@ -11540,8 +11530,7 @@ a.where-am-i__action {
   margin: var(--space-3) var(--space-1) var(--space-4);
 }
 
-/* =====================================================================
-   UI phase 3, leg G (Nov 30, 2026): Memories and money. The Money
+/* ==============================================================   UI phase 3, leg G (Nov 30, 2026): Memories and money. The Money
    page in full (overview, exchange rates, split costs, statement
    import), the Album, Trip Wrapped, the Ghost trail, and Highlights
    come onto the system: type only from the scale, semantic role
@@ -12534,8 +12523,7 @@ a.where-am-i__action {
   }
 }
 
-/* =====================================================================
-   Iteration 8, shell and review leg: the button system, named.
+/* ==============================================================   Iteration 8, shell and review leg: the button system, named.
    The set I panel counted at least four button styles across the
    proof screens with no visible system. There are exactly four
    treatments now, each with a name, a class, and a rule for when
@@ -12854,8 +12842,7 @@ a.btn-secondary:not(.button) {
   color: #33404d;
 }
 
-/* =====================================================================
-   Iteration 11, leg D: the change accent's card mark, and the
+/* ==============================================================   Iteration 11, leg D: the change accent's card mark, and the
    Journey rail as Today's hero.
    ===================================================================== */
 
@@ -13357,8 +13344,7 @@ section.today-shell > h3:has(+ #today-next-detail) {
   overflow-wrap: break-word;
 }
 
-/* =====================================================================
-   Dark unification (Dec 3, 2026): one scheme, the dark one.
+/* ==============================================================   Dark unification (Dec 3, 2026): one scheme, the dark one.
    The Trip page still rendered on the light paper wash while the
    Journey day view and the tab bar wore the dark teal, so the app
    read as two different products. The token ladder at :root is now
@@ -13895,8 +13881,7 @@ textarea {
   }
 }
 
-/* =====================================================================
-   Modern chrome (Dec 4, 2026). Frosted bars, calmer edges, a press you can
+/* ==============================================================   Modern chrome (Dec 4, 2026). Frosted bars, calmer edges, a press you can
    feel, tighter display type. Visual only: every height, inset and
    position the layout tests pin is unchanged.
    ===================================================================== */
@@ -13977,8 +13962,7 @@ h2 {
   border-radius: var(--radius-control);
 }
 
-/* =====================================================================
-   Palettes (app setting: Settings > Appearance, ui/theme-settings.ts).
+/* ==============================================================   Palettes (app setting: Settings > Appearance, ui/theme-settings.ts).
    Each palette overrides the same token set; Lagoon is the :root
    default above. Components never branch on the palette. Fills that
    carry cream words (primary, time pill, switch) keep --on-deep.
@@ -14102,8 +14086,7 @@ h2 {
   --hairline-strong: #5b4f8f;
 }
 
-/* =====================================================================
-   Bold layer (Dec 4, 2026, owner: large changes, not iterations).
+/* ==============================================================   Bold layer (Dec 4, 2026, owner: large changes, not iterations).
    Rounder, airier and more focused: a floating island tab bar, a
    hero Now card with a glow and a big title, section titles that
    stop shouting, a full width segmented day switch, and a softer
@@ -15008,8 +14991,7 @@ main:has(> .hub-card--tasks) {
 .guide__form { display: grid; gap: var(--space-2); padding-top: var(--space-2); }
 .guide__form input, .guide__form textarea { width: 100%; box-sizing: border-box; }
 
-/* ==== Map, in the app's own colours =================================
-   The tiles are recoloured with the palette (a tint over a quiet,
+/* ==== Map, in the app's own colours ==========================   The tiles are recoloured with the palette (a tint over a quiet,
    desaturated base) so the map reads as part of the app and shows the
    shape of the day rather than every street label. Tokens per palette;
    Sand is the only light one. */
@@ -15198,8 +15180,7 @@ img {
   -webkit-touch-callout: none;
 }
 
-/* =====================================================================
-   App skin (Dec 5): the Today screen as one flat surface.
+/* ==============================================================   App skin (Dec 5): the Today screen as one flat surface.
    Titles drop the book serif for the phone's own sans in a heavy weight,
    the stacked cards lose their gradients and drop shadows, the tab bar
    docks to the screen edge instead of floating, and the quickbar is a
@@ -15418,8 +15399,7 @@ section.today-shell > h3 {
   padding: var(--space-2) var(--space-3);
 }
 
-/* =====================================================================
-   App skin, pass three (Dec 5): say it once per screen.
+/* ==============================================================   App skin, pass three (Dec 5): say it once per screen.
    ===================================================================== */
 
 /* Trip cards sit on a photo under a dark scrim in every palette, so
@@ -16717,8 +16697,7 @@ main[data-day-map-sheet='on'] .day-view__content {
   color: var(--ink-shell) !important;
 }
 
-/* =====================================================================
-   Tablets and computers (Dec 5). From 900px the bottom tab bar becomes a
+/* ==============================================================   Tablets and computers (Dec 5). From 900px the bottom tab bar becomes a
    left rail, pages use the width in columns, and Today's sheet becomes a
    side panel beside the map instead of a phone sheet in the middle of it.
    Phone rules above are untouched; this block only widens.
@@ -19967,3 +19946,17 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .flight-carbon { font-size: var(--type-small, 0.85em); opacity: 0.8; margin-top: var(--space-1, 0.25rem); }
 .flight-compensation { font-size: var(--type-small, 0.85em); opacity: 0.8; margin-top: var(--space-1, 0.25rem); }
 .money-carbon { font-size: var(--type-small, 0.85em); opacity: 0.8; margin-bottom: var(--space-2, 0.5rem); }
+/* F2: Collections row on Discover */
+.discover__collections { margin-block: var(--space-3) 0; }
+.discover__collections h2 { font-size: var(--type-screen); font-weight: 700; margin-block-end: var(--space-2); }
+.discover__collections-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.discover__collection-entry { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2) var(--space-3); font-size: var(--type-body); cursor: pointer; }
+.discover__collection-entry:hover { background: var(--surface-2); }
+.discover__chip--back { margin-block-end: var(--space-2); }
+
+/* F2: Past trips archive */
+#past-trips-section h2 { margin-block-end: var(--space-2); }
+.archive__search { inline-size: 100%; padding: var(--space-2); margin-block-end: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--type-body); }
+.archive__results h3 { font-size: var(--type-body); font-weight: 700; margin-block: var(--space-2) var(--space-1); }
+.archive__results p { margin-block: 0 var(--space-1); }
+.archive__duplicate { margin-inline-start: var(--space-2); font-size: var(--type-small); }
