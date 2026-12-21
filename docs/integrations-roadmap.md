@@ -1,6 +1,8 @@
 # Integrations and connectors: what is done, what is not (Dec 6, 2026)
 
-Read from the code, not from memory. "Seam" means the app calls an owned
+Read from the code, not from memory.
+
+Update Dec 20, 2026: four rows below (cross device sync, forwarded booking emails, the cloud parsing tier, and on device AI parse) have since landed; their rows are corrected in place. "Seam" means the app calls an owned
 interface and nothing real sits behind it yet. Nothing below needs a rebuild of
 core logic; each item is a provider, an endpoint or a native plugin.
 
@@ -17,11 +19,11 @@ Openverse photos, ICS export, the family link (no backend).
 |---|---|---|
 | Live flight status | `services/flight-status.ts`, `VITE_FLIGHT_STATUS_URL` | A provider endpoint (Orion). Only flight number and date leave the device. |
 | Production tiles and routing | `VITE_TILE_URL`, `VITE_OSRM_URL` | Paid or self hosted providers; the public servers forbid app scale traffic. |
-| Cross device sync and shared trips | `supabase-store.ts` (draft), `supabase/schema.sql` | Apply the schema to staging, wire leg 2. Also unlocks live location for family links and revocable links. |
+| Cross device sync and shared trips | `supabase-store.ts`, `supabase/schema.sql` | Built and live (Dec 20, 2026): the schema is applied to the shared project and sync is wired. |
 | Push notifications to companions | `services/push-share.ts` | Backend outbox plus APNs/FCM keys. |
-| Forwarded booking emails | `docs/inbound-email.md` | Inbound mail provider and an edge function. Not built. |
-| Cloud parsing tier | `supabase/functions` draft | Deploy and a privacy line. |
-| On device AI parse | `services/ondevice-ai.ts` | The native plugins (Apple Foundation Models, Gemini Nano). Android/iOS code is not written. |
+| Forwarded booking emails | `docs/inbound-email.md` | Built and deployed Dec 20, 2026: the `improv-inbound-email` function is live; the receiving side waits only on the free domain approval. |
+| Cloud parsing tier | `supabase/functions/parse-document` | Deployed and verified live Dec 20, 2026; it answers not configured until the Anthropic key is set. |
+| On device AI parse | `services/ondevice-ai.ts` | The native plugins are written and in the tree (Android `OnDeviceAIPlugin.kt`, iOS `OnDeviceAIPlugin.swift`). |
 | Photo library scan | `services/media-library.ts` | A native `TripMediaLibrary` plugin. |
 | Native share inbox | `services/share-inbox.ts` | The share extension (iOS) and intent handler (Android). |
 | Home screen widget and watch | `widget-bridge`, `watch-bridge.ts`, `docs/watch-companion.md` | All native code. None exists. |

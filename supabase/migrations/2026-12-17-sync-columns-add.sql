@@ -2,8 +2,9 @@
 -- Migration: additive real columns for the nine synced envelope tables
 -- (decision 0004, phase B).
 --
--- *** THIS SQL IS A DRAFT FOR REVIEW. It has NOT been applied to any
--- database. Applying it is a later step owned by Orion, after review. ***
+-- *** APPLIED to the live project on Dec 20, 2026 and verified (leg 15
+-- settlement: settlements/supabase-migrations-settlement.md in the fix
+-- round records). ***
 --
 -- What it does:
 --   For each of the nine synced tables (trips, days, branches, items,

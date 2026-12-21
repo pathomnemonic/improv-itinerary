@@ -1,6 +1,6 @@
 # Mobile native interaction audit — Improv Itinerary
 
-Dec 20, 2026. Read only audit of the shipped code at main head `742e484893` (code bytes are the `7f0972fc` tree; the two commits since are docs only). Commissioned by Mathews: the app is a Capacitor web layer app and feels like one; this pass inventories how the mobile platform's own interface vocabulary could make it feel truly native, screen by screen, grounded in the code as it stands. Scope per his clarification: the full inventory of opportunities that genuinely fit, not a top ten. The priority order near the end is a guide, not a filter.
+Dec 20, 2026. Read only audit of the shipped code at main head `742e484893` (code bytes are the `7f0972fc` tree; the two commits since are docs only). Commissioned by the owner: the app is a Capacitor web layer app and feels like one; this pass inventories how the mobile platform's own interface vocabulary could make it feel truly native, screen by screen, grounded in the code as it stands. Scope per his clarification: the full inventory of opportunities that genuinely fit, not a top ten. The priority order near the end is a guide, not a filter.
 
 Method: every screen's rendered markup and every gesture attacher was read in the current tree, and for each gesture module the call site that wires it was found or its absence recorded. A module existing in `src/ui` is never credited as a feature unless a constructor or mount call attaches it. Line citations are to the audited tree.
 
@@ -64,7 +64,7 @@ Condensed from the full code inventory; citations point at the evidence.
 
 ## Part 3 — The opportunity inventory
 
-Every item is marked with who should build it, per Mathews's standing direction (Dec 20, 2026):
+Every item is marked with who should build it, per the owner's standing direction (Dec 20, 2026):
 
 - **PANEL BUILDABLE** — small, self contained, web layer only, built on machinery the app already has, and gate-able by the existing test suite, so the GenAI panel can build it end to end (bundle, build, settle, land with full local verification) without his Claude touching it. A one line sizing note follows the mark.
 - **CLAUDE** — architecturally entangled (central routing, gesture arbitration on shared surfaces, core flow restructuring), native code or a plugin addition beyond a config swap, or security sensitive enough that his Claude should review or repair it. These stay in his Claude's queue.
@@ -213,7 +213,7 @@ Just behind the ten: B3 (More hub adjacency), E9 (Lifeline preview), C2 (time in
 
 ## Appendix — Fixed on the spot
 
-Per Mathews's direction (Dec 20, 2026), items that are a few lines, unambiguous, and invisible to a traveler were to be fixed during the pass rather than listed, and recorded here with their commit. **None qualified, and none were fixed.** The bar was applied strictly (when in doubt, it is not trivial), and every small candidate failed it for a stated reason:
+Per the owner's direction (Dec 20, 2026), items that are a few lines, unambiguous, and invisible to a traveler were to be fixed during the pass rather than listed, and recorded here with their commit. **None qualified, and none were fixed.** The bar was applied strictly (when in doubt, it is not trivial), and every small candidate failed it for a stated reason:
 
 - **Substitute chips below the app's own 44 px tap floor** (28 px, `src/style.css:19400-19418`): a one line CSS change, but it visibly enlarges a control on the day's main surface. A traveler would notice. It is in the inventory via A2's surface and the Part 2 Today notes.
 - **`viewport-fit=cover`**: one line in `index.html`, but it changes the layout of every screen at once and can only be verified on a device. It is E5.
