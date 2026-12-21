@@ -21444,3 +21444,24 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 .today-presence { margin: var(--space-2) 0 0; font-size: var(--type-caption); line-height: 1.45; color: var(--ink); }
 .today-presence .today-presence__done { min-block-size: var(--tap-min); padding-inline: var(--space-3); border: 1px solid var(--hairline-strong); border-radius: 12px; background: transparent; box-shadow: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
 .today-presence .today-presence__done:focus-visible { outline: 3px solid var(--leaf-strong); outline-offset: 2px; }
+
+/* Marks: handwriting, stickers, stamps and tape over a stop (owner ruling Dec 21, 2026; synced with the trip). */
+.marks__surface { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; background: var(--paper-deep); overflow: hidden; touch-action: pan-y; }
+.marks__surface[data-pen] { touch-action: none; cursor: crosshair; }
+.marks__title { position: absolute; inset-inline: var(--space-4); inset-block-start: var(--space-4); margin: 0; font-size: var(--type-h3, 1.15rem); color: var(--ink); }
+.marks__svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mark { outline: none; }
+.mark:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mark--ink { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.mark--ink[data-tone='accent'] { stroke: var(--ink-soft); }
+.mark--ink[data-tone='muted'] { stroke: var(--muted); }
+.mark--tape { fill: var(--surface); opacity: 0.85; stroke: var(--muted); stroke-width: 1; }
+.mark--tape[data-tape='stripe'] { fill: var(--ink-soft); opacity: 0.35; }
+.mark--tape[data-tape='dots'] { fill: var(--muted); opacity: 0.4; }
+.mark--sticker text { font-size: var(--type-h2, 1.6rem); fill: var(--ink); }
+.mark--stamp text { font-size: var(--type-small, 0.9rem); font-weight: 700; letter-spacing: 0.08em; fill: var(--ink); }
+.marks__tools, .marks__group { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-3); }
+.marks__add { min-width: 44px; min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.marks__pen[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.marks__hint { margin-block-start: var(--space-3); }
+@media (prefers-reduced-motion: no-preference) { .mark--sticker, .mark--stamp { transition: transform var(--motion-fast, 120ms); } }

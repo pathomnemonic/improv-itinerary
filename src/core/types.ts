@@ -430,6 +430,34 @@ export interface EmergencyContact {
   createdAtISO: string;
 }
 
+// A mark the traveler places over a stop, a ticket or a day: handwriting, a
+// sticker, a stamp or a strip of tape. Marks sync with the trip like the rest of
+// its content (owner ruling Dec 21, 2026) and ride in the envelope payload. They
+// are never part of the share view: the sanitizer builds from trip, days and
+// items only, so a mark can never reach a shared link. Positions are fractions of
+// the surface (0 to 1). `data` is the ink path for 'ink' (flat x,y fractions) and
+// a sticker key from core/annotations.ts for the rest.
+export type AnnotationKind = 'ink' | 'sticker' | 'stamp' | 'tape';
+export type AnnotationSubjectKind = 'item' | 'day';
+export interface Annotation {
+  id: string;
+  tripId: string;
+  subjectKind: AnnotationSubjectKind;
+  subjectId: string;
+  kind: AnnotationKind;
+  x: number;
+  y: number;
+  /** Quarter turns are not enough for tape; degrees, -180 to 180. */
+  rotation: number;
+  /** Ink: flat list x0,y0,x1,y1,... as fractions. Others: the sticker key. */
+  ink?: number[];
+  key?: string;
+  /** Ink color role, never a raw color: 'ink' | 'accent' | 'muted'. */
+  tone?: string;
+  createdBy: string;
+  createdAtISO: string;
+}
+
 export type VoteSubjectKind = 'branchOption' | 'item';
 export type VoteChoice = 'up' | 'down';
 

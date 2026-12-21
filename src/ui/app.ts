@@ -83,6 +83,7 @@ import { wireCaptureExtras } from './capture-extras';
 import { mountPointHome } from './point-home';
 import { attachShakeUndo } from './shake-undo';
 import { attachFaceDownQuiet } from './face-down';
+import { openMarksSheet } from './marks-sheet';
 import { gestureHelpHtml, showHintOnce, wireGestureHelp } from './gesture-help';
 import { tripPhase } from '../core/trip-phase';
 import { authoredDayOrder } from '../core/day-order';
@@ -6911,6 +6912,7 @@ export class App {
                 })()
               : '') +
             '<button type="button" class="btn-secondary plan-row__edit" data-action="item-edit" data-item="' + item.id + '" aria-label="Edit ' + esc(item.title) + '">' + icon('pencil') + ' Edit</button>' +
+            '<button type="button" class="btn-secondary plan-row__marks" data-action="item-marks" data-item="' + item.id + '" aria-label="Mark up ' + esc(item.title) + '">Mark up</button>' +
             this.howItCountsHtml(item, day.date) +
             (canDemote(item)
               ? '<button class="btn-secondary" data-action="item-demote" data-item="' + item.id + '">' + s.demote + '</button>'
@@ -17018,6 +17020,22 @@ export class App {
       }
       this.adjust = next;
       await this.render();
+      return;
+    }
+    if (action === 'item-marks' && data.item) {
+      const item = await this.repo.getItem(data.item);
+      if (!item) return;
+      openMarksSheet({
+        tripId: item.tripId,
+        subjectKind: 'item',
+        subjectId: item.id,
+        title: item.title,
+        by: AUTHOR,
+        opener: el,
+        list: () => this.repo.listAnnotations(item.tripId),
+        save: (m) => this.repo.saveAnnotation(m),
+        remove: (id) => this.repo.removeAnnotation(id),
+      });
       return;
     }
     if (action === 'item-edit' && data.item) {
