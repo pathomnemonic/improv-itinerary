@@ -25,3 +25,19 @@ describe('bearing', () => {
     expect(metresBetween(o, { lat: 0, lng: 1 })).toBeGreaterThan(111000);
   });
 });
+
+import { pointingAt, unwrapAngle } from '../src/core/bearing';
+describe('compass needle', () => {
+  it('turns the short way across north', () => {
+    expect(unwrapAngle(350, 10)).toBe(370);
+    expect(unwrapAngle(10, 350)).toBe(-10);
+    expect(unwrapAngle(90, 100)).toBe(100);
+  });
+  it('has a quiet band so it does not buzz on the edge', () => {
+    expect(pointingAt(false, 8)).toBe(true);
+    expect(pointingAt(false, 352)).toBe(true);
+    expect(pointingAt(false, 14)).toBe(false);
+    expect(pointingAt(true, 14)).toBe(true);
+    expect(pointingAt(true, 30)).toBe(false);
+  });
+});

@@ -42,3 +42,19 @@ export function pointHomeLine(from: Point, to: Point, name: string): string {
   if (m < 30) return 'You are at ' + name + '.';
   return name + ' is ' + distanceWords(m) + ' to the ' + compassWord(bearingDeg(from, to)) + '.';
 }
+
+/** The next angle for a turning needle: the same direction as `next`, but within half a turn of `prev`,
+ *  so a CSS transition from 359 to 2 degrees goes the short way instead of spinning backwards. */
+export function unwrapAngle(prev: number, next: number): number {
+  let d = (next - prev) % 360;
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  return prev + d;
+}
+
+/** Whether the needle counts as pointing at the stay. Enters within 10 degrees, leaves past 18,
+ *  so a hand that wobbles on the edge does not buzz again and again. */
+export function pointingAt(wasPointing: boolean, relativeDeg: number): boolean {
+  const off = Math.min(relativeDeg % 360, 360 - (relativeDeg % 360));
+  return wasPointing ? off <= 18 : off <= 10;
+}

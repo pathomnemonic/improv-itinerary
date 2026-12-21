@@ -1,7 +1,7 @@
 // "Point me to my stay": an arrow that turns as the phone does, with the
 // distance in words. Needs a location fix; the arrow also needs a compass, and
 // without one the words still say which way. Nothing is stored or sent.
-import { bearingDeg, pointHomeLine, relativeArrow, type Point } from '../core/bearing';
+import { bearingDeg, pointHomeLine, pointingAt, relativeArrow, unwrapAngle, type Point } from '../core/bearing';
 
 export function mountPointHome(host: HTMLElement, stay: { name: string; coords: Point } | null): void {
   if (!stay || typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -27,12 +27,20 @@ export function mountPointHome(host: HTMLElement, stay: { name: string; coords: 
   let watch: number | null = null;
   let here: Point | null = null;
   let heading: number | null = null;
+  let needle = 0;
+  let aligned = false;
   const draw = (): void => {
     if (!here) return;
     out.textContent = pointHomeLine(here, stay.coords, stay.name);
     if (heading !== null) {
       arrow.hidden = false;
-      arrow.style.transform = 'rotate(' + relativeArrow(bearingDeg(here, stay.coords), heading) + 'deg)';
+      const rel = relativeArrow(bearingDeg(here, stay.coords), heading);
+      needle = unwrapAngle(needle, rel);
+      arrow.style.setProperty('--needle', needle + 'deg');
+      const now = pointingAt(aligned, rel);
+      if (now && !aligned) void import('../services/haptics-capacitor').then((m) => m.playHaptic('tick')).catch(() => undefined);
+      aligned = now;
+      arrow.classList.toggle('point-home__arrow--on', now);
     }
   };
   const onOrient = (e: Event): void => {
