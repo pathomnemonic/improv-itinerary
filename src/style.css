@@ -20457,9 +20457,9 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 
 /* Drop tray: shown while a stop is dragged with a mouse */
 .drop-tray { position: fixed; left: 50%; bottom: calc(var(--tab-bar-reserve, 0px) + var(--space-4)); transform: translateX(-50%); z-index: 70; display: flex; gap: var(--space-3); }
-.drop-tray__target { min-width: 9rem; padding: var(--space-3) var(--space-4); border: 2px dashed var(--app-hairline); border-radius: var(--radius-pill); background: var(--paper); color: var(--ink); font-weight: 700; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+.drop-tray__target { min-width: 9rem; padding: var(--space-3) var(--space-4); border: 2px solid var(--app-hairline); border-radius: var(--radius-pill); background: var(--paper); color: var(--ink); font-weight: 700; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
 .drop-tray__target--drop { color: var(--danger-text, var(--ink)); }
-.drop-tray__target--over { border-style: solid; border-color: var(--amber); background: color-mix(in srgb, var(--amber) 18%, var(--paper)); }
+.drop-tray__target--over { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 18%, var(--paper)); }
 
 /* A trip with no cover photo: its own colour, pattern and monogram (core/trip-identity.ts) */
 .trip-row__cover--id {
