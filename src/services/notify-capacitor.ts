@@ -6,6 +6,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { ACTION_ALERT_OPEN_TODAY, ACTION_TYPE_ALERT, LocalNotifyService } from './capabilities';
+import { getErrorLog } from './error-log';
 import type { NotifyMessage, NotifyService } from './capabilities';
 
 // Android notification ids must fit in a 32-bit signed int.
@@ -89,7 +90,11 @@ export class CapacitorNotifyService implements NotifyService {
             ],
           },
         ],
-      }).catch(() => undefined);
+      }).catch((err) => {
+        // Registration failing silently would kill every notification
+        // action button for the session; keep the reason in the log.
+        getErrorLog().record('error', err, 'notify register action types');
+      });
       // A tapped notification or action button opens the screen it names.
       void LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
         const extra = e.notification.extra as {
@@ -133,7 +138,9 @@ export class CapacitorNotifyService implements NotifyService {
                 schedule: { at: snoozeAt, allowWhileIdle: true },
               },
             ],
-          }).catch(() => undefined);
+          }).catch((err) => {
+            getErrorLog().record('error', err, 'notify snooze reschedule');
+          });
           // No app launch from the user's perspective (the handler
           // runs but nothing surfaces in the UI).
         } else if (actionId === ACTION_LEAVEBY_DONE) {
@@ -155,7 +162,9 @@ export class CapacitorNotifyService implements NotifyService {
         } else if (route && route.startsWith('#/')) {
           location.hash = route;
         }
-      }).catch(() => undefined);
+      }).catch((err) => {
+        getErrorLog().record('error', err, 'notify action listener');
+      });
     }
   }
 

@@ -341,6 +341,7 @@ import { permissionsCenterHtml, readPermissionStates, wirePermissionsCenter } fr
 import { suggestPrefs, type PrefSuggestion } from '../core/learned-prefs';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { buildTripBook } from '../core/trip-book';
+import { renderZine } from './zine-print';
 import { airportsFor, type AirportCard } from '../data/airports';
 import { BrowserPhotoTextReader } from '../services/photo-text';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
@@ -536,7 +537,7 @@ import { renderTripSummaryCardPng } from '../services/push-share';
 import { shareBlobFile, shareText } from '../services/push-share/share';
 import { onAppUrlOpen, onNotificationRoute } from '../services/push-share/push';
 import { daySnapshotLines } from '../core/day-snapshot';
-import { formatTrackDistance, trackDistanceKm, trackRecordId } from '../core/day-track';
+import { formatTrackDistance, trackDistanceKm, trackRecordId, type DayTrackRecord, type TrackPoint } from '../core/day-track';
 import {
   buildFogCellsRecord,
   computeTripCounts,
@@ -582,6 +583,9 @@ import { mount as mountLearn } from './learn';
 import { mount as mountHighlights } from './highlights';
 import { mount as mountPacking } from './packing';
 import { mount as mountForecastChip } from './forecast-chip';
+import { buildGpx, parseGpxTrack, mergeImportedTrack } from '../core/gpx-track';
+import { buildFootprint } from '../core/footprint';
+import { mount as mountFootprint } from './footprint';
 import { mountTripHealth } from './trip-health-card';
 import { mountTripProof } from './trip-proof-card';
 import type { ProofInput } from '../core/trip-proof';
@@ -2026,6 +2030,8 @@ export class App {
       await this.renderAlbum(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'trails') {
       await this.renderTrails(parts[1]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'footprint') {
+      await this.renderFootprint(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'learn') {
       await this.renderLearn(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'highlights') {
@@ -5938,6 +5944,12 @@ export class App {
           (hubCounts.daysWithRecordings === 1 ? ' day' : ' days') +
           '.</p>'
         : '';
+    // Fog slice 2: the footprint link rides the same condition as
+    // the counts line, directly under it in the Manage card.
+    const hubFootprintLinkHtml =
+      hubCounts.daysWithRecordings > 0
+        ? '<p><a href="#/trip/' + esc(trip.id) + '/footprint">See the trip footprint</a></p>'
+        : '';
     const memoryLink = (href: string, label: string): string =>
       '<li><a href="' + href + '">' + label + '</a></li>';
     this.root.innerHTML =
@@ -5979,6 +5991,7 @@ export class App {
       '</ul></section></div>' +
       '<div class="hub-sec" data-sec="manage" hidden><div id="hub-proof"></div><div id="hub-health"></div><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2>' +
       hubCountsHtml +
+      hubFootprintLinkHtml +
       '<p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
       esc(trip.id) +
       '">Download trip</button></p><div class="trip-delete" data-trip-delete="' +
@@ -10442,6 +10455,50 @@ export class App {
         }),
       );
     }
+    // Fog slice 2: the GPX import control for the displayed day,
+    // on the Today surface under the day view, beside the day map
+    // and its Clear track action. Shown whether or not the day
+    // already has a track: importing into an empty day is the
+    // main use.
+    if (journeyEl) {
+      const gpxImportLabel = document.createElement('label');
+      gpxImportLabel.className = 'day-map__gpx-import';
+      gpxImportLabel.textContent = 'Import a GPX track for this day';
+      const gpxImportInput = document.createElement('input');
+      gpxImportInput.type = 'file';
+      gpxImportInput.accept = '.gpx,application/gpx+xml';
+      gpxImportInput.setAttribute('data-action', 'fog-gpx-import');
+      gpxImportInput.setAttribute('data-day', day.id);
+      gpxImportInput.setAttribute('data-trip', trip.id);
+      gpxImportLabel.appendChild(gpxImportInput);
+      journeyEl.appendChild(gpxImportLabel);
+      gpxImportInput.addEventListener('change', () => {
+        const file = gpxImportInput.files?.[0];
+        gpxImportInput.value = '';
+        if (!file) return;
+        void (async () => {
+          const parsed = parseGpxTrack(await file.text());
+          if (!parsed) {
+            flashNotice('That file could not be read as a GPX track.');
+            return;
+          }
+          const existingTrack = await this.repo
+            .rawStore()
+            .get<DayTrackRecord>('settings', trackRecordId(day.id));
+          const beforeCount = existingTrack?.points.length ?? 0;
+          const merged = mergeImportedTrack(existingTrack, day.id, trip.id, parsed.segments.flat());
+          await this.repo.rawStore().put('settings', merged);
+          await this.repo.rawStore().put('settings', buildFogCellsRecord(day.id, merged.points));
+          const addedCount = merged.points.length - beforeCount;
+          let msg = addedCount + (addedCount === 1 ? ' point' : ' points') + ' added.';
+          if (parsed.skipped > 0) {
+            msg += ' ' + parsed.skipped + ' skipped.';
+          }
+          flashNotice(msg);
+          await this.render();
+        })();
+      });
+    }
     const decksEl = this.root.querySelector('#today-decks');
     if (decksEl) {
       // Group trip votes on the branch options, recorded as the acting
@@ -11446,6 +11503,7 @@ export class App {
   // ---------- Trip book ----------
 
   private bookPrivateNotes = false;
+  private bookPaper: 'letter' | 'a4' = (typeof navigator !== 'undefined' && /^en-US/i.test(navigator.language)) ? 'letter' : 'a4';
 
   // A keepsake built from the plan: cover, a page per day, postcards, awards. Printable (or
   // saved as a PDF from the print dialog). Private notes stay out unless the traveler asks.
@@ -11462,7 +11520,12 @@ export class App {
       '<main class="trip-book">' +
       '<div class="trip-book__tools"><p class="muted">Built from your plan. Print it, or choose Save as PDF in the print window.</p>' +
       '<label class="trip-book__check"><input type="checkbox" id="book-private"' + (this.bookPrivateNotes ? ' checked' : '') + ' /> Include my private notes</label>' +
-      '<button type="button" class="btn-primary" id="book-print">Print the book</button></div>' +
+      '<div class="trip-book__paper-switch">' +
+      '<label><input type="radio" name="book-paper" value="letter"' + (this.bookPaper === 'letter' ? ' checked' : '') + ' /> Letter</label>' +
+      '<label><input type="radio" name="book-paper" value="a4"' + (this.bookPaper === 'a4' ? ' checked' : '') + ' /> A4</label>' +
+      '</div>' +
+      '<button type="button" class="btn-primary" id="book-print">Print the book</button>' +
+      '</div>' +
       '<section class="trip-book__cover"><h2 class="trip-book__title">' + esc(book.title) + '</h2><p>' + esc(range) + '</p>' +
       (book.cities.length ? '<p class="trip-book__cities">' + book.cities.map(esc).join(' · ') + '</p>' : '') +
       '<p class="muted">' + book.dayCount + (book.dayCount === 1 ? ' day' : ' days') + ', ' + book.stopCount + (book.stopCount === 1 ? ' plan' : ' plans') + '</p></section>' +
@@ -11480,13 +11543,28 @@ export class App {
       (book.awards.length
         ? '<section class="trip-book__page"><h3>Awards</h3><ul class="plain">' + book.awards.map((a) => '<li><b>' + esc(a.title) + '</b> <span class="muted">' + esc(a.detail) + '</span></li>').join('') + '</ul></section>'
         : '') +
+      '<div id="zine-mount"></div>' +
       '</main>' +
       this.tabBar(trip.id, 'trip');
+
+    // Mount the zine
+    const zineMount = this.root.querySelector('#zine-mount');
+    if (zineMount) {
+      const zineEl = renderZine(book, { paper: this.bookPaper });
+      zineMount.appendChild(zineEl);
+    }
+
     this.root.querySelector('#book-print')?.addEventListener('click', () => window.print());
     this.root.querySelector('#book-private')?.addEventListener('change', (ev) => {
       this.bookPrivateNotes = (ev.target as HTMLInputElement).checked;
       void this.renderTripBook(tripId);
     });
+    for (const radio of this.root.querySelectorAll('input[name="book-paper"]')) {
+      radio.addEventListener('change', (ev) => {
+        this.bookPaper = (ev.target as HTMLInputElement).value as 'letter' | 'a4';
+        void this.renderTripBook(tripId);
+      });
+    }
   }
 
   // ---------- Trails view ----------
@@ -11592,6 +11670,37 @@ export class App {
       });
       const optionsOf = () => ({ trail, notes, received, onSaveNote: () => {}, onLoad: () => {}, onRemove: () => {} });
       this.mounts.push(view);
+    }
+  }
+
+  // ---------- Footprint view (fog slice 2) ----------
+
+  private async renderFootprint(tripId: string): Promise<void> {
+    const trip = await this.repo.getTrip(tripId);
+    if (!trip) {
+      this.root.innerHTML = notFoundHtml('trip');
+      return;
+    }
+    const days = await this.repo.listDays(tripId);
+    const footprintDays: { date: string; track: DayTrackRecord | null; cellsEncoded: string }[] = [];
+    for (const day of days) {
+      const track = await this.repo.rawStore().get<DayTrackRecord>('settings', trackRecordId(day.id));
+      const fogRecord = await this.repo.rawStore().get<FogCellsRecord>('settings', fogCellsRecordId(day.id));
+      footprintDays.push({ date: day.date, track, cellsEncoded: fogRecord?.cells ?? '' });
+    }
+    const kept = await this.repo.rawStore().get<KeptCoverageRecord>('settings', 'fog-kept');
+    const footprint = buildFootprint({ days: footprintDays, kept });
+    this.root.innerHTML =
+      '<header><a href="#/trip/' +
+      esc(trip.id) +
+      '">Back to ' +
+      esc(trip.title) +
+      '</a></header><main><div id="footprint-mount"></div></main>' +
+      this.tabBar(trip.id, 'trip');
+    this.bindCommon();
+    const mountPoint = this.root.querySelector('#footprint-mount');
+    if (mountPoint) {
+      this.mounts.push(mountFootprint(mountPoint as HTMLElement, { footprint, tripId: trip.id }));
     }
   }
 
@@ -14690,6 +14799,24 @@ export class App {
         const ok = downloadCalendar(ics, trip.title);
         if (!ok) flashNotice('The calendar file could not be downloaded. Try again or export from a browser.');
       }
+      return;
+    }
+    if (action === 'fog-gpx-export' && data.trip) {
+      // Fog slice 2: the one deliberate way recorded tracks leave
+      // the device, a GPX file the traveler asks for on the
+      // footprint view. Reads only this trip's days' track
+      // records, in date order.
+      const exportDays = await this.repo.listDays(data.trip);
+      const gpxDayEntries: { date: string; points: readonly TrackPoint[] }[] = [];
+      for (const d of exportDays) {
+        const tr = await this.repo.rawStore().get<DayTrackRecord>('settings', trackRecordId(d.id));
+        if (tr && tr.points.length > 0) {
+          gpxDayEntries.push({ date: d.date, points: tr.points });
+        }
+      }
+      const gpx = buildGpx(gpxDayEntries);
+      const ok = downloadFile('recorded-tracks.gpx', gpx, 'application/gpx+xml');
+      if (!ok) flashNotice('The track file could not be downloaded. Try again or export from a browser.');
       return;
     }
     if (action === 'export-trip' && data.trip) {
