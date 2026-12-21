@@ -44,6 +44,7 @@ import { registerDayHead } from './day-head';
 import { LICENSE_LEDGER, PLACE_PHOTO_LEDGER, sizedPhotoRef } from '../data/license-ledger';
 import { itemPhotoFor } from '../data/item-photos';
 import { withoutPhotoLines } from '../core/photo-lines';
+import { overrunMinutes, stretchLevel, stretchNote, shouldDrawIn } from '../core/journey-motion';
 
 export const JOURNEY_STRINGS = {
   heading: 'Day journey',
@@ -1238,6 +1239,8 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
   root.setAttribute('aria-label', S.heading);
   container.appendChild(root);
   let destroyed = false;
+  // The rail draws itself once per mount, never again on a refresh.
+  let railDrawn = false;
 
   // The active UI variants for this mount, resolved per render from
   // the registry (src/ui/variants.ts): URL preview first, then the
@@ -1970,6 +1973,26 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
     if (hasTrack) {
       const track = document.createElement('div');
       track.className = 'journey__track';
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (shouldDrawIn(railDrawn, reducedMotion)) track.classList.add('journey__track--draw');
+      railDrawn = true;
+      const nowStopIdx = progresses.findIndex((p) => p?.state === 'now');
+      const overMin = overrunMinutes({
+        nowMin: state.nowMin,
+        stop: nowStopIdx >= 0 ? stops[nowStopIdx] : null,
+      });
+      const stretch = stretchLevel(overMin);
+      if (stretch > 0) {
+        track.dataset.stretch = String(stretch);
+        const note = document.createElement('p');
+        note.className = 'journey__stretch-note';
+        note.setAttribute('role', 'status');
+        note.textContent = stretchNote(overMin) ?? '';
+        track.appendChild(note);
+      }
       const list = document.createElement('ol');
       list.className = 'journey__segments';
       track.appendChild(list);

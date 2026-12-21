@@ -21308,3 +21308,30 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
   .empty-demo-day__solid { animation: none; }
   .empty-demo-trips__step { animation: none; }
 }
+
+/* B4: the journey rail draws itself once per mount and stretches when a
+   stop runs over. Both are decoration; the overrun is also in words. */
+.journey__track--draw::before {
+  transform-origin: top;
+  animation: journey-rail-draw var(--motion-slow) ease-out both;
+}
+@keyframes journey-rail-draw {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.journey__track[data-stretch]::before {
+  background: linear-gradient(to bottom, rgb(var(--ink-shell-rgb) / 0.55) 55%, #d98a1f 100%);
+}
+.journey__stretch-note {
+  margin: 0;
+  margin-block-end: var(--space-3);
+  margin-inline-start: 60px;
+  font-size: var(--type-caption);
+  line-height: 1.45;
+  color: #8a4b00;
+}
+.journey__track[data-stretch="2"]::before { box-shadow: 0 0 0 1px rgba(217, 138, 31, 0.35); }
+.journey__track[data-stretch="3"]::before { box-shadow: 0 0 0 2px rgba(217, 138, 31, 0.5); }
+@media (prefers-reduced-motion: reduce) {
+  .journey__track--draw::before { animation: none; }
+}
