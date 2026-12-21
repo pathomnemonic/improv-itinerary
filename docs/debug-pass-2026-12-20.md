@@ -53,6 +53,8 @@ No other definition or overload exists anywhere in the tree (grep over `supabase
 
 **Proving test.** A contract test that extracts the `admin.rpc('pro_grant', {…})` argument keys from the function source and asserts they exactly equal `daybench.pro_grant`'s parameter names in `schema.sql`; plus a fake-admin test asserting a valid mocked Apple payload returns `granted: true` with `until === expiresDate`, and that verifying the same transaction twice does not move `until`. (A live-database check that no second overload exists outside the repo is the one confirming step the tree cannot provide.)
 
+**Live confirmation (Dec 20, 2026).** A Supabase Management API database query against project `replaqmcwynrxclunkck` found `pro_grant` in four schemas: `daybench` (`p_user uuid`, `p_days integer`, `p_plan text`, `p_source text`); `language_dash` (`p_user uuid`, `p_days integer`, `p_plan text`, `p_source text`, `p_trial boolean`); `public` (`p_user uuid`, `p_days integer`, `p_plan text`, `p_source text`, `p_trial boolean`); and `slow_news` (`p_user_id uuid`, `p_days integer`, `p_source text`). No live definition takes `p_until`, and none matches the (`p_user_id`, `p_until`) call made by `improv-iap-verify`. C1 is therefore confirmed against the live database, not only the repo tree.
+
 ### C2. No transaction-to-account binding: the one server check is dead code because the client never sets `appAccountToken`
 
 **Evidence.** Server, `supabase/functions/improv-iap-verify/index.ts:129-132`:
