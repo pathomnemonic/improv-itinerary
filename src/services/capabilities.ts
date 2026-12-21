@@ -14,6 +14,10 @@ export interface NotifyMessage {
   actionTypeId?: string;
 }
 
+/** The action type planned alerts (behind, leave by, cutoff) offer: one Open today button. */
+export const ACTION_TYPE_ALERT = 'alert-actions';
+export const ACTION_ALERT_OPEN_TODAY = 'alert-open-today';
+
 export interface NotifyService {
   notify(message: NotifyMessage): Promise<void>;
 }

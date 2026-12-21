@@ -63,8 +63,8 @@ describe('dispatchAlerts', () => {
     const sent = await dispatchAlerts(notify, repo, 'trip_1', [scheduled, immediate]);
     expect(sent).toEqual([scheduled, immediate]);
     expect(notify.messages).toEqual([
-      { title: 'Leave by 1:30 PM', body: scheduled.body, atISO: '2025-05-10T13:30:00' },
-      { title: 'Running behind', body: immediate.body },
+      { title: 'Leave by 1:30 PM', body: scheduled.body, atISO: '2025-05-10T13:30:00', route: '#/trip/trip_1/today', actionTypeId: 'alert-actions' },
+      { title: 'Running behind', body: immediate.body, route: '#/trip/trip_1/today', actionTypeId: 'alert-actions' },
     ]);
     expect(await repo.listAlertSent('trip_1')).toEqual([scheduled.dedupeKey, immediate.dedupeKey]);
   });

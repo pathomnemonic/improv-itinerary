@@ -19547,8 +19547,8 @@ body:has(.title-edit__form) .capture-fab { display: none; }
 .scrub__label{margin:0;font-size:var(--type-body);color:var(--ink)}
 
 /* A7: pull-down indicator */
-.pull-down-indicator{position:relative;z-index:50;display:flex;align-items:center;justify-content:center;height:0;overflow:visible;pointer-events:none}
-.pull-down-indicator__label{position:absolute;bottom:0;padding:var(--space-2) var(--space-4);border-radius:var(--radius-control,12px);background:rgb(var(--teal-glass-rgb) / 0.86);color:var(--ink-shell);font-size:var(--type-body);font-weight:600;white-space:nowrap;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.pull-down-indicator{position:relative;z-index:50;display:flex;align-items:center;justify-content:center;height:0;overflow:hidden;pointer-events:none}
+.pull-down-indicator__label{text-align:center;padding:var(--space-2) var(--space-4);border-radius:var(--radius-control,12px);background:rgb(var(--teal-glass-rgb) / 0.86);color:var(--ink-shell);font-size:var(--type-body);font-weight:600;white-space:nowrap;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 @media (prefers-reduced-motion: reduce){.pull-down-indicator,.pull-down-indicator__label{transition:none !important}}
 .stop-peek{position:fixed;z-index:60;min-inline-size:12rem;padding:var(--space-2);border-radius:var(--radius-card);background:var(--surface,#fff);box-shadow:0 12px 32px rgb(0 0 0 / .22);display:flex;flex-direction:column;gap:var(--space-1)}
 .stop-peek__title{margin:0;padding:var(--space-1) var(--space-3);font-size:var(--type-caption);font-weight:600;color:var(--ink);opacity:.7}
@@ -20262,4 +20262,17 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
    received-route panel instead of leaving the right half empty. */
 @media (min-width: 1000px) {
   main:has(> #trails-mount) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+}
+
+/* Past the threshold the indicator says what letting go will do. */
+.pull-down-indicator[data-armed='true'] .pull-down-indicator__label {
+  background: var(--paper-deep);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.pull-down-indicator__label[data-hint]::after {
+  content: attr(data-hint);
+  display: block;
+  font-size: var(--type-label);
+  font-weight: 500;
+  color: var(--muted);
 }

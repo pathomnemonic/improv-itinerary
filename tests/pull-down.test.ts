@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pullDownDistance, pullProgress, PULL_PX } from '../src/ui/pull-down';
+import { pullDownDistance, pullProgress, pullDamp, isPull, PULL_PX } from '../src/ui/pull-down';
 
 describe('pull down', () => {
   it('counts only a downward drag from the top', () => {
@@ -28,11 +28,11 @@ describe('G-A7: pull-down feedback', () => {
     expect(mod.PULL_PX).toBe(90);
   });
 
-  it('the source contains a pointermove handler for mid-pull feedback', () => {
+  it('the source contains a touchmove handler for mid-pull feedback', () => {
     const { readFileSync } = require('fs');
     const { join } = require('path');
     const src = readFileSync(join(__dirname, '..', 'src', 'ui', 'pull-down.ts'), 'utf8');
-    expect(src).toContain('pointermove');
+    expect(src).toContain('touchmove');
     expect(src).toContain('Adjust my day');
     expect(src).toContain('pull-down-indicator');
   });
@@ -55,5 +55,15 @@ describe('G-A7: pull-down feedback', () => {
     expect(src).toContain('clearVisuals');
     // The cancel path calls clearVisuals
     expect(src).toContain("tracking = false;\n    clearVisuals()");
+  });
+});
+
+describe('pull geometry', () => {
+  it('damps past halfway and treats a sideways drag as no pull', () => {
+    expect(pullDamp(20)).toBe(20);
+    expect(pullDamp(PULL_PX)).toBeLessThan(PULL_PX);
+    expect(isPull(120, 40)).toBe(true);
+    expect(isPull(120, 90)).toBe(false);
+    expect(isPull(0, 0)).toBe(false);
   });
 });

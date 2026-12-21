@@ -7,7 +7,7 @@
 // repo already holds are skipped without a notify call.
 
 import type { AlertCandidate } from '../core/alerts';
-import type { NotifyService } from './capabilities';
+import { ACTION_TYPE_ALERT, type NotifyService } from './capabilities';
 import type { Repo } from './repo';
 
 /**
@@ -45,6 +45,9 @@ export async function dispatchAlerts(
         title: candidate.title,
         body: candidate.body,
         ...(candidate.atISO ? { atISO: candidate.atISO } : {}),
+        // Tapping the alert, or its Open today button, lands on today's plan.
+        route: '#/trip/' + tripId + '/today',
+        actionTypeId: ACTION_TYPE_ALERT,
       });
     } catch {
       continue;
