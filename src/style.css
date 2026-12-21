@@ -20879,3 +20879,28 @@ html[data-surfaces='plain'] .wax-seal { filter: none; }
 }
 .peek-card__meta { margin: 0; padding: 0 var(--space-3) var(--space-1); font-size: var(--type-caption); color: var(--ink-soft); }
 .peek-card__title { opacity: 1; font-size: var(--type-body); }
+
+/* Boarding pass that tears: once a booking has started, the stub along the perforation comes away. */
+.wallet-pass--torn { background-image: none; }
+.wallet-pass--torn .wallet-pass__foot {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: 16px;
+  background: color-mix(in srgb, var(--ink) 9%, var(--surface));
+  clip-path: polygon(0 6px, 6% 0, 12% 6px, 18% 0, 24% 6px, 30% 0, 36% 6px, 42% 0, 48% 6px, 54% 0, 60% 6px, 66% 0, 72% 6px, 78% 0, 84% 6px, 90% 0, 96% 6px, 100% 0, 100% 100%, 0 100%);
+  transform: rotate(-0.5deg) translateY(2px);
+  transform-origin: 0 100%;
+  opacity: 0.9;
+}
+.wallet-pass--torn .wallet-pass__foot::before { content: "Used"; font-size: var(--type-micro); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); margin-inline-end: var(--space-2); }
+.wallet-pass[data-tearing] .wallet-pass__foot { animation: stub-tear 900ms ease-out 300ms both; }
+@keyframes stub-tear {
+  0% { transform: rotate(0) translateY(0); opacity: 1; }
+  35% { transform: rotate(-3deg) translate(-3px, 8px); opacity: 1; }
+  100% { transform: rotate(-0.5deg) translateY(2px); opacity: 0.9; }
+}

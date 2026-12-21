@@ -115,6 +115,11 @@ export function isUpcoming(item: Item, day: Day, now: WalletNow): boolean {
   return lastMinuteOf(item) >= now.minutes;
 }
 
+/** True once a timed booking has started today and is still good: the pass is being used, its stub is torn. */
+export function passUnderway(item: Item, day: Day, now: WalletNow): boolean {
+  return item.status === 'planned' && day.date === now.date && item.startMin !== null && item.startMin <= now.minutes;
+}
+
 /** "Today, 10:40 AM", "Tomorrow, 6:05 PM", "Sat, May 15" when untimed. */
 export function passWhenLabel(item: Item, day: Day, now: WalletNow): string {
   const gap = daysBetween(now.date, day.date);
