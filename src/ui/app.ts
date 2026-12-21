@@ -8346,7 +8346,7 @@ export class App {
       ': ' +
       dateLabel(day.date) +
       ' <span id="today-forecast"></span></h1>' +
-      (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + citySkylineHtml(cityForDay(day, items)?.city ?? null) + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() + ((): string => { const ph = phraseOfDay(cityForDay(day, items)?.city ?? null, day.date); return ph ? '<p class="today-season today-phrase">' + esc(phraseLine(ph)) + '</p>' : ''; })() : '') +
+      (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() + ((): string => { const ph = phraseOfDay(cityForDay(day, items)?.city ?? null, day.date); return ph ? '<p class="today-season today-phrase">' + esc(phraseLine(ph)) + '</p>' : ''; })() : '') +
       '</header>' +
       // The Today quickbar: a compact segmented control at caption
       // scale with icons (iteration 4, item 8). It carries Simple
@@ -8452,6 +8452,7 @@ export class App {
       // The moment card (a new stamp, the day's wrap, day one) lives in the page body, not the
       // header: with the map sheet on, the header is hidden, and a celebration nobody can see is
       // not a celebration.
+      (getPrefs().showGreeting ? citySkylineHtml(cityForDay(day, items)?.city ?? null) : '') +
       '<div id="today-moment"></div>' +
       '<div id="today-header"></div>' +
       // The answer comes first; the offer to adjust and the Energy meter sit right under it.
