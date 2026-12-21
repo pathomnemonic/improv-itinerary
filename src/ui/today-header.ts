@@ -382,11 +382,16 @@ export interface TodayHeaderHandle {
   destroy: () => void;
 }
 
+// The tag swings once when the app first shows it, not on every redraw.
+let tagHasSwung = false;
+
 export function mount(container: HTMLElement, options: TodayHeaderOptions): TodayHeaderHandle {
   let state: TodayHeaderOptions = { ...options };
   let destroyed = false;
   const root = document.createElement('section');
   root.className = 'today-header';
+  if (!tagHasSwung) root.setAttribute('data-swing', 'true');
+  tagHasSwung = true;
   root.setAttribute('aria-label', 'Now, leave by, and next');
   const announcer = document.createElement('span');
   announcer.className = 'today-header__announcer';

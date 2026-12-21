@@ -5,6 +5,8 @@ import { mountScrubber } from './scrubber';
 import { anchorForDeadline, checkIsOpen, checkWhoLine, overdue } from '../core/checks';
 import { wireInviteCodes } from './invite-qr';
 import { mountPlanDetail } from './plan-detail';
+import { dryTheInk } from './fresh-ink';
+import { waxSealHtml } from './wax-seal';
 import { glanceCardFor } from '../core/glance-card';
 import { glanceCardHtml } from './glance-card';
 import { isPlannerKey, stepId } from '../core/planner-keys';
@@ -5889,7 +5891,7 @@ export class App {
         activeShareLinks
           .map(
             (l) =>
-              '<li class="share-links__row"><a class="share-links__link" href="#/share/' +
+              '<li class="share-links__row">' + waxSealHtml() + '<a class="share-links__link" href="#/share/' +
               esc(l.token) +
               '">#/share/' +
               esc(l.token) +
@@ -13910,6 +13912,7 @@ export class App {
 
   private bindCommon(): void {
     this.addSettingsGear();
+    dryTheInk(this.root);
     if (typeof this.root.querySelectorAll === 'function') {
       wireSegmentedGroups(this.root);
       // The expense form shows only the share box its split needs.
@@ -15237,7 +15240,7 @@ export class App {
       if (out) {
         out.innerHTML = serverFailed
           ? '<p>Could not create the share link. Check your connection and try again.</p>'
-          : '<p>Share link: <a href="#/share/' + token + '">#/share/' + token + '</a></p>' +
+          : '<p class="share-made">' + waxSealHtml() + 'Share link: <a href="#/share/' + token + '">#/share/' + token + '</a></p>' +
             (stored ? '' : '<p class="muted share-honesty">' + SHARE_LOCAL_ONLY_LINE + '</p>');
       }
       return;

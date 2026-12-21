@@ -20636,3 +20636,28 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 45%, transparent), inset 0 1px 2px rgb(0 0 0 / 0.35);
   pointer-events: none;
 }
+
+/* The luggage tag swings once from its eyelet when Today first appears. */
+@keyframes tag-swing {
+  0% { transform: rotate(0deg); }
+  22% { transform: rotate(-1.6deg); }
+  48% { transform: rotate(1.1deg); }
+  72% { transform: rotate(-0.5deg); }
+  100% { transform: rotate(0deg); }
+}
+.today-header[data-swing] { transform-origin: calc(100% - 22px) 22px; animation: tag-swing 1.1s var(--spring, ease-out) 0.25s 1 both; }
+
+/* Ink that dries (ui/fresh-ink.ts). */
+@keyframes ink-dry {
+  0% { color: color-mix(in srgb, var(--ink) 60%, #1a3a8a); text-shadow: 0 0 1.5px currentColor; filter: blur(0.5px); }
+  100% { text-shadow: 0 0 0 transparent; filter: blur(0); }
+}
+.ink-wet { animation: ink-dry 2.2s ease-out both; }
+
+/* Wax seal on a shared trip (ui/wax-seal.ts). The press lands once with a small overshoot. */
+.share-links__row, .share-made { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.wax-seal { flex: 0 0 auto; width: 2.25rem; height: 2.25rem; filter: drop-shadow(0 2px 2px rgb(60 20 10 / 0.35)); animation: seal-press 0.5s var(--spring, ease-out) both; }
+.wax-seal__wax { fill: #8f2a1c; }
+.wax-seal__rim { fill: none; stroke: #6d1d12; stroke-width: 2; }
+.wax-seal__star { fill: #b5473a; stroke: #6d1d12; stroke-width: 1; stroke-linejoin: round; }
+@keyframes seal-press { 0% { transform: scale(1.35); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
