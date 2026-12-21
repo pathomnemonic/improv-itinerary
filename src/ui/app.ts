@@ -551,6 +551,9 @@ import { gtfsFeedForCity } from '../data/gtfs-registry';
 import { GtfsFeedService } from '../services/gtfs-feed';
 import { liveCardHtml, stepsHtml } from './navigate';
 import { follow, offRouteVerdict } from '../core/navigation';
+import { announce, initialAnnouncerState } from '../core/voice-guide';
+import { buildRideLinks } from '../core/ride-links';
+import { buildCareQuery, careFallbackResult, parseCareResponse } from '../core/care-finder';
 import type { RouteStep } from '../services/day-route';
 import { OSRM_DEFAULT_BASE_URL } from '../services/travel-time-osrm';
 import { mountDayMap, type DayMapHandle } from './day-map';
@@ -11507,7 +11510,7 @@ export class App {
       esc(trip.id) +
       '/packing">' +
       s.packing +
-      '<span class="essentials-pack__arrow" aria-hidden="true">›</span></a></p><div id="essentials-safety-mount"></div><div id="where-am-i-mount"></div>' +
+      '<span class="essentials-pack__arrow" aria-hidden="true">›</span></a></p><div id="essentials-safety-mount"></div><div id="care-finder-mount"></div><div id="where-am-i-mount"></div>' +
       airportHtml +
       (atHome ? '' : beforeGoHtml) +
       (picked || atHome ? '' : noGuideHtml) +
@@ -11527,6 +11530,92 @@ export class App {
           sections: picked ? [{ content: pickedContent, cities: [] }] : tripSections,
         }),
       );
+    }
+    // Find medical care near you: a live OpenStreetMap (Overpass)
+    // lookup around the traveler's measured position. With no
+    // position or no connection it falls back to the Essentials
+    // emergency content already on this page.
+    const careEl = this.root.querySelector('#care-finder-mount');
+    if (careEl) {
+      const section = document.createElement('section');
+      section.className = 'card care-finder';
+      const heading = document.createElement('h2');
+      heading.textContent = 'Find medical care near you';
+      const note = document.createElement('p');
+      note.className = 'muted';
+      note.textContent =
+        'Hospitals, clinics, pharmacies and doctors near where you are now, from OpenStreetMap. Needs a connection; in an emergency use the numbers above.';
+      const careBtn = document.createElement('button');
+      careBtn.type = 'button';
+      careBtn.className = 'btn-secondary';
+      careBtn.textContent = 'Find medical care near you';
+      const careOut = document.createElement('div');
+      section.append(heading, note, careBtn, careOut);
+      careEl.appendChild(section);
+      careBtn.addEventListener('click', () => {
+        void (async () => {
+          careBtn.disabled = true;
+          careOut.textContent = 'Finding care near you\u2026';
+          try {
+            const fix = await this.measuredPosition(false);
+            if (!fix) {
+              careOut.textContent = careFallbackResult(
+                'No position yet. Turn on location, or use the emergency numbers above.',
+              ).reason;
+              return;
+            }
+            const query = buildCareQuery({ lat: fix.lat, lng: fix.lng });
+            if (!query) {
+              careOut.textContent = careFallbackResult(
+                'No position yet. Turn on location, or use the emergency numbers above.',
+              ).reason;
+              return;
+            }
+            const resp = await fetch('https://overpass-api.de/api/interpreter', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: 'data=' + encodeURIComponent(query.overpassQuery),
+            });
+            if (!resp.ok) throw new Error('overpass ' + resp.status);
+            const places = parseCareResponse(await resp.json(), query.centre);
+            careOut.textContent = '';
+            if (places.length === 0) {
+              careOut.textContent = careFallbackResult(
+                'No care found nearby in OpenStreetMap. Use the emergency numbers above.',
+              ).reason;
+              return;
+            }
+            const list = document.createElement('ul');
+            list.className = 'plain';
+            for (const place of places.slice(0, 10)) {
+              const li = document.createElement('li');
+              const link = document.createElement('a');
+              link.href =
+                'https://www.google.com/maps/search/?api=1&query=' + place.lat + ',' + place.lng;
+              link.target = '_blank';
+              link.rel = 'noopener';
+              link.textContent =
+                place.name +
+                ' (' +
+                place.amenity +
+                ', ' +
+                (place.distanceM < 1000
+                  ? Math.round(place.distanceM) + ' m'
+                  : (place.distanceM / 1000).toFixed(1) + ' km') +
+                ')';
+              li.appendChild(link);
+              list.appendChild(li);
+            }
+            careOut.appendChild(list);
+          } catch {
+            careOut.textContent = careFallbackResult(
+              'Could not look for care. You may be offline; use the emergency numbers above.',
+            ).reason;
+          } finally {
+            careBtn.disabled = false;
+          }
+        })();
+      });
     }
     // Text my coordinates: the composed message names the trip's
     // current or next anchor (the Now derivation's next anchor,
@@ -15759,10 +15848,25 @@ export class App {
     let offRoute = false;
     let following = false;
     let timer: ReturnType<typeof setInterval> | null = null;
+    const rideLinksHtml = buildRideLinks({
+      lat: stops[idx].coords.lat,
+      lng: stops[idx].coords.lng,
+      name: item.title,
+    })
+      .map(
+        (l) =>
+          '<a class="btn-secondary" href="' +
+          esc(l.url) +
+          '" target="_blank" rel="noopener">Get a car \u00B7 ' +
+          esc(l.label) +
+          '</a>',
+      )
+      .join(' ');
     this.root.innerHTML =
       head +
       '<main class="nav-page"><section class="card nav-card" id="nav-card" aria-live="polite"></section>' +
       '<p><button type="button" class="btn-primary" id="nav-follow">Follow me</button></p>' +
+      (rideLinksHtml ? '<p class="nav-rides">' + rideLinksHtml + '</p>' : '') +
       '<h2>All steps</h2><div id="nav-steps"></div>' +
       '<p class="muted">Saved on this device, so the steps work with no signal. The position comes from your phone. Route data © OpenStreetMap contributors.</p></main>';
     const card = this.root.querySelector<HTMLElement>('#nav-card') as HTMLElement;
@@ -15786,6 +15890,17 @@ export class App {
       offRoute = false;
       draw();
     };
+    let announcerState = initialAnnouncerState();
+    const speaker = typeof window !== 'undefined' && window.speechSynthesis ? window.speechSynthesis : null;
+    let voiceOn = false;
+    const speakText = (text: string): void => {
+      if (!speaker || !voiceOn) return;
+      const u = new SpeechSynthesisUtterance(text);
+      speaker.speak(u);
+    };
+    const cancelSpeech = (): void => {
+      if (speaker) speaker.cancel();
+    };
     const tick = async (): Promise<void> => {
       const fix = await this.measuredPosition(false);
       if (!fix) return;
@@ -15799,9 +15914,28 @@ export class App {
           timer = null;
         }
       }
-      draw();
-    };
-    this.root.querySelector('#nav-follow')?.addEventListener('click', () => {
+          // Voice guidance: after each draw, speak what the announcer decides.
+          const voiceResult = announce(state, steps, offRoute, announcerState);
+          announcerState = voiceResult.state;
+          if (voiceResult.utterance) speakText(voiceResult.utterance);
+          draw();
+          };
+          // Voice toggle: shown only when speech synthesis exists on this platform.
+          if (speaker) {
+            const voiceBtn = document.createElement('button');
+            voiceBtn.type = 'button';
+            voiceBtn.className = 'btn-secondary';
+            voiceBtn.id = 'nav-voice';
+            voiceBtn.textContent = 'Voice guidance: off';
+            voiceBtn.addEventListener('click', () => {
+              voiceOn = !voiceOn;
+              voiceBtn.textContent = voiceOn ? 'Voice guidance: on' : 'Voice guidance: off';
+              if (!voiceOn) cancelSpeech();
+            });
+            const followBtn = this.root.querySelector('#nav-follow');
+            if (followBtn?.parentElement) followBtn.parentElement.insertBefore(voiceBtn, followBtn.nextSibling);
+          }
+          this.root.querySelector('#nav-follow')?.addEventListener('click', () => {
       if (timer) return;
       following = true;
       void tick();

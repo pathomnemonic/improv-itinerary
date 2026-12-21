@@ -19960,3 +19960,5 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .archive__results h3 { font-size: var(--type-body); font-weight: 700; margin-block: var(--space-2) var(--space-1); }
 .archive__results p { margin-block: 0 var(--space-1); }
 .archive__duplicate { margin-inline-start: var(--space-2); font-size: var(--type-small); }
+/* Voice guidance toggle on the walking guide. */
+#nav-voice { margin-top: var(--space-2); }

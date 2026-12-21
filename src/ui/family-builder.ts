@@ -11,6 +11,15 @@ import {
   type FamilyPlan,
   type RowStatus,
 } from '../core/family-link';
+import type { FamilyDetail, FamilyPayload } from '../core/family-link';
+import {
+  addMember,
+  buildCirclePayloads,
+  loadCircle,
+  removeMember,
+  saveCircle,
+  type CircleMember,
+} from '../core/share-circle';
 import { dateLabel, minutesToLabel } from '../core/time';
 import type { Day, Item, Trip } from '../core/types';
 
@@ -134,11 +143,119 @@ export interface FamilyBuilderDeps {
 /** Render, and re render on every change. */
 export function mountFamilyBuilder(root: HTMLElement, deps: FamilyBuilderDeps): void {
   const o = loadFamilyOptions(deps.trip.id, deps.storage);
+  // The standing share circle: device local, kept beside the family
+  // options, one link per person at that person's detail level.
+  const circleStore = {
+    getItem: (k: string): string | null => {
+      try {
+        return deps.storage?.getItem(k) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    setItem: (k: string, v: string): void => {
+      try {
+        deps.storage?.setItem(k, v);
+      } catch {
+        // Not remembered on a device that refuses storage.
+      }
+    },
+  };
+  let circle: CircleMember[] = loadCircle(circleStore);
+  const DETAIL_LABEL: Record<FamilyDetail, string> = {
+    full: 'Full',
+    titles: 'Titles only',
+    outline: 'Outline',
+  };
+  const circleHtml = (): string => {
+    const rows = circle
+      .map(
+        (m, i) =>
+          '<li class="circle-row"><span><b>' +
+          esc(m.name) +
+          '</b> <small>' +
+          DETAIL_LABEL[m.detail] +
+          '</small></span> <button type="button" class="btn-secondary" data-circle-make="' +
+          i +
+          '">Make link</button> <button type="button" class="btn-tertiary" data-circle-remove="' +
+          i +
+          '">Remove</button></li>',
+      )
+      .join('');
+    return (
+      '<section class="card"><h2>Share with your circle</h2>' +
+      '<p class="muted">People you share with again and again, kept on this device only. Each person gets a link at the detail level you pick for them.</p>' +
+      (circle.length
+        ? '<ul class="plain">' + rows + '</ul>'
+        : '<p class="muted">No one in your circle yet. Add the first person below.</p>') +
+      '<div id="circle-out"></div>' +
+      '<p class="circle-add"><label class="profile__field">Name<input id="circle-name" autocomplete="off" type="text" maxlength="60" /></label> ' +
+      '<label class="profile__field">Detail<select id="circle-detail" autocomplete="off"><option value="full">Full</option><option value="titles">Titles only</option><option value="outline">Outline</option></select></label> ' +
+      '<button type="button" class="btn-primary" id="circle-add">Add to circle</button></p></section>'
+    );
+  };
+  const bindCircle = (): void => {
+    const q = <T extends HTMLElement>(s: string): T | null => root.querySelector<T>(s);
+    q<HTMLButtonElement>('#circle-add')?.addEventListener('click', () => {
+      const name = q<HTMLInputElement>('#circle-name')?.value ?? '';
+      const detail = (q<HTMLSelectElement>('#circle-detail')?.value ?? 'full') as FamilyDetail;
+      const next = addMember(circle, name, detail);
+      if (next !== circle) {
+        circle = next;
+        saveCircle(circle, circleStore);
+      }
+      draw();
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-circle-remove]').forEach((b) =>
+      b.addEventListener('click', () => {
+        circle = removeMember(circle, Number(b.dataset.circleRemove));
+        saveCircle(circle, circleStore);
+        draw();
+      }),
+    );
+    root.querySelectorAll<HTMLButtonElement>('[data-circle-make]').forEach((b) =>
+      b.addEventListener('click', () => {
+        void (async () => {
+          const idx = Number(b.dataset.circleMake);
+          const payloads = buildCirclePayloads(
+            circle,
+            deps.trip,
+            deps.days,
+            deps.items,
+            o,
+            planFamilyShare,
+            (opts, detail) => ({ ...opts, detail }),
+          );
+          const entry = payloads[idx];
+          const out = q<HTMLElement>('#circle-out');
+          if (!entry || !out) return;
+          const url =
+            deps.baseUrl + '#/f/' + (await encodeFamilyPayload(entry.payload as FamilyPayload));
+          out.innerHTML =
+            '<p class="muted">Link for ' +
+            esc(entry.member.name) +
+            ' (' +
+            DETAIL_LABEL[entry.member.detail] +
+            ')</p><textarea class="family-url" autocomplete="off" readonly rows="4" aria-label="Circle link">' +
+            esc(url) +
+            '</textarea><p class="family-actions"><button type="button" class="btn-primary" id="circle-copy">Copy link</button></p>';
+          q<HTMLButtonElement>('#circle-copy')?.addEventListener('click', () => {
+            void navigator.clipboard?.writeText(url).then(() => {
+              const cb = q<HTMLButtonElement>('#circle-copy');
+              if (cb) cb.textContent = 'Copied';
+            });
+          });
+        })();
+      }),
+    );
+  };
   const draw = (): void => {
     const plan = planFamilyShare(deps.trip, deps.days, deps.items, o);
     root.innerHTML = familyBuilderHtml(deps.trip, plan, o);
+    root.querySelector('main')?.insertAdjacentHTML('beforeend', circleHtml());
     saveFamilyOptions(deps.trip.id, o, deps.storage);
     bind(plan);
+    bindCircle();
   };
   const bind = (plan: FamilyPlan): void => {
     const q = <T extends HTMLElement>(s: string): T | null => root.querySelector<T>(s);
