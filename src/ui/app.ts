@@ -6974,6 +6974,7 @@ export class App {
         '</span>' +
         (preview ? '<span class="plan-row__preview muted">' + esc(preview) + '</span>' : '') +
         '<span class="plan-row__chev" aria-hidden="true"></span></summary><div class="plan-row__body">' +
+        '<div class="stop-social" data-item="' + item.id + '"></div>' +
         detail +
         benchMeta +
         daypartHtml +

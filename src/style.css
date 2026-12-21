@@ -21465,3 +21465,15 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 .marks__pen[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 .marks__hint { margin-block-start: var(--space-3); }
 @media (prefers-reduced-motion: no-preference) { .mark--sticker, .mark--stamp { transition: transform var(--motion-fast, 120ms); } }
+
+/* Reactions and nudges on an opened stop (D6). */
+.stop-social:empty { display: none; }
+.stop-social { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-3); }
+.stop-social__reactions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.stop-social__react { min-width: 44px; min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: 999px; background: var(--surface); color: var(--ink); }
+.stop-social__react[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.stop-social__count { font-variant-numeric: tabular-nums; }
+.stop-social__nudge { margin: 0; padding: var(--space-3); border-radius: 12px; background: var(--paper-deep); }
+.stop-social__send > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.stop-social__notes { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+.stop-social__who { min-height: 44px; }

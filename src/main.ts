@@ -32,6 +32,11 @@ import { ProController } from './services/pro-controller';
 import { startSafetyCopy } from './services/safety-copy';
 import { PushShareService, SupabasePushShareGateway } from './services/push-share';
 import { CollaborationService } from './services/collaboration';
+import { DefaultSharedSpaceService } from './services/shared-space';
+import { attachStopSocial } from './ui/stop-social';
+import { profileService } from './ui/profile';
+import { memberLabel } from './core/profile';
+import { toRemoteId } from './services/id-map';
 import { createFeedbackService } from './services/feedback';
 import {
   getErrorLog,
@@ -305,6 +310,23 @@ export async function boot(steps: BootSteps = defaultSteps()): Promise<void> {
     recovery,
     proController,
   );
+  // Reactions and nudges on an opened stop, for a trip with other members (D6). Absent without a
+  // client; each stop draws nothing on a solo trip, offline, signed out or with sync off.
+  if (client && collab) {
+    const space = new DefaultSharedSpaceService({ client, auth });
+    attachStopSocial(root, {
+      space,
+      tripIdOf: async (id) => (await repo.getItem(id))?.tripId ?? null,
+      members: async (tripId) => {
+        const list = await collab.listMembers(tripId);
+        const faces = await profileService().faces(toRemoteId(tripId));
+        const me = account.currentUser()?.id ?? null;
+        return list.map((m) => ({ userId: m.userId, label: memberLabel(faces.get(m.userId), m.userId, me) }));
+      },
+      myId: () => account.currentUser()?.id ?? null,
+      syncPaused: () => collab.pausedBySyncToggle,
+    });
+  }
   steps.startApp(app);
 }
 
