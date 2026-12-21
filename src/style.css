@@ -20877,3 +20877,5 @@ html[data-surfaces='plain'] .wax-seal { filter: none; }
   [data-print="zine"] .zine-cover::before { background: repeating-linear-gradient(135deg, #b83b25 0 calc(var(--zu) * 1.6), #fffdf8 calc(var(--zu) * 1.6) calc(var(--zu) * 2.4), #1f5f8b calc(var(--zu) * 2.4) calc(var(--zu) * 4), #fffdf8 calc(var(--zu) * 4) calc(var(--zu) * 4.8)) !important; }
   [data-print="zine"] .zine-fold { background: linear-gradient(#1d2a30, #1d2a30) top / 100% calc(var(--zu) * 2.4) no-repeat, linear-gradient(#1d2a30, #1d2a30) bottom / 100% calc(var(--zu) * 2.4) no-repeat !important; }
 }
+.peek-card__meta { margin: 0; padding: 0 var(--space-3) var(--space-1); font-size: var(--type-caption); color: var(--ink-soft); }
+.peek-card__title { opacity: 1; font-size: var(--type-body); }

@@ -89,6 +89,7 @@ import { tripIdentity } from '../core/trip-identity';
 import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, moneyBudgetSectionHtml as buildBudgetSectionHtml, moneySplitSectionHtml as buildSplitSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
 import { applyHiddenCards, attachCardMute, hiddenCardsHtml, wireHiddenCards } from './card-mute';
 import { attachStopPeek } from './stop-peek';
+import { attachPeek } from './peek';
 import { openFormSheet } from './form-sheet';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
@@ -1521,6 +1522,7 @@ export class App {
     // field initializer's routed provider stands, unchanged.
     if (forecast !== null) this.forecast = forecast;
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
+    if (typeof root.addEventListener === 'function') attachPeek(root);
     if (typeof root.addEventListener === 'function') this.wireFxAutoSave();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
     if (typeof root.addEventListener === 'function') {
