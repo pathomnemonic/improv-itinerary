@@ -42,7 +42,9 @@ export interface IapPlugin {
     get(id: string, platform: unknown): IapProduct | null;
     owned(id: string): boolean;
     findInLocalReceipts?(prod: IapProduct): IapReceipt | null;
-    order(offer: unknown): Promise<{ code?: number; message?: string } | undefined>;
+    order(offer: unknown, additionalData?: { applicationUsername?: string }): Promise<{ code?: number; message?: string } | undefined>;
+    /** 'disabled' passes applicationUsername through unchanged, so Apple's appAccountToken is the account id itself. */
+    obfuscator?: unknown;
     restorePurchases(): Promise<{ message?: string } | undefined>;
     manageSubscriptions(): Promise<void>;
   };
@@ -89,7 +91,8 @@ export interface Iap {
   price(id: string): PriceInfo | null;
   owned(id: string): boolean;
   receipt(id: string): string | null;
-  order(id: string): Promise<OrderResult>;
+  /** accountId binds the purchase to the signed-in account (Apple appAccountToken). */
+  order(id: string, accountId?: string): Promise<OrderResult>;
   restore(): Promise<OrderResult>;
   manage(): Promise<boolean>;
   onFinished(fn: (ids: string[]) => void): void;
@@ -114,6 +117,9 @@ export function createIap(deps: IapDeps): Iap {
       const platform = platformId(mod);
       if (!platform || !defs.length) return null;
       plugin = mod;
+      // The account id must reach Apple unchanged (it has to be a UUID, and the
+      // server compares it to the signed-in user), so no hashing.
+      try { mod.store.obfuscator = 'disabled'; } catch { /* older plugin: nothing to set */ }
       mod.store.register(defs.map((d) => ({
         id: d.id,
         type: d.kind === 'subscription' ? mod.ProductType.PAID_SUBSCRIPTION : d.kind === 'nonconsumable' ? mod.ProductType.NON_CONSUMABLE : mod.ProductType.CONSUMABLE,
@@ -190,7 +196,7 @@ export function createIap(deps: IapDeps): Iap {
       } catch { return null; }
     },
 
-    order(id) {
+    order(id, accountId) {
       return self.start().then((ok) => {
         const prod = ok ? self.product(id) : null;
         const offer = prod && bestOffer(prod);
@@ -200,7 +206,7 @@ export function createIap(deps: IapDeps): Iap {
           const giveUp = setTimeout(() => { if (waiting[id] === wrapped) { delete waiting[id]; resolve({ ok: false, error: 'pending' }); } }, PENDING_GIVE_UP_MS);
           const wrapped = (r: OrderResult): void => { clearTimeout(giveUp); resolve(r); };
           waiting[id] = wrapped;
-          Promise.resolve(plugin!.store.order(offer)).then((err) => {
+          Promise.resolve(plugin!.store.order(offer, accountId ? { applicationUsername: accountId } : undefined)).then((err) => {
             if (!err) return;
             delete waiting[id]; clearTimeout(giveUp);
             const cancelled = !!(plugin?.ErrorCode && (err as { code?: number }).code === plugin.ErrorCode.PAYMENT_CANCELLED);

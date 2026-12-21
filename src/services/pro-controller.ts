@@ -29,11 +29,14 @@ export class ProController {
   private _state: ProState;
   private _status: ProControllerStatus = 'idle';
   private _products: PurchaseProduct[] = [];
+  private _notice: string | null = null;
   private listeners = new Set<() => void>();
 
   constructor(
     private readonly service: ProService,
     private readonly iap: Iap | null = null,
+    /** The signed-in user's id, read when an order is placed. Omitted: no account check (tests, local). */
+    private readonly accountId: (() => string | null) | null = null,
   ) {
     // Cold start: read the cache for instant UI; server will overwrite.
     const cached = readEntitlementCache();
@@ -53,6 +56,8 @@ export class ProController {
   get state(): ProState { return this._state; }
   get status(): ProControllerStatus { return this._status; }
   get products(): PurchaseProduct[] { return this._products; }
+  /** Plain words for the last purchase or restore that did not end in Pro, or null. */
+  get notice(): string | null { return this._notice; }
 
   onChange(fn: () => void): () => void {
     this.listeners.add(fn);
@@ -128,15 +133,25 @@ export class ProController {
 
   /** Purchase a product. On success, verifies with the server. */
   async purchase(productIdentifier: string): Promise<PurchaseResult> {
+    this._notice = null;
+    // A purchase is bound to the account that makes it, and the server will not
+    // grant one without that. Never take a payment we cannot attach to someone.
+    const who = this.accountId ? this.accountId() : undefined;
+    if (this.accountId && !who) return { ok: false, message: 'Sign in first, then subscribe.' };
     this._status = 'purchasing';
     this.notify();
     try {
-      const result = await this.service.purchase(productIdentifier);
+      const result = await this.service.purchase(productIdentifier, who ?? undefined);
       if (result.ok) {
         const token = this.service.receipt(productIdentifier);
         if (token) {
           const state = await this.service.verifyAndSync(productIdentifier, token);
           this.updateState(state);
+          const failure = this.service.verifyFailure?.() ?? null;
+          if (!state.active && failure) {
+            this._notice = failure;
+            return { ok: false, message: failure };
+          }
         } else {
           // No receipt yet; the onFinished listener will catch it.
           await this.refresh();
@@ -149,24 +164,31 @@ export class ProController {
     }
   }
 
-  /** Restore purchases. On success, verifies any owned product with the server. */
+  /** Restore purchases. On success, verifies every owned product with the server. */
   async restore(): Promise<PurchaseResult> {
+    this._notice = null;
     this._status = 'restoring';
     this.notify();
     try {
       const result = await this.service.restore();
       if (result.ok) {
-        // After restore, check each product for a receipt and verify.
+        // A stale product (an expired monthly) must not hide a live one (the
+        // annual): try each with a receipt and stop only once Pro is on.
+        let failure: string | null = null;
         for (const id of PRO_PRODUCT_IDS) {
           const token = this.service.receipt(id);
-          if (token) {
-            const state = await this.service.verifyAndSync(id, token);
-            this.updateState(state);
-            break;
-          }
+          if (!token) continue;
+          const state = await this.service.verifyAndSync(id, token);
+          this.updateState(state);
+          if (state.active) { failure = null; break; }
+          failure = this.service.verifyFailure?.() ?? failure;
         }
         // If no receipt was found, refresh from server anyway.
         if (!this._state.active) await this.refresh();
+        if (!this._state.active && failure) {
+          this._notice = failure;
+          return { ok: false, message: failure };
+        }
       }
       return result;
     } finally {

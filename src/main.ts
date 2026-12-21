@@ -179,7 +179,7 @@ export async function boot(steps: BootSteps = defaultSteps()): Promise<void> {
   const gate = new SyncGateStore(store, syncStore, auth);
   const iap = getIap();
   const pro = createProService(client, iap);
-  const proController = new ProController(pro, iap);
+  const proController = new ProController(pro, iap, () => account.currentUser()?.id ?? null);
   const account = new AccountSyncController({
     local: store,
     gate,

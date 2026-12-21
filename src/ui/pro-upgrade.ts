@@ -38,6 +38,13 @@ function productCardHtml(product: PurchaseProduct): string {
 }
 
 export function proUpgradeHtml(controller: ProController): string {
+  const html = proUpgradeBody(controller);
+  const notice = controller.notice;
+  if (!notice || controller.state.active) return html;
+  return html.replace('</section>', '<p class="pro-notice warn" role="alert">' + esc(notice) + '</p></section>');
+}
+
+function proUpgradeBody(controller: ProController): string {
   const state = controller.state;
   const status = controller.status;
   const products = controller.products;

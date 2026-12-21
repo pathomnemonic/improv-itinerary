@@ -20077,3 +20077,9 @@ main.glance-page { padding-inline: 0; }
    readable width. */
 ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow: none; }
 @media (min-width: 820px) { .settings-hub { max-width: 720px; } }
+
+/* Trails on a wide screen: the route and poster sit beside the share and
+   received-route panel instead of leaving the right half empty. */
+@media (min-width: 1000px) {
+  main:has(> #trails-mount) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+}

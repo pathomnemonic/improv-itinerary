@@ -91,8 +91,9 @@ export interface ProService {
   /** Fetch available Pro products from the store. */
   products(): Promise<PurchaseProduct[]>;
 
-  /** Purchase a Pro product by identifier. */
-  purchase(productIdentifier: string): Promise<PurchaseResult>;
+  /** Purchase a Pro product by identifier. accountId is the signed-in user's id: it rides
+   *  with the order so the purchase can only be claimed by that account. */
+  purchase(productIdentifier: string, accountId?: string): Promise<PurchaseResult>;
 
   /** Restore previous purchases. Required by App Review. */
   restore(): Promise<PurchaseResult>;
@@ -106,6 +107,10 @@ export interface ProService {
   /** Send the purchase proof to the server for verification and granting.
    *  Returns the refreshed ProState. The client can grant itself nothing. */
   verifyAndSync(productId: string, token: string): Promise<ProState>;
+
+  /** Plain words for why the last verifyAndSync could not confirm the purchase, or null when it did
+   *  (or nothing was wrong). Lets a paid purchase that was not confirmed be told apart from a success. */
+  verifyFailure?(): string | null;
 }
 
 /** The subset of the Supabase client the Pro read uses. */
@@ -154,9 +159,9 @@ export class SupabaseProService implements ProService {
     return out;
   }
 
-  async purchase(productIdentifier: string): Promise<PurchaseResult> {
+  async purchase(productIdentifier: string, accountId?: string): Promise<PurchaseResult> {
     if (!this.iap) return { ok: false, message: 'Store not available.' };
-    const result = await this.iap.order(productIdentifier);
+    const result = await this.iap.order(productIdentifier, accountId);
     if (result.ok) return { ok: true };
     return { ok: false, cancelled: result.cancelled, message: result.error };
   }
@@ -178,17 +183,37 @@ export class SupabaseProService implements ProService {
     return this.iap.owned(productIdentifier);
   }
 
+  private lastVerifyFailure: string | null = null;
+
+  verifyFailure(): string | null {
+    return this.lastVerifyFailure;
+  }
+
   async verifyAndSync(productId: string, token: string): Promise<ProState> {
+    this.lastVerifyFailure = null;
     if (!this.functions) return this.myPro();
     try {
-      await this.functions.invoke('improv-iap-verify', {
+      const { error } = await this.functions.invoke('improv-iap-verify', {
         body: { platform: 'ios', product_id: productId, token },
       });
+      // supabase-js hands an HTTP error back as a value, it does not throw.
+      if (error) this.lastVerifyFailure = verifyFailureMessage(error);
     } catch {
-      // Network failure; fall through to the read.
+      // Network failure; the read below still tells the truth about Pro.
+      this.lastVerifyFailure = VERIFY_OFFLINE;
     }
     return this.myPro();
   }
+}
+
+const VERIFY_OFFLINE = 'We could not reach the server to confirm your purchase. Check your connection, then tap Restore purchases.';
+const VERIFY_FAILED = 'Your purchase went through, but we could not confirm it yet. Tap Restore purchases to try again.';
+const VERIFY_OTHER_ACCOUNT = 'That purchase belongs to a different account. Sign in with the account that bought it.';
+
+function verifyFailureMessage(error: unknown): string {
+  const status = (error as { context?: { status?: number } } | null)?.context?.status;
+  if (status === 403) return VERIFY_OTHER_ACCOUNT;
+  return VERIFY_FAILED;
 }
 
 // Used when Supabase is not configured: no account, no Pro, local only.

@@ -47,7 +47,7 @@ const ROUTES = process.env.ROUTES
 // Visible text that means a value was never filled in.
 const STRAY = /\bundefined\b|\bNaN\b|\[object Object\]|(^|[\s>(:])null([\s<).,]|$)/;
 // Failures that are normal in a sandbox with no network.
-const EXPECTED_ERROR = /Failed to load resource|net::ERR|NetworkError|Failed to fetch|Load failed|ERR_INTERNET|ECB|tile|forecast|open-meteo|openfreemap|supabase/i;
+const EXPECTED_ERROR = /Access to fetch .* blocked by CORS|routing\.openstreetmap|Failed to load resource|net::ERR|NetworkError|Failed to fetch|Load failed|ERR_INTERNET|ECB|tile|forecast|open-meteo|openfreemap|supabase/i;
 
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',

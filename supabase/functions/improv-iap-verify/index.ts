@@ -5,17 +5,22 @@
 // The app sends { platform: 'ios', product_id, token } with the user's
 // sign-in (for iOS the token is the transaction id). The function asks
 // Apple whether the purchase is real, binds it to this account (one
-// purchase, one account), and grants Pro through the EXISTING pro_grant
-// path (service role only) in the daybench schema. The client can grant
+// purchase, one account), and grants Pro through pro_apply_purchase
+// (service role only) in the daybench schema, which sets the store's expiry
+// and records which account claimed the transaction. The client can grant
 // itself nothing.
 //
 // Deploy:  supabase functions deploy improv-iap-verify
 // Secrets:
 //   APPLE_BUNDLE_ID: com.improvitinerary.app
 //   APPLE_IAP_ISSUER_ID, APPLE_IAP_KEY_ID, APPLE_IAP_PRIVATE_KEY
+//   Optional: IAP_ALLOW_SANDBOX=false once App Review has passed (sandbox
+//   purchases are then refused); IAP_REQUIRE_ACCOUNT_TOKEN=false only if
+//   purchases made outside the app (offer codes) must be accepted.
 //   (from App Store Connect → Users and Access → Integrations → In-App Purchase)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.2';
+import { decideGrant } from './decide.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -119,39 +124,39 @@ Deno.serve(async (req) => {
 
     if (!txPayload) return json({ ok: true, valid: false, granted: false });
 
-    // Verify the transaction belongs to this app and product.
-    if (txPayload.bundleId !== APPLE_BUNDLE_ID) return json({ error: 'Wrong app.' }, 400);
-    if (txPayload.productId && txPayload.productId !== productId) return json({ error: 'That purchase is for a different product.' }, 400);
+    // Decide: right app and product, bound to this account, sandbox only
+    // when allowed, not expired or revoked. See decide.ts for the rules.
+    const decision = decideGrant({
+      txPayload,
+      userId: user.id,
+      productId,
+      bundleId: APPLE_BUNDLE_ID,
+      nowMs: Date.now(),
+      allowSandbox: Deno.env.get('IAP_ALLOW_SANDBOX') !== 'false',
+      requireAccountToken: Deno.env.get('IAP_REQUIRE_ACCOUNT_TOKEN') !== 'false',
+    });
+    if (decision.kind === 'reject') return json({ error: decision.error }, decision.status);
+    if (decision.kind === 'not_valid') return json({ ok: true, valid: false, revoked: decision.revoked, granted: false });
 
-    // A purchase made while signed in carries the buyer's account id as
-    // Apple's appAccountToken. When present it must be this user's; a
-    // different one means someone is replaying another account's receipt.
-    const accountToken = typeof txPayload.appAccountToken === 'string' ? txPayload.appAccountToken.toLowerCase() : '';
-    if (accountToken && accountToken !== String(user.id).toLowerCase()) {
-      return json({ error: 'That purchase belongs to a different account.' }, 403);
-    }
-
-    // Check expiration.
-    const expiresMs = typeof txPayload.expiresDate === 'number' ? txPayload.expiresDate : 0;
-    const revoked = typeof txPayload.revocationDate === 'number' && txPayload.revocationDate > 0;
-    const valid = expiresMs > Date.now() && !revoked;
-
-    if (!valid) return json({ ok: true, valid: false, revoked, granted: false });
-
-    // Grant Pro through the existing server machinery.
-    const plan = productId.includes('annual') ? 'annual' : 'monthly';
-    const expiresIso = new Date(expiresMs).toISOString();
-
-    const { error: grantError } = await admin.rpc('pro_grant', {
-      p_user_id: user.id,
-      p_plan: plan,
-      p_source: 'apple',
-      p_until: expiresIso,
+    // Grant: SET the expiry Apple sent, bound to this account (one purchase,
+    // one account). Idempotent: verifying the same transaction again moves
+    // nothing. Needs supabase/migrations/2026-12-21-iap-purchase-binding.sql.
+    const { data: applied, error: grantError } = await admin.rpc('pro_apply_purchase', {
+      p_user: user.id,
+      p_plan: decision.plan,
+      p_source: decision.source,
+      p_until: decision.untilIso,
+      p_original_tx: decision.originalTransactionId,
+      p_product: productId,
+      p_environment: decision.environment,
     });
 
     if (grantError) {
       console.error('improv-iap-verify: grant failed', grantError.message);
       return json({ error: 'Could not save the purchase.' }, 500);
+    }
+    if (applied && (applied as { ok?: boolean }).ok === false) {
+      return json({ error: 'That purchase belongs to a different account.' }, 403);
     }
 
     return json({ ok: true, valid: true, revoked: false, granted: true });

@@ -131,6 +131,10 @@ for (const size of SIZES) {
     colorScheme: 'light',
     timezoneId: 'Europe/Lisbon',
   });
+  // No outside network, ever: a live routing or forecast answer changes what
+  // Today draws (a distance line on the stop card), so a baseline taken with
+  // network and one taken without would never agree.
+  await ctx.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(url.hostname) && url.protocol.startsWith('http'), (r) => r.abort());
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2027-05-15T08:20:00Z'));
   await page.goto(BASE + 'seed.html', { waitUntil: 'load' });
