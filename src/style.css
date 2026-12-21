@@ -4097,6 +4097,42 @@ a.button {
   box-shadow: var(--shadow-lift);
 }
 
+/* ---------- Plan best order sheet ---------- */
+.plan-best-order-sheet {
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--type-body);
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid var(--hairline-strong);
+}
+
+.plan-best-order-sheet__message {
+  margin: 0 0 8px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.plan-best-order-sheet__unorderable {
+  margin-top: 8px;
+}
+
+.plan-best-order-sheet__pinned-note {
+  margin: 8px 0 0;
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+
+.plan-best-order-sheet__end-note {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+}
+
+.plan-best-order-btn {
+  vertical-align: middle;
+}
+
 /* ---------- Trails ---------- */
 
 .trails__stops {

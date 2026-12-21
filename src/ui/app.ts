@@ -598,7 +598,7 @@ import {
   type UnifiedUndoEntry,
 } from '../core/undo';
 import { undoLastUnifiedFromHistory } from '../services/undo-history';
-import type { EditUndoPayload } from '../core/edit-undo';
+import type { EditRecordChange, EditUndoPayload } from '../core/edit-undo';
 import {
   buildDisruptionChangeReview,
   buildRouteOptimizationChangeReview,
@@ -614,6 +614,16 @@ import {
 } from '../core/day-map';
 import { walkingEstimate, walkingLabel } from '../core/place-distance';
 import { editChange } from '../core/edit-undo';
+import {
+  buildSharedBestOrderProposal,
+  classifyDayItems,
+  registerPlanProposal,
+  registerTodayProposal,
+  consumeProposal,
+  reanchorUnorderables,
+  type PlanBestOrderProposal,
+  type BelowThresholdResult,
+} from '../core/plan-best-order';
 import { recordEditUndo } from '../services/apply-edit-undo';
 import {
   DayRouteService,
@@ -6958,7 +6968,15 @@ export class App {
       esc(trip.id) +
       '" aria-label="Rename this day">' +
       icon('pencil', { size: 16 }) +
-      '</button> ' + dayCollapseButtonHtml(day.id) +
+      '</button> ' +
+      (items.filter((i: Item) => i.status === 'planned').length > 0
+        ? '<button class="btn-secondary btn-compact plan-best-order-btn" data-action="plan-best-order" data-day="' +
+          esc(day.id) +
+          '" data-trip="' +
+          esc(trip.id) +
+          '">Best order</button> '
+        : '') +
+      dayCollapseButtonHtml(day.id) +
       (this.pushShare
         ? ' <button class="btn-secondary btn-compact" data-action="day-share" data-trip="' +
           trip.id +
@@ -9790,6 +9808,7 @@ export class App {
             corridorPlaces: candidatesForCity(cityForDay(day, items)?.city ?? ''),
             loadRoute: (stops) => this.dayRoute.routeForStops(stops),
             buildOptimizeProposal: async () => {
+              registerTodayProposal(day.id, {});
               const city = cityForDay(day, items)?.city ?? null;
               const stops = buildDayStops(
                 items.filter((i) => i.dayId === day.id),
@@ -9811,6 +9830,7 @@ export class App {
               return {
                 review,
                 apply: async () => {
+                  consumeProposal(day.id);
                   const changes = [];
                   for (const change of optimization.changes) {
                     const after: Item = {
@@ -15090,6 +15110,211 @@ export class App {
     if (action === 'add-item-open' && data.day) {
       this.addItemOpenDay = data.day;
       await this.render();
+      return;
+    }
+    if (action === 'plan-best-order' && data.day && data.trip) {
+      const dayId = data.day;
+      const tripId = data.trip;
+      registerPlanProposal(dayId, {});
+      const trip = await this.repo.getTrip(tripId);
+      if (!trip) return;
+      const days = await this.repo.listDays(tripId);
+      const day = days.find((d) => d.id === dayId);
+      if (!day) return;
+      const dayItems = await this.repo.listItems(dayId);
+      const city = cityForDay(day, dayItems)?.city ?? null;
+      const resolver = (item: Item) => catalogCoordsForItem(item, city);
+      const classified = classifyDayItems(dayItems, resolver);
+      const orderable = classified.filter((c) => c.classification === 'orderable');
+      const unorderable = classified.filter((c) => c.classification === 'unorderable');
+      const pinned = classified.filter((c) => c.classification === 'pinned');
+
+      const unorderableSection = (headingText: string): HTMLDivElement => {
+        const section = document.createElement('div');
+        section.className = 'plan-best-order-sheet__unorderable';
+        const heading = document.createElement('h5');
+        heading.className = 'change-review__group-title';
+        heading.textContent = headingText;
+        section.appendChild(heading);
+        const list = document.createElement('ul');
+        list.className = 'change-review__list';
+        for (const u of unorderable) {
+          const li = document.createElement('li');
+          li.textContent = u.item.title + ': no location, not reordered.';
+          list.appendChild(li);
+        }
+        section.appendChild(list);
+        return section;
+      };
+      const mountSheet = (sheet: HTMLDivElement): void => {
+        const dayCard = this.root.querySelector('#day-' + dayId);
+        if (dayCard) {
+          const existing = dayCard.querySelector('.plan-best-order-sheet');
+          if (existing) existing.remove();
+          dayCard.appendChild(sheet);
+        }
+      };
+      const showExplanation = (message: string): void => {
+        const sheet = document.createElement('div');
+        sheet.className = 'plan-best-order-sheet';
+        const msg = document.createElement('p');
+        msg.className = 'plan-best-order-sheet__message';
+        msg.textContent = message;
+        sheet.appendChild(msg);
+        if (unorderable.length > 0) {
+          sheet.appendChild(unorderableSection('No location'));
+        }
+        const dismiss = document.createElement('button');
+        dismiss.type = 'button';
+        dismiss.className = 'change-review__cancel btn-secondary';
+        dismiss.textContent = 'Dismiss';
+        dismiss.addEventListener('click', () => {
+          consumeProposal(dayId);
+          sheet.remove();
+        });
+        sheet.appendChild(dismiss);
+        mountSheet(sheet);
+      };
+
+      if (orderable.length < 3) {
+        showExplanation(
+          orderable.length === 0
+            ? 'None of the stops on this day have a location yet. Add locations to your stops so a route suggestion can help.'
+            : 'Only ' +
+                orderable.length +
+                ' ' +
+                (orderable.length === 1 ? 'stop has' : 'stops have') +
+                ' a location. Add locations to at least 3 stops so a route suggestion can help.',
+        );
+        return;
+      }
+
+      // 3+ orderable: run the shared proposer
+      const result = await buildSharedBestOrderProposal(
+        dayItems,
+        resolver,
+        dateLabel(day.date),
+        (stops) => this.dayRoute.tableForStops(stops),
+      );
+
+      if (result.kind === 'below-threshold') {
+        // Enough stops carry locations, but too few of them carry
+        // times for the proposer to work with.
+        showExplanation(
+          'More of this day needs a time and a location before a route suggestion can help.',
+        );
+        return;
+      }
+
+      const { proposal } = result;
+      const sheet = document.createElement('div');
+      sheet.className = 'plan-best-order-sheet';
+
+      if (proposal.alreadyBest) {
+        const msg = document.createElement('p');
+        msg.className = 'plan-best-order-sheet__message';
+        msg.textContent = 'The stops are already in a good order. No changes needed.';
+        sheet.appendChild(msg);
+        if (unorderable.length > 0) {
+          sheet.appendChild(unorderableSection('Not reordered'));
+        }
+        const dismiss = document.createElement('button');
+        dismiss.type = 'button';
+        dismiss.className = 'change-review__cancel btn-secondary';
+        dismiss.textContent = 'Dismiss';
+        dismiss.addEventListener('click', () => {
+          consumeProposal(dayId);
+          sheet.remove();
+        });
+        sheet.appendChild(dismiss);
+      } else {
+        const reviewEl = renderChangeReview(proposal.review, {
+          applyLabel: 'Accept',
+          cancelLabel: 'Dismiss',
+          onApply: async () => {
+            consumeProposal(dayId);
+            const changes: EditRecordChange[] = [];
+            // Apply orderable items: time changes from optimization
+            for (const change of proposal.optimization.changes) {
+              const after: Item = {
+                ...change.item,
+                startMin: change.toStartMin,
+                endMin: change.toEndMin,
+              };
+              // Find the new sortOrder from reanchored
+              const ra = proposal.reanchored.find((r) => r.item.id === change.item.id);
+              if (ra) after.sortOrder = ra.newSortOrder;
+              await this.repo.saveItem(after);
+              changes.push(
+                editChange(
+                  'items',
+                  change.item as unknown as Record<string, unknown> & { id: string },
+                  after as unknown as Record<string, unknown> & { id: string },
+                ),
+              );
+              await this.repo.logEvent(tripId, change.item.id, 'moved', 'Route order');
+            }
+            // Apply sortOrder changes for all items (including unorderable re-anchoring)
+            for (const ra of proposal.reanchored) {
+              if (ra.item.sortOrder !== ra.newSortOrder) {
+                // Skip items already handled by optimization changes
+                if (proposal.optimization.changes.some((ch) => ch.item.id === ra.item.id)) continue;
+                const after = { ...ra.item, sortOrder: ra.newSortOrder };
+                await this.repo.saveItem(after);
+                changes.push(
+                  editChange(
+                    'items',
+                    ra.item as unknown as Record<string, unknown> & { id: string },
+                    after as unknown as Record<string, unknown> & { id: string },
+                  ),
+                );
+              }
+            }
+            await recordEditUndo(this.repo.undoHistory(), {
+              tripId,
+              dayId,
+              label: 'Route order',
+              changes,
+            });
+            sheet.remove();
+            await this.render();
+          },
+          onCancel: () => {
+            consumeProposal(dayId);
+            sheet.remove();
+          },
+        });
+        sheet.appendChild(reviewEl);
+
+        // Unorderable section
+        if (unorderable.length > 0) {
+          sheet.appendChild(unorderableSection('Not reordered'));
+        }
+
+        // Pinned items note
+        if (pinned.length > 0) {
+          const pinnedNote = document.createElement('p');
+          pinnedNote.className = 'plan-best-order-sheet__pinned-note';
+          pinnedNote.textContent =
+            pinned.map((p) => p.item.title).join(', ') +
+            (pinned.length === 1 ? ' keeps' : ' keep') +
+            ' its time and position.';
+          sheet.appendChild(pinnedNote);
+        }
+
+        // Note about items moved to end
+        const movedToEnd = proposal.reanchored.filter((r) => r.movedToEnd);
+        if (movedToEnd.length > 0) {
+          const note = document.createElement('p');
+          note.className = 'plan-best-order-sheet__end-note';
+          note.textContent =
+            movedToEnd.map((r) => r.item.title).join(', ') +
+            ' moved to the end of the day (no preceding stop to follow).';
+          sheet.appendChild(note);
+        }
+      }
+
+      mountSheet(sheet);
       return;
     }
     if (action === 'bench-it' && data.day) {
