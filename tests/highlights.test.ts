@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Day, Item, Trip } from '../src/core/types';
 import {
   buildHighlights,
@@ -8,6 +8,8 @@ import {
 } from '../src/core/highlights';
 import { buildItinerary } from '../src/core/builder';
 import { PLACE_CANDIDATES } from '../src/data/places';
+import { HIGHLIGHTS_STRINGS, mount as mountHighlights } from '../src/ui/highlights';
+import { FakeElement, installFakeDocument } from './fake-dom';
 
 // Highlights core: the trip level, place scoped Ideas list. Entries
 // come only from the trip's own bench and dropped items; places are
@@ -287,5 +289,85 @@ describe('promotion', () => {
     expect(restored!.item.status).toBe('planned');
     expect(restored!.item.booking?.reference).toBe('TESTP2');
     expect(promoteHighlight([flight], 'flight', days[0])).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Gates W4 and W6, highlights (leg 40: teaching empty state demos,
+// renderer wiring). The no ideas demo is mounted by the highlights
+// view's own production render path. Negative control: at head
+// 8afda049 no .empty-state--no-ideas element and no .empty-demo
+// rendered, so these gates fail there.
+// ---------------------------------------------------------------------------
+
+function stubMatchMediaGate(reduced: boolean): void {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: reduced && query === '(prefers-reduced-motion: reduce)',
+    media: query,
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  }));
+}
+
+function mountEmptyHighlightsGate(): FakeElement {
+  installFakeDocument();
+  const container = new FakeElement('div');
+  mountHighlights(container as unknown as HTMLElement, {
+    trip,
+    days,
+    items: [],
+    currentDayId: null,
+  });
+  return container;
+}
+
+describe('W4: highlights no ideas demo mounts (leg 40)', () => {
+  it('renders the wrapper, the body sentence, the demo, and the action link outside', () => {
+    const container = mountEmptyHighlightsGate();
+    const wrapper = container.querySelector('.empty-state--no-ideas');
+    expect(wrapper).not.toBeNull();
+    expect(wrapper!.classList.contains('empty-state')).toBe(true);
+    const p = wrapper!.querySelector('.highlights__empty');
+    expect(p).not.toBeNull();
+    expect(p!.classList.contains('empty-state__body')).toBe(true);
+    expect(p!.textContent).toBe(HIGHLIGHTS_STRINGS.empty);
+    expect(wrapper!.querySelector('.empty-demo')).not.toBeNull();
+    const action = container.querySelector('.highlights__empty-action');
+    expect(action).not.toBeNull();
+    expect(wrapper!.contains(action)).toBe(false);
+  });
+
+  it('clicking the first ghost idea card ends the demo swiped toward the ghost day', () => {
+    const container = mountEmptyHighlightsGate();
+    const card = container.querySelector('.empty-demo-ideas__card');
+    expect(card).not.toBeNull();
+    card!.click();
+    expect(card!.classList.contains('empty-demo-ideas__card--swiped')).toBe(true);
+  });
+});
+
+describe('W6: highlights reduced motion (leg 40)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the final frame at once and no Show me control', () => {
+    stubMatchMediaGate(true);
+    const container = mountEmptyHighlightsGate();
+    expect(container.querySelector('.empty-demo')).not.toBeNull();
+    expect(container.querySelector('.empty-demo__show-me')).toBeNull();
+    const card = container.querySelector('.empty-demo-ideas__card');
+    expect(card).not.toBeNull();
+    expect(card!.classList.contains('empty-demo-ideas__card--swiped')).toBe(true);
+  });
+
+  it('negative control: with reduced motion off, a Show me control renders', () => {
+    stubMatchMediaGate(false);
+    const container = mountEmptyHighlightsGate();
+    expect(container.querySelector('.empty-demo__show-me')).not.toBeNull();
   });
 });

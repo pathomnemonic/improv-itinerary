@@ -4,6 +4,7 @@ import type { Day, Item } from '../core/types';
 import type { StorageStatus, VaultDocument, VaultService } from '../services/vault';
 import { isVaultLockedError, type LockableVaultService } from '../services/vault-lock';
 import { emptyArt } from './states';
+import { buildDemo } from './empty-demos';
 import { WALLET_STRINGS, nonTicketDocuments, walletEntries } from './wallet';
 import { downloadBlob } from './download-file';
 import { renderInlineConfirm } from './inline-confirm';
@@ -251,15 +252,17 @@ export function mount(
         // The empty state carries its first action beside the
         // explanation: attaching the first document, through the
         // same file input as the header's Attach button.
-        const empty = el('li', 'vault-empty');
+        const empty = el('li', 'vault-empty empty-state empty-state--no-documents');
         const art = el('span', 'vault-empty-art');
         art.innerHTML = emptyArt('no-documents');
-        const text = el('span', 'vault-empty-text', VAULT_STRINGS.empty);
+        const text = el('span', 'vault-empty-text empty-state__body', VAULT_STRINGS.empty);
         const attachFirst = el('button', 'vault-attach-first', VAULT_STRINGS.attach);
         attachFirst.type = 'button';
         attachFirst.addEventListener('click', () => input.click());
         empty.append(art, text, attachFirst);
         list.replaceChildren(empty);
+        const demo = buildDemo('no-documents', empty);
+        if (demo) empty.appendChild(demo);
       } else {
         list.replaceChildren();
       }

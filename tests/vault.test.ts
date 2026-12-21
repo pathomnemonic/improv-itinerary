@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   EngineVaultService,
   type StoragePort,
@@ -6,6 +6,9 @@ import {
   type VaultDocument,
   type VaultEngine,
 } from '../src/services/vault';
+import { mount as mountVault, VAULT_STRINGS, type VaultView } from '../src/ui/vault';
+import { DEMO_COPY } from '../src/ui/empty-demos';
+import { FakeElement, findAll, installFakeDocument } from './fake-dom';
 
 // Fake in memory engine behind the same VaultEngine interface.
 class MemoryVaultEngine implements VaultEngine {
@@ -286,5 +289,116 @@ describe('vault attach hardening (panel 22)', () => {
     await engine.put(legacy, { bytes: new Uint8Array([1, 2, 3, 4]).buffer, type: 'text/html' });
     const opened = await vault.open('doc_legacy');
     expect(opened.type).toBe('application/octet-stream');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Gates W3 and W6, vault (leg 40: teaching empty state demos, renderer
+// wiring). The no documents demo is mounted by the vault view's own
+// production render path. Negative control: at head 8afda049 the empty
+// li carried neither empty state class and no .empty-demo rendered, so
+// these gates fail there.
+// ---------------------------------------------------------------------------
+
+function stubMatchMediaGate(reduced: boolean): void {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: reduced && query === '(prefers-reduced-motion: reduce)',
+    media: query,
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  }));
+}
+
+const tickGate = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function mountEmptyVaultGate(): Promise<{ container: FakeElement; view: VaultView }> {
+  installFakeDocument();
+  const service = new EngineVaultService({ engine: new MemoryVaultEngine(), storage: undefined });
+  const container = new FakeElement('div');
+  const view = mountVault(container as unknown as HTMLElement, service, 'trip_1', { createdBy: 'u' });
+  await tickGate();
+  await tickGate();
+  return { container, view };
+}
+
+function emptyVaultLi(container: FakeElement): FakeElement {
+  return findAll(container, 'li').filter((n) => n.className.split(/\s+/).includes('vault-empty'))[0];
+}
+
+describe('W3: vault no documents demo mounts (leg 40)', () => {
+  it('renders the li with the empty state classes, the body sentence, and the demo', async () => {
+    const { container, view } = await mountEmptyVaultGate();
+    const li = emptyVaultLi(container);
+    expect(li).toBeDefined();
+    expect(li.className.split(/\s+/)).toContain('empty-state');
+    expect(li.className.split(/\s+/)).toContain('empty-state--no-documents');
+    const text = findAll(li, 'span').filter((n) => n.className.split(/\s+/).includes('vault-empty-text'))[0];
+    expect(text).toBeDefined();
+    expect(text.className.split(/\s+/)).toContain('empty-state__body');
+    expect(text.textContent).toBe(VAULT_STRINGS.empty);
+    expect(li.querySelector('.empty-demo')).not.toBeNull();
+    view.destroy();
+  });
+
+  it('one tap flips the ghost pass and updates the sentence; a second tap does not unflip', async () => {
+    const { container, view } = await mountEmptyVaultGate();
+    const card = container.querySelector('.empty-demo-docs__card');
+    expect(card).not.toBeNull();
+    card!.click();
+    expect(card!.classList.contains('empty-demo-docs__card--flipped')).toBe(true);
+    const body = container.querySelector('.empty-state__body');
+    expect(body).not.toBeNull();
+    expect(body!.textContent).toBe(DEMO_COPY.documentsFlipped);
+    expect(body!.textContent).toBe('Your tickets will look like this.');
+    card!.click();
+    expect(card!.classList.contains('empty-demo-docs__card--flipped')).toBe(true);
+    view.destroy();
+  });
+
+  it('the attach first button stays in the li, outside the demo, and still clicks the file input', async () => {
+    const { container, view } = await mountEmptyVaultGate();
+    const li = emptyVaultLi(container);
+    const attachFirst = li.querySelector('.vault-attach-first');
+    expect(attachFirst).not.toBeNull();
+    const demo = li.querySelector('.empty-demo');
+    expect(demo).not.toBeNull();
+    expect(demo!.contains(attachFirst)).toBe(false);
+    const input = findAll(container, 'input')[0];
+    expect(input).toBeDefined();
+    let inputClicks = 0;
+    (input as FakeElement & { click: () => void }).click = () => {
+      inputClicks += 1;
+    };
+    attachFirst!.click();
+    expect(inputClicks).toBe(1);
+    view.destroy();
+  });
+});
+
+describe('W6: vault reduced motion (leg 40)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the flipped frame at once and no Show me control', async () => {
+    stubMatchMediaGate(true);
+    const { container, view } = await mountEmptyVaultGate();
+    expect(container.querySelector('.empty-demo')).not.toBeNull();
+    expect(container.querySelector('.empty-demo__show-me')).toBeNull();
+    const card = container.querySelector('.empty-demo-docs__card');
+    expect(card).not.toBeNull();
+    expect(card!.classList.contains('empty-demo-docs__card--flipped')).toBe(true);
+    view.destroy();
+  });
+
+  it('negative control: with reduced motion off, a Show me control renders', async () => {
+    stubMatchMediaGate(false);
+    const { container, view } = await mountEmptyVaultGate();
+    expect(container.querySelector('.empty-demo__show-me')).not.toBeNull();
+    view.destroy();
   });
 });
