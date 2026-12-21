@@ -60,6 +60,10 @@ function itemFrom(
     if (plan.booking.toCode) booking.toCode = plan.booking.toCode;
     if (plan.booking.ticketNumber) booking.ticketNumber = plan.booking.ticketNumber;
     if (plan.booking.paidWith) booking.paidWith = plan.booking.paidWith;
+    if (plan.booking.mode) {
+      booking.bookingKind = plan.booking.mode;
+      Object.assign(booking, plan.booking.kindFields ?? {});
+    }
   }
   const notes = [plan.place && kind !== 'booking' ? 'Where: ' + plan.place : '', plan.notes]
     .filter(Boolean)

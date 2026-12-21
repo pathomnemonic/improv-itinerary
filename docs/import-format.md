@@ -85,3 +85,22 @@ On the Add to this trip screen, **Copy: update my trip with my AI** copies a req
 - Anything the reply does not mention is unchanged. In an update, unmentioned stops are never listed as left out (in a full reply they still are, unticked).
 
 The review shows the short list and Undo this import takes it all back. The prompt is `updatePromptText` in `src/parse/itinerary-json.ts`; its example (`UPDATE_JSON_EXAMPLE`) is parsed by `tests/update-by-ai.test.ts` so it cannot drift from the reader.
+
+## Booking modes and their fields (Dec 21, 2026)
+
+A booking may carry `"mode"` and then the fields that mode uses. `kind` stays the coarse type (`transport` for train, bus, ferry, cruise, car, taxi and transfer; `tour` for activity; `other` for event and restaurant). Only fields the confirmation states belong in the file; everything is text except party sizes, which are whole numbers from 1 to 99. An unknown mode is read as a plain booking with a warning. The table lives in `src/core/booking-fields.ts`, and the prompt, the card, the editor and the exported file are all built from it.
+
+| mode | fields |
+| --- | --- |
+| train | serviceNumber, from, to, coach, seat, fareClass, platform |
+| bus | serviceNumber, from, to, seat, platform |
+| ferry | serviceNumber, vessel, from, to, deck, seat, cabin |
+| cruise | vessel, serviceNumber, from, to, cabin, deck |
+| car | vehicle, from, to |
+| taxi, transfer | from, to, vehicle, partySize |
+| event | venue, section, row, seat, entrance, ticketType, partySize |
+| restaurant | partySize |
+| activity | venue, language, partySize |
+
+Example (fictional): `{"kind":"transport","mode":"ferry","provider":"Sample Ferries","vessel":"Sample Wave","from":"North Pier","to":"South Pier","deck":"3"}`.
+These fields are the traveler's own booking data and never reach a share link or an edition.

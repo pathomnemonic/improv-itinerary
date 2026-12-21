@@ -4,7 +4,7 @@
 // terminal, for example).
 
 import type { Repo } from '../services/repo';
-import type { ParsedBooking, ParsedFlight, ParsedStay } from './tier1';
+import type { ParsedBooking, ParsedFlight, ParsedStay, ParsedTrain, ParsedTransport } from './tier1';
 import { CATALOG_CITY_NAMES, resolveFlightCity, tier1BookingDate } from './tier1';
 import type { BookingDetails, Check, Day, Item, Trip } from '../core/types';
 import { newId } from '../core/types';
@@ -496,6 +496,7 @@ function buildParsedBookingItem(
       fromName,
       toName,
       ...(t.kind === 'train' ? { coach: t.coach, seat: t.seat } : {}),
+      ...transportKindFields(t),
       ...(t.kind === 'transport' && t.departureUtc ? { departureUtc: t.departureUtc } : {}),
       ...(t.kind === 'transport' && t.arrivalUtc ? { arrivalUtc: t.arrivalUtc } : {}),
     };
@@ -544,6 +545,7 @@ function buildParsedBookingItem(
       reference: e.reference,
       address: e.address ?? '',
       cutoffs: [],
+      bookingKind: 'event',
       venue: e.venue,
       section: e.section,
       row: e.row,
@@ -927,4 +929,20 @@ export async function applyChangedConfirmation(
       ? item.startMin - previous.startMin
       : null;
   return { item, previous, previousDayId, dayChanged, replanDeltaMin };
+}
+
+const TRANSPORT_MODE_KIND = {
+  ferry: 'ferry',
+  coach: 'bus',
+  taxi: 'taxi',
+  transfer: 'transfer',
+  hire: 'car',
+} as const;
+
+/** The booking kind (and, for a hire, the vehicle) a parsed train or transport stands for. */
+function transportKindFields(t: ParsedTrain | ParsedTransport): Partial<BookingDetails> {
+  if (t.kind === 'train') return { bookingKind: 'train' };
+  const kind = t.mode === 'air' ? undefined : TRANSPORT_MODE_KIND[t.mode];
+  if (!kind) return {};
+  return { bookingKind: kind, ...(kind === 'car' && t.label ? { vehicle: t.label } : {}) };
 }

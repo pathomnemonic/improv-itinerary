@@ -57,6 +57,8 @@ import { attachScrollBar } from './scroll-bar';
 import { playHaptic, tickHaptic } from '../services/haptics-capacitor';
 import { navDirection } from './nav-direction';
 import { routeReturn } from '../core/route-return';
+import { applyKindForm, bookingFormHtml, kindFieldsHtml } from './booking-fields-form';
+import { isBookingKind } from '../core/booking-fields';
 import { attachReorder } from './reorder-drag';
 import { attachRetimeDrag } from './retime-drag';
 import { wireCaptureExtras } from './capture-extras';
@@ -15103,6 +15105,7 @@ export class App {
           ? '<label>Ends <input name="end" type="time" autocomplete="off" value="' + timeVal(item.endMin) + '" /></label>'
           : '') +
         '</span>' +
+        bookingFormHtml(item.booking) +
         '<label>Notes <textarea name="notes" rows="3" maxlength="2000" autocomplete="off">' + esc(item.notes) + '</textarea></label>' +
         '<p class="stop-edit__err muted" role="alert" hidden></p>' +
         '<span class="stop-edit__buttons"><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-stop-cancel>Cancel</button></span></form>';
@@ -15113,6 +15116,12 @@ export class App {
       form.querySelector('[data-stop-cancel]')?.addEventListener('click', cancel);
       form.addEventListener('keydown', (ev) => {
         if ((ev as KeyboardEvent).key === 'Escape') cancel();
+      });
+      // Picking another booking type swaps in that type's own fields.
+      form.querySelector('[name="bkind"]')?.addEventListener('change', (ev) => {
+        const host2 = form.querySelector('[data-kind-fields]');
+        const v = (ev.target as HTMLSelectElement).value;
+        if (host2 && item.booking) host2.innerHTML = kindFieldsHtml(isBookingKind(v) ? v : undefined, item.booking);
       });
       form.addEventListener('submit', (ev) => {
         ev.preventDefault();
@@ -15163,8 +15172,12 @@ export class App {
         }
         const notes = (form.elements.namedItem('notes') as HTMLTextAreaElement).value;
         void (async () => {
-          if (title !== item.title || notes !== item.notes || startMin !== item.startMin || endMin !== item.endMin) {
-            await this.repo.saveItemUndoable({ ...item, title, notes, startMin, endMin }, 'Stop edited');
+          const booking = item.booking
+            ? applyKindForm(item.booking, (n) => (form.elements.namedItem(n) as HTMLInputElement | null)?.value ?? null)
+            : item.booking;
+          const bookingChanged = JSON.stringify(booking) !== JSON.stringify(item.booking);
+          if (title !== item.title || notes !== item.notes || startMin !== item.startMin || endMin !== item.endMin || bookingChanged) {
+            await this.repo.saveItemUndoable({ ...item, title, notes, startMin, endMin, booking }, 'Stop edited');
           }
           await this.render();
         })();
