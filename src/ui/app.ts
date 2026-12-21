@@ -333,6 +333,7 @@ import { mealFindings } from '../core/meal-gaps';
 import { headsUpCard } from './heads-up';
 import { windowSeatCard } from './sky-view';
 import { filmRollCard } from './film-roll';
+import { citySkylineHtml } from './city-skyline';
 import { filmRollFor } from '../core/film-roll';
 import { windowSeatFor } from '../core/sky-view';
 import { whatIfCard } from './what-if-card';
@@ -8345,7 +8346,7 @@ export class App {
       ': ' +
       dateLabel(day.date) +
       ' <span id="today-forecast"></span></h1>' +
-      (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() + ((): string => { const ph = phraseOfDay(cityForDay(day, items)?.city ?? null, day.date); return ph ? '<p class="today-season today-phrase">' + esc(phraseLine(ph)) + '</p>' : ''; })() : '') +
+      (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + citySkylineHtml(cityForDay(day, items)?.city ?? null) + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() + ((): string => { const ph = phraseOfDay(cityForDay(day, items)?.city ?? null, day.date); return ph ? '<p class="today-season today-phrase">' + esc(phraseLine(ph)) + '</p>' : ''; })() : '') +
       '</header>' +
       // The Today quickbar: a compact segmented control at caption
       // scale with icons (iteration 4, item 8). It carries Simple

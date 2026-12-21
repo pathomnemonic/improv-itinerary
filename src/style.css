@@ -21034,3 +21034,17 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 .window-seat__dot--to { fill: var(--amber, #f2b544); }
 .window-seat__label { font-size: var(--type-seat-label); font-weight: 700; letter-spacing: 0.06em; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 0.04; stroke-linejoin: round; }
 .window-seat__plane-glyph { fill: var(--ink); stroke: var(--surface); stroke-width: 0.015; stroke-linejoin: round; }
+
+/* City skyline band under the Today greeting (ui/city-skyline.ts). Decorative; the hue is the city's own. */
+.city-skyline {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 16rem;
+  block-size: auto;
+  aspect-ratio: 5 / 1;
+  margin-block: var(--space-1) var(--space-2);
+  --city-ink: color-mix(in srgb, hsl(var(--city-hue) 55% 55%) 45%, var(--ink-soft, var(--ink)));
+}
+.city-skyline__roofs rect { fill: color-mix(in srgb, var(--city-ink) 38%, transparent); }
+.city-skyline__marks path { fill: color-mix(in srgb, var(--city-ink) 80%, transparent); stroke: var(--city-ink); stroke-width: 0.25; stroke-linejoin: round; }
+.city-skyline[data-texture="tile"] .city-skyline__roofs rect { fill: color-mix(in srgb, var(--city-ink) 46%, transparent); }
