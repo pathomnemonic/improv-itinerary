@@ -161,7 +161,7 @@ export const EMPTY_TRY: Record<EmptyKind, { ask: string; said: string }> = {
 
 let tryWired = false;
 function wireEmptyTry(): void {
-  if (tryWired || typeof document === 'undefined') return;
+  if (tryWired || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
   tryWired = true;
   document.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement | null)?.closest?.('.es-art-btn') as HTMLElement | null;
