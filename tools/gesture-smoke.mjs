@@ -16,7 +16,7 @@
      mkdir -p .ci-serve && cp -r dist/* .ci-serve/ \
        && cp dist-seed/seed.html .ci-serve/ && cp -r dist-seed/assets/. .ci-serve/assets/
      STRICT=1 node tools/gesture-smoke.mjs
-   Env: SERVE_DIR (default .ci-serve), SIZES ("390x844,820x1180"), STRICT=1. */
+   Env: SERVE_DIR (default .ci-serve), SIZES ("390x844,820x1180"), STRICT=1, ONLY (run checks whose name contains this text). */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -77,11 +77,26 @@ function finger(cdp) {
 }
 
 /** A y in the page where a pull down may start: not on a control or the map. */
-const freeY = (page) =>
+const freeY = async (page) => {
+  // Today mounts its quick bar and cards a moment after load; wait until the free spot stops moving.
+  let last = -1;
+  for (let i = 0; i < 6; i++) {
+    const y = await freeY1(page);
+    if (y === last) return y;
+    last = y;
+    await page.waitForTimeout(400);
+  }
+  return last;
+};
+const freeY1 = (page) =>
   page.evaluate(() => {
     for (let y = 60; y < 700; y += 6) {
-      const e = document.elementFromPoint(window.innerWidth / 2, y);
-      if (e && !e.closest('button,a,input,select,textarea,.day-map,.journey,[data-no-pull]') && e.closest('main,#app,body')) return y;
+      // A phone's touch targeting snaps to a control within a fingertip, so the spot must be clear of one all round.
+      const clear = [0, -24, 24].every((dy) => [0, -40, 40].every((dx) => {
+        const e = document.elementFromPoint(window.innerWidth / 2 + dx, y + dy);
+        return e && !e.closest('button,a,input,select,textarea,.day-map,.journey,[data-no-pull]') && e.closest('main,#app,body');
+      }));
+      if (clear) return y;
     }
     return 100;
   });
@@ -327,6 +342,9 @@ CHECKS.push(
     covers: ['scrub'],
     route: '#/trip/' + TRIP + '/today',
     async run({ page, f }) {
+      // At a stop, Today folds the whole day away behind one button; a traveler opens it to scrub.
+      await page.evaluate(() => { if (document.querySelector('#today-whole-day')?.hidden) document.querySelector('.today-whole-toggle')?.click(); });
+      await page.waitForTimeout(300);
       const pt = await centreOf(page, '.scrub__input');
       if (!pt) return ['no time slider on Today'];
       const before = await page.evaluate(() => ({ v: document.querySelector('.scrub__input').value, t: document.querySelector('.scrub__label').textContent }));
@@ -490,6 +508,37 @@ CHECKS.push(
       return problems;
     },
   },
+  {
+    name: 'drawing on a stop with a finger in the Mark up sheet leaves a line, and a scroll swipe without Draw leaves none',
+    route: '#/trip/' + TRIP,
+    async run({ page, f }) {
+      const opened = await page.evaluate(() => {
+        const d = document.querySelector('details.plan-row__details');
+        if (!d) return false;
+        d.open = true;
+        const b = d.querySelector('[data-action="item-marks"]');
+        if (!b) return false;
+        b.click();
+        return true;
+      });
+      if (!opened) return ['no Mark up button on a stop'];
+      await page.waitForTimeout(500);
+      const pad = await centreOf(page, '.marks__surface');
+      if (!pad) return ['the Mark up sheet did not open'];
+      const problems = [];
+      const lines = () => page.evaluate(() => document.querySelectorAll('.mark--ink:not(.mark--live)').length);
+      await f.dragX(pad.left + pad.w * 0.2, pad.left + pad.w * 0.8, pad.y, 10);
+      await f.up();
+      await page.waitForTimeout(300);
+      if ((await lines()) !== 0) problems.push('a swipe without Draw left a line');
+      await page.evaluate(() => document.querySelector('.marks__pen').click());
+      await f.dragX(pad.left + pad.w * 0.2, pad.left + pad.w * 0.8, pad.y, 12);
+      await f.up();
+      await page.waitForTimeout(400);
+      if ((await lines()) !== 1) problems.push('drawing with a finger did not leave a line');
+      return problems;
+    },
+  },
 );
 
 const browser = await chromium.launch({
@@ -498,6 +547,7 @@ const browser = await chromium.launch({
 let failures = 0;
 for (const [w, h] of SIZES) {
   for (const check of CHECKS) {
+    if (process.env.ONLY && !check.name.includes(process.env.ONLY)) continue;
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, timezoneId: 'Europe/Lisbon' });
     // Nothing leaves the machine: a live routing answer would change what Today draws.
     await ctx.route((u) => !/127\.0\.0\.1/.test(u.hostname) && u.protocol.startsWith('http'), (r) => r.abort());
