@@ -331,7 +331,8 @@ import { packingAdvice } from '../core/packing-advice';
 import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
 import { suggestPrefs, type PrefSuggestion } from '../core/learned-prefs';
 import { awardsFor, postcardsFor } from '../core/postcards';
-import { buildTripBook } from '../core/trip-book';
+import { buildTripBook, type BookPage, type PageForDayCtx } from '../core/trip-book';
+import { renderBookPage, cleanupBookPageUrls } from './trip-book-pages';
 import { renderZine } from './zine-print';
 import { airportsFor, type AirportCard } from '../data/airports';
 import { BrowserPhotoTextReader } from '../services/photo-text';
@@ -611,7 +612,7 @@ import { distanceFrom, ideasForDay, planPosition, scheduleIdea } from '../core/i
 import { itemCoords } from '../core/item-coords';
 import { buildPackingItem } from '../core/packing';
 import { buildEmergencyContact, formatEmergencyContacts } from '../core/emergency-contacts';
-import { formatLocalWallClockISO, openPhoto } from '../services/photos';
+import { formatLocalWallClockISO, openPhoto, type PhotoRecord } from '../services/photos';
 import { setItemPhotos } from '../data/item-photos';
 import { rankPhotoMatchSuggestions } from '../core/photo-match';
 import type { Disruption, DisruptionPlan, RefillOffer } from '../core/disruption';
@@ -11450,12 +11451,47 @@ export class App {
   // A keepsake built from the plan: cover, a page per day, postcards, awards. Printable (or
   // saved as a PDF from the print dialog). Private notes stay out unless the traveler asks.
   private async renderTripBook(tripId: string): Promise<void> {
+    cleanupBookPageUrls();
     const trip = await this.repo.getTrip(tripId);
     if (!trip) {
       this.root.innerHTML = notFoundHtml('trip');
       return;
     }
-    const book = buildTripBook(trip, await this.repo.listDays(tripId), await this.repo.listTripItems(tripId), { includePrivateNotes: this.bookPrivateNotes });
+    const days = await this.repo.listDays(tripId);
+    const items = await this.repo.listTripItems(tripId);
+    const nowDate = new Date();
+    const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+    const nowMs = nowDate.getTime();
+    // Keepsake inputs per day, all read from what is already on the device: the day's photo
+    // records, the last good forecast for the day's city, and the traveler's one line from
+    // the day's recap record. Nothing is fetched for a past day.
+    const ctxPerDay = new Map<string, PageForDayCtx>();
+    const photosByDay = new Map<string, PhotoRecord[]>();
+    for (const d of days) {
+      const dayPhotos = await this.repo.listPhotosForDay(d.id);
+      photosByDay.set(d.id, dayPhotos);
+      const city = cityForDay(d, items.filter((i) => i.dayId === d.id))?.city ?? null;
+      const recap = await this.repo.getRecap(tripId, d.id);
+      const line = recap ? recap.journalLine.trim() : '';
+      ctxPerDay.set(d.id, {
+        dayPhotos,
+        storedForecast: city ? this.forecast.lastGoodFor(city, d.date) : null,
+        oneLine: line === '' ? null : line,
+        nowMin,
+        includePrivateNotes: this.bookPrivateNotes,
+        nowMs,
+      });
+    }
+    const book = buildTripBook(trip, days, items, { includePrivateNotes: this.bookPrivateNotes, ctxPerDay });
+    // A day that is not finished keeps this plan rendering, exactly as before.
+    const pageHtml = (pg: BookPage): string =>
+      '<section class="trip-book__page"><h3>' + esc(dateLabel(pg.date)) + (pg.title ? ' · ' + esc(pg.title) : '') + '</h3>' +
+      (pg.stops.length
+        ? '<ul class="plain trip-book__stops">' + pg.stops.map((st) =>
+            '<li class="trip-book__stop trip-book__stop--' + st.fate + '"><span class="trip-book__time">' + esc(st.time) + '</span><span><b>' + esc(st.title) + '</b>' +
+            (st.fate === 'skipped' ? ' <span class="muted">(skipped)</span>' : '') +
+            (st.note ? '<br /><span class="muted">' + esc(st.note) + '</span>' : '') + '</span></li>').join('') + '</ul>'
+        : '<p class="muted">A day left open.</p>') + '</section>';
     const range = book.startDate === book.endDate ? dateLabel(book.startDate) : dateLabel(book.startDate) + ' to ' + dateLabel(book.endDate);
     this.root.innerHTML =
       '<header class="trip-book__head"><a href="#/trip/' + esc(trip.id) + '">Back to ' + esc(trip.title) + '</a><h1>Trip book</h1></header>' +
@@ -11471,14 +11507,7 @@ export class App {
       '<section class="trip-book__cover"><h2 class="trip-book__title">' + esc(book.title) + '</h2><p>' + esc(range) + '</p>' +
       (book.cities.length ? '<p class="trip-book__cities">' + book.cities.map(esc).join(' · ') + '</p>' : '') +
       '<p class="muted">' + book.dayCount + (book.dayCount === 1 ? ' day' : ' days') + ', ' + book.stopCount + (book.stopCount === 1 ? ' plan' : ' plans') + '</p></section>' +
-      book.pages.map((pg) =>
-        '<section class="trip-book__page"><h3>' + esc(dateLabel(pg.date)) + (pg.title ? ' · ' + esc(pg.title) : '') + '</h3>' +
-        (pg.stops.length
-          ? '<ul class="plain trip-book__stops">' + pg.stops.map((st) =>
-              '<li class="trip-book__stop trip-book__stop--' + st.fate + '"><span class="trip-book__time">' + esc(st.time) + '</span><span><b>' + esc(st.title) + '</b>' +
-              (st.fate === 'skipped' ? ' <span class="muted">(skipped)</span>' : '') +
-              (st.note ? '<br /><span class="muted">' + esc(st.note) + '</span>' : '') + '</span></li>').join('') + '</ul>'
-          : '<p class="muted">A day left open.</p>') + '</section>').join('') +
+      '<div id="book-pages"></div>' +
       (book.postcards.length
         ? '<section class="trip-book__page"><h3>Postcards</h3><ul class="plain">' + book.postcards.map((c) => '<li><b>' + esc(c.city) + '</b> <span class="muted">' + esc(c.line) + '</span></li>').join('') + '</ul></section>'
         : '') +
@@ -11488,6 +11517,34 @@ export class App {
       '<div id="zine-mount"></div>' +
       '</main>' +
       this.tabBar(trip.id, 'trip');
+
+    // Mount the pages in day order: a finished day becomes a keepsake page; any other day
+    // keeps the plan rendering.
+    const container = this.root.querySelector('#book-pages');
+    if (container) {
+      const dayByDate = new Map(days.map((d) => [d.date, d] as const));
+      for (const pg of book.pages) {
+        if (pg.finished) {
+          const day = dayByDate.get(pg.date);
+          const records = day ? photosByDay.get(day.id) ?? [] : [];
+          const photoBlobs = new Map<string, Blob>();
+          for (const photo of pg.photos) {
+            const rec = records.find((r) => r.id === photo.id);
+            if (!rec) continue;
+            try {
+              photoBlobs.set(photo.id, await openPhoto(this.vault, rec));
+            } catch {
+              // The photo bytes are not available; the page renders without that photo.
+            }
+          }
+          container.appendChild(renderBookPage(pg, photoBlobs));
+        } else {
+          const holder = document.createElement('div');
+          holder.innerHTML = pageHtml(pg);
+          while (holder.firstChild) container.appendChild(holder.firstChild);
+        }
+      }
+    }
 
     // Mount the zine
     const zineMount = this.root.querySelector('#zine-mount');
