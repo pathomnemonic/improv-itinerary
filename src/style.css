@@ -20822,10 +20822,10 @@ html[data-surfaces='plain'] .wax-seal { filter: none; }
 .zine-page__time { font-variant-numeric: tabular-nums; color: #5a6a70; }
 .zine-page__skipped, .zine-page__note { color: #5a6a70; }
 .zine-page__empty { font-style: italic; color: #5a6a70; }
-.zine-page--dense { font-size: var(--type-zine-dense); }
-.zine-page--dense .zine-page__stops { gap: calc(var(--zu) * 0.35); }
-.zine-page--tight { font-size: var(--type-zine-tight); }
-.zine-page--tight .zine-page__stops { gap: calc(var(--zu) * 0.2); }
+.book-page--zine.zine-page--dense, .zine-page--dense { font-size: var(--type-zine-dense); }
+.zine-page--dense .zine-page__stops, .zine-page--dense .book-page__stops { gap: calc(var(--zu) * 0.35); }
+.book-page--zine.zine-page--tight, .zine-page--tight { font-size: var(--type-zine-tight); }
+.zine-page--tight .zine-page__stops, .zine-page--tight .book-page__stops { gap: calc(var(--zu) * 0.2); }
 .zine-page--tight .zine-page__stop { grid-template-columns: 10.5em 1fr; }
 
 /* Cover: an airmail edge, the title, the places */
@@ -20972,3 +20972,52 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 .film__title { font-size: var(--type-caption); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .film__when, .film__state { font-size: var(--type-micro); color: var(--ink-soft); }
 .film__state { font-weight: 700; }
+
+/* Keepsake day page (trip-book-pages.ts): a sheet of paper with an inked route, taped photos and the day's lines. */
+.book-page {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: #fff8f1;
+  color: #1d2a30;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.12);
+  break-inside: avoid;
+}
+.book-page > h3 { margin: 0; font-size: var(--type-title); letter-spacing: 0.01em; }
+.book-page__route {
+  inline-size: 100%;
+  block-size: 7rem;
+  padding: var(--space-2);
+  border-radius: 8px;
+  background: color-mix(in srgb, #1d2a30 5%, transparent);
+  color: #b3452f;
+  overflow: visible;
+}
+.book-page__route polyline { stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-dasharray: 1 5; }
+.book-page__photos { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: center; }
+.book-page__photos img {
+  inline-size: calc(50% - var(--space-3));
+  max-inline-size: 11rem;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  padding: var(--space-1) var(--space-1) var(--space-3);
+  background: #fffdf8;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.22);
+  transform: rotate(-1.5deg);
+}
+.book-page__photos img:nth-child(even) { transform: rotate(1.8deg); }
+.book-page__line { margin: 0; font-size: var(--type-body); color: #3a4a52; }
+.book-page__line + .book-page__line { font-style: italic; color: #1d2a30; }
+.book-page__stops { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--type-body); }
+.book-page__stops li { padding-inline-start: var(--space-3); border-inline-start: 2px solid color-mix(in srgb, #b3452f 55%, transparent); overflow-wrap: anywhere; }
+.book-page--zine { padding: 0; background: transparent; box-shadow: none; border-radius: 0; gap: calc(var(--zu) * 0.6); }
+.book-page--zine .book-page__photos img { transform: none; box-shadow: none; border: 1px solid #1d2a30; }
+@media print {
+  .book-page { box-shadow: none; background: #fffdf8 !important; color: #1d2a30 !important; border: 1px solid #1d2a30; }
+  .book-page--zine { border: 0; }
+  .book-page__route { color: #b3452f !important; background: transparent !important; }
+}
+.book-page--zine .book-page__route { block-size: calc(var(--zu) * 4.5); padding: calc(var(--zu) * 0.4); }
+.book-page--zine .book-page__photos img { inline-size: calc(33% - var(--space-2)); }

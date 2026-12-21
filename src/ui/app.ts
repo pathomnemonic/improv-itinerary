@@ -319,7 +319,7 @@ import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
 import { seasonNote } from '../core/season-note';
 import { categoryOf, CATEGORY_LABEL } from '../core/item-category';
-import { benchFolded, getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
+import { benchFolded, formatTemp, getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { conflictsFor } from '../core/group-conflicts';
 import { geographyFindings, lintDay } from '../core/plan-lint';
@@ -11551,6 +11551,7 @@ export class App {
         nowMin,
         includePrivateNotes: this.bookPrivateNotes,
         nowMs,
+        formatTemp,
       });
     }
     const book = buildTripBook(trip, days, items, { includePrivateNotes: this.bookPrivateNotes, ctxPerDay });

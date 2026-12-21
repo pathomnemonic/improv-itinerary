@@ -61,6 +61,8 @@ export interface PageForDayCtx {
   includePrivateNotes: boolean;
   /** Current wall clock ms, for the weather "as of" label. */
   nowMs: number;
+  /** How a Celsius value is written (the traveler's temperature preference). Bare degrees when absent. */
+  formatTemp?: (celsius: number) => string;
 }
 
 function timeOf(i: Item): string {
@@ -119,11 +121,12 @@ function buildRoute(sortedItems: readonly Item[]): { lat: number; lon: number }[
  * Derive the weather line from a stored forecast. Plain words, no em dashes.
  * Includes the "as of" label so the line is honestly dated.
  */
-function weatherLineFrom(sf: StoredForecast | null, nowMs: number): string | null {
+function weatherLineFrom(sf: StoredForecast | null, nowMs: number, fmt?: (c: number) => string): string | null {
   if (!sf) return null;
   const f = sf.forecast;
   const asOf = asOfLabel(sf.fetchedAtMs, nowMs);
-  return (f.label ? f.label + ', ' : '') + f.highC + '\u00B0 / ' + f.lowC + '\u00B0' + ' (' + asOf + ')';
+  const t = fmt ?? ((c: number) => c + '\u00B0');
+  return (f.label ? f.label + ', ' : '') + t(f.highC) + ' / ' + t(f.lowC) + ' (' + asOf + ')';
 }
 
 /** Build a single day's keepsake page. Exported so callers can build one page at a time. */
@@ -149,7 +152,7 @@ export function pageForDay(
     })),
     route: finished ? buildRoute(mine) : [],
     photos: finished ? choosePhotos(ctx.dayPhotos, dayItemIds) : [],
-    weatherLine: finished ? weatherLineFrom(ctx.storedForecast, ctx.nowMs) : null,
+    weatherLine: finished ? weatherLineFrom(ctx.storedForecast, ctx.nowMs, ctx.formatTemp) : null,
     oneLine: finished ? (ctx.oneLine ?? null) : null,
     finished,
   };
