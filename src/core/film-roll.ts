@@ -28,3 +28,32 @@ export function filmRollFor(dayItems: readonly Item[]): FilmFrame[] {
     developed: i.status === 'done',
   }));
 }
+
+export type FilmScene =
+  | { kind: 'title'; heading: string; sub: string }
+  | { kind: 'frame'; n: number; of: number; frame: FilmFrame }
+  | { kind: 'end'; heading: string; sub: string };
+
+/**
+ * The nightly film: the roll of film played as scenes. A title, one scene per frame, and an end
+ * card that says plainly how much of the day happened. Pure; the player only draws it.
+ */
+export function filmScenes(frames: readonly FilmFrame[], opts: { dateLabel: string; city: string | null }): FilmScene[] {
+  if (frames.length === 0) return [];
+  const went = frames.filter((f) => f.developed).length;
+  const scenes: FilmScene[] = [
+    { kind: 'title', heading: opts.city ? 'A day in ' + opts.city : 'Your day', sub: opts.dateLabel },
+  ];
+  frames.forEach((frame, i) => scenes.push({ kind: 'frame', n: i + 1, of: frames.length, frame }));
+  scenes.push({
+    kind: 'end',
+    heading: went === frames.length ? 'That was the whole day.' : 'That was the day.',
+    sub: went + ' of ' + frames.length + (frames.length === 1 ? ' stop' : ' stops') + ' done.',
+  });
+  return scenes;
+}
+
+/** How long a scene stays up on its own: titles and the end card a little longer than a frame. */
+export function sceneMs(s: FilmScene): number {
+  return s.kind === 'frame' ? 2400 : 3000;
+}

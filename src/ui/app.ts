@@ -10827,7 +10827,7 @@ export class App {
     };
     const filmHost = this.root.querySelector('#today-film');
     if (filmHost && !isTripPlaceholder && now >= 12 * 60) {
-      const film = filmRollCard(filmRollFor(items.filter((i) => i.dayId === day.id)));
+      const film = filmRollCard(filmRollFor(items.filter((i) => i.dayId === day.id)), { dateLabel: dateLabel(day.date), city: cityForDay(day, items)?.city ?? null });
       if (film) filmHost.replaceChildren(film);
     }
     const recapEl = this.root.querySelector('#today-recap');
