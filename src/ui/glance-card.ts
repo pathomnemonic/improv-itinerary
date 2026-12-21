@@ -28,3 +28,39 @@ export function glanceCardHtml(card: GlanceCard): string {
     '</div></article>'
   );
 }
+
+import type { DayStrip } from '../core/day-strip';
+
+const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
+
+/** The strip under the card: a quiet baseline, the sun's arc over it, a dot per
+ *  stop, a marker for now. The label says it in words; the drawing is for the eye. */
+export function dayStripHtml(strip: DayStrip): string {
+  const W = 300;
+  const H = 56;
+  const base = 44;
+  const x = (p: number): string => (clamp01(p) * W).toFixed(1);
+  let arc = '';
+  if (strip.sun) {
+    const a = clamp01(strip.sun.riseX) * W;
+    const b = clamp01(strip.sun.setX) * W;
+    if (b - a > 8) {
+      const mid = (a + b) / 2;
+      arc = '<path class="dstrip__arc" d="M' + a.toFixed(1) + ' ' + base + ' Q' + mid.toFixed(1) + ' ' + (base - 56) + ' ' + b.toFixed(1) + ' ' + base + '"/>';
+      if (strip.nowX !== null && strip.sun.sunUp) {
+        const t = clamp01((strip.nowX * W - a) / (b - a));
+        const sx = a + (b - a) * t;
+        const sy = (1 - t) * (1 - t) * base + 2 * (1 - t) * t * (base - 56) + t * t * base;
+        arc += '<circle class="dstrip__sun" cx="' + sx.toFixed(1) + '" cy="' + sy.toFixed(1) + '" r="5"/>';
+      }
+    }
+  }
+  const dots = strip.dots
+    .map((d) => '<circle class="dstrip__dot' + (d.past ? ' dstrip__dot--past' : '') + '" cx="' + x(d.x) + '" cy="' + base + '" r="3.5"/>')
+    .join('');
+  const now = strip.nowX !== null ? '<line class="dstrip__now" x1="' + x(strip.nowX) + '" x2="' + x(strip.nowX) + '" y1="' + (base - 10) + '" y2="' + (base + 8) + '"/>' : '';
+  return (
+    '<svg class="dstrip" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(strip.label) + '" preserveAspectRatio="xMidYMid meet">' +
+    arc + '<line class="dstrip__base" x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '"/>' + dots + now + '</svg>'
+  );
+}

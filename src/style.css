@@ -20738,3 +20738,13 @@ html[data-surfaces='plain'] .wax-seal { filter: none; }
 .es-try[hidden] { display: none; }
 @keyframes es-pop { 0% { transform: scale(1); } 35% { transform: scale(1.14) rotate(-3deg); } 70% { transform: scale(0.97) rotate(1deg); } 100% { transform: scale(1); } }
 @keyframes es-draw { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+
+/* Living glance strip: the day as one line, the sun's arc over it, a dot per stop, now. */
+.gstrip { margin-top: var(--space-3); padding: 0 var(--space-4); }
+.dstrip { display: block; width: 100%; height: auto; max-height: 5rem; overflow: visible; }
+.dstrip__base { stroke: var(--hairline-strong); stroke-width: 2; stroke-linecap: round; }
+.dstrip__arc { fill: none; stroke: var(--amber); stroke-width: 2; stroke-linecap: round; opacity: 0.7; }
+.dstrip__sun { fill: var(--amber); stroke: var(--surface); stroke-width: 2; }
+.dstrip__dot { fill: var(--ink); }
+.dstrip__dot--past { fill: var(--hairline-strong); }
+.dstrip__now { stroke: var(--leaf-strong); stroke-width: 3; stroke-linecap: round; }

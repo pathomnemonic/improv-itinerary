@@ -9,6 +9,7 @@ import { dryTheInk } from './fresh-ink';
 import { waxSealHtml } from './wax-seal';
 import { glanceCardFor } from '../core/glance-card';
 import { glanceCardHtml } from './glance-card';
+import { glanceStripFor } from './glance-strip';
 import { isPlannerKey, stepId } from '../core/planner-keys';
 import type { Repo } from '../services/repo';
 import type { SqliteRecoveryInfo } from '../services/store';
@@ -3332,14 +3333,23 @@ export class App {
     if (second && second.trip.id !== first.trip.id) {
       ({ days, items } = await loadFor(second.trip.id));
     }
+    const finalTrip = trips.find((t) => items.length > 0 && t.id === items[0].tripId) ?? first.trip;
+    const todayDay = days.find((d) => d.date === clock.todayISO) ?? null;
+    this.glanceStripSource = todayDay
+      ? { dateISO: clock.todayISO, items: items.filter((i) => i.dayId === todayDay.id), zone: dayZoneFor(todayDay, items, finalTrip.destinations) }
+      : null;
     return buildGlance(trips, days, items, clock.todayISO, clock.nowMin, { hideTitles });
   }
+
+  private glanceStripSource: { dateISO: string; items: Item[]; zone: string | null } | null = null;
 
   private async renderGlance(): Promise<void> {
     const glance = await this.computeGlance();
     void publishGlance(glance);
     const clock = glanceClockFor(new Date(), null);
-    const card = glanceCardHtml(glanceCardFor(glance, { nowMin: clock.nowMin }));
+    const src = this.glanceStripSource;
+    const stripHtml = src && glance && glance.state === 'today' ? glanceStripFor(src, clock.nowMin) : '';
+    const card = glanceCardHtml(glanceCardFor(glance, { nowMin: clock.nowMin })) + stripHtml;
     const body = glance
       ? card +
         '<p><a class="settings-link" href="#/trip/' +
