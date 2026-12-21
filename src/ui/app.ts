@@ -576,6 +576,9 @@ import { mount as mountHighlights } from './highlights';
 import { mount as mountPacking } from './packing';
 import { mount as mountForecastChip } from './forecast-chip';
 import { mountTripHealth } from './trip-health-card';
+import { mountTripProof } from './trip-proof-card';
+import type { ProofInput } from '../core/trip-proof';
+import { LAST_GOOD_KEY } from '../services/forecast-last-good';
 import { LastGoodForecastStore } from '../services/forecast-last-good';
 import { RoutedForecastProvider } from '../services/weather';
 import {
@@ -5964,7 +5967,7 @@ export class App {
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
-      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-health"></div><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2>' +
+      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-proof"></div><div id="hub-health"></div><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2>' +
       hubCountsHtml +
       '<p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
       esc(trip.id) +
@@ -6019,6 +6022,8 @@ export class App {
     void this.mountStampPage(trip);
     void this.mountCityReadiness(trip);
     void this.mountDataPackOffer(trip);
+    const proofHost = this.root.querySelector<HTMLElement>('#hub-proof');
+    if (proofHost) mountTripProof(proofHost, () => this.gatherTripProof(trip));
     const healthHost = this.root.querySelector<HTMLElement>('#hub-health');
     if (healthHost) {
       mountTripHealth(healthHost, trip.id, async () => ({ days: await this.repo.listDays(trip.id), items: await this.allTripItems(trip.id) }), todayIso(), (dayId) => {
@@ -7464,6 +7469,40 @@ export class App {
     const dates = days.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date)).map((d) => d.date).sort();
     if (trail.stops.length === 0 || dates.length === 0) return [];
     return stampsFor(trail, dates[0], todayIso());
+  }
+
+  /** What this device can report for the trip-proof drill. Anything it cannot read stays unknown. */
+  private async gatherTripProof(trip: Trip): Promise<ProofInput> {
+    const days = await this.repo.listDays(trip.id);
+    const items = await this.allTripItems(trip.id);
+    const pack = await this.repo.offlinePacks().openPack(trip.id);
+    const cities = cityReadiness(days, items, pack ? pack.places.map((p) => p.city) : null);
+    const live = items.filter((i) => i.kind === 'booking' && i.status === 'planned');
+    let forecast: number | null = null;
+    try {
+      const all = JSON.parse(localStorage.getItem(LAST_GOOD_KEY) ?? '{}') as Record<string, { fetchedAtMs?: number }>;
+      const times = Object.values(all).map((v) => v.fetchedAtMs ?? 0).filter((n) => n > 0);
+      forecast = times.length ? Math.max(...times) : null;
+    } catch {
+      forecast = null;
+    }
+    let copy: string | null | undefined = undefined;
+    try {
+      const fs = await nativeSafetyFs();
+      if (fs) copy = (await findSafetyCopy(fs))?.createdISO ?? null;
+    } catch {
+      copy = undefined;
+    }
+    const sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? !!navigator.serviceWorker.controller : null;
+    return {
+      offlineShell: Capacitor.isNativePlatform() ? true : sw,
+      cities,
+      bookingsWithoutReference: live.filter((i) => !(i.booking?.reference ?? '').trim()).map((i) => i.title),
+      bookingsTotal: live.length,
+      safetyCopyISO: copy,
+      forecastFetchedAtMs: forecast,
+      nowMs: Date.now(),
+    };
   }
 
   /** Offline readiness city by city, shown only when the trip moves between places. */

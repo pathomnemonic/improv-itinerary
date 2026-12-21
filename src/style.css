@@ -20483,3 +20483,14 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
   letter-spacing: -0.04em;
   line-height: 1;
 }
+
+/* Trip-proof drill */
+.trip-proof__verdict { margin: var(--space-3) 0 var(--space-2); font-weight: 700; }
+.trip-proof__verdict--ok { color: var(--ink); }
+.trip-proof__row { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--app-hairline); }
+.trip-proof__mark { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--paper-deep); color: var(--ink); }
+.trip-proof__row--ok .trip-proof__mark { background: var(--green, #2f7d4f); color: #fff; }
+.trip-proof__row--gap .trip-proof__mark { background: var(--amber); color: var(--ink); }
+.trip-proof__text { flex: 1; display: grid; gap: var(--space-1); min-width: 0; }
+.trip-proof__label { font-weight: 700; }
+.trip-proof__live { margin-top: var(--space-3); }
