@@ -1,0 +1,29 @@
+# Launch and trip readiness verdict (Dec 21, 2026)
+
+**Sign-off: WITHHELD.** Nothing below was checked on a real device, a real purchase or a store build. Headless browser checks and unit tests do not stand in for those.
+
+## Gates still open (none can be closed from this side)
+1. Device checklist (`docs/device-checklist.md`) run on real phones.
+2. Native confirmation: permission prompts, haptics, widgets, notifications actions, Wallet, share targets.
+3. A real purchase test end to end.
+4. Store steps: listing, legal pages, signed builds (Orion).
+5. Content fact check of the Essentials, money and entry rules (each is a source, not a verification).
+
+## Built and landed on `claude/predeparture-ui-1797900000` (gated: tsc, 753 files, 8,177 tests, route smoke, clutter ratchet, privacy scan)
+Viewed in the rendered app at phone width: C1, C2, A1 (also 820), B3 skyline and tile texture, B7, C3 sky, C4 large titles (computed transform), D5 mode chip, A6 harness.
+Unit-tested only, not seen: B4 rail draw-in, B6 sheet grow, C3 flythrough, C6 presence (sample stops carry no coordinates), C8 face-down Quiet, haptic maps and sounds, arrival rise, other skyline textures.
+Tablet and desktop widths were not viewed for B7, D5, C3 and B3.
+
+## Already built earlier, found during audit
+C7 photo to stop matching (`core/photo-match.ts`, EXIF, gallery review), D9 glance card (`core/glance-card.ts`, `docs/glance-card.md`), C9 web and server half (quiet hours, digest, trip mute).
+
+## Not built, with reason
+- C5 camera: boarding pass and QR scan exist; point and translate and the arrow overlay need a native text and camera plugin behind an owned interface (Fleet).
+- D6 live shared space: members, comments and presence exist (`services/collaboration.ts`); reactions and nudges need a backend table (Orion) before any UI.
+- #194 lost phone restore, #195 missed check in, #197 self healing data: each needs backend or native work and an owner decision on privacy; specs not yet written.
+- #199 handwritten layer, #200 stickers and stamps: need a deliberate `types.ts` change with tests; not started.
+- B2 signature typeface: the owner's; #205 vetoed; microphone features removed by ruling.
+- Native halves of widgets, Live Activity, actionable notifications, watch, Siri: specs in `docs/native/ecosystem-specs.md`.
+
+## Departure on Dec 27
+Web layer is in a landable state. Orion should land the branch (skip intermediate `e696ffb` and `fd5933f`, which had failing tests) and keep the fleet off the hot files listed in the hand-off note.
