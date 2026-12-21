@@ -136,6 +136,7 @@ import { timeOfDayBand } from './today-tint';
 import { isPlaceholderTrip } from '../core/placeholder';
 import { icon, type IconName } from './icons';
 import { emptyStateHtml, mountOfflineChip, paintFirstSkeleton } from './states';
+import { mountEmptyDemos } from './empty-demos';
 import { mountTripTint } from './trip-tint-mount';
 import {
   canDemote,
@@ -2715,6 +2716,7 @@ export class App {
       '<p><button type="button" class="btn-secondary" data-doc-sheet-close>' +
       s.cancel +
       '</button></p></div></div></main>';
+    mountEmptyDemos(this.root);
     this.bindCommon();
     // B8: trip cards carry the long-press menu with the actions the
     // card already offers (open the trip, delete it), opened from the
@@ -13705,6 +13707,7 @@ export class App {
       '/packing">Open the packing list</a></p></section>' +
       '</main>' +
       this.tabBar(trip.id, 'trip');
+    mountEmptyDemos(this.root);
     if (checks.length >= 2 && checks.every((c) => c.done)) this.prependMoment({ pose: 'cheer', title: 'Everything on the list is done.', detail: checks.length + ' to-dos, all checked off. Nothing left but the fun part.' });
     this.root.querySelectorAll<HTMLSelectElement>('select[data-check-assign]').forEach((sel) => {
       sel.addEventListener('change', () => {
