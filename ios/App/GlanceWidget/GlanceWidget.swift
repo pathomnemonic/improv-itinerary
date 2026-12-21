@@ -1,4 +1,5 @@
-// GlanceWidget: the iOS home screen widget (product layer, item 1).
+// GlanceWidget: the iOS home screen and lock screen widget, plus
+// the Live Activity (product layer, items 1 and 2).
 //
 // Shows today's plan at a glance: trip name, day count, and what
 // is happening or next. It reads the glance payload the app
@@ -31,6 +32,9 @@
 
 import WidgetKit
 import SwiftUI
+import ActivityKit
+
+// MARK: - Glance payload model
 
 struct GlancePayload: Decodable {
     struct Block: Decodable {
@@ -92,29 +96,96 @@ func glanceLine(_ glance: GlancePayload.Glance, nowMin: Int) -> String {
     }
 }
 
-struct GlanceProvider: TimelineProvider {
-    private static let appGroup = "group.com.improvitinerary.app"
-    private static let fileName = "glance.json"
+/// The block title and time for the accessory rectangular face.
+/// When a block is running, it is the running block and its end;
+/// otherwise the next block and its start time.
+func accessoryRectangularLine(_ glance: GlancePayload.Glance, nowMin: Int) -> (title: String, time: String)? {
+    var current = glance.currentBlock
+    var next = glance.nextBlock
+    if let c = current, let end = c.endMin, end <= nowMin {
+        current = nil
+    }
+    if let n = next, n.startMin <= nowMin {
+        if let end = n.endMin {
+            if end > nowMin { current = n }
+        } else {
+            current = n
+        }
+        next = nil
+    }
+    if let c = current {
+        let endLabel = c.endMin != nil ? formatMinutesSwift(c.endMin!) : ""
+        return (c.title, endLabel.isEmpty ? c.timeLabel : "until \(endLabel)")
+    }
+    if let n = next {
+        return (n.title, n.timeLabel)
+    }
+    return nil
+}
 
-    private func todayISO() -> String {
+/// The time only for the accessory circular face.
+func accessoryCircularTime(_ glance: GlancePayload.Glance, nowMin: Int) -> String? {
+    var current = glance.currentBlock
+    var next = glance.nextBlock
+    if let c = current, let end = c.endMin, end <= nowMin {
+        current = nil
+    }
+    if let n = next, n.startMin <= nowMin {
+        if let end = n.endMin {
+            if end > nowMin { current = n }
+        } else {
+            current = n
+        }
+        next = nil
+    }
+    if let c = current {
+        if let end = c.endMin {
+            return formatMinutesSwift(end)
+        }
+        return c.timeLabel
+    }
+    if let n = next {
+        return n.timeLabel
+    }
+    return nil
+}
+
+/// Format minutes after midnight as "9:20 AM", matching the web
+/// layer's formatMinutes.
+func formatMinutesSwift(_ min: Int) -> String {
+    let m = ((min % 1440) + 1440) % 1440
+    let h24 = m / 60
+    let mm = m % 60
+    let suffix = h24 < 12 ? "AM" : "PM"
+    let h12 = h24 % 12 == 0 ? 12 : h24 % 12
+    return "\(h12):\(String(format: "%02d", mm)) \(suffix)"
+}
+
+// MARK: - Shared glance loader
+
+struct GlanceLoader {
+    static let appGroup = "group.com.improvitinerary.app"
+    static let fileName = "glance.json"
+
+    static func todayISO() -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: Date())
     }
 
-    private func minutesOfDay(_ date: Date) -> Int {
+    static func minutesOfDay(_ date: Date) -> Int {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
         return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 
     /// The payload's glance, accepted only when it describes this
     /// device's today (the date gate in the header).
-    private func loadGlance() -> GlancePayload.Glance? {
+    static func loadGlance() -> GlancePayload.Glance? {
         guard let container = FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)
+            .containerURL(forSecurityApplicationGroupIdentifier: appGroup)
         else { return nil }
-        let url = container.appendingPathComponent(Self.fileName)
+        let url = container.appendingPathComponent(fileName)
         guard let data = try? Data(contentsOf: url),
               let payload = try? JSONDecoder().decode(GlancePayload.self, from: data),
               payload.version == 1,
@@ -123,12 +194,16 @@ struct GlanceProvider: TimelineProvider {
         else { return nil }
         return glance
     }
+}
 
+// MARK: - Widget provider
+
+struct GlanceProvider: TimelineProvider {
     private func entry(at date: Date, glance: GlancePayload.Glance?) -> GlanceEntry {
         guard let glance else {
             return GlanceEntry(date: date, glance: nil, line: "")
         }
-        return GlanceEntry(date: date, glance: glance, line: glanceLine(glance, nowMin: minutesOfDay(date)))
+        return GlanceEntry(date: date, glance: glance, line: glanceLine(glance, nowMin: GlanceLoader.minutesOfDay(date)))
     }
 
     func placeholder(in context: Context) -> GlanceEntry {
@@ -136,12 +211,12 @@ struct GlanceProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (GlanceEntry) -> Void) {
-        completion(entry(at: Date(), glance: loadGlance()))
+        completion(entry(at: Date(), glance: GlanceLoader.loadGlance()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
         let now = Date()
-        let glance = loadGlance()
+        let glance = GlanceLoader.loadGlance()
         var entries = [entry(at: now, glance: glance)]
         let calendar = Calendar.current
         let startOfDay = calendar.startOfDay(for: now)
@@ -179,6 +254,8 @@ struct GlanceProvider: TimelineProvider {
     }
 }
 
+// MARK: - Home screen widget views
+
 struct GlanceWidgetView: View {
     var entry: GlanceEntry
 
@@ -208,14 +285,219 @@ struct GlanceWidgetView: View {
     }
 }
 
+// MARK: - Lock screen accessory views
+
+struct AccessoryRectangularView: View {
+    var entry: GlanceEntry
+
+    var body: some View {
+        if let glance = entry.glance,
+           let info = accessoryRectangularLine(glance, nowMin: GlanceLoader.minutesOfDay(entry.date)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(info.title)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .widgetAccentable()
+                Text(info.time)
+                    .font(.caption)
+                    .lineLimit(1)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Improv Itinerary")
+                    .font(.headline)
+                    .lineLimit(1)
+                Text("Open the app")
+                    .font(.caption)
+            }
+        }
+    }
+}
+
+struct AccessoryCircularView: View {
+    var entry: GlanceEntry
+
+    var body: some View {
+        if let glance = entry.glance,
+           let time = accessoryCircularTime(glance, nowMin: GlanceLoader.minutesOfDay(entry.date)) {
+            Text(time)
+                .font(.caption)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        } else {
+            Image(systemName: "suitcase")
+                .font(.title3)
+        }
+    }
+}
+
+// MARK: - Live Activity attributes
+
+struct LeaveByAttributes: ActivityAttributes {
+    /// Nothing mutable in the attributes; the content state carries
+    /// the changing fields.
+    public struct ContentState: Codable, Hashable {
+        var title: String
+        var targetUtc: String
+        var targetKind: String
+    }
+}
+
+// MARK: - Live Activity views
+
+struct LeaveByLiveActivityView: View {
+    let context: ActivityViewContext<LeaveByAttributes>
+
+    private var targetDate: Date {
+        ISO8601DateFormatter().date(from: context.state.targetUtc) ?? Date()
+    }
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(context.state.title)
+                    .font(.headline)
+                    .lineLimit(1)
+                Text(timerInterval: Date()...targetDate, countsDown: true)
+                    .font(.title2)
+                    .monospacedDigit()
+            }
+            Spacer()
+        }
+        .padding()
+    }
+}
+
+struct LeaveByLockScreenView: View {
+    let context: ActivityViewContext<LeaveByAttributes>
+    @Environment(\.isLuminanceReduced) var isLuminanceReduced
+
+    private var targetDate: Date {
+        ISO8601DateFormatter().date(from: context.state.targetUtc) ?? Date()
+    }
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                if !isLuminanceReduced {
+                    Text(context.state.title)
+                        .font(.headline)
+                        .lineLimit(1)
+                }
+                Text(timerInterval: Date()...targetDate, countsDown: true)
+                    .font(.title2)
+                    .monospacedDigit()
+            }
+            Spacer()
+        }
+        .padding()
+    }
+}
+
+struct LeaveByCompactLeadingView: View {
+    let context: ActivityViewContext<LeaveByAttributes>
+    var body: some View {
+        Image(systemName: "figure.walk.departure")
+    }
+}
+
+struct LeaveByCompactTrailingView: View {
+    let context: ActivityViewContext<LeaveByAttributes>
+
+    private var targetDate: Date {
+        ISO8601DateFormatter().date(from: context.state.targetUtc) ?? Date()
+    }
+
+    var body: some View {
+        Text(timerInterval: Date()...targetDate, countsDown: true)
+            .monospacedDigit()
+            .frame(width: 56)
+    }
+}
+
+struct LeaveByMinimalView: View {
+    let context: ActivityViewContext<LeaveByAttributes>
+
+    private var targetDate: Date {
+        ISO8601DateFormatter().date(from: context.state.targetUtc) ?? Date()
+    }
+
+    var body: some View {
+        Text(timerInterval: Date()...targetDate, countsDown: true)
+            .monospacedDigit()
+    }
+}
+
+// MARK: - Widget configuration
+
 @main
-struct GlanceWidget: Widget {
+struct GlanceWidget: WidgetBundle {
+    var body: some Widget {
+        GlanceHomeWidget()
+        if #available(iOSApplicationExtension 16.2, *) {
+            LeaveByLiveActivity()
+        }
+    }
+}
+
+struct GlanceDispatchView: View {
+    @Environment(\.widgetFamily) var family
+    var entry: GlanceEntry
+
+    var body: some View {
+        switch family {
+        case .accessoryRectangular:
+            AccessoryRectangularView(entry: entry)
+        case .accessoryCircular:
+            AccessoryCircularView(entry: entry)
+        default:
+            GlanceWidgetView(entry: entry)
+        }
+    }
+}
+
+struct GlanceHomeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "GlanceWidget", provider: GlanceProvider()) { entry in
-            GlanceWidgetView(entry: entry)
+            GlanceDispatchView(entry: entry)
         }
         .configurationDisplayName("Today at a Glance")
         .description("Your trip, the day count, and what is next.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies(supportedFamilies)
+    }
+
+    private var supportedFamilies: [WidgetFamily] {
+        var families: [WidgetFamily] = [.systemSmall, .systemMedium]
+        if #available(iOSApplicationExtension 16.0, *) {
+            families.append(.accessoryRectangular)
+            families.append(.accessoryCircular)
+        }
+        return families
+    }
+}
+
+@available(iOSApplicationExtension 16.2, *)
+struct LeaveByLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: LeaveByAttributes.self) { context in
+            LeaveByLockScreenView(context: context)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Text(context.state.title)
+                        .font(.headline)
+                        .lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    LeaveByCompactTrailingView(context: context)
+                }
+            } compactLeading: {
+                LeaveByCompactLeadingView(context: context)
+            } compactTrailing: {
+                LeaveByCompactTrailingView(context: context)
+            } minimal: {
+                LeaveByMinimalView(context: context)
+            }
+        }
     }
 }

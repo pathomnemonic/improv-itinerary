@@ -62,6 +62,22 @@ unless widget_plist.include?('<key>CFBundleIdentifier</key>') &&
         'bundle identifier and fail validation.'
 end
 
+# The Live Activity needs NSSupportsLiveActivities in the widget
+# extension's Info.plist. Add it if absent. (Settlement anchor
+# repair: the key belongs to the top level dict, so the patch is
+# anchored on the final </dict> before </plist>, not the first
+# </dict> in the file, which closes the nested NSExtension dict.)
+unless widget_plist.include?('<key>NSSupportsLiveActivities</key>')
+  if widget_plist.include?("</dict>\n</plist>")
+    patched = widget_plist.sub(
+      "</dict>\n</plist>",
+      "\t<key>NSSupportsLiveActivities</key>\n\t<true/>\n</dict>\n</plist>"
+    )
+    File.write(widget_plist_path, patched)
+    puts "Added NSSupportsLiveActivities to #{widget_plist_path}."
+  end
+end
+
 proj = Xcodeproj::Project.open(PROJECT)
 
 if proj.targets.any? { |t| t.name == 'GlanceWidget' }

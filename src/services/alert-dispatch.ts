@@ -8,6 +8,7 @@
 
 import type { AlertCandidate } from '../core/alerts';
 import { ACTION_TYPE_ALERT, type NotifyService } from './capabilities';
+import { ACTION_TYPE_LEAVEBY_ALERT } from './notify-capacitor';
 import type { Repo } from './repo';
 
 /**
@@ -41,13 +42,27 @@ export async function dispatchAlerts(
   for (const candidate of candidates) {
     if (alreadySent.has(candidate.dedupeKey)) continue;
     try {
+      const isLeaveby = candidate.kind === 'leaveby';
+      const actionTypeId = isLeaveby ? ACTION_TYPE_LEAVEBY_ALERT : ACTION_TYPE_ALERT;
+      const route = '#/trip/' + tripId + '/today';
+      const lateRoute = '#/trip/' + tripId + '/today?late=1';
       await notify.notify({
         title: candidate.title,
         body: candidate.body,
         ...(candidate.atISO ? { atISO: candidate.atISO } : {}),
-        // Tapping the alert, or its Open today button, lands on today's plan.
-        route: '#/trip/' + tripId + '/today',
-        actionTypeId: ACTION_TYPE_ALERT,
+        route,
+        actionTypeId,
+        ...(isLeaveby
+          ? {
+              extra: {
+                tripId,
+                lateRoute,
+                snoozeTitle: candidate.title,
+                snoozeBody: candidate.body,
+                snoozeActionTypeId: ACTION_TYPE_LEAVEBY_ALERT,
+              },
+            }
+          : {}),
       });
     } catch {
       continue;

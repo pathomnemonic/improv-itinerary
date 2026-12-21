@@ -12,6 +12,8 @@ export interface NotifyMessage {
   route?: string;
   /** The registered action type offering buttons on this notification (E1). */
   actionTypeId?: string;
+  /** Extra data attached to the notification for action handlers (the leave-by actions need it). */
+  extra?: Record<string, string>;
 }
 
 /** The action type planned alerts (behind, leave by, cutoff) offer: one Open today button. */
