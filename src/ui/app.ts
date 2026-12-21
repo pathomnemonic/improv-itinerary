@@ -11543,7 +11543,10 @@ export class App {
       (book.awards.length
         ? '<section class="trip-book__page"><h3>Awards</h3><ul class="plain">' + book.awards.map((a) => '<li><b>' + esc(a.title) + '</b> <span class="muted">' + esc(a.detail) + '</span></li>').join('') + '</ul></section>'
         : '') +
-      '<div id="zine-mount"></div>' +
+      '<section class="trip-book__zine"><h2>Or print it as a zine</h2>' +
+      '<div class="trip-book__zine-tools"><p class="muted trip-book__zine-help">One sheet, both sides. In the print window choose landscape, double-sided, flip on the short edge. Cut across the middle, fold each half at the tick marks, and nest them.</p>' +
+      '<button type="button" class="btn-secondary" id="zine-print">Print as a zine</button></div>' +
+      '<div id="zine-mount"></div></section>' +
       '</main>' +
       this.tabBar(trip.id, 'trip');
 
@@ -11555,6 +11558,14 @@ export class App {
     }
 
     this.root.querySelector('#book-print')?.addEventListener('click', () => window.print());
+    this.root.querySelector('#zine-print')?.addEventListener('click', () => {
+      const bookEl = this.root.querySelector<HTMLElement>('.trip-book');
+      if (!bookEl) return;
+      bookEl.dataset.print = 'zine';
+      this.root.dataset.print = 'zine';
+      window.addEventListener('afterprint', () => { delete bookEl.dataset.print; delete this.root.dataset.print; }, { once: true });
+      window.print();
+    });
     this.root.querySelector('#book-private')?.addEventListener('change', (ev) => {
       this.bookPrivateNotes = (ev.target as HTMLInputElement).checked;
       void this.renderTripBook(tripId);

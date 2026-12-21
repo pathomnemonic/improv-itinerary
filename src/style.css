@@ -19516,8 +19516,8 @@ body:has(.title-edit__form) .capture-fab { display: none; }
   .trip-book__tools {
     display: none !important;
   }
-  .trip-book,
-  .trip-book * {
+  .trip-book:not([data-print="zine"]),
+  .trip-book:not([data-print="zine"]) * {
     color: #000 !important;
     background: transparent !important;
   }
@@ -20748,3 +20748,132 @@ html[data-surfaces='plain'] .wax-seal { filter: none; }
 .dstrip__dot { fill: var(--ink); }
 .dstrip__dot--past { fill: var(--hairline-strong); }
 .dstrip__now { stroke: var(--leaf-strong); stroke-width: 3; stroke-linecap: round; }
+
+/* Keepsake zine: one landscape sheet, both sides, 2 by 2 panels. Print duplex (flip on the short edge),
+   cut across the middle, fold each half at the tick marks, nest the halves. Every size is a share of the
+   sheet's width (--zu is 1% of it) so the on screen preview and the printed page are the same drawing. */
+.trip-book__zine { margin: var(--space-6) 0 var(--space-4); }
+.trip-book__zine h2 { margin: 0 0 var(--space-2); font-size: var(--type-title); }
+.trip-book__zine-tools { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin: var(--space-3) 0; }
+.trip-book__zine-help { margin: 0; flex-basis: 100%; }
+.zine { display: grid; gap: var(--space-4); }
+.zine-sheet { display: grid; gap: var(--space-3); }
+.zine-side {
+  --zu: 1cqw;
+  --type-zine-body: calc(var(--zu) * 1.25);
+  --type-zine-small: calc(var(--zu) * 1.05);
+  --type-zine-head: calc(var(--zu) * 2.5);
+  --type-zine-cover: calc(var(--zu) * 3.6);
+  --type-zine-dense: calc(var(--zu) * 1.1);
+  --type-zine-tight: calc(var(--zu) * 0.95);
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  inline-size: 100%;
+  aspect-ratio: 11 / 8.5;
+  background: #fffdf8;
+  color: #1d2a30;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px color-mix(in srgb, #000 12%, transparent);
+  overflow: hidden;
+  font-family: inherit;
+}
+.zine-sheet[data-paper="a4"] .zine-side { aspect-ratio: 297 / 210; }
+/* Fold guide: short ticks at the top and bottom edge of the vertical centre line. */
+.zine-fold {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  inline-size: 1px;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(#1d2a30, #1d2a30) top / 100% calc(var(--zu) * 2.4) no-repeat,
+    linear-gradient(#1d2a30, #1d2a30) bottom / 100% calc(var(--zu) * 2.4) no-repeat;
+}
+.zine-fold::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: calc(var(--zu) * -50);
+  block-size: 0;
+  border-block-start: 1px dotted color-mix(in srgb, #1d2a30 22%, transparent);
+}
+.zine-slot { position: relative; min-inline-size: 0; min-block-size: 0; overflow: hidden; padding: calc(var(--zu) * 3.4) calc(var(--zu) * 3.2); font-size: var(--type-zine-body); line-height: 1.32; }
+.zine-slot--blank { background: repeating-linear-gradient(135deg, transparent 0 calc(var(--zu) * 1), color-mix(in srgb, #1d2a30 5%, transparent) calc(var(--zu) * 1) calc(var(--zu) * 1.2)); }
+.zine-slot > * { block-size: 100%; }
+.zine-slot h2, .zine-slot h3, .zine-slot p, .zine-slot ul { margin: 0; }
+.zine-slot ul { padding: 0; list-style: none; }
+.zine-slot li { padding: 0; border: 0; }
+
+/* Day pages */
+.zine-day { display: grid; align-content: start; gap: calc(var(--zu) * 1.6); }
+.zine-page { display: grid; align-content: start; gap: calc(var(--zu) * 0.5); }
+.zine-day > .zine-page + .zine-page { padding-block-start: calc(var(--zu) * 1.4); border-block-start: 1px solid color-mix(in srgb, #1d2a30 30%, transparent); }
+.zine-page__date { font-family: var(--font-display); font-size: var(--type-zine-head); line-height: 1.1; color: #8a2f1c; }
+.zine-page__title { font-weight: 700; }
+.zine-page__city { font-size: var(--type-zine-small); letter-spacing: 0.08em; text-transform: uppercase; color: #5a6a70; }
+.zine-page__stops { display: grid; gap: calc(var(--zu) * 0.7); margin-block-start: calc(var(--zu) * 0.8) !important; }
+.zine-page__stop { display: grid; grid-template-columns: 11.5em 1fr; column-gap: calc(var(--zu) * 0.8); }
+.zine-page__stop--untimed .zine-page__what { grid-column: 1 / -1; }
+.zine-page__time { font-variant-numeric: tabular-nums; color: #5a6a70; }
+.zine-page__skipped, .zine-page__note { color: #5a6a70; }
+.zine-page__empty { font-style: italic; color: #5a6a70; }
+.zine-page--dense { font-size: var(--type-zine-dense); }
+.zine-page--dense .zine-page__stops { gap: calc(var(--zu) * 0.35); }
+.zine-page--tight { font-size: var(--type-zine-tight); }
+.zine-page--tight .zine-page__stops { gap: calc(var(--zu) * 0.2); }
+.zine-page--tight .zine-page__stop { grid-template-columns: 10.5em 1fr; }
+
+/* Cover: an airmail edge, the title, the places */
+.zine-cover { position: relative; display: grid; align-content: center; justify-items: center; text-align: center; gap: calc(var(--zu) * 1.2); padding: calc(var(--zu) * 2.4); border: calc(var(--zu) * 0.5) solid #1d2a30; outline: 1px solid #1d2a30; outline-offset: calc(var(--zu) * -1.4); }
+.zine-cover::before { content: ""; position: absolute; inset-inline: 0; inset-block-start: 0; block-size: calc(var(--zu) * 1.2); background: repeating-linear-gradient(135deg, #b83b25 0 calc(var(--zu) * 1.6), #fffdf8 calc(var(--zu) * 1.6) calc(var(--zu) * 2.4), #1f5f8b calc(var(--zu) * 2.4) calc(var(--zu) * 4), #fffdf8 calc(var(--zu) * 4) calc(var(--zu) * 4.8)); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.zine-cover__title { font-family: var(--font-display); font-size: var(--type-zine-cover); line-height: 1.08; overflow-wrap: anywhere; }
+.zine-cover__range { font-weight: 700; }
+.zine-cover__cities { color: #5a6a70; }
+.zine-cover__stats { font-size: var(--type-zine-small); letter-spacing: 0.08em; text-transform: uppercase; color: #8a2f1c; }
+
+/* Postcards and awards */
+.zine-postcards, .zine-awards { display: grid; align-content: start; gap: calc(var(--zu) * 1.2); }
+.zine-postcards h3, .zine-awards h3 { font-family: var(--font-display); font-size: var(--type-zine-head); color: #8a2f1c; }
+.zine-postcards ul, .zine-awards ul { display: grid; gap: calc(var(--zu) * 0.9); }
+.zine-postcards li span, .zine-awards li span { display: block; color: #5a6a70; }
+
+/* Back cover */
+.zine-back { display: grid; place-items: end center; padding-block-end: calc(var(--zu) * 2); }
+.zine-back__label { font-size: var(--type-zine-small); letter-spacing: 0.08em; text-transform: uppercase; color: #5a6a70; }
+
+/* Printing the zine: only the sheets print, one side to a page, on the paper size the switch chose. */
+@page zine-letter { size: 11in 8.5in; margin: 0; }
+@page zine-a4 { size: 297mm 210mm; margin: 0; }
+@media print {
+  .trip-book[data-print="zine"] > :not(.trip-book__zine),
+  .trip-book[data-print="zine"] .trip-book__zine > :not(#zine-mount),
+  .trip-book:not([data-print="zine"]) .trip-book__zine { display: none !important; }
+  .trip-book[data-print="zine"] { max-inline-size: none; margin: 0; padding: 0; }
+  .trip-book[data-print="zine"] .trip-book__zine, .trip-book[data-print="zine"] #zine-mount { margin: 0; padding: 0; }
+  .zine, .zine-sheet { display: block; gap: 0; }
+  .zine-sheet { page: zine-letter; }
+  .zine-sheet[data-paper="a4"] { page: zine-a4; }
+  .zine-side { inline-size: 11in; block-size: 8.5in; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; break-after: page; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .zine-sheet[data-paper="a4"] .zine-side { inline-size: 297mm; block-size: 210mm; }
+}
+@media print {
+  [data-print="zine"]:not(.trip-book) > :not(.trip-book) { display: none !important; }
+}
+@media print {
+  html:has([data-print="zine"]) body > :not(:has([data-print="zine"])) { display: none !important; }
+  .zine-sheet:last-child .zine-side:last-child { break-after: auto; }
+}
+@media print {
+  /* The app prints black on white by default; the zine keeps its two inks (brick red, slate) and the airmail edge. */
+  [data-print="zine"] .zine-side { background: #fffdf8 !important; }
+  [data-print="zine"] .zine-page__date, [data-print="zine"] .zine-postcards h3, [data-print="zine"] .zine-awards h3, [data-print="zine"] .zine-cover__stats { color: #8a2f1c !important; }
+  [data-print="zine"] .zine-page__city, [data-print="zine"] .zine-page__time, [data-print="zine"] .zine-page__skipped, [data-print="zine"] .zine-page__note, [data-print="zine"] .zine-page__empty,
+  [data-print="zine"] .zine-cover__cities, [data-print="zine"] .zine-postcards li span, [data-print="zine"] .zine-awards li span, [data-print="zine"] .zine-back__label { color: #5a6a70 !important; }
+  [data-print="zine"] .zine-cover::before { background: repeating-linear-gradient(135deg, #b83b25 0 calc(var(--zu) * 1.6), #fffdf8 calc(var(--zu) * 1.6) calc(var(--zu) * 2.4), #1f5f8b calc(var(--zu) * 2.4) calc(var(--zu) * 4), #fffdf8 calc(var(--zu) * 4) calc(var(--zu) * 4.8)) !important; }
+  [data-print="zine"] .zine-fold { background: linear-gradient(#1d2a30, #1d2a30) top / 100% calc(var(--zu) * 2.4) no-repeat, linear-gradient(#1d2a30, #1d2a30) bottom / 100% calc(var(--zu) * 2.4) no-repeat !important; }
+}

@@ -16,7 +16,7 @@ const renderBookPage: ((page: BookPage) => HTMLElement) | null = null;
 /** Build a simple text page from a BookPage's own fields (the B8 fallback). */
 function renderSimplePage(page: BookPage): HTMLElement {
   const div = document.createElement('div');
-  div.className = 'zine-page';
+  div.className = 'zine-page' + (page.stops.length > 14 ? ' zine-page--tight' : page.stops.length > 8 ? ' zine-page--dense' : '');
 
   const h = document.createElement('h3');
   h.className = 'zine-page__date';
@@ -47,29 +47,31 @@ function renderSimplePage(page: BookPage): HTMLElement {
     ul.className = 'zine-page__stops';
     for (const stop of page.stops) {
       const li = document.createElement('li');
-      li.className = 'zine-page__stop';
+      li.className = 'zine-page__stop' + (stop.time ? '' : ' zine-page__stop--untimed');
       if (stop.time) {
         const timeSpan = document.createElement('span');
         timeSpan.className = 'zine-page__time';
         timeSpan.textContent = stop.time;
         li.appendChild(timeSpan);
-        li.appendChild(document.createTextNode(' '));
       }
+      const what = document.createElement('span');
+      what.className = 'zine-page__what';
       const titleSpan = document.createElement('strong');
       titleSpan.textContent = stop.title;
-      li.appendChild(titleSpan);
+      what.appendChild(titleSpan);
       if (stop.fate === 'skipped') {
         const skipped = document.createElement('span');
         skipped.className = 'zine-page__skipped';
         skipped.textContent = ' (skipped)';
-        li.appendChild(skipped);
+        what.appendChild(skipped);
       }
       if (stop.note) {
         const note = document.createElement('span');
         note.className = 'zine-page__note';
         note.textContent = ' ' + stop.note;
-        li.appendChild(note);
+        what.appendChild(note);
       }
+      li.appendChild(what);
       ul.appendChild(li);
     }
     div.appendChild(ul);

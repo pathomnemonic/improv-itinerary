@@ -12,6 +12,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@capacitor/core', () => ({
+  WebPlugin: class {},
+  registerPlugin: () => ({}),
   Capacitor: {
     isNativePlatform: () => true,
     getPlatform: () => 'android',
