@@ -6,8 +6,8 @@
 // a logo, a trademarked design, an existing icon set, or any other source. No text of any kind
 // appears inside a mark. Notes say what the drawing shows and where the idea comes from.
 //
-// The spec author's checker script (tools/check-city-marks.mjs) is not in this build. The entries
-// do not count as landed until her checker passes.
+// The spec author's checker script (tools/check-city-marks.mjs, from her branch) was run against
+// these entries on Dec 21, 2026 and passed clean, so the entries count as landed.
 
 import { cityKey } from '../core/trails';
 
