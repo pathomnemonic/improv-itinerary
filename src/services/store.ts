@@ -116,6 +116,7 @@ export class MemoryStore implements Store {
   }
 
   async allByTrip<T extends { id: string }>(collection: CollectionName, tripId: string): Promise<T[]> {
+    assertCollection(collection);
     const rows = (await this.all<T>(collection)).filter((r) => tripIdOf(r) === tripId);
     return rows;
   }
@@ -427,6 +428,7 @@ export class SqliteStore implements Store {
   async allByTrip<T extends { id: string }>(collection: CollectionName, tripId: string): Promise<T[]> {
     if (this.memoryFallback && this.memStore) return this.memStore.allByTrip(collection, tripId);
     if (!this.db) throw new Error('Store is not initialized');
+    assertCollection(collection);
     const rows = this.db.exec('SELECT payload FROM ' + collection + ' WHERE trip_id = ?', [tripId]);
     if (!rows.length) return [];
     return rows[0].values.map((v) => JSON.parse(String(v[0])) as T);

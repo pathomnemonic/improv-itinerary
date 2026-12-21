@@ -6261,7 +6261,7 @@ export class App {
       })
       .join('');
 
-    const timed = authoredDayOrder(visible.filter((i) => i.kind !== 'bench'));
+    const timed = authoredDayOrder(visible.filter((i) => i.kind !== 'bench' && i.status !== 'dropped'));
 
     // Defect 30: build the standby map ONCE in dayCard scope.
     // standbysByTarget: target item id → bench ideas standing by for it on this card.

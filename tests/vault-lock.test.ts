@@ -48,6 +48,7 @@ class StubGate implements BiometricGate {
 class StubInner implements VaultService {
   hangOpen = false;
   hangAttach = false;
+  deleted: string[] = [];
   hangDelete = false;
   hangLink = false;
   hangDocForItem = false;
@@ -86,6 +87,7 @@ class StubInner implements VaultService {
   }
 
   async delete(_id: string): Promise<void> {
+    this.deleted.push(_id);
     if (this.hangDelete) {
       await new Promise<void>((resolve) => {
         this.releaseCallback = resolve;
@@ -231,6 +233,8 @@ describe('LockingVaultService idle exit checks on every guarded method', () => {
     nowMs += 5 * 60 * 1000 + 1;
     inner.releaseHang();
     await expect(pending).rejects.toBeInstanceOf(VaultLockedError);
+    // The write that landed under the lock is taken back (debug pass M13).
+    expect(inner.deleted).toEqual(['doc_att']);
   });
 
   it('an open whose inner read crosses the idle window rejects', async () => {
@@ -251,7 +255,7 @@ describe('LockingVaultService idle exit checks on every guarded method', () => {
     await expect(pending).rejects.toBeInstanceOf(VaultLockedError);
   });
 
-  it('a delete whose inner call crosses the idle window rejects', async () => {
+  it('a delete whose inner call crosses the idle window still reports done (it happened)', async () => {
     let nowMs = 1_000_000;
     const gate = new StubGate();
     const inner = new StubInner();
@@ -266,7 +270,7 @@ describe('LockingVaultService idle exit checks on every guarded method', () => {
     await tick();
     nowMs += 5 * 60 * 1000 + 1;
     inner.releaseHang();
-    await expect(pending).rejects.toBeInstanceOf(VaultLockedError);
+    await expect(pending).resolves.toBeUndefined();
   });
 
   it('a linkDocumentToItem whose inner call crosses the idle window rejects', async () => {

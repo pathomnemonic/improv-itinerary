@@ -56,6 +56,11 @@ export function readEntitlementCache(): EntitlementSnapshot | null {
 
     const age = Date.now() - new Date(parsed.cachedAt).getTime();
     if (age > GRACE_MS) return null;
+    // A snapshot whose own end date has passed is no longer a Pro state.
+    if (typeof parsed.until === 'string') {
+      const untilMs = new Date(parsed.until).getTime();
+      if (Number.isFinite(untilMs) && untilMs < Date.now()) return null;
+    }
 
     return {
       active: parsed.active,

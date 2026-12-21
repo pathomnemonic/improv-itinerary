@@ -1,0 +1,55 @@
+# Response to the Dec 20 debug pass (`docs/debug-pass-2026-12-20.md`)
+
+Worked Dec 21, 2026 on branch `claude/amazing-brown-tkzqui`. Every fix carries a proving test. Gate on the last commit: `npx tsc --noEmit` clean, full suite passing, privacy scan clean, route smoke clean at phone and 1440, visual baselines clean.
+
+## Needs Orion before anything ships
+
+1. **Apply `supabase/migrations/2026-12-21-iap-purchase-binding.sql`** (new table `daybench.iap_transactions` and function `daybench.pro_apply_purchase`). It is NOT applied until Orion says so.
+2. **Then redeploy `improv-iap-verify`.** The new function body calls `pro_apply_purchase`; deploying it before the migration makes every purchase verification fail.
+3. Optional function env vars: `IAP_ALLOW_SANDBOX` (default allow; set `false` after App Review) and `IAP_REQUIRE_ACCOUNT_TOKEN` (default required).
+4. The branch's commits since main's `9f369ef7` need landing (adds the `jsdom` dev dependency, PNG visual baselines, a non-blocking baseline CI step).
+
+## Status by finding
+
+| # | Status | Notes |
+|---|---|---|
+| C1 | Fixed | One transaction, one claimant; expiry is `greatest(existing, new)`, never additive. New RPC, separate name from `pro_grant`. Cannot confirm from the tree whether a second `pro_grant` overload exists live. |
+| C2 | Fixed | Server compares Apple's `appAccountToken` to the Supabase user id; client now sets it (`applicationUsername`, obfuscator off) and refuses to buy while signed out. See disagreement below. |
+| H1 | Fixed | Device-only settings (`day-track:`, `calfeed-`, `sync-journal:`, `account-sync`) never enter a backup; old files carrying them are skipped on restore. |
+| H2 | Fixed | The lazy vault wrapper now exposes the lock interface (`unlock`, `lock`, `isUnlocked`, biometric status). |
+| H3 | **Not changed: owner decision** | "Forgot PIN" reset may be intended recovery. Options: require biometric or account re-auth first, or add an attempt counter. |
+| H4 | Fixed | Replan clamps the gap start to now. |
+| H5 | Fixed | Track recording only runs for the real today, and re-targets or stops when the day changes. |
+| H6 | Fixed, configurable | See disagreement below. |
+| M1, M2 | Fixed | Failed verification is now reported in plain words; restore tries every product. |
+| M3 | Fixed | Undo puts back rows the import removed. |
+| M4 | Fixed | `applyImportPlan` is all or nothing: a new trip is deleted, an existing trip is restored from a snapshot. |
+| M5 | Fixed for file import | Events sharing a UID get distinct queue keys in the one-off .ics import. Calendar feeds deliberately keep "last printing wins" (a test depends on it), so they are unchanged. |
+| M6 | Fixed | A top level idea sent as dropped is a requested removal. |
+| M7 | Fixed | Replan skips ideas closed on the day. |
+| M8 | Fixed | An untimed locked block stays out of the AI replan request, so valid proposals can pass. |
+| M9 | Fixed | A kept block stretched past its span is rejected (engine and its byte-identical edge function copy). |
+| M10 | **Open** | Today repick across zones that disagree on the date. Needs a loop or a consistent fallback in `renderToday`; touching it blind is risky, so I left it for a focused change. |
+| M11 | Fixed | A password sign in applies the returned session and retries a failed boot init first. Magic link, Google and Apple return through the auth listener or deep link and are not changed. |
+| M12 | Fixed | A failed sync store start turns the gate off and can be retried. |
+| M13 | Fixed | Attach that crosses a lock is taken back; delete that already happened is reported as done. Link is unchanged (metadata only). |
+| M14, M15 | Open: native, Orion | Kotlin wallpaper resolve-before-set; 16:9 raster for a 19.5:9 canvas. |
+| L1 | Fixed | Entitlement cache ignores a snapshot whose `until` has passed. Per-user binding of the cache is not done. |
+| L2 | Fixed | Every top level object in a reply is a candidate. |
+| L3 | Fixed | Plan day card filters dropped items before ordering. |
+| L4 | Fixed | Replan bench pool uses branch-visible items. |
+| L5 | Fixed | `allByTrip` asserts the collection in both stores. |
+| L6 | Open (low) | Capacitor watcher stop/start race. |
+| L7 | Fixed | The error log records only `#/` app routes, without query. |
+| L8 | Open (latent) | No envelope-only select fallback; harmless while the live columns exist. |
+| M16 | Fixed | Failed restore removes what it wrote and returns a plain failure. |
+
+## Where I disagree or qualify
+
+- **H6 severity.** Apple App Review and TestFlight buy in the sandbox, so refusing sandbox receipts outright would fail review. Minting a sandbox purchase needs an App Store Connect sandbox account or a TestFlight invite, and sandbox subscriptions expire in minutes, so real exposure is lower than "high". Implemented as a switch (`IAP_ALLOW_SANDBOX`), granted with source `apple-sandbox`; flip it to `false` once review is through.
+- **C2 caveat.** Offer-code redemptions made outside the app carry no account token and are refused while `IAP_REQUIRE_ACCOUNT_TOKEN` is on. If offer codes are planned, that is an owner decision.
+- **H3.** A decision, not a defect, until the owner says otherwise.
+
+## Also changed Dec 21 (not from the report)
+
+- Today no longer shows "Leave by: Travel time unknown" with a red "Check the travel time" button. When travel time is unknown the row, the warning and the button are gone; the Next line carries the stop. The airport card likewise omits an unknown Leave by row.

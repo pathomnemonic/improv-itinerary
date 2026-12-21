@@ -350,8 +350,19 @@ export class LockingVaultService implements LockableVaultService {
   async attach(file: Blob, input: AttachInput): Promise<VaultDocument> {
     const generation = this.captureSession();
     const doc = await this.inner.attach(file, input);
-    this.assertSession(generation);
-    this.assertUnlocked();
+    try {
+      this.assertSession(generation);
+      this.assertUnlocked();
+    } catch (err) {
+      // The write landed under a vault that locked meanwhile: take it back,
+      // so "locked" means nothing was stored (debug pass M13).
+      try {
+        await this.inner.delete(doc.id);
+      } catch {
+        /* the lock error is the one to report */
+      }
+      throw err;
+    }
     this.touch();
     return doc;
   }
@@ -384,9 +395,10 @@ export class LockingVaultService implements LockableVaultService {
   async delete(id: string): Promise<void> {
     const generation = this.captureSession();
     await this.inner.delete(id);
-    this.assertSession(generation);
-    this.assertUnlocked();
-    this.touch();
+    // The deletion has already happened, so it is reported as done: telling
+    // the traveler it failed would leave them believing the document is
+    // still there (debug pass M13). Nothing is handed back, so nothing leaks.
+    if (this.generation === generation && this.isUnlocked()) this.touch();
   }
 
   async linkDocumentToItem(

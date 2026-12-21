@@ -240,8 +240,16 @@ export function extractJsonText(raw: string): string | null {
     const obj = firstBalancedObject(m[1]);
     if (obj) candidates.push(obj);
   }
-  const loose = firstBalancedObject(text);
-  if (loose) candidates.push(loose);
+  // Every top level object in the prose is a candidate, so a brace in a note
+  // ahead of the real object ("{draft} first. {...}") cannot hide it.
+  let from = 0;
+  for (let n = 0; n < 20; n++) {
+    const rest = text.slice(from);
+    const obj = firstBalancedObject(rest);
+    if (!obj) break;
+    candidates.push(obj);
+    from += rest.indexOf(obj) + obj.length;
+  }
   if (candidates.length === 0) return null;
   // A reply can hold an example or a note beside the real itinerary:
   // prefer the block that looks like one (the format marker, then a days
