@@ -6376,17 +6376,15 @@ export class App {
         '</button>',
     ).join(' ');
     return (
-      '<div class="daypart"><span class="muted">Time of day on ' +
-      dateLabel(day.date) +
-      ': </span>' +
-      buttons +
-      (current === null
-        ? ' <button data-action="daypart-skip" data-item="' +
-          item.id +
-          '">Not sure yet</button>'
-        : ' <button data-action="daypart-clear" data-item="' +
-          item.id +
-          '">No set time</button>') +
+      '<div class="daypart">' +
+      this.choiceRowHtml(
+        'Time of day',
+        current ? DAYPART_LABEL[current] : 'Anytime',
+        '<span class="muted">Time of day on ' + dateLabel(day.date) + ': </span>' + buttons +
+          (current === null
+            ? ' <button data-action="daypart-skip" data-item="' + item.id + '">Not sure yet</button>'
+            : ' <button data-action="daypart-clear" data-item="' + item.id + '">No set time</button>'),
+      ) +
       '</div>'
     );
   }
@@ -15637,6 +15635,18 @@ export class App {
       }
       return;
     }
+    if (action === 'choice-open') {
+      const tpl = el.parentElement?.querySelector('.choice-row__tpl') as HTMLTemplateElement | null;
+      if (!tpl || document.querySelector('.choice-sheet')) return;
+      const sheet = openFormSheet({ title: data.title ?? 'Choose', bodyHtml: '<div class="choice-sheet">' + tpl.innerHTML + '</div>', className: 'choice-sheet-host', opener: el });
+      sheet.panel.addEventListener('click', (ev) => {
+        const b = (ev.target as HTMLElement).closest('button[data-action]') as HTMLElement | null;
+        if (!b) return;
+        sheet.close();
+        void this.handleAction({ ...b.dataset } as DOMStringMap, b);
+      });
+      return;
+    }
     if (action === 'daypart-set' && data.item && data.daypart) {
       const daypart = DAYPARTS.find((d) => d === data.daypart);
       const item = await this.findItem(data.item);
@@ -16822,7 +16832,9 @@ export class App {
         )
         .join('') +
       '</span>';
-    return (
+    return this.choiceRowHtml(
+      'How it counts',
+      TIME_FLEX_LABEL[timeFlexOf(item)] + ', ' + IMPORTANCE_LABEL[importanceOf(item, date)],
       '<span class="plan-row__counts">' +
       group(
         'item-flex',
@@ -16838,7 +16850,18 @@ export class App {
         importanceOf(item, date),
         [['must', IMPORTANCE_LABEL.must], ['want', IMPORTANCE_LABEL.want], ['nice', IMPORTANCE_LABEL.nice]],
       ) +
-      '</span>'
+      '</span>',
+    );
+  }
+
+  /** A choice set that lives behind one quiet row: the row names the current answer, a tap opens the
+   *  options in a bottom sheet. The options stay in the row as a template, so the same buttons run the
+   *  same actions whether they are pressed in the sheet or (for tests and no-script reading) found in it. */
+  private choiceRowHtml(title: string, summary: string, optionsHtml: string): string {
+    return (
+      '<span class="choice-row"><button type="button" class="choice-row__btn" data-action="choice-open" data-title="' + esc(title) + '">' +
+      '<span class="choice-row__label">' + esc(title) + '</span><span class="choice-row__value">' + esc(summary) + '</span></button>' +
+      '<template class="choice-row__tpl">' + optionsHtml + '</template></span>'
     );
   }
 

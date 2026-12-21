@@ -20508,3 +20508,16 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 .form-sheet .stop-edit__buttons { position: sticky; bottom: calc(-1 * var(--space-5)); padding: var(--space-3) 0 0; background: var(--paper); }
 .form-sheet .stop-edit__buttons > :first-child { flex: 1 1 auto; }
 @media (min-width: 700px) { .form-sheet { align-items: center; } .form-sheet .sheet__panel { border-radius: 20px; } }
+
+/* Choice rows: a quiet row that names the current answer and opens the options in a sheet. */
+.choice-row { display: inline-flex; }
+.choice-row__btn { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); padding: 0 var(--space-3); border: 1px solid var(--hairline-strong); border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-size: var(--type-small); cursor: pointer; }
+.choice-row__btn::after { content: "\203A"; color: var(--ink-soft); }
+.choice-row__btn:hover { border-color: var(--leaf-strong); }
+.choice-row__label { color: var(--ink-soft); }
+.choice-row__value { font-weight: 700; }
+.choice-sheet { display: grid; gap: var(--space-3); }
+.choice-sheet button { min-height: var(--tap-min); }
+.choice-sheet .counts-group { display: grid; gap: var(--space-2); }
+.choice-sheet .counts-group__label { font-weight: 700; }
+.choice-sheet .counts-opt, .choice-sheet .daypart button, .choice-sheet > button { width: 100%; justify-content: flex-start; text-align: left; }

@@ -6,6 +6,7 @@
 // a file, and the app routes the text by what it looks like.
 
 import type { Repo } from '../services/repo';
+import { createReviewBack } from './review-back';
 import { emlToText, looksLikeEml } from '../parse/eml';
 import { loadProfile, profileService } from './profile';
 import { EMPTY_BRIEF, SEND_NOW_TEXT, continueText, briefHasContent, briefText, loadBrief, saveBrief, type TripBrief } from '../parse/trip-brief';
@@ -354,6 +355,7 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
   const copied = root.querySelector('#import-copied') as HTMLElement | null;
   const review = root.querySelector('#import-hub-review') as HTMLElement | null;
   const form = root.querySelector('.import-hub') as HTMLElement | null;
+  const reviewBack = createReviewBack(() => root.isConnected);
 
   // --- Email section wiring ---
   const emailMount = root.querySelector('#import-hub-emails') as HTMLElement | null;
@@ -732,10 +734,13 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
       review.querySelector('[data-copy-rest]')?.addEventListener('click', () => void copyText(continueText(plan.partial ?? '')));
       review.hidden = false;
       form.querySelectorAll<HTMLElement>('.import-hub__ai, .import-hub__paste, #doc-import-review').forEach((n) => (n.hidden = true));
-      review.querySelector('[data-action="plan-import-back"]')?.addEventListener('click', () => {
+      // The review is its own place: it takes one history entry, so the browser back button, the edge
+      // swipe, Escape and the system back button all return to the paste step, exactly as Back does.
+      reviewBack.open(() => {
         review.hidden = true;
         form.querySelectorAll<HTMLElement>('.import-hub__ai, .import-hub__paste, #doc-import-review').forEach((n) => (n.hidden = false));
       });
+      review.querySelector('[data-action="plan-import-back"]')?.addEventListener('click', () => reviewBack.back());
       // The second round: the review will not offer a normal import until the
       // AI's remaining reply has been added (or the traveler chooses to skip).
       review.querySelector('[data-action="plan-rest-add"]')?.addEventListener('click', () => {
