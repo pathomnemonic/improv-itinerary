@@ -8192,7 +8192,7 @@ export class App {
       dateLabel(day.date) +
       ' <span id="today-forecast"></span></h1>' +
       (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() + ((): string => { const ph = phraseOfDay(cityForDay(day, items)?.city ?? null, day.date); return ph ? '<p class="today-season today-phrase">' + esc(phraseLine(ph)) + '</p>' : ''; })() : '') +
-      '<div id="today-moment"></div></header>' +
+      '</header>' +
       // The Today quickbar: a compact segmented control at caption
       // scale with icons (iteration 4, item 8). It carries Simple
       // view (the Keep it simple toggle for this page), the peek
@@ -8247,6 +8247,10 @@ export class App {
       // forms below it. Mounted below, after the next stop and its
       // travel time are known.
       (previewDate === null && this.arrivals().active(trip.id) ? (this.arrivalBuzz(trip.id), '') + arrivalBannerHtml(this.arrivals().active(trip.id) as Arrival) : '') +
+      // The moment card (a new stamp, the day's wrap, day one) lives in the page body, not the
+      // header: with the map sheet on, the header is hidden, and a celebration nobody can see is
+      // not a celebration.
+      '<div id="today-moment"></div>' +
       '<div id="today-header"></div>' +
       // The answer comes first; the offer to adjust and the Energy meter sit right under it.
       adjustSection +
