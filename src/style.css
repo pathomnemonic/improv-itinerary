@@ -20217,3 +20217,46 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 @media (min-width: 1000px) {
   main:has(> #trails-mount) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 }
+
+/* Pull down on Today: the space the pull opens, with the label inside it. */
+.pull-reveal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1300;
+  height: var(--pull-reveal, 0px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-bottom: var(--space-2);
+  overflow: hidden;
+  background: var(--paper-deep);
+  color: var(--ink);
+  border-bottom: 1px solid var(--hairline);
+  pointer-events: none;
+  opacity: 0;
+  transition: height var(--dur-quick, 150ms) ease, opacity var(--dur-quick, 150ms) ease;
+}
+.pull-reveal[data-pull='pulling'],
+.pull-reveal[data-pull='armed'] {
+  opacity: 1;
+  transition: none;
+}
+.pull-reveal__label {
+  font-size: var(--type-title);
+  font-weight: 600;
+}
+.pull-reveal__hint {
+  font-size: var(--type-label);
+  color: var(--muted);
+}
+.pull-reveal[data-pull='armed'] .pull-reveal__label,
+.pull-reveal[data-pull='armed'] .pull-reveal__hint {
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pull-reveal { transition: none; }
+}
