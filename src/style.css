@@ -20925,3 +20925,50 @@ html[data-surfaces='plain'] .wax-seal { filter: none; }
 @keyframes wseat-drift { from { transform: translateX(-4px); } to { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .wseat__clouds ellipse { animation: none; } }
 html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
+
+/* The day as a roll of film. */
+.film { margin-block: var(--space-3); }
+.film__label { margin: 0 0 var(--space-2); font-size: var(--type-caption); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.film__strip {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 18px var(--space-3);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(circle, var(--surface) 3px, transparent 3.5px) 0 4px / 14px 10px repeat-x,
+    radial-gradient(circle, var(--surface) 3px, transparent 3.5px) 0 calc(100% - 4px) / 14px 10px repeat-x,
+    color-mix(in srgb, var(--ink) 88%, var(--surface));
+  background-repeat: repeat-x, repeat-x, no-repeat;
+  background-position: 0 4px, 0 calc(100% - 4px), 0 0;
+  scrollbar-width: thin;
+}
+.film__strip:focus-visible { outline: 3px solid var(--focus, var(--amber)); outline-offset: 2px; }
+.film__frame {
+  flex: 0 0 8.5rem;
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-1);
+  min-block-size: 6.5rem;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--surface) 82%, var(--ink));
+  color: var(--ink);
+  scroll-snap-align: start;
+}
+.film__frame--developed { background: color-mix(in srgb, var(--film-cat, var(--hairline)) 42%, var(--surface)); }
+.film__frame[data-cat="transit"] { --film-cat: var(--cat-transit); }
+.film__frame[data-cat="food"] { --film-cat: var(--cat-food); }
+.film__frame[data-cat="sight"] { --film-cat: var(--cat-sight); }
+.film__frame[data-cat="activity"] { --film-cat: var(--cat-activity); }
+.film__frame[data-cat="stay"] { --film-cat: var(--cat-stay); }
+.film__frame[data-cat="shopping"] { --film-cat: var(--cat-shopping); }
+.film__frame[data-cat="rest"] { --film-cat: var(--cat-rest); }
+.film__n { font-size: var(--type-micro); font-weight: 700; letter-spacing: 0.1em; opacity: 0.7; }
+.film__title { font-size: var(--type-caption); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.film__when, .film__state { font-size: var(--type-micro); color: var(--ink-soft); }
+.film__state { font-weight: 700; }

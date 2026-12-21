@@ -331,6 +331,8 @@ import { compensationForItem, parseDelayMinutes, parseCancellation, withDelayMin
 import { mealFindings } from '../core/meal-gaps';
 import { headsUpCard } from './heads-up';
 import { windowSeatCard } from './window-seat';
+import { filmRollCard } from './film-roll';
+import { filmRollFor } from '../core/film-roll';
 import { windowSeatFor } from '../core/window-seat';
 import { whatIfCard } from './what-if-card';
 import { budgetForecastCard } from './budget-forecast';
@@ -8490,6 +8492,7 @@ export class App {
       '><summary>' +
       s.tonightAndTomorrow +
       '</summary>' +
+      '<div id="today-film"></div>' +
       '<div id="today-recap"></div>' +
       '<div id="today-pack"></div>' +
       '<div id="today-tonight"></div>' +
@@ -10804,6 +10807,11 @@ export class App {
         }
       })();
     };
+    const filmHost = this.root.querySelector('#today-film');
+    if (filmHost && !isTripPlaceholder && now >= 12 * 60) {
+      const film = filmRollCard(filmRollFor(items.filter((i) => i.dayId === day.id)));
+      if (film) filmHost.replaceChildren(film);
+    }
     const recapEl = this.root.querySelector('#today-recap');
     if (recapEl && !isTripPlaceholder) {
       const tripItems = await this.repo.listTripItems(tripId);
