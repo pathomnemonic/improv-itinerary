@@ -3225,7 +3225,7 @@ export class App {
       '<section class="card settings-card settings-card--diagnostics"><details><summary class="settings-link settings-link">Diagnostics<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       diagnosticsSectionHtml(productDeps) +
       '</div></details></section>' +
-      '<section class="card settings-card settings-card--data"><details><summary class="settings-link settings-link">Your data<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
+      '<section class="card settings-card settings-card--data"><details><summary class="settings-link settings-link">Backup, erase and delete<span class="settings-link__arrow" aria-hidden="true">\u203A</span></summary><div>' +
       dataSectionHtml({ canDeleteServerData: !!account && account.canDeleteMyAppData() }) +
       '</div></details></section>' +
       '<section class="card settings-card settings-card--link"><p><a class="settings-link" href="privacy.html">Privacy policy<span class="settings-link__arrow" aria-hidden="true">›</span></a></p><p><a class="settings-link" href="terms.html">Terms of use<span class="settings-link__arrow" aria-hidden="true">›</span></a></p></section></main>' +

@@ -16113,8 +16113,11 @@ ul.plain > li.trip-row { position: relative; }
 .btn-tertiary.btn-danger { background: transparent; color: var(--danger, #b3261e); text-decoration: none; }
 .back-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-weight: 700; }
 ul.plain > li.trip-row .trip-row__more {
-  color: rgba(255, 255, 255, 0.86);
-  background: rgba(20, 12, 6, 0.38);
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(20, 12, 6, 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  padding: 0 var(--space-3);
   font-size: var(--type-caption);
   font-weight: 600;
   top: 4px;
@@ -20067,3 +20070,10 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
    at a readable width on a wide screen instead of spanning 1,150px. */
 main.glance-page { padding-inline: 0; }
 .glance-page .glance-card { max-width: 560px; }
+
+/* Settings hub: the generic plain list rule drew a rule between the boxed
+   rows (it out-ranked the reset above), and on a wide screen each row ran
+   the full width. Rows are cards, so no divider, and the list stops at a
+   readable width. */
+ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow: none; }
+@media (min-width: 820px) { .settings-hub { max-width: 720px; } }
