@@ -1,6 +1,7 @@
 // The city's skyline as a thin band under the Today greeting. Drawn from core/city-personality.
 // Decorative: hidden from screen readers, colours from the city hue mixed into the page tokens.
 
+import type { SkyLook } from '../core/sun';
 import { landmarkSpots, personalityFor, rooftopsFor, type Landmark } from '../core/city-personality';
 
 const BASE = 24;
@@ -36,7 +37,7 @@ export function texturePatternSvg(texture: string): string {
 }
 
 /** The band as an SVG string, or '' when the city is unknown. Pure: the caller inserts it. */
-export function citySkylineHtml(city: string | null | undefined, opts: { rise?: boolean } = {}): string {
+export function citySkylineHtml(city: string | null | undefined, opts: { rise?: boolean; sky?: SkyLook | null } = {}): string {
   const p = personalityFor(city);
   if (!p) return '';
   const spots = landmarkSpots(p.landmarks.length);
@@ -44,8 +45,17 @@ export function citySkylineHtml(city: string | null | undefined, opts: { rise?: 
     .map((r) => `<rect x="${r.x}" y="${BASE - r.h}" width="${r.w}" height="${r.h}"/>`)
     .join('');
   const marks = p.landmarks.map((k, i) => `<path d="${landmarkPath(k, spots[i])}"/>`).join('');
+  const sky = opts.sky ?? null;
+  const skySvg = sky
+    ? `<defs><linearGradient id="city-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky.top}"/><stop offset="1" stop-color="${sky.horizon}"/></linearGradient></defs>` +
+      `<rect class="city-skyline__sky" x="0" y="0" width="120" height="${BASE}" rx="2" fill="url(#city-sky)"/>` +
+      (sky.sunX !== null && sky.sunY !== null
+        ? `<circle class="city-skyline__sun" cx="${(sky.sunX * 120).toFixed(1)}" cy="${(sky.sunY * (BASE - 4) + 2).toFixed(1)}" r="2.4"/>`
+        : '')
+    : '';
   return (
-    `<svg class="city-skyline${opts.rise ? ' city-skyline--rise' : ''}" data-texture="${p.texture}" style="--city-hue:${p.hue}" viewBox="0 0 120 ${BASE}" aria-hidden="true" focusable="false">` +
+    `<svg class="city-skyline${opts.rise ? ' city-skyline--rise' : ''}" data-texture="${p.texture}"${sky ? ` data-sky="${sky.phase}"` : ''} style="--city-hue:${p.hue}" viewBox="0 0 120 ${BASE}" aria-hidden="true" focusable="false">` +
+    skySvg +
     texturePatternSvg(p.texture) +
     `<g class="city-skyline__roofs">${roofs}</g>` +
     (p.texture === 'none' ? '' : `<g class="city-skyline__tex" fill="url(#city-tex-${p.texture})">${roofs}</g>`) +

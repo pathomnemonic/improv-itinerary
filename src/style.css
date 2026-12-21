@@ -21370,3 +21370,26 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
   .city-skyline--rise .city-skyline__marks { transform-box: fill-box; transform-origin: bottom; animation: city-rise var(--motion-slow) ease-out 180ms both; }
   @keyframes city-rise { from { opacity: 0; transform: translateY(8px) scaleY(0.4); } to { opacity: 1; transform: none; } }
 }
+
+/* C3: the sky behind the skyline, lit by the destination's own sun. */
+.city-skyline__sun { fill: #fff3c4; }
+.city-skyline[data-sky="night"] .city-skyline__sun { display: none; }
+.city-skyline[data-sky="night"] { --city-ink: color-mix(in srgb, hsl(var(--city-hue) 40% 70%) 55%, #0b1020); }
+.city-skyline[data-sky="twilight"] { --city-ink: color-mix(in srgb, hsl(var(--city-hue) 30% 30%) 70%, #1a1230); }
+
+/* C3: Preview my day, a map control beside the zoom buttons. */
+.day-map__preview-btn {
+  min-block-size: var(--tap-min);
+  padding-inline: var(--space-3);
+  font: inherit;
+  font-size: var(--type-small);
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.day-map__preview-btn:hover { background: var(--paper-deep); }
+.day-map__preview-btn:focus-visible { outline: 3px solid var(--leaf-strong); outline-offset: 2px; }
+.day-map__preview-btn[hidden] { display: none; }

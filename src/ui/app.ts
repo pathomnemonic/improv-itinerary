@@ -63,6 +63,9 @@ import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
 import { attachStopLadder } from './stop-ladder';
 import { dayIsFolded, wholeDayLabel } from '../core/day-fold';
+import { cityCenter } from '../core/city-center';
+import { sunPosition, skyLook, type SkyLook } from '../core/sun';
+import { itemCoords } from '../core/item-coords';
 import { arrivalKey, markSeen, shouldRise } from '../core/arrival-ceremony';
 import { askThenRun } from './permission-ask';
 import { attachDayCollapse, dayCollapseButtonHtml, isDayCollapsed } from './day-collapse';
@@ -635,7 +638,6 @@ import { adjustDayHandoff, tripCheckHandoff } from '../parse/ai-handoff';
 import { LiveTransitService, liveLegLine, replanDelayMin } from '../services/transit-live';
 import { promoteHighlight } from '../core/highlights';
 import { distanceFrom, ideasForDay, planPosition, scheduleIdea } from '../core/idea-suggest';
-import { itemCoords } from '../core/item-coords';
 import { buildPackingItem } from '../core/packing';
 import { buildEmergencyContact, formatEmergencyContacts } from '../core/emergency-contacts';
 import { formatLocalWallClockISO, openPhoto, type PhotoRecord } from '../services/photos';
@@ -8470,7 +8472,7 @@ export class App {
       // The moment card (a new stamp, the day's wrap, day one) lives in the page body, not the
       // header: with the map sheet on, the header is hidden, and a celebration nobody can see is
       // not a celebration.
-      (getPrefs().showGreeting ? citySkylineHtml(cityForDay(day, items)?.city ?? null, { rise: this.skylineRises(trip.id, cityForDay(day, items)?.city ?? null, previewDate === null && !!this.arrivals().active(trip.id)) }) : '') +
+      (getPrefs().showGreeting ? citySkylineHtml(cityForDay(day, items)?.city ?? null, { sky: previewDate === null ? this.skyOver(day, items, cityForDay(day, items)?.city ?? null) : null, rise: this.skylineRises(trip.id, cityForDay(day, items)?.city ?? null, previewDate === null && !!this.arrivals().active(trip.id)) }) : '') +
       '<div id="today-moment"></div>' +
       '<div id="today-header"></div>' +
       // The answer comes first; the offer to adjust and the Energy meter sit right under it.
@@ -14190,6 +14192,17 @@ export class App {
     if (!shouldRise({ arrivalActive, key, seen })) return false;
     try { localStorage.setItem('arrival-ceremony-seen', JSON.stringify(markSeen(seen, key))); } catch { /* no storage */ }
     return true;
+  }
+
+  /** C3: the sky over the day's destination, lit by its own sun. Null without coordinates. */
+  private skyOver(day: Day, items: readonly Item[], city: string | null): SkyLook | null {
+    for (const it of items) {
+      if (it.dayId !== day.id && it.dayId !== undefined && it.dayId !== null) continue;
+      const c = itemCoords(it);
+      if (c) return skyLook(sunPosition(c.lat, c.lng, Date.now()));
+    }
+    const mid = cityCenter(city);
+    return mid ? skyLook(sunPosition(mid.lat, mid.lng, Date.now())) : null;
   }
 
   private bindCommon(): void {
