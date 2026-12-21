@@ -332,6 +332,7 @@ import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
 import { suggestPrefs, type PrefSuggestion } from '../core/learned-prefs';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { buildTripBook } from '../core/trip-book';
+import { renderZine } from './zine-print';
 import { airportsFor, type AirportCard } from '../data/airports';
 import { BrowserPhotoTextReader } from '../services/photo-text';
 import { getHomeCountry, isDomesticTrip, isHomePlace, loadHome, saveHome } from '../core/home';
@@ -11444,6 +11445,7 @@ export class App {
   // ---------- Trip book ----------
 
   private bookPrivateNotes = false;
+  private bookPaper: 'letter' | 'a4' = (typeof navigator !== 'undefined' && /^en-US/i.test(navigator.language)) ? 'letter' : 'a4';
 
   // A keepsake built from the plan: cover, a page per day, postcards, awards. Printable (or
   // saved as a PDF from the print dialog). Private notes stay out unless the traveler asks.
@@ -11460,7 +11462,12 @@ export class App {
       '<main class="trip-book">' +
       '<div class="trip-book__tools"><p class="muted">Built from your plan. Print it, or choose Save as PDF in the print window.</p>' +
       '<label class="trip-book__check"><input type="checkbox" id="book-private"' + (this.bookPrivateNotes ? ' checked' : '') + ' /> Include my private notes</label>' +
-      '<button type="button" class="btn-primary" id="book-print">Print the book</button></div>' +
+      '<div class="trip-book__paper-switch">' +
+      '<label><input type="radio" name="book-paper" value="letter"' + (this.bookPaper === 'letter' ? ' checked' : '') + ' /> Letter</label>' +
+      '<label><input type="radio" name="book-paper" value="a4"' + (this.bookPaper === 'a4' ? ' checked' : '') + ' /> A4</label>' +
+      '</div>' +
+      '<button type="button" class="btn-primary" id="book-print">Print the book</button>' +
+      '</div>' +
       '<section class="trip-book__cover"><h2 class="trip-book__title">' + esc(book.title) + '</h2><p>' + esc(range) + '</p>' +
       (book.cities.length ? '<p class="trip-book__cities">' + book.cities.map(esc).join(' · ') + '</p>' : '') +
       '<p class="muted">' + book.dayCount + (book.dayCount === 1 ? ' day' : ' days') + ', ' + book.stopCount + (book.stopCount === 1 ? ' plan' : ' plans') + '</p></section>' +
@@ -11478,13 +11485,28 @@ export class App {
       (book.awards.length
         ? '<section class="trip-book__page"><h3>Awards</h3><ul class="plain">' + book.awards.map((a) => '<li><b>' + esc(a.title) + '</b> <span class="muted">' + esc(a.detail) + '</span></li>').join('') + '</ul></section>'
         : '') +
+      '<div id="zine-mount"></div>' +
       '</main>' +
       this.tabBar(trip.id, 'trip');
+
+    // Mount the zine
+    const zineMount = this.root.querySelector('#zine-mount');
+    if (zineMount) {
+      const zineEl = renderZine(book, { paper: this.bookPaper });
+      zineMount.appendChild(zineEl);
+    }
+
     this.root.querySelector('#book-print')?.addEventListener('click', () => window.print());
     this.root.querySelector('#book-private')?.addEventListener('change', (ev) => {
       this.bookPrivateNotes = (ev.target as HTMLInputElement).checked;
       void this.renderTripBook(tripId);
     });
+    for (const radio of this.root.querySelectorAll('input[name="book-paper"]')) {
+      radio.addEventListener('change', (ev) => {
+        this.bookPaper = (ev.target as HTMLInputElement).value as 'letter' | 'a4';
+        void this.renderTripBook(tripId);
+      });
+    }
   }
 
   // ---------- Trails view ----------
