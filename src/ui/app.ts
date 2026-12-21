@@ -72,7 +72,7 @@ import { applyDisplayPrefs } from './display-prefs';
 import { attachPullDown } from './pull-down';
 import { attachPinchZoom } from './pinch-zoom';
 import { attachDayDrop } from './day-drop';
-import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, moneyBudgetSectionHtml as buildBudgetSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
+import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, moneyBudgetSectionHtml as buildBudgetSectionHtml, moneySplitSectionHtml as buildSplitSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
 import { applyHiddenCards, attachCardMute, hiddenCardsHtml, wireHiddenCards } from './card-mute';
 import { attachStopPeek } from './stop-peek';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
@@ -12094,153 +12094,11 @@ export class App {
     return buildBudgetSectionHtml(budget, ecb);
   }
 
+  // The split section lives in ui/money-view.ts; this loads its data.
   private async moneySplitSection(trip: Trip, items: Item[]): Promise<string> {
     const companions = await this.repo.listCompanions(trip.id);
     const splits = await this.repo.listCostSplits(trip.id);
-    const splitByItem = new Map(splits.map((sp) => [sp.itemId, sp] as const));
-    const people: { id: string; name: string }[] = [
-      { id: OWNER_COMPANION_ID, name: 'You' },
-      ...companions.map((c) => ({ id: c.id, name: c.name })),
-    ];
-    const nameOf = (id: string): string => this.companionName(companions, id);
-    const costed = items.filter(
-      (i) => i.status !== 'dropped' && i.costAmount !== null && Number.isFinite(i.costAmount),
-    );
-
-    const totals = perPersonTotals(items, splits);
-    const totalsLines = people
-      .map((person) => {
-        const mine = totals.filter((t) => t.companionId === person.id);
-        if (mine.length === 0) return '';
-        return (
-          '<li>' +
-          esc(person.name) +
-          ' owes ' +
-          mine
-            .map(
-              (t) =>
-                formatCents(t.outstandingAmountCents) +
-                ' ' +
-                esc(t.currency) +
-                ' outstanding' +
-                (t.settledAmountCents > 0
-                  ? ', ' + formatCents(t.settledAmountCents) + ' ' + esc(t.currency) + ' settled'
-                  : ''),
-            )
-            .join(', ') +
-          '</li>'
-        );
-      })
-      .filter(Boolean)
-      .join('');
-    const totalsHtml = totalsLines
-      ? '<h3>Per person</h3><ul class="plain money__split-totals">' + totalsLines + '</ul>'
-      : '';
-
-    if (companions.length === 0) {
-      return (
-        '<section class="card money__split"><h2>Split costs</h2>' +
-        '<p class="muted">Add the people travelling with you to split costs with them.</p>' +
-        '<p><a class="button" data-action="goto-companions" href="#/trip/' +
-        esc(trip.id) +
-        '/trip">Add companions</a></p>' +
-        totalsHtml +
-        '</section>'
-      );
-    }
-    if (costed.length === 0) {
-      return (
-        '<section class="card money__split"><h2>Split costs</h2>' +
-        '<p class="muted">No costs recorded yet, so there is nothing to split.</p>' +
-        totalsHtml +
-        '</section>'
-      );
-    }
-
-    const rows = costed
-      .map((item) => {
-        const split = splitByItem.get(item.id);
-        const inSplit = new Set(split?.companionIds ?? []);
-        const boxes = people
-          .map(
-            (person) =>
-              '<label><input type="checkbox" name="split-' +
-              item.id +
-              '" value="' +
-              person.id +
-              '"' +
-              (inSplit.has(person.id) ? ' checked' : '') +
-              ' /> ' +
-              esc(person.name) +
-              '</label>',
-          )
-          .join(' ');
-        const shares =
-          split && item.costCurrency
-            ? '<div class="split-shares">' +
-              splitSharesForSplit(Math.round((item.costAmount ?? 0) * 100), split)
-                .map((share) => {
-                  const displayName = nameOf(share.companionId);
-                  const possessive =
-                    share.companionId === OWNER_COMPANION_ID ? 'your' : displayName + "'s";
-                  const action = share.settled ? 'split-unsettle' : 'split-settle';
-                  const label = share.settled
-                    ? "Mark " + possessive + ' share as unpaid'
-                    : "Mark " + possessive + ' share as paid';
-                  return (
-                    '<div class="split-share">' +
-                    '<span>' +
-                    esc(displayName) +
-                    ' ' +
-                    formatCents(share.amountCents) +
-                    ' ' +
-                    esc(item.costCurrency!.toUpperCase()) +
-                    (share.settled ? ' · settled' : ' · outstanding') +
-                    '</span> ' +
-                    '<button class="btn-tertiary" data-action="' +
-                    action +
-                    '" data-split="' +
-                    split.id +
-                    '" data-companion="' +
-                    esc(share.companionId) +
-                    '">' +
-                    esc(label) +
-                    '</button></div>'
-                  );
-                })
-                .join('') +
-              '</div>'
-            : '';
-        return (
-          '<li><span class="title">' +
-          esc(item.title) +
-          '</span> <span class="muted">' +
-          item.costAmount +
-          ' ' +
-          esc(item.costCurrency ?? '') +
-          '</span><div class="split-people">' +
-          boxes +
-          '</div>' +
-          shares +
-          '<p><button class="btn-secondary" data-action="split-save" data-item="' +
-          item.id +
-          '">Save split</button>' +
-          (split
-            ? ' <button class="btn-tertiary" data-action="split-clear" data-split="' + split.id + '">Clear split</button>'
-            : '') +
-          '</p></li>'
-        );
-      })
-      .join('');
-    return (
-      '<section class="card money__split"><h2>Split costs</h2>' +
-      '<p class="muted">Tick who shares each cost, then save. Shares are equal; an odd cent goes to the earliest people ticked. When a share is paid, mark it settled with one tap.</p>' +
-      '<ul class="plain money__split-rows">' +
-      rows +
-      '</ul>' +
-      totalsHtml +
-      '</section>'
-    );
+    return buildSplitSectionHtml(trip, items, companions, splits);
   }
 
   // ---------- Ticket view ----------
