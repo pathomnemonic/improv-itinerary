@@ -5,6 +5,7 @@
 // in step. Bookings only ever open.
 import { peekActionsFor, type PeekAction } from '../core/peek-actions';
 import type { Item } from '../core/types';
+import { registerBackClose } from './modal';
 
 const HOLD_MS = 450;
 const SLOP = 10;
@@ -30,6 +31,7 @@ export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item |
   let heldId = '';
   let hotChip: HTMLElement | null = null;
   let strip: HTMLElement | null = null;
+  let unregisterBack: (() => void) | null = null;
 
   const chipAt = (x: number, y: number): HTMLElement | null =>
     ((document.elementFromPoint(x, y) as HTMLElement | null)?.closest?.('.carry-days__day[data-day]') as HTMLElement | null) ?? null;
@@ -47,6 +49,8 @@ export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item |
     heat(null);
     strip?.remove();
     strip = null;
+    unregisterBack?.();
+    unregisterBack = null;
   };
 
   const open = (li: HTMLElement, x: number, y: number, fromTouch: boolean): void => {
@@ -108,6 +112,8 @@ export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item |
       card.appendChild(more);
     }
     document.body.appendChild(card);
+    // The system back button and gesture close the card first.
+    unregisterBack = registerBackClose(close);
     const w = card.offsetWidth || 220;
     const left = Math.max(8, Math.min(x - w / 2, window.innerWidth - w - 8));
     card.style.left = left + 'px';

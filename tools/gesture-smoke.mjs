@@ -222,6 +222,29 @@ const CHECKS = [
     },
   },
   {
+    name: 'a swipe in from the left edge on a pushed screen follows the finger and goes back',
+    route: '#/trip/' + TRIP,
+    async run({ page, f, w }) {
+      const start = await page.evaluate(() => location.hash);
+      await page.evaluate((r) => { location.hash = r; }, '#/trip/' + TRIP + '/book');
+      await page.waitForTimeout(600);
+      await f.down(4, 400);
+      await f.move(40, 402);
+      await f.move(w * 0.6, 404);
+      const mid = await page.evaluate(() => {
+        const m = document.querySelector('#app main');
+        return m ? m.style.transform : 'none';
+      });
+      await f.up();
+      await page.waitForTimeout(700);
+      const after = await page.evaluate(() => location.hash);
+      const problems = [];
+      if (!/translateX/.test(mid)) problems.push('the screen did not follow the finger (' + mid + ')');
+      if (after !== start) problems.push('releasing past the line did not go back (at ' + after + ', started ' + start + ')');
+      return problems;
+    },
+  },
+  {
     name: 'a plain vertical scroll swipe does not open the peek card',
     route: '#/trip/' + TRIP,
     async run({ page, f, w }) {

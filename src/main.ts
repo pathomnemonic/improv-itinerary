@@ -344,4 +344,12 @@ async function bootWithRetry(): Promise<void> {
 // Hardware back: close a sheet, then go back a screen, then leave. A no-op off native.
 void import('./services/native-back').then((m) => m.installBackButton()).catch(() => undefined);
 
+// Swipe in from the left edge to go back from a pushed screen; the screen follows the finger.
+void import('./ui/edge-back')
+  .then((m) => {
+    const root = document.getElementById('app');
+    if (root) m.attachEdgeBack(root, () => history.back());
+  })
+  .catch(() => undefined);
+
 void bootWithRetry();
