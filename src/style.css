@@ -15604,9 +15604,8 @@ main:has(> .hub-card--tasks) > .hub-card .hub-card__extra-link {
   border-bottom: 1px solid var(--hairline);
   padding: var(--space-3) 0;
 }
-.checks-row:last-child {
-  border-bottom: 0;
-}
+/* (A last-child rule here removed the last card's bottom border once rows were
+   boxed cards; the box border now stays on every row.) */
 
 .import-hub__tips > summary {
   justify-content: space-between;
