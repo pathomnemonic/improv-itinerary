@@ -1,3 +1,4 @@
+import { normalizeSoundMode } from '../core/sound-language';
 import { MAP_ARTS, MAP_ART_LABELS, normalizeMapArt } from '../core/map-art';
 // "Make it yours": the settings that change how the app speaks and scores, all on this device, all
 // reversible. The same idea as the Energy calibration: the app starts with a sensible estimate and the
@@ -121,6 +122,7 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     timeInput('tune-lunch', 'Lunch is usually around', String(p.lunchMin), 'Used to warn when a day leaves no room to eat.') +
     timeInput('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), 'Used to warn when a day leaves no room to eat.') +
     timeInput('tune-wind', 'I usually wind down by', String(p.windDownMin), 'Finishing later than this costs extra Energy.') +
+    select('tune-sounds', 'Sounds', p.sounds, [['off', 'Off'], ['soft', 'Soft chimes']], 'A quiet chime beside the buzz for done, warning, arrival and leave now. Never the only signal. Off unless you choose it.') +
     select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full'], ['quiet', 'Cards only'], ['off', 'Off']], 'Full adds confetti. Cards only keeps the end of day card.') +
     select('tune-density', 'Spacing', p.density, [['comfortable', 'Comfortable'], ['standard', 'Standard'], ['compact', 'Compact']], 'How much room the screens give each row.') +
     select('tune-bench', 'Ideas under each day', p.benchFold, [['auto', 'Long trips'], ['open', 'Open'], ['folded', 'Folded']], 'Long trips scroll a lot. Folded Ideas stay one tap away.') +
@@ -190,6 +192,7 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
   for (const k of INTEREST_KEYS) on('tune-int-' + k, (e) => setPrefs({ interestWeights: { [k]: Number(e.value) } as never }));
   on('tune-lunch', (e) => setPrefs({ lunchMin: timeToMinutes(e.value) }));
   on('tune-dinner', (e) => setPrefs({ dinnerMin: timeToMinutes(e.value) }));
+  on('tune-sounds', (e) => setPrefs({ sounds: normalizeSoundMode(e.value) }));
   on('tune-celebrate', (e) => setPrefs({ celebrations: e.value as Celebrations }));
   on('tune-textsize', (e) => {
     setPrefs({ textSize: e.value as TextSize });

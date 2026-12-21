@@ -3,6 +3,7 @@
 // in one module level object (like the energy scale) so every surface, pure core code included, reads
 // the same value without it being threaded through. Nothing here ever syncs or enters a share.
 
+import { normalizeSoundMode, type SoundMode } from './sound-language';
 import { normalizeMapArt, type MapArt } from './map-art';
 export type TimeFormat = '12' | '24';
 export type DistanceUnit = 'km' | 'mi';
@@ -35,6 +36,8 @@ export interface Prefs {
   mapArt: MapArt;
   /** Buzz the phone for turns while following a walking route. Device local. */
   turnHaptics: boolean;
+  /** Soft chimes that mirror the haptic words. Off unless chosen. Device local. */
+  sounds: SoundMode;
   celebrations: Celebrations;
   /** Minutes after midnight the traveler usually gets going; earlier starts cost extra energy. */
   wakeMin: number;
@@ -75,6 +78,7 @@ export const DEFAULT_PREFS: Prefs = {
   walkPace: 'average',
   mapArt: 'standard',
   turnHaptics: true,
+  sounds: 'off',
   celebrations: 'full',
   wakeMin: 8 * 60,
   windDownMin: 22 * 60,
@@ -123,6 +127,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     tempUnit: oneOf(r.tempUnit, ['c', 'f'], d.tempUnit),
     walkPace: oneOf(r.walkPace, ['slow', 'average', 'fast'], d.walkPace),
     mapArt: normalizeMapArt(r.mapArt),
+    sounds: normalizeSoundMode(r.sounds),
     turnHaptics: typeof r.turnHaptics === 'boolean' ? r.turnHaptics : d.turnHaptics,
     celebrations: oneOf(r.celebrations, ['full', 'quiet', 'off'], d.celebrations),
     wakeMin: clamp(r.wakeMin, 4 * 60, 12 * 60, d.wakeMin),

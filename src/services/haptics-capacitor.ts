@@ -12,6 +12,7 @@ import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 
 import { HAPTIC_LANGUAGE, vibratePattern, type HapticName } from '../core/haptic-language';
+import { playSound } from './sound';
 import { isWatchReachable, sendWatchHaptic } from './watch-bridge';
 
 export type ImpactFn = (style: ImpactStyle) => Promise<void>;
@@ -72,6 +73,7 @@ const STYLE = { light: ImpactStyle.Light, medium: ImpactStyle.Medium, heavy: Imp
  *  When a paired watch is reachable, the word is sent to the wrist
  *  and suppressed on the phone (the no double fire rule). */
 export async function playHaptic(name: HapticName): Promise<void> {
+  playSound(name);
   try {
     const reachable = await isWatchReachable();
     if (reachable) {
