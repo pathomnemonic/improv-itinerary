@@ -20061,3 +20061,9 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
 .album__page--cover .album__credit a {
   color: #fff7ec;
 }
+
+/* Today at a glance: the card lines up with the header above it (the
+   page used to add its own 16px inside the shell's padding) and stops
+   at a readable width on a wide screen instead of spanning 1,150px. */
+main.glance-page { padding-inline: 0; }
+.glance-page .glance-card { max-width: 560px; }
