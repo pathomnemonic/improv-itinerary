@@ -86,6 +86,20 @@
 	<string>Improv Itinerary uses Face ID to unlock your documents and tickets on this device.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Improv Itinerary uses your location to show where you are on your trip and what is nearby.</string>
+	<!-- Motion (F12 sensors): Core Motion refuses access without this
+	     string and the system ends the app; the motion plugin reads the
+	     pedometer and the device motion stream. Added at settlement of
+	     the F12 build, whose hand back named the NFC string below as a
+	     fact to check; this motion string was missing for the same
+	     reason and is added with it. -->
+	<key>NSMotionUsageDescription</key>
+	<string>Improv Itinerary counts the steps you walk on a trip day and tilts the day view as you move your phone. Motion data stays on your device.</string>
+	<!-- NFC (F12 sensors): the usage string the NfcBridge read session
+	     needs, named in the F12 hand back as a settlement check. It was
+	     absent; added at settlement with the reader session formats
+	     entitlement in App.entitlements. -->
+	<key>NFCReaderUsageDescription</key>
+	<string>Improv Itinerary reads an NFC tag only when you tap to read one, so another traveler can hand you a stop or a short note.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Improv Itinerary scans your photo library once per trip, only for the trip's dates, to match your photos to the days and stops they belong to. Photos stay on your device.</string>
 	<key>UIBackgroundModes</key>

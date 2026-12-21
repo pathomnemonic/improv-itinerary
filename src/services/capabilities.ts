@@ -307,3 +307,65 @@ export interface LiveTextPort {
     boxes: { text: string; x: number; y: number; w: number; h: number }[];
   }>;
 }
+
+// ---------------------------------------------------------------------------
+// Motion sensor port (F12, sensors and system surfaces). Orientation
+// delivers the device orientation readings the tilt sheen needs; faceDown
+// derives a boolean from the same stream. stepsToday is the step count
+// since local midnight from the device's own pedometer.
+// ---------------------------------------------------------------------------
+
+/** The device orientation readings the tilt sheen needs. */
+export interface OrientationReading {
+  /** Compass direction the device faces, in degrees (0 to 360), or null. */
+  alpha: number | null;
+  /** Front to back tilt in degrees (-180 to 180), or null. */
+  beta: number | null;
+  /** Left to right tilt in degrees (-90 to 90), or null. */
+  gamma: number | null;
+  /** True when the readings are relative to the Earth's frame. */
+  absolute: boolean;
+}
+
+export interface MotionPort {
+  /** Subscribe to device orientation changes. Returns an unsubscribe function. */
+  orientation(cb: (reading: OrientationReading) => void): () => void;
+  /** The number of steps since local midnight, or null where unavailable. */
+  stepsToday(): Promise<number | null>;
+  /** Subscribe to face down state changes. Returns an unsubscribe function. */
+  faceDown(cb: (down: boolean) => void): () => void;
+}
+
+// ---------------------------------------------------------------------------
+// Wallet pass port (F12). Adds an already formed pass to the system wallet.
+// A .pkpass Blob for Apple Wallet, or a signed Google Wallet JWT string.
+// ---------------------------------------------------------------------------
+
+export interface WalletPassPort {
+  /** Add a formed pass. Resolves true only when the system accepted it. */
+  add(pkpassOrJwt: Blob | string): Promise<boolean>;
+}
+
+// ---------------------------------------------------------------------------
+// Quick action port (F12). Registers shortcut actions and delivers taps.
+// Android quick settings tile, iOS home screen quick actions and Siri
+// shortcuts.
+// ---------------------------------------------------------------------------
+
+export interface QuickActionPort {
+  /** Replace the offered action set. An empty array clears all actions. */
+  register(actions: { id: string; title: string }[]): void;
+  /** Subscribe to action taps. Returns an unsubscribe function. */
+  onAction(cb: (id: string) => void): () => void;
+}
+
+// ---------------------------------------------------------------------------
+// NFC port (F12). Tap to share and tap to read, one NDEF text record.
+// ---------------------------------------------------------------------------
+
+export interface NfcPort {
+  /** Write a plain text NDEF record to a tapped target. True only on success. */
+  shareText(text: string): Promise<boolean>;
+  /** Read one NDEF text record from a tapped target, or null. */
+  readText(): Promise<string | null>;
+}

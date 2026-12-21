@@ -35,6 +35,18 @@ public class MainActivity extends BridgeActivity {
         // App local plugin: document scanning, barcode scanning, and
         // text recognition behind the Scanner bridge (F10, C5).
         registerPlugin(ScannerPlugin.class);
+        // App local plugin: the device motion and step counter
+        // behind the MotionBridge bridge (F12 sensors).
+        registerPlugin(MotionBridgePlugin.class);
+        // App local plugin: the system wallet pass add flow
+        // behind the WalletPassBridge bridge (F12 sensors).
+        registerPlugin(WalletPassBridgePlugin.class);
+        // App local plugin: the quick settings tile and shortcut
+        // actions behind the QuickActionBridge bridge (F12 sensors).
+        registerPlugin(QuickActionBridgePlugin.class);
+        // App local plugin: the NFC tap to share and tap to read
+        // behind the NfcBridge bridge (F12 sensors).
+        registerPlugin(NfcBridgePlugin.class);
         super.onCreate(savedInstanceState);
         // A share that cold started the app: deposit it before the web
         // layer's first drain of the share inbox.

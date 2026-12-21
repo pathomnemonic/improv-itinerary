@@ -19,6 +19,11 @@ describe('AndroidManifest permissions', () => {
         'ACCESS_FINE_LOCATION',
         'CAMERA',
         'INTERNET',
+        // NFC (F12 sensors): the NfcBridge tap to share and tap to
+        // read. Added on purpose with the F12 landing; the manifest
+        // pairs it with a uses-feature entry at required false, so a
+        // phone with no NFC still installs the app.
+        'NFC',
         'READ_EXTERNAL_STORAGE',
         'READ_MEDIA_IMAGES',
         'SET_WALLPAPER',
