@@ -17,11 +17,13 @@ Tablet and desktop widths were not viewed for B7, D5, C3 and B3.
 ## Already built earlier, found during audit
 C7 photo to stop matching (`core/photo-match.ts`, EXIF, gallery review), D9 glance card (`core/glance-card.ts`, `docs/glance-card.md`), C9 web and server half (quiet hours, digest, trip mute).
 
+## Built after the first verdict
+Marks (handwriting, stickers, stamps, tape) on a stop, synced with the trip by owner ruling (`ee4e02c`, migration `2026-12-21-sync-annotations.sql` not applied until Orion applies it; sheet viewed at 390 only; never in a share view).
+
 ## Not built, with reason
 - C5 camera: boarding pass and QR scan exist; point and translate and the arrow overlay need a native text and camera plugin behind an owned interface (Fleet).
 - D6 live shared space: members, comments and presence exist (`services/collaboration.ts`); reactions and nudges need a backend table (Orion) before any UI.
-- #194 lost phone restore, #195 missed check in, #197 self healing data: each needs backend or native work and an owner decision on privacy; specs not yet written.
-- #199 handwritten layer, #200 stickers and stamps: need a deliberate `types.ts` change with tests; not started.
+- #194 lost phone restore, #195 missed check in, #197 self healing data: need backend or native work and an owner decision on privacy; specs written in `docs/ideas-specs-2026-12-21.md`.
 - B2 signature typeface: the owner's; #205 vetoed; microphone features removed by ruling.
 - Native halves of widgets, Live Activity, actionable notifications, watch, Siri: specs in `docs/native/ecosystem-specs.md`.
 

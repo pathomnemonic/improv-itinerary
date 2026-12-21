@@ -25,3 +25,9 @@ Both are marks drawn over a stop, a ticket or a map. They need new stored data, 
 - Backend: an optional sync table is Orion's call; local only is acceptable for the first release.
 - Mouse and keyboard: ink with pointer events, stickers placed from a list with arrow keys; reduced motion drops the stamp animation.
 Decision for the owner: ship local only, or sync with the trip.
+
+## C5 camera as a feature: what is built, what is native
+Built: scan a boarding pass or QR into the wallet, join by QR, photo of a paper itinerary (platform text detector where it exists). Native, for Fleet: a camera plugin behind an owned `CameraPort` for live point and translate (on device text recognition, offline language packs, nothing uploaded) and an arrow overlay toward a saved place using the bearing core (`core/bearing.ts`). Free route: the typed phrase packs and the photo reader already cover it. No microphone, by ruling. Device checks: translation works in airplane mode; the camera light is off the moment the screen closes; permission is asked in context through the permissions center.
+
+## D6 live shared trip space
+Exists: members, invites, comments and presence (`services/collaboration.ts`). Missing: reactions on a stop and a nudge ("running late") to the group. Both are small records tied to an item or the trip; they need a trip scoped envelope table like the annotations one (Orion), then a thin UI on the stop sheet. Rules: reactions are one emoji from a fixed set; nudges are plain text templates, rate limited, never location; both off when the sync toggle is off; neither appears in a share view. Not started, blocked on the table and a rate limit decision.
