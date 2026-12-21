@@ -1,6 +1,7 @@
 // "Point me to my stay": an arrow that turns as the phone does, with the
 // distance in words. Needs a location fix; the arrow also needs a compass, and
 // without one the words still say which way. Nothing is stored or sent.
+import { askThenRun } from './permission-ask';
 import { bearingDeg, pointHomeLine, pointingAt, relativeArrow, unwrapAngle, type Point } from '../core/bearing';
 
 export function mountPointHome(host: HTMLElement, stay: { name: string; coords: Point } | null): void {
@@ -21,9 +22,13 @@ export function mountPointHome(host: HTMLElement, stay: { name: string; coords: 
   arrow.className = 'point-home__arrow';
   arrow.setAttribute('aria-hidden', 'true');
   arrow.hidden = true;
-  wrap.append(btn, arrow, out);
+  const note = document.createElement('p');
+  note.className = 'point-home__note muted';
+  note.setAttribute('aria-live', 'polite');
+  wrap.append(btn, arrow, out, note);
   host.replaceChildren(wrap);
 
+  let compassNote = '';
   let watch: number | null = null;
   let here: Point | null = null;
   let heading: number | null = null;
@@ -64,11 +69,16 @@ export function mountPointHome(host: HTMLElement, stay: { name: string; coords: 
       return;
     }
     const D = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
-    const ask = typeof D?.requestPermission === 'function' ? D.requestPermission().catch(() => 'denied') : Promise.resolve('granted');
-    void ask.then((r) => {
-      if (r === 'granted') {
+    const sensor = async (): Promise<boolean> =>
+      typeof D?.requestPermission === 'function' ? (await D.requestPermission().catch(() => 'denied')) === 'granted' : true;
+    // Value first where the phone gates the compass; where it does not, this just runs.
+    const gated = typeof D?.requestPermission === 'function';
+    void (gated ? askThenRun('motion', sensor, (line) => { compassNote = line; }).then((r) => r.ok) : sensor()).then((ok) => {
+      if (ok) {
         window.addEventListener('deviceorientationabsolute', onOrient);
         window.addEventListener('deviceorientation', onOrient);
+      } else if (compassNote) {
+        note.textContent = 'No compass. ' + compassNote + ' The distance still updates.';
       }
     });
     out.textContent = 'Finding you...';

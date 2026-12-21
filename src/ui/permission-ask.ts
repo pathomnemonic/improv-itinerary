@@ -1,6 +1,6 @@
 // The value-first sheet shown before a system prompt. Plain words, two buttons, Escape means Not now.
 import { PERMISSIONS } from '../core/permissions-registry';
-import { askInContext, type AskOutcome } from '../core/permission-ask';
+import { askInContext, askThen, type AskOutcome, type GuardResult } from '../core/permission-ask';
 import type { PermissionName } from '../services/capabilities';
 import { getPermissionsPort } from '../services/permissions';
 
@@ -48,6 +48,32 @@ export function confirmValueSheet(name: PermissionName): Promise<boolean> {
 }
 
 /** What every feature calls: value first, then the system prompt, never nagging. */
-export function askPermission(name: PermissionName): Promise<AskOutcome> {
-  return askInContext(name, { port: getPermissionsPort(), confirmValue: confirmValueSheet, store: deviceStore() });
+export async function askPermission(name: PermissionName): Promise<AskOutcome> {
+  const out = await askInContext(name, { port: getPermissionsPort(), confirmValue: confirmValueSheet, store: deviceStore() });
+  if (out === 'granted' && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PERMISSION_GRANTED_EVENT, { detail: { name } }));
+  return out;
+}
+
+/** Tells the rest of the app a permission was just given, so a feature that waited (shake to undo) can start. */
+export const PERMISSION_GRANTED_EVENT = 'permission-granted';
+
+/**
+ * For a feature that makes its own system request: value first, then the feature's request.
+ * On any no, `fallback` says in plain words what still works, and Settings is offered when the
+ * system has already said no.
+ */
+export async function askThenRun(
+  name: PermissionName,
+  run: () => Promise<boolean>,
+  say?: (line: string) => void,
+): Promise<GuardResult> {
+  const port = getPermissionsPort();
+  const r = await askThen(name, { port, confirmValue: confirmValueSheet, store: deviceStore() }, run);
+  if (r.ok && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PERMISSION_GRANTED_EVENT, { detail: { name } }));
+  if (!r.ok && say) {
+    const info = PERMISSIONS.find((p) => p.name === name);
+    const without = info ? info.without : '';
+    say(r.outcome === 'blocked' ? 'Turned off in Settings. ' + without + ' You can turn it on under Settings, What the app can use.' : without);
+  }
+  return r;
 }

@@ -5,6 +5,7 @@
 // Skip. Photos are read on the device and never uploaded.
 // All text uses textContent: item titles are user content.
 
+import { askThenRun } from './permission-ask';
 import type { Day, Item } from '../core/types';
 import { readExif } from '../core/exif';
 import { rankPhotoMatchSuggestions, type PhotoMatchSuggestion } from '../core/photo-match';
@@ -97,9 +98,10 @@ export function mountGalleryImport(host: HTMLElement, opts: GalleryImportOptions
   // keep only photos that match a place, and show them for confirmation.
   async function scanLibrary(): Promise<void> {
     const lib = opts.library!;
-    status.textContent = 'Asking for access to your photos\u2026';
-    if (!(await lib.requestAccess())) {
-      status.textContent = 'Photo access was not allowed. You can still choose photos by hand.';
+    let said = '';
+    const got = await askThenRun('photos', () => lib.requestAccess(), (line) => { said = line; });
+    if (!got.ok) {
+      status.textContent = (said || 'Photo access was not allowed.') + ' You can still choose photos by hand.';
       input.click();
       return;
     }

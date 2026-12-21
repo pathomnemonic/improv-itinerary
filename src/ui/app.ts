@@ -62,6 +62,7 @@ import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
 import { attachStopLadder } from './stop-ladder';
+import { askThenRun } from './permission-ask';
 import { attachDayCollapse, dayCollapseButtonHtml, isDayCollapsed } from './day-collapse';
 import { attachScrollBar } from './scroll-bar';
 import { playHaptic, tickHaptic } from '../services/haptics-capacitor';
@@ -4031,6 +4032,15 @@ export class App {
           );
           if (!group) return;
           this.pushMessage = '';
+          if ((el as HTMLInputElement).checked) {
+            // Value first: what the reminders are for, and what still works if you say no.
+            const asked = await askThenRun('notifications', async () => true, (line) => { this.pushMessage = line; });
+            if (!asked.ok) {
+              (el as HTMLInputElement).checked = false;
+              await this.render();
+              return;
+            }
+          }
           try {
             for (const category of group.categories) {
               await svc.setPreference(category, (el as HTMLInputElement).checked);
