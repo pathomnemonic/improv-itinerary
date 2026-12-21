@@ -1,11 +1,14 @@
 # Landing note for Orion (Dec 21, 2026)
 
-Branch: `claude/predeparture-ui-1797900000`, land from the latest commit. Skip `e696ffb` and `fd5933f` as stopping points (their tests failed); the tip passes the full gate (tsc, vitest, route smoke, clutter ratchet, privacy scan).
+Branch: `claude/predeparture-ui-1797900000`, land from the tip `331e823` or later (later commits are docs and tests only). Skip `e696ffb` and `fd5933f` as stopping points (their tests failed); the tip passes the full gate (tsc, vitest, route smoke, clutter ratchet, privacy scan).
+
+## Merge check (done Dec 21)
+`origin/main` is 4 commits ahead of the branch point and the branch is 76 commits ahead (170 files). A trial merge of main into the branch is conflict free (auto merges in `day-list.ts` and `journey.ts`); on the merged tree tsc is clean and the full suite passes (757 files, 8,214 tests). Merge, not rebase, keeps the history Orion already has.
 
 ## Needs you
-1. Apply `supabase/migrations/2026-12-21-sync-annotations.sql` (marks sync with the trip by owner ruling). Then confirm a mark made on one device appears on a second, and survives a reinstall.
+1. Applied already (per Orion): `2026-12-21-sync-annotations.sql` and `2026-12-21-sync-annotations-delete.sql`. Still to confirm on real accounts: a reaction, a nudge (and its read stamp) and a mark made on one device appear on a second, and confirm a mark made on one device appears on a second, and survives a reinstall.
 2. Native halves from `docs/native/ecosystem-specs.md` (widgets, Live Activity, notification actions, Wallet passes, steps, quick tile, Siri), the `PermissionsPort`, C4 native pieces (edge to edge needs `viewport-fit=cover`), and the C5 camera plugin.
-3. A table for reactions and nudges (D6), then say go and the thin UI follows.
+3. D6 UI is built over your tables (`331e823`). A simulated two account test passes (`tests/stop-social-two-accounts.test.ts`); the live two device check is yours: react and nudge from account A, see both on B, mark the nudge read, and toggle the reaction off.
 4. Update the header comment in `city-marks.ts`.
 
 ## Findings to pass on
