@@ -20499,3 +20499,12 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 .carry-days { position: fixed; left: var(--space-3); right: var(--space-3); bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 60; display: flex; gap: var(--space-2); overflow: hidden; padding: var(--space-2); border-radius: var(--radius-lg); background: var(--surface-raised, var(--surface)); box-shadow: var(--shadow-3, 0 8px 24px rgb(0 0 0 / 0.2)); }
 .carry-days__day { flex: 1 1 0; min-width: 0; min-height: var(--tap-min); display: grid; place-items: center; padding: 0 var(--space-2); border-radius: var(--radius-pill); border: 1px solid var(--hairline-strong); color: var(--ink-soft); font-size: var(--type-small); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .carry-days__day--over { background: var(--leaf-strong); border-color: var(--leaf-strong); color: var(--on-leaf-strong, #fff); transform: scale(1.06); }
+
+/* Form sheet: the stop editor and other short forms rise from the bottom. */
+.form-sheet .sheet__panel { overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px)); }
+.form-sheet__title { margin: 0 0 var(--space-3); font-size: var(--type-h3, 1.15rem); }
+.form-sheet .stop-edit input:not([type="checkbox"]), .form-sheet .stop-edit textarea, .form-sheet .stop-edit select { width: 100%; margin-top: 0; }
+.form-sheet .stop-edit__delay-check input[type="checkbox"] { display: inline-block; width: auto; }
+.form-sheet .stop-edit__buttons { position: sticky; bottom: calc(-1 * var(--space-5)); padding: var(--space-3) 0 0; background: var(--paper); }
+.form-sheet .stop-edit__buttons > :first-child { flex: 1 1 auto; }
+@media (min-width: 700px) { .form-sheet { align-items: center; } .form-sheet .sheet__panel { border-radius: 20px; } }

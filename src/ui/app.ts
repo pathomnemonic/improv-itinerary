@@ -83,6 +83,7 @@ import { tripIdentity } from '../core/trip-identity';
 import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, moneyBudgetSectionHtml as buildBudgetSectionHtml, moneySplitSectionHtml as buildSplitSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
 import { applyHiddenCards, attachCardMute, hiddenCardsHtml, wireHiddenCards } from './card-mute';
 import { attachStopPeek } from './stop-peek';
+import { openFormSheet } from './form-sheet';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { locationCardHtml, locationEnabled, setLocationEnabled } from './location-settings';
@@ -16626,15 +16627,14 @@ export class App {
       return;
     }
     if (action === 'item-edit' && data.item) {
-      // The pencil on a stop: its name, times and notes turn into a form in
-      // place. Save keeps them (one undo), Cancel or Escape leaves it as it was.
-      const host = el.closest('.plan-row__actions') as HTMLElement | null;
+      // The pencil on a stop: its name, times and notes open in a bottom sheet over the list, which
+      // stays where it was. Save keeps them (one undo); Cancel, Escape, the scrim and back leave it as it was.
       const item = await this.repo.getItem(data.item);
-      if (!host || !item || host.querySelector('form')) return;
+      if (!item || document.querySelector('.stop-sheet')) return;
       const timeVal = (m: number | null): string =>
         m === null ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
       const timed = item.startMin !== null;
-      host.innerHTML =
+      const formHtml =
         '<form class="stop-edit" novalidate>' +
         '<label>Name <input class="stop-edit__title" name="title" type="text" maxlength="120" autocomplete="off" value="' + esc(item.title) + '" /></label>' +
         '<span class="stop-edit__times"><label>' + (timed ? 'Starts' : 'Start time (optional)') + ' <input name="start" type="time" autocomplete="off" value="' + timeVal(item.startMin) + '" /></label>' +
@@ -16657,10 +16657,11 @@ export class App {
         })() +
         '<p class="stop-edit__err muted" role="alert" hidden></p>' +
         '<span class="stop-edit__buttons"><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-stop-cancel>Cancel</button></span></form>';
-      const form = host.querySelector('form') as HTMLFormElement;
+      const sheet = openFormSheet({ title: item.kind === 'booking' ? 'Edit booking' : 'Edit stop', bodyHtml: formHtml, className: 'stop-sheet', opener: el });
+      const form = sheet.panel.querySelector('form') as HTMLFormElement;
       const titleInput = form.elements.namedItem('title') as HTMLInputElement;
       titleInput.focus();
-      const cancel = (): void => void this.render();
+      const cancel = (): void => sheet.close();
       form.querySelector('[data-stop-cancel]')?.addEventListener('click', cancel);
       form.addEventListener('keydown', (ev) => {
         if ((ev as KeyboardEvent).key === 'Escape') cancel();
@@ -16738,6 +16739,7 @@ export class App {
             await this.repo.saveItemUndoable({ ...item, title, notes, startMin, endMin, booking }, 'Stop edited');
             void playHaptic('done');
           }
+          sheet.close();
           await this.render();
         })();
       });
