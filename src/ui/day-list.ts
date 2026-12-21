@@ -82,6 +82,7 @@ import { buildRailModel, mountMapRail } from './map-rail';
 import { buildDayMapModel, mountDayMap, type DayMapHandle, type DayMapLive } from './day-map';
 import { renderChangeReview } from './change-review';
 import { emptyArt } from './states';
+import { buildDemo } from './empty-demos';
 import { authoredDayOrder } from '../core/day-order';
 
 /**
@@ -906,11 +907,19 @@ export function mount(container: HTMLElement, options: DayListOptions): DayListH
     if (data.rows.length === 0 && data.ideas.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'day-list__empty';
+      const wrapper = document.createElement('div');
+      wrapper.className = 'empty-state empty-state--empty-day';
       const art = document.createElement('span');
       art.className = 'day-list__empty-art';
       art.innerHTML = emptyArt('empty-day');
-      empty.appendChild(art);
-      empty.appendChild(document.createTextNode(S.emptyDay));
+      wrapper.appendChild(art);
+      const bodyP = document.createElement('p');
+      bodyP.className = 'empty-state__body';
+      bodyP.textContent = S.emptyDay;
+      wrapper.appendChild(bodyP);
+      const demo = buildDemo('empty-day', wrapper);
+      if (demo) wrapper.appendChild(demo);
+      empty.appendChild(wrapper);
       root.appendChild(empty);
       return;
     }

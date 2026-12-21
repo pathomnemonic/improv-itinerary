@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DAY_VIEW_KEY,
   DEFAULT_DAY_VIEW_MODE,
+  DAY_LIST_STRINGS,
   buildDayList,
   durationWords,
   getDayViewMode,
@@ -13,6 +14,7 @@ import {
 import { layoutTrack, mount as mountJourney } from '../src/ui/journey';
 import type { Branch, Day, Item } from '../src/core/types';
 import { FakeElement, findAll, installFakeDocument } from './fake-dom';
+import { DEMO_COPY } from '../src/ui/empty-demos';
 
 function findByClass(root: FakeElement, cls: string): FakeElement[] {
   const found: FakeElement[] = [];
@@ -1355,5 +1357,78 @@ describe('day list readable styling (UI phase 2 contrast fix)', () => {
     const sections = findAll(container, 'section');
     expect(sections).toHaveLength(1);
     expect(sections[0].className).toBe('day-list');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Gates W1 and W6, day list (leg 40: teaching empty state demos,
+// renderer wiring). The empty day demo is mounted by the day list's own
+// production render path. Negative control: at head 8afda049 the empty
+// branch rendered no .empty-state--empty-day element and no .empty-demo,
+// so these gates fail there.
+// ---------------------------------------------------------------------------
+
+function stubMatchMediaGate(reduced: boolean): void {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: reduced && query === '(prefers-reduced-motion: reduce)',
+    media: query,
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  }));
+}
+
+function mountEmptyDayListGate(): FakeElement {
+  installFakeDocument();
+  const container = new FakeElement('div');
+  mountDayList(container as unknown as HTMLElement, { day, items: [], nowMin: 600 });
+  return container;
+}
+
+describe('W1: day list empty day demo mounts (leg 40)', () => {
+  it('renders the wrapper, the body sentence, and the demo', () => {
+    const container = mountEmptyDayListGate();
+    expect(findByClass(container, 'day-list__empty')).toHaveLength(1);
+    const wrapper = findByClass(container, 'empty-state--empty-day')[0];
+    expect(wrapper).toBeDefined();
+    expect(wrapper.className.split(/\s+/)).toContain('empty-state');
+    const body = findByClass(wrapper, 'empty-state__body')[0];
+    expect(body).toBeDefined();
+    expect(body.textContent).toBe(DAY_LIST_STRINGS.emptyDay);
+    expect(findByClass(wrapper, 'empty-demo').length).toBeGreaterThan(0);
+  });
+
+  it('playing the demo ends with the final sentence', () => {
+    const container = mountEmptyDayListGate();
+    const ghost = findByClass(container, 'empty-demo-day__ghost')[0];
+    expect(ghost).toBeDefined();
+    ghost.click();
+    const body = findByClass(container, 'empty-state__body')[0];
+    expect(body.textContent).toBe(DEMO_COPY.emptyDayDone);
+    expect(body.textContent).toBe("That's all it takes.");
+  });
+});
+
+describe('W6: day list reduced motion (leg 40)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the final frame at once and no Show me control', () => {
+    stubMatchMediaGate(true);
+    const container = mountEmptyDayListGate();
+    expect(findByClass(container, 'empty-demo').length).toBeGreaterThan(0);
+    expect(findByClass(container, 'empty-demo__show-me')).toHaveLength(0);
+    const body = findByClass(container, 'empty-state__body')[0];
+    expect(body.textContent).toBe(DEMO_COPY.emptyDayDone);
+  });
+
+  it('negative control: with reduced motion off, a Show me control renders', () => {
+    stubMatchMediaGate(false);
+    const container = mountEmptyDayListGate();
+    expect(findByClass(container, 'empty-demo__show-me').length).toBeGreaterThan(0);
   });
 });

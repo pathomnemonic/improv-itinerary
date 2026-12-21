@@ -5,6 +5,7 @@
 // textContent, never innerHTML.
 
 import { emptyArt } from './states';
+import { buildDemo } from './empty-demos';
 import { benchFitsGap } from '../core/derive';
 import { durationWords } from '../core/time';
 import type { Item } from '../core/types';
@@ -56,14 +57,19 @@ export function mount(container: HTMLElement, options: IdeaListOptions): IdeaLis
 
     const ordered = orderCandidates(options.candidates, options.gapMinutes);
     if (ordered.length === 0) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'empty-state empty-state--no-ideas';
       const art = document.createElement('div');
       art.className = 'idea-list__empty-art';
       art.innerHTML = emptyArt('no-ideas');
-      root.appendChild(art);
+      wrapper.appendChild(art);
       const p = document.createElement('p');
-      p.className = 'idea-list__empty muted';
+      p.className = 'idea-list__empty muted empty-state__body';
       p.textContent = S.empty;
-      root.appendChild(p);
+      wrapper.appendChild(p);
+      const demo = buildDemo('no-ideas', wrapper);
+      if (demo) wrapper.appendChild(demo);
+      root.appendChild(wrapper);
       return;
     }
     const shown = expanded ? ordered : ordered.slice(0, INITIAL_ROWS);

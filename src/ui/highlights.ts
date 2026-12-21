@@ -11,6 +11,7 @@
 // placement logic of its own.
 
 import { emptyArt } from './states';
+import { buildDemo } from './empty-demos';
 import type { Day, Item, Trip } from '../core/types';
 import {
   buildHighlights,
@@ -278,14 +279,19 @@ export function mount(container: HTMLElement, options: HighlightsOptions): Highl
 
     const groups = buildHighlights(state.trip, state.days, state.items);
     if (groups.length === 0) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'empty-state empty-state--no-ideas';
       const art = document.createElement('div');
       art.className = 'highlights__empty-art';
       art.innerHTML = emptyArt('no-ideas');
-      root.appendChild(art);
+      wrapper.appendChild(art);
       const p = document.createElement('p');
-      p.className = 'highlights__empty';
+      p.className = 'highlights__empty empty-state__body';
       p.textContent = S.empty;
-      root.appendChild(p);
+      wrapper.appendChild(p);
+      const demo = buildDemo('no-ideas', wrapper);
+      if (demo) wrapper.appendChild(demo);
+      root.appendChild(wrapper);
       // The first action beside the explanation: ideas are added on
       // the plan's day cards, so the empty state links there.
       const action = document.createElement('a');

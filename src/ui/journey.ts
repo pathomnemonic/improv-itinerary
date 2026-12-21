@@ -21,6 +21,7 @@
 // prefers-reduced-motion.
 
 import { emptyArt } from './states';
+import { buildDemo } from './empty-demos';
 import {
   deriveDaySpan,
   freeSubSpans,
@@ -1842,11 +1843,19 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
     if (stops.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'journey__empty';
+      const wrapper = document.createElement('div');
+      wrapper.className = 'empty-state empty-state--empty-day';
       const art = document.createElement('span');
       art.className = 'journey__empty-art';
       art.innerHTML = emptyArt('empty-day');
-      empty.appendChild(art);
-      empty.appendChild(document.createTextNode(S.empty));
+      wrapper.appendChild(art);
+      const bodyP = document.createElement('p');
+      bodyP.className = 'empty-state__body';
+      bodyP.textContent = S.empty;
+      wrapper.appendChild(bodyP);
+      const demo = buildDemo('empty-day', wrapper);
+      if (demo) wrapper.appendChild(demo);
+      empty.appendChild(wrapper);
       root.appendChild(empty);
       return;
     }

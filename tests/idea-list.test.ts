@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item } from '../src/core/types';
 import { mount, IDEA_LIST_STRINGS } from '../src/ui/idea-list';
 import { FakeElement, findAll, installFakeDocument } from './fake-dom';
@@ -77,5 +77,83 @@ describe('idea list', () => {
     const container = new FakeElement('div');
     mount(container as unknown as HTMLElement, { candidates: [], gapMinutes: 60, dayLabel: 'today', onAdd: () => {} });
     expect(container.textContent).toContain(IDEA_LIST_STRINGS.empty);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Gates W5 and W6, idea list (leg 40: teaching empty state demos,
+// renderer wiring). The no ideas demo is mounted by the idea list's own
+// production render path. Negative control: at head 8afda049 no
+// .empty-state--no-ideas element and no .empty-demo rendered, so these
+// gates fail there.
+// ---------------------------------------------------------------------------
+
+function stubMatchMediaGate(reduced: boolean): void {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: reduced && query === '(prefers-reduced-motion: reduce)',
+    media: query,
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  }));
+}
+
+function mountEmptyIdeaListGate(): FakeElement {
+  installFakeDocument();
+  const container = new FakeElement('div');
+  mount(container as unknown as HTMLElement, {
+    candidates: [],
+    gapMinutes: 60,
+    dayLabel: 'today',
+    onAdd: () => undefined,
+  });
+  return container;
+}
+
+describe('W5: idea list no ideas demo mounts (leg 40)', () => {
+  it('renders the wrapper, the body sentence, and the demo', () => {
+    const container = mountEmptyIdeaListGate();
+    const wrapper = container.querySelector('.empty-state--no-ideas');
+    expect(wrapper).not.toBeNull();
+    expect(wrapper!.classList.contains('empty-state')).toBe(true);
+    const p = wrapper!.querySelector('.idea-list__empty');
+    expect(p).not.toBeNull();
+    expect(p!.classList.contains('empty-state__body')).toBe(true);
+    expect(p!.classList.contains('muted')).toBe(true);
+    expect(p!.textContent).toBe(IDEA_LIST_STRINGS.empty);
+    expect(wrapper!.querySelector('.empty-demo')).not.toBeNull();
+  });
+
+  it('clicking the first ghost idea card ends the demo in its final state', () => {
+    const container = mountEmptyIdeaListGate();
+    const card = container.querySelector('.empty-demo-ideas__card');
+    expect(card).not.toBeNull();
+    card!.click();
+    expect(card!.classList.contains('empty-demo-ideas__card--swiped')).toBe(true);
+  });
+});
+
+describe('W6: idea list reduced motion (leg 40)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the final frame at once and no Show me control', () => {
+    stubMatchMediaGate(true);
+    const container = mountEmptyIdeaListGate();
+    expect(container.querySelector('.empty-demo')).not.toBeNull();
+    expect(container.querySelector('.empty-demo__show-me')).toBeNull();
+    const card = container.querySelector('.empty-demo-ideas__card');
+    expect(card).not.toBeNull();
+    expect(card!.classList.contains('empty-demo-ideas__card--swiped')).toBe(true);
+  });
+
+  it('negative control: with reduced motion off, a Show me control renders', () => {
+    stubMatchMediaGate(false);
+    const container = mountEmptyIdeaListGate();
+    expect(container.querySelector('.empty-demo__show-me')).not.toBeNull();
   });
 });
