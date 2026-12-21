@@ -221,6 +221,7 @@ import { planAlerts } from '../core/alerts';
 import { dispatchAlerts } from '../services/alert-dispatch';
 import { mount as mountVault } from './vault';
 import { mountWallet, walletItemIdsFor } from './wallet-deck';
+import { mountWindowSeat } from './window-seat';
 import { walletEntries } from './wallet';
 import type { LockableVaultService } from '../services/vault-lock';
 import { isWalletDocument } from '../core/wallet';
@@ -6760,6 +6761,15 @@ export class App {
             : '';
             return carbonLine + compLine;
             })();
+            // --- MOUNT: window seat on Today for an in-progress flight ---
+            if (bk.fromCode && bk.toCode && bk.departureUtc && bk.arrivalUtc && new Date(bk.departureUtc).getTime() <= Date.now() && new Date(bk.arrivalUtc).getTime() > Date.now()) {
+              const wsHost = document.createElement('div');
+              wsHost.className = 'window-seat-host';
+              // The mount is appended after the detail renders; the caller inserts it.
+              const wsHandle = mountWindowSeat(wsHost, { fromCode: bk.fromCode, toCode: bk.toCode, departureUtc: bk.departureUtc, arrivalUtc: bk.arrivalUtc });
+              this.mounts.push(wsHandle);
+              detail += wsHost.outerHTML;
+            }
         } else {
           detail =
             '<div class="muted">' +

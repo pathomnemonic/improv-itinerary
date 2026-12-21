@@ -30,6 +30,7 @@ import {
 } from '../services/capabilities';
 import type { VaultService } from '../services/vault';
 import { isVaultLockedError } from '../services/vault-lock';
+import { mountWindowSeat, type WindowSeatFlight } from './window-seat';
 
 export const WALLET_DECK_STRINGS = {
   heading: 'Wallet',
@@ -289,6 +290,13 @@ export function mount(container: HTMLElement, options: WalletDeckOptions): Walle
       head.appendChild(ref);
     }
     sheet.appendChild(head);
+    // --- MOUNT: window seat view on a flight pass ---
+    if (pass.item.booking?.subtype === 'flight' && pass.item.booking.fromCode && pass.item.booking.toCode && pass.item.booking.departureUtc && pass.item.booking.arrivalUtc) {
+      const wsHost = make('div', 'window-seat-host');
+      sheet.appendChild(wsHost);
+      const wsHandle = mountWindowSeat(wsHost, { fromCode: pass.item.booking.fromCode, toCode: pass.item.booking.toCode, departureUtc: pass.item.booking.departureUtc, arrivalUtc: pass.item.booking.arrivalUtc });
+      cleanups.push(() => wsHandle.destroy());
+    }
 
     // The ticket on a white, high contrast ground: scanners read dark on
     // light, and the ground is the same in every palette on purpose.
