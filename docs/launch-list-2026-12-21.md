@@ -66,7 +66,7 @@ Earlier to do items still open are covered here, not duplicated: lock screen and
 | C4 | Native feel pass: collapsing large titles, system materials, Dynamic Type, edge to edge, native context menus, drag and drop in from other apps, alternate app icons. | Web half Mine; native half Fleet |
 | C5 | Camera as a feature: scan a boarding pass into the wallet, point at a sign for on device translation, arrow overlay toward the next stop. | Web Mine; plugins Fleet |
 | C6 | Location that earns its keep: arrival moment, auto complete a stop, leave now from real position, optional breadcrumb. Honours the battery and fog rulings. | Logic Mine; native Fleet |
-| C7 | Photos and microphone: match chosen photos to stops on device, voice add, voice notes. | Web Mine; plugins Fleet |
+| C7 | Photos: match chosen photos to stops on device. No microphone work (owner ruling, Dec 21). | Web Mine; plugins Fleet |
 | C8 | Sensors and system surfaces: tilt peek, face down Quiet mode, real step counts, QR brightness and wake lock, Wallet passes, quick tile, NFC share, Siri and Assistant shortcuts. | Web Mine; native Fleet |
 | C9 | Notifications as a product: actions beyond Open today, time sensitive only for real leave by moments, grouping, quiet hours by time zone. Builds on E1. | Design Mine; native Fleet |
 | C10 | Trust first permissions center: ask in context with the value shown first, a degraded mode on decline, one place listing what is on and a one tap off. Build this before C5 to C8. | Web Mine; native Fleet |

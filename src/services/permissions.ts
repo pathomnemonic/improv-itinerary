@@ -4,7 +4,6 @@ import type { PermissionName, PermissionState, PermissionsPort } from './capabil
 
 const WEB_NAMES: Partial<Record<PermissionName, string>> = {
   camera: 'camera',
-  microphone: 'microphone',
   location: 'geolocation',
   notifications: 'notifications',
 };

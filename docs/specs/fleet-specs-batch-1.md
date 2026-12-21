@@ -27,7 +27,7 @@ Every spec shares these rules: native capability behind an owned interface in `s
 **Interface (add to `src/services/capabilities.ts`).**
 
 ```
-type PermissionName = 'camera' | 'location' | 'notifications' | 'photos' | 'microphone' | 'contacts' | 'motion' | 'calendar';
+type PermissionName = 'camera' | 'location' | 'notifications' | 'photos' | 'contacts' | 'motion' | 'calendar';
 type PermissionState = 'granted' | 'denied' | 'prompt' | 'limited' | 'unavailable';
 interface PermissionsPort {
   state(name: PermissionName): Promise<PermissionState>;

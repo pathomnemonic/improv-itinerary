@@ -28,13 +28,15 @@ Each item names the owned interface to add, what the web side (mine) will call, 
 
 ---
 
-## F11. Photos and microphone plugins (C7)
+## F11. Photos plugin (C7)
 
-**Interface.** `PhotoLibraryPort { pick(opts: { multiple: boolean }): Promise<PickedPhoto[]>; recent(opts: { sinceISO: string; limit: number }): Promise<PickedPhoto[]> }` where `PickedPhoto` is `{ id, takenAtISO?, lat?, lon?, getBlob(): Promise<Blob> }`; `SpeechPort { listen(opts: { locale: string }): Promise<{ text: string }>; record(): { stop(): Promise<{ audio: Blob; seconds: number }> } }`.
+**Owner ruling (Dec 21): no microphone work.** No voice notes, no new speech features, no microphone row in the permissions center.
 
-**Build.** The system photo picker (limited access by default; no full library permission unless the traveler asks for it), the platform speech recognizer set to on device where it exists, a plain recorder for voice notes. `media-library.ts` already exists; extend it, do not duplicate it.
+**Interface.** `PhotoLibraryPort { pick(opts: { multiple: boolean }): Promise<PickedPhoto[]>; recent(opts: { sinceISO: string; limit: number }): Promise<PickedPhoto[]> }` where `PickedPhoto` is `{ id, takenAtISO?, lat?, lon?, getBlob(): Promise<Blob> }`.
 
-**Must not.** Read the whole library. Send audio off device. Keep recordings outside the vault folder.
+**Build.** The system photo picker (limited access by default; no full library permission unless the traveler asks for it). `media-library.ts` already exists; extend it, do not duplicate it.
+
+**Must not.** Read the whole library.
 
 ---
 

@@ -17,7 +17,6 @@ export const PERMISSIONS: readonly PermissionInfo[] = [
   { name: 'notifications', label: 'Notifications', why: 'Tells you when to leave and when a cutoff is near.', without: 'Reminders show inside the app only.' },
   { name: 'camera', label: 'Camera', why: 'Scans boarding passes and codes into your wallet.', without: 'Paste or type the details instead.' },
   { name: 'photos', label: 'Photos', why: 'Matches your pictures to the stops they were taken at.', without: 'Add photos to a stop by hand.' },
-  { name: 'microphone', label: 'Microphone', why: 'Lets you speak a stop instead of typing it.', without: 'Type it instead.' },
   { name: 'contacts', label: 'Contacts', why: 'Picks travel companions from your address book.', without: 'Type a name and email.' },
   { name: 'motion', label: 'Motion', why: 'Makes passes shine as you tilt the phone and lets a shake undo.', without: 'Passes stay level; use the Undo button.' },
   { name: 'calendar', label: 'Calendar', why: 'Puts leave-by alarms on your calendar.', without: 'Alarms are skipped.' },
