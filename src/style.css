@@ -17328,6 +17328,26 @@ body::before {
   color: #fff4e2;
 }
 
+/* Checklist row actions: visible chips, not loose text. The tertiary button's
+   border is transparent, so Reserve time, Put on the plan and Does not apply
+   read as captions and wrapped unevenly. A hairline gives each an edge (and
+   a left edge that lines up with the title); the rarest action stays the
+   quietest. Tap height stays the 44px token. */
+.checks-row .checks-row__reserve,
+.checks-row .checks-row__plan,
+.checks-row .checks-row__close {
+  border-color: var(--hairline-strong);
+  color: var(--ink);
+  margin: 0;
+}
+.checks-row .checks-row__close {
+  border-color: var(--hairline);
+  color: var(--muted);
+}
+.checks-row .checks-row__reserved {
+  padding: 0 var(--space-1);
+}
+
 /* Wrapped follows the palette's ground, so its section labels use the
    palette's amber text, which is tuned for contrast on that ground. */
 .wrapped__section {
