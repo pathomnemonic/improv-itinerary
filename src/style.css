@@ -16323,9 +16323,16 @@ ul.plain > li.trip-row.trip-delete--asking { aspect-ratio: auto; background: non
   color: var(--paper);
   font-size: var(--type-body);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  text-align: start;
   pointer-events: none;
 }
+.toast__art { flex: 0 0 auto; inline-size: 2rem; }
+.toast__art svg { inline-size: 100%; block-size: auto; display: block; }
+.toast__words { min-inline-size: 0; }
 
 /* B4: inline confirm on vault rows and photo move */
 .inline-confirm {
@@ -20521,3 +20528,11 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 .choice-sheet .counts-group { display: grid; gap: var(--space-2); }
 .choice-sheet .counts-group__label { font-weight: 700; }
 .choice-sheet .counts-opt, .choice-sheet .daypart button, .choice-sheet > button { width: 100%; justify-content: flex-start; text-align: left; }
+
+/* Heads up: the traveler beside the title, same figure the moment cards use. */
+.heads-up__head { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-2); }
+.heads-up__head .heads-up__title { margin: 0; }
+.heads-up__art { flex: 0 0 auto; inline-size: 2.5rem; }
+.heads-up__art svg { inline-size: 100%; block-size: auto; display: block; }
+.undo-bar__art { flex: 0 0 auto; inline-size: 2rem; }
+.undo-bar__art svg { inline-size: 100%; block-size: auto; display: block; }

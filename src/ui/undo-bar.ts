@@ -2,6 +2,9 @@
 // back for a few seconds, instead of asking "are you sure?" first. It
 // lives on document.body so a re render of the app never removes it.
 // One bar at a time: a new one commits the previous action.
+import { poseForVoice } from '../core/voice';
+import { mascotFigure } from './mascot';
+
 
 export const UNDO_MS = 8000;
 
@@ -39,7 +42,10 @@ export function showUndoBar(opts: UndoBarOptions): void {
   btn.type = 'button';
   btn.className = 'undo-bar__btn';
   btn.textContent = 'Undo';
-  el.append(text, btn);
+  // The same traveler as every other note, standing the way a changed plan stands.
+  const art = mascotFigure(poseForVoice('change'));
+  art.classList.add('undo-bar__art');
+  el.append(art, text, btn);
   document.body.append(el);
   let done = false;
   const close = (): void => {

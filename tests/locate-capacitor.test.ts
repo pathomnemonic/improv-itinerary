@@ -33,6 +33,9 @@ vi.mock('@capacitor/core', () => ({
     isNativePlatform: () => true,
     getPlatform: () => 'android',
   },
+  // The toast now draws the mascot, which reaches the profile service and the Capacitor plugin base.
+  WebPlugin: class {},
+  registerPlugin: () => ({}),
 }));
 
 vi.mock('@capacitor/geolocation', () => ({
