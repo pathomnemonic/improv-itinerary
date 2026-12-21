@@ -5,6 +5,9 @@ Branch: `claude/predeparture-ui-1797900000`, land from the tip `331e823` or late
 ## Merge check (done Dec 21)
 `origin/main` is 4 commits ahead of the branch point and the branch is 76 commits ahead (170 files). A trial merge of main into the branch is conflict free (auto merges in `day-list.ts` and `journey.ts`); on the merged tree tsc is clean and the full suite passes (757 files, 8,214 tests). Merge, not rebase, keeps the history Orion already has.
 
+## Merge instruction from the bug audit (handled)
+Main has been merged into the branch (`6e0c10b`). `src/ui/day-list.ts` and `src/ui/journey.ts` keep main's teaching demo wiring in their empty day states (the `div.empty-state.empty-state--empty-day` wrapper, `p.empty-state__body`, and `buildDemo('empty-day', wrapper)` with its import from `./empty-demos`); everything else in those two files is the branch's. Gate on the merged branch: tsc clean, 758 files and 8,215 tests pass, route smoke clean, clutter check and privacy scan clean. Landing is now a fast forward of main.
+
 ## Needs you
 1. Applied already (per Orion): `2026-12-21-sync-annotations.sql` and `2026-12-21-sync-annotations-delete.sql`. Still to confirm on real accounts: a reaction, a nudge (and its read stamp) and a mark made on one device appear on a second, and confirm a mark made on one device appears on a second, and survives a reinstall.
 2. Native halves from `docs/native/ecosystem-specs.md` (widgets, Live Activity, notification actions, Wallet passes, steps, quick tile, Siri), the `PermissionsPort`, C4 native pieces (edge to edge needs `viewport-fit=cover`), and the C5 camera plugin.
