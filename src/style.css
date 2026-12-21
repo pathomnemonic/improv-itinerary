@@ -20460,3 +20460,26 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 .drop-tray__target { min-width: 9rem; padding: var(--space-3) var(--space-4); border: 2px dashed var(--app-hairline); border-radius: var(--radius-pill); background: var(--paper); color: var(--ink); font-weight: 700; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
 .drop-tray__target--drop { color: var(--danger-text, var(--ink)); }
 .drop-tray__target--over { border-style: solid; border-color: var(--amber); background: color-mix(in srgb, var(--amber) 18%, var(--paper)); }
+
+/* A trip with no cover photo: its own colour, pattern and monogram (core/trip-identity.ts) */
+.trip-row__cover--id {
+  background:
+    var(--id-pattern, none),
+    linear-gradient(125deg, hsl(var(--id-hue) 62% 26%) 0%, hsl(var(--id-hue) 58% 32%) 50%, hsl(var(--id-hue2) 55% 24%) 130%);
+}
+.trip-id--stripes { --id-pattern: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0 10px, transparent 10px 22px); }
+.trip-id--dots { --id-pattern: radial-gradient(rgba(255, 255, 255, 0.12) 1.5px, transparent 2px) 0 0 / 18px 18px; }
+.trip-id--waves { --id-pattern: repeating-radial-gradient(circle at 100% 100%, rgba(255, 255, 255, 0.07) 0 8px, transparent 8px 20px); }
+.trip-id--grid { --id-pattern: linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 22px 22px; }
+.trip-id--rays { --id-pattern: repeating-conic-gradient(from 0deg at 85% 15%, rgba(255, 255, 255, 0.07) 0 7deg, transparent 7deg 16deg); }
+.trip-id--checks { --id-pattern: conic-gradient(rgba(255, 255, 255, 0.07) 25%, transparent 0 50%, rgba(255, 255, 255, 0.07) 0 75%, transparent 0) 0 0 / 28px 28px; }
+.trip-row__monogram {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-4);
+  color: rgba(255, 255, 255, 0.22);
+  font-size: var(--type-numeral);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}

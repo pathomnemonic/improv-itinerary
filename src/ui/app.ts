@@ -79,6 +79,7 @@ import { applyDisplayPrefs } from './display-prefs';
 import { attachPullDown } from './pull-down';
 import { attachPinchZoom } from './pinch-zoom';
 import { attachDayDrop } from './day-drop';
+import { tripIdentity } from '../core/trip-identity';
 import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, moneyBudgetSectionHtml as buildBudgetSectionHtml, moneySplitSectionHtml as buildSplitSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
 import { applyHiddenCards, attachCardMute, hiddenCardsHtml, wireHiddenCards } from './card-mute';
 import { attachStopPeek } from './stop-peek';
@@ -2570,7 +2571,7 @@ export class App {
     const tripRowList = await Promise.all(
       visibleTrips.map(async (t) => {
         const display = sampleTripDisplay(t);
-        const n = heroAccentIndex(t.destinations[0] ?? t.title);
+        const identity = tripIdentity(t);
         let items: Item[] = [];
         try {
           items = await this.repo.listTripItems(t.id);
@@ -2585,13 +2586,15 @@ export class App {
           '<li class="trip-row"><a class="trip-row__link" href="#/trip/' +
           t.id +
           '/today"><span class="trip-row__cover' +
-          (cover ? ' trip-row__cover--photo' : n > 0 ? ' trip-row__cover--accent-' + n : '') +
-          '" aria-hidden="true">' +
+          (cover ? ' trip-row__cover--photo' : ' trip-row__cover--id trip-id--' + identity.pattern) +
+          '"' +
+          (cover ? '' : ' style="--id-hue:' + identity.hue + ';--id-hue2:' + identity.hue2 + '"') +
+          ' aria-hidden="true">' +
           (cover
             ? '<img class="trip-row__cover-img" src="' +
               esc(sizedPhotoRef(cover.imageRef, 960)) +
               '" alt="" loading="lazy" />'
-            : '') +
+            : '<span class="trip-row__monogram">' + esc(identity.monogram) + '</span>') +
           '</span><span class="trip-row__body"><span class="trip-row__title">' +
           esc(display.title) +
           '</span>' +
