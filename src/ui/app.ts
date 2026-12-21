@@ -15068,10 +15068,11 @@ export class App {
       host.innerHTML =
         '<form class="stop-edit" novalidate>' +
         '<label>Name <input class="stop-edit__title" name="title" type="text" maxlength="120" autocomplete="off" value="' + esc(item.title) + '" /></label>' +
-        (timed
-          ? '<span class="stop-edit__times"><label>Starts <input name="start" type="time" autocomplete="off" value="' + timeVal(item.startMin) + '" /></label>' +
-            '<label>Ends <input name="end" type="time" autocomplete="off" value="' + timeVal(item.endMin) + '" /></label></span>'
+        '<span class="stop-edit__times"><label>' + (timed ? 'Starts' : 'Start time (optional)') + ' <input name="start" type="time" autocomplete="off" value="' + timeVal(item.startMin) + '" /></label>' +
+        (timed || item.durationMin === null
+          ? '<label>Ends <input name="end" type="time" autocomplete="off" value="' + timeVal(item.endMin) + '" /></label>'
           : '') +
+        '</span>' +
         '<label>Notes <textarea name="notes" rows="3" maxlength="2000" autocomplete="off">' + esc(item.notes) + '</textarea></label>' +
         '<p class="stop-edit__err muted" role="alert" hidden></p>' +
         '<span class="stop-edit__buttons"><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-stop-cancel>Cancel</button></span></form>';
@@ -15098,9 +15099,24 @@ export class App {
         }
         let startMin = item.startMin;
         let endMin = item.endMin;
-        if (timed) {
-          const s0 = parse((form.elements.namedItem('start') as HTMLInputElement).value);
-          const e0raw = (form.elements.namedItem('end') as HTMLInputElement).value;
+        const endField = form.elements.namedItem('end') as HTMLInputElement | null;
+        const startRaw = (form.elements.namedItem('start') as HTMLInputElement).value;
+        if (!timed && startRaw === '') {
+          // Still untimed: nothing to change in the times.
+        } else if (!timed && parse(startRaw) !== null) {
+          // Giving an untimed stop a time: keep its own length when it has one.
+          const s0 = parse(startRaw) as number;
+          const e0 = endField && endField.value ? parse(endField.value) : null;
+          if (e0 !== null && e0 <= s0) {
+            err.textContent = 'It has to end after it starts.';
+            err.hidden = false;
+            return;
+          }
+          startMin = s0;
+          endMin = e0 ?? (item.durationMin !== null ? s0 + item.durationMin : null);
+        } else if (timed) {
+          const s0 = parse(startRaw);
+          const e0raw = endField ? endField.value : '';
           const e0 = e0raw ? parse(e0raw) : null;
           if (s0 === null) {
             err.textContent = 'Pick a start time.';

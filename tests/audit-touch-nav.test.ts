@@ -21,3 +21,11 @@ describe('audit A8, D4, C9 wiring', () => {
     expect(app).toContain("action: 'fx-save'");
   });
 });
+
+describe('audit C3: the stop editor can give an untimed stop a time', () => {
+  it('always offers a start field, labelled optional when untimed, and keeps the stop length', () => {
+    expect(app).toContain("'Start time (optional)'");
+    expect(app).toContain('s0 + item.durationMin');
+    expect(app).toContain("!timed && startRaw === ''");
+  });
+});

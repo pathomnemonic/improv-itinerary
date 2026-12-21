@@ -7,7 +7,7 @@ const css = readFileSync('src/style.css', 'utf8');
 describe('stop editor and wallet wiring', () => {
   it('every stop has an Edit button that saves through the undoable path', () => {
     expect(app).toContain('data-action="item-edit"');
-    expect(app).toMatch(/action === 'item-edit'[\s\S]{0,4000}saveItemUndoable\(\{ \.\.\.item, title, notes, startMin, endMin \}, 'Stop edited'\)/);
+    expect(app).toMatch(/action === 'item-edit'[\s\S]{0,6000}saveItemUndoable\(\{ \.\.\.item, title, notes, startMin, endMin \}, 'Stop edited'\)/);
   });
   it('validates a name and an end after the start', () => {
     expect(app).toContain('A stop needs a name.');

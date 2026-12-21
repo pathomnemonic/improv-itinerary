@@ -14,6 +14,25 @@ export function daySwipeDirection(dx: number): 'next' | 'back' | null {
   return null;
 }
 
+/** Things that already own a sideways drag or a tap; a day swipe never starts on them. */
+export const DAY_SWIPE_EXCLUDE =
+  'button, a, input, select, textarea, summary, [role="slider"], [draggable="true"], .swipe-row, .scrubber, ' +
+  '.map-rail, .plan-day-rail, .trip-ribbon, .map-digest__strip, .maplibregl-map, .leaflet-container, ' +
+  '.day-map, [data-drag-handle], [data-reorder-handle]';
+
+/**
+ * Where a day swipe may begin. The header always counts (any pointer). The
+ * rest of the Today body counts for touch and pen only (a mouse drag there
+ * selects text), and only when the page really is the day view, which is the
+ * page that carries the peek buttons.
+ */
+export function daySwipeStartsHere(target: Element, pointerType: string, root: ParentNode): boolean {
+  if (target.closest(DAY_SWIPE_EXCLUDE)) return false;
+  if (target.closest('.today-header')) return true;
+  if (pointerType === 'mouse') return false;
+  return !!root.querySelector('[data-action="today-peek"], [data-action="today-peek-back"]');
+}
+
 export function attachDaySwipe(root: HTMLElement): () => void {
   let startX = 0;
   let startY = 0;
@@ -21,8 +40,8 @@ export function attachDaySwipe(root: HTMLElement): () => void {
   let id = -1;
   const down = (e: PointerEvent): void => {
     const t = e.target as HTMLElement | null;
-    if (!t?.closest?.('.today-header')) return;
-    if (t.closest('button, a, input, select, textarea')) return;
+    if (!t?.closest) return;
+    if (!daySwipeStartsHere(t, e.pointerType, root)) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     active = true;
     id = e.pointerId;
