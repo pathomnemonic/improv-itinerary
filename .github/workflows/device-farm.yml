@@ -1,0 +1,305 @@
+# Device farm: web smoke, gesture smoke, visual baselines, Android emulator,
+# and performance budgets — all on free ubuntu runners.
+# No iOS simulator job. iOS build and test coverage lives in the Codemagic
+# macOS pool (codemagic.yaml). The web layer the iOS app ships is the same
+# code the Chromium jobs here exercise, and macOS Actions runners are the
+# one runner class this build does not spend.
+
+name: Device farm
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  web-smoke:
+    name: Web smoke (route and gesture)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the app and the seed page
+        run: |
+          npm run build
+          npx vite build -c tools/seed/vite.seed.config.ts
+          mkdir -p .ci-serve
+          cp -r dist/* .ci-serve/
+          cp dist-seed/seed.html .ci-serve/
+          cp -r dist-seed/assets/. .ci-serve/assets/
+
+      - name: Install Playwright
+        run: |
+          npm --prefix tools/capture install
+          cd tools/capture && npx playwright install --with-deps chromium
+
+      - name: Route smoke at phone width (440x956)
+        run: STRICT=1 node tools/route-smoke.mjs 2>&1 | tee route-smoke-phone.log
+
+      - name: Route smoke at tablet width (820x1180)
+        run: STRICT=1 WIDTH=820 HEIGHT=1180 node tools/route-smoke.mjs 2>&1 | tee route-smoke-tablet.log
+
+      - name: Route smoke at desktop width (1440x900)
+        run: STRICT=1 WIDTH=1440 HEIGHT=900 node tools/route-smoke.mjs 2>&1 | tee route-smoke-desktop.log
+
+      - name: Upload route smoke logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: route-smoke-logs
+          path: |
+            route-smoke-phone.log
+            route-smoke-tablet.log
+            route-smoke-desktop.log
+          if-no-files-found: ignore
+
+      - name: Gesture smoke
+        id: gesture-smoke
+        run: |
+          if [ -f tools/gesture-smoke.mjs ]; then
+            echo "gesture_status=present" >> "$GITHUB_OUTPUT"
+            # Run with STRICT if the file's header does not name its own env
+            STRICT=1 node tools/gesture-smoke.mjs
+          else
+            echo "gesture_status=absent" >> "$GITHUB_OUTPUT"
+            echo "GESTURE SMOKE NOT PRESENT YET"
+            echo "The A6 gesture smoke entry point (tools/gesture-smoke.mjs) has not landed." \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Write gesture status artifact
+        if: always()
+        run: |
+          mkdir -p gesture-status
+          if [ "${{ steps.gesture-smoke.outputs.gesture_status }}" = "present" ]; then
+            echo "gesture smoke: ran" > gesture-status/status.txt
+          else
+            echo "gesture smoke: not present yet" > gesture-status/status.txt
+          fi
+
+      - name: Upload gesture status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gesture-status
+          path: gesture-status/
+
+      - name: Write web smoke summary
+        if: always()
+        run: |
+          node tools/smoke-summary.mjs phone=route-smoke-phone.log tablet=route-smoke-tablet.log desktop=route-smoke-desktop.log >> "$GITHUB_STEP_SUMMARY"
+
+  visual-baselines:
+    name: Visual baselines
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the app and the seed page
+        run: |
+          npm run build
+          npx vite build -c tools/seed/vite.seed.config.ts
+          mkdir -p .ci-serve
+          cp -r dist/* .ci-serve/
+          cp dist-seed/seed.html .ci-serve/
+          cp -r dist-seed/assets/. .ci-serve/assets/
+
+      - name: Install Playwright
+        run: |
+          npm --prefix tools/capture install
+          cd tools/capture && npx playwright install --with-deps chromium
+
+      - name: Run visual baselines (STRICT, blocking)
+        run: STRICT=1 node tools/visual-baseline.mjs
+
+      - name: Upload visual baseline output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-baseline-out
+          path: visual-out
+          if-no-files-found: ignore
+
+      - name: Write visual baselines summary
+        if: always()
+        run: |
+          echo "## Visual baselines" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f visual-out/visual-report.json ]; then
+            node -e "
+              const r = JSON.parse(require('fs').readFileSync('visual-out/visual-report.json','utf8'));
+              const fails = r.filter(x => x.status === 'FAIL');
+              if (fails.length === 0) {
+                console.log('All screens passed.');
+              } else {
+                console.log(fails.length + ' screen(s) failed:');
+                fails.forEach(f => console.log('- ' + f.name + ': ' + (f.detail || f.status)));
+              }
+            " >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No visual report produced." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  android-emulator:
+    name: Android emulator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the app
+        run: npm run build
+
+      - name: Capacitor sync (Android)
+        run: npx cap sync android
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api34-x86_64-${{ runner.os }}
+
+      - name: Create AVD and run instrumented tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            cd android && chmod +x gradlew && ./gradlew connectedDebugAndroidTest 2>&1 | tee test-output.txt
+
+      - name: Capture logcat tail
+        if: always()
+        run: adb logcat -d -t 2000 > logcat-tail.txt 2>/dev/null || true
+
+      - name: Upload Android test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: |
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
+            logcat-tail.txt
+          if-no-files-found: ignore
+
+      - name: Write Android emulator summary
+        if: always()
+        run: |
+          echo "## Android emulator" >> "$GITHUB_STEP_SUMMARY"
+          echo "Ran connectedDebugAndroidTest on API 34 x86_64 emulator with KVM." >> "$GITHUB_STEP_SUMMARY"
+          # Parse XML results for failures
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const dir = 'android/app/build/outputs/androidTest-results/connected';
+            if (!fs.existsSync(dir)) { console.log('No test results directory found.'); process.exit(0); }
+            const files = fs.readdirSync(dir).filter(f => f.endsWith('.xml'));
+            let failures = [];
+            for (const f of files) {
+              const xml = fs.readFileSync(path.join(dir, f), 'utf8');
+              const re = /<testcase\s[^>]*classname=\"([^\"]+)\"[^>]*name=\"([^\"]+)\"[^>]*>[\s\S]*?<failure/g;
+              let m;
+              while ((m = re.exec(xml)) !== null) {
+                failures.push(m[1] + '.' + m[2]);
+              }
+            }
+            if (failures.length === 0) {
+              console.log('All instrumented tests passed.');
+            } else {
+              console.log(failures.length + ' test(s) failed:');
+              failures.forEach(f => console.log('- ' + f));
+            }
+          " >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "Could not parse test results." >> "$GITHUB_STEP_SUMMARY"
+
+  perf:
+    name: Performance budgets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Production build
+        run: npm run build
+
+      - name: Build the seed page
+        run: npx vite build -c tools/seed/vite.seed.config.ts
+
+      - name: Assemble serve folder
+        run: |
+          mkdir -p .ci-serve
+          cp -r dist/* .ci-serve/
+          cp dist-seed/seed.html .ci-serve/
+          cp -r dist-seed/assets/. .ci-serve/assets/
+
+      - name: Install Playwright
+        run: |
+          npm --prefix tools/capture install
+          cd tools/capture && npx playwright install --with-deps chromium
+
+      - name: Run performance checker
+        run: node tools/perf-check.mjs | tee perf-report.txt
+
+      - name: Upload perf report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-report
+          path: perf-report.txt
+          if-no-files-found: ignore
+
+      - name: Write perf summary
+        if: always()
+        run: |
+          echo "## Performance budgets" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f perf-report.txt ]; then
+            cat perf-report.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No perf report produced." >> "$GITHUB_STEP_SUMMARY"
+          fi

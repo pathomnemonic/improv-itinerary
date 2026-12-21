@@ -32,6 +32,12 @@ export const ACTION_CHECK_LATER = 'check-later';
 export const ACTION_LEAVEBY_SHOW_TICKET = 'leaveby-show-ticket';
 export const ACTION_DISRUPTION_OPEN_PLAN = 'disruption-open-plan';
 
+/** The leave-by notification's three actions (spec section 3). */
+export const ACTION_TYPE_LEAVEBY_ALERT = 'leaveby-alert-actions';
+export const ACTION_LEAVEBY_RUNNING_LATE = 'leaveby-running-late';
+export const ACTION_LEAVEBY_SNOOZE = 'leaveby-snooze';
+export const ACTION_LEAVEBY_DONE = 'leaveby-done';
+
 export class CapacitorNotifyService implements NotifyService {
   sent: NotifyMessage[] = [];
   private readonly fallback: NotifyService;
@@ -74,15 +80,71 @@ export class CapacitorNotifyService implements NotifyService {
               { id: ACTION_DISRUPTION_OPEN_PLAN, title: 'Open plan' },
             ],
           },
+          {
+            id: ACTION_TYPE_LEAVEBY_ALERT,
+            actions: [
+              { id: ACTION_LEAVEBY_RUNNING_LATE, title: 'Running late' },
+              { id: ACTION_LEAVEBY_SNOOZE, title: 'Snooze 10' },
+              { id: ACTION_LEAVEBY_DONE, title: 'Done' },
+            ],
+          },
         ],
       }).catch(() => undefined);
       // A tapped notification or action button opens the screen it names.
       void LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
-        const extra = e.notification.extra as { route?: unknown; checkId?: unknown; dayRoute?: unknown } | undefined;
+        const extra = e.notification.extra as {
+          route?: unknown;
+          checkId?: unknown;
+          dayRoute?: unknown;
+          tripId?: unknown;
+          lateRoute?: unknown;
+          itemId?: unknown;
+          snoozeTitle?: unknown;
+          snoozeBody?: unknown;
+          snoozeActionTypeId?: unknown;
+        } | undefined;
         const actionId = e.actionId;
         const route = typeof extra?.route === 'string' ? extra.route : null;
 
-        if (actionId === ACTION_CHECK_DONE && typeof extra?.checkId === 'string') {
+        if (actionId === ACTION_LEAVEBY_RUNNING_LATE) {
+          // Running late: open the app at #/trip/<tripId>/today?late=1
+          const lateRoute = typeof extra?.lateRoute === 'string' ? extra.lateRoute : null;
+          if (lateRoute && lateRoute.startsWith('#/')) {
+            location.hash = lateRoute;
+          } else if (route && route.startsWith('#/')) {
+            location.hash = route;
+          }
+        } else if (actionId === ACTION_LEAVEBY_SNOOZE) {
+          // Snooze 10: reschedule the same notification 10 minutes later.
+          const snoozeAt = new Date(Date.now() + 10 * 60 * 1000);
+          const snoozeTitle = typeof extra?.snoozeTitle === 'string' ? extra.snoozeTitle : e.notification.title ?? '';
+          const snoozeBody = typeof extra?.snoozeBody === 'string' ? extra.snoozeBody : e.notification.body ?? '';
+          const snoozeActionTypeId = typeof extra?.snoozeActionTypeId === 'string' ? extra.snoozeActionTypeId : ACTION_TYPE_LEAVEBY_ALERT;
+          void LocalNotifications.schedule({
+            notifications: [
+              {
+                id: (Date.now() % MAX_ID) + 1,
+                title: snoozeTitle,
+                body: snoozeBody,
+                smallIcon: NOTIFICATION_SMALL_ICON,
+                iconColor: NOTIFICATION_ICON_COLOR,
+                actionTypeId: snoozeActionTypeId,
+                extra: extra ?? {},
+                schedule: { at: snoozeAt, allowWhileIdle: true },
+              },
+            ],
+          }).catch(() => undefined);
+          // No app launch from the user's perspective (the handler
+          // runs but nothing surfaces in the UI).
+        } else if (actionId === ACTION_LEAVEBY_DONE) {
+          // Done: open the app at the item's route so the web layer
+          // can mark it done through the repo. On both iOS and
+          // Android, the local notifications plugin delivers actions
+          // by starting the app process, so the web layer is available.
+          if (route && route.startsWith('#/')) {
+            location.hash = route;
+          }
+        } else if (actionId === ACTION_CHECK_DONE && typeof extra?.checkId === 'string') {
           // Route to the checks screen; the app completes the check.
           if (route && route.startsWith('#/')) location.hash = route;
         } else if (actionId === ACTION_CHECK_LATER && route && route.startsWith('#/')) {
@@ -117,7 +179,7 @@ export class CapacitorNotifyService implements NotifyService {
           body: message.body,
           smallIcon: NOTIFICATION_SMALL_ICON,
           iconColor: NOTIFICATION_ICON_COLOR,
-          ...(message.route ? { extra: { route: message.route } } : {}),
+          ...(message.route ? { extra: { route: message.route, ...(message.extra ?? {}) } } : (message.extra ? { extra: message.extra } : {})),
           ...(message.actionTypeId ? { actionTypeId: message.actionTypeId } : {}),
           // allowWhileIdle: Android defers ordinary alarms in Doze, which is exactly when a phone is in a pocket.
           ...(at ? { schedule: { at, allowWhileIdle: true } } : {}),

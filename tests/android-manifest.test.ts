@@ -14,6 +14,7 @@ describe('AndroidManifest permissions', () => {
   it('declares exactly the permissions the app uses', () => {
     expect([...declared].sort()).toEqual(
       [
+        'ACCESS_BACKGROUND_LOCATION',
         'ACCESS_COARSE_LOCATION',
         'ACCESS_FINE_LOCATION',
         'CAMERA',

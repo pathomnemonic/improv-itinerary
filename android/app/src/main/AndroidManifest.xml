@@ -97,6 +97,10 @@
          and every feature that needs an accurate fix. Requested at runtime with
          an in app explanation; approximate is the fallback when the user declines. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Background location: asked only from the recording control after the
+         in app disclosure. The service declaration and the foreground service
+         permissions arrive from the plugin's own manifest. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- Camera: photographing paper itineraries and attaching photos to items -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Photo library read on current Android (API 33+): attaching existing photos to items -->

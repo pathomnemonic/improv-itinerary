@@ -61,6 +61,13 @@ dependencies {
     // repair, disclosed in the settlement: the delivery's file list
     // did not include this build file.)
     implementation "androidx.work:work-runtime-ktx:2.9.0"
+    // Watch plan relay (WatchBridgePlugin): the Wear OS Data Layer
+    // API is not a dependency of any Capacitor library or plugin in
+    // this project, so it is declared here; without it the watch
+    // bridge Kotlin cannot compile. (Landing repair, disclosed in
+    // the settlement: the delivery's file list did not include
+    // this build file.)
+    implementation 'com.google.android.gms:play-services-wearable:18.1.0'
 }
 
 apply from: 'capacitor.build.gradle'

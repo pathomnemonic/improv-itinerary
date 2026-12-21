@@ -3,10 +3,16 @@
 // behavior is unchanged. A haptic is decoration on an action that
 // has already been decided, so a failure here never surfaces and
 // never blocks the confirmation itself.
+//
+// The no double fire rule (spec section 4): when a paired watch
+// is reachable, a haptic word sent to the wrist is not also
+// played on the phone. The phone plays its own haptic only when
+// no watch is reachable.
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 
 import { HAPTIC_LANGUAGE, vibratePattern, type HapticName } from '../core/haptic-language';
+import { isWatchReachable, sendWatchHaptic } from './watch-bridge';
 
 export type ImpactFn = (style: ImpactStyle) => Promise<void>;
 
@@ -62,9 +68,17 @@ export function primaryConfirmHaptic(): Promise<void> {
 
 const STYLE = { light: ImpactStyle.Light, medium: ImpactStyle.Medium, heavy: ImpactStyle.Heavy } as const;
 
-/** Play one word of the haptic language: native impacts, or navigator.vibrate where a browser has it. */
+/** Play one word of the haptic language: native impacts, or navigator.vibrate where a browser has it.
+ *  When a paired watch is reachable, the word is sent to the wrist
+ *  and suppressed on the phone (the no double fire rule). */
 export async function playHaptic(name: HapticName): Promise<void> {
   try {
+    const reachable = await isWatchReachable();
+    if (reachable) {
+      // Send the word to the watch; do not play it locally.
+      await sendWatchHaptic(name);
+      return;
+    }
     if (Capacitor.isNativePlatform()) {
       for (const step of HAPTIC_LANGUAGE[name]) {
         if (step.waitMs) await new Promise((r) => setTimeout(r, step.waitMs));

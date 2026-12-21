@@ -17,6 +17,12 @@ public class MainActivity extends BridgeActivity {
         // App local plugin: the home screen widget's refresh and
         // clear nudge behind the WidgetBridge bridge.
         registerPlugin(WidgetBridgePlugin.class);
+        // App local plugin: the watch plan and follow state relay
+        // behind the WatchBridge bridge (Wear OS Data Layer).
+        registerPlugin(WatchBridgePlugin.class);
+        // App local plugin: the ongoing notification for the leave
+        // countdown behind the LiveActivityBridge bridge.
+        registerPlugin(LiveActivityBridgePlugin.class);
         // App local plugin: the one time per trip photo library scan
         // behind the TripMediaLibrary bridge (gallery import).
         registerPlugin(TripMediaLibraryPlugin.class);

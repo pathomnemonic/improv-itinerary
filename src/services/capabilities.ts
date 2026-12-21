@@ -12,6 +12,8 @@ export interface NotifyMessage {
   route?: string;
   /** The registered action type offering buttons on this notification (E1). */
   actionTypeId?: string;
+  /** Extra data attached to the notification for action handlers (the leave-by actions need it). */
+  extra?: Record<string, string>;
 }
 
 /** The action type planned alerts (behind, leave by, cutoff) offer: one Open today button. */
@@ -247,4 +249,56 @@ export interface PermissionsPort {
   request(name: PermissionName): Promise<PermissionState>;
   /** Opens the app's page in system settings, where a denied permission is changed. */
   openSettings(): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------
+// Battery level. The fog battery check (ui/battery-report.ts) states the
+// phone's level as a plain count of points, so it reads the current level
+// through this seam where the platform exposes one. The web implementation
+// uses the Battery Status API, which Chromium based web views expose and
+// other browsers may not; where it is absent, levelPoints resolves null
+// and the caller falls back to the traveler typing the level from the
+// phone's own battery screen. Nothing here estimates or simulates a level.
+export interface BatteryService {
+  /** The current battery level in points (0 to 100), or null where the
+   *  platform does not expose a level. */
+  levelPoints(): Promise<number | null>;
+}
+
+// The subset of navigator.getBattery the web implementation reads,
+// injected so tests need no browser.
+export interface BatteryPort {
+  getBattery?: () => Promise<{ level: number }>;
+}
+
+function browserBatteryPort(): BatteryPort {
+  const port: BatteryPort = {};
+  if (typeof navigator !== 'undefined') {
+    const nav = navigator as unknown as {
+      getBattery?: () => Promise<{ level: number }>;
+    };
+    if (typeof nav.getBattery === 'function') port.getBattery = () => nav.getBattery!();
+  }
+  return port;
+}
+
+export class WebBatteryService implements BatteryService {
+  private readonly port: BatteryPort;
+
+  constructor(port?: BatteryPort) {
+    this.port = port ?? browserBatteryPort();
+  }
+
+  async levelPoints(): Promise<number | null> {
+    const getBattery = this.port.getBattery;
+    if (typeof getBattery !== 'function') return null;
+    try {
+      const battery = await getBattery();
+      if (typeof battery.level !== 'number' || Number.isNaN(battery.level)) return null;
+      return Math.round(battery.level * 100);
+    } catch {
+      // Denied or unavailable: not an error; the caller uses typed levels.
+      return null;
+    }
+  }
 }

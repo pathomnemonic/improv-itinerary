@@ -112,6 +112,11 @@ export interface EveningRecapOptions {
   /** Fog of war: the day's walked distance in kilometres, from the
    *  day's recorded track. Omitted, null or 0: no walked row. */
   walkedKm?: number | null;
+  /** Fog of war: the walked row's label. The host passes the
+   *  recorded route wording when the day's movement was not walking
+   *  (background capture includes transit and driving). Omitted: the
+   *  walked today wording. */
+  walkedLabel?: string;
   /** Tomorrow's first branch decision prompt, precomputed by
    *  firstBranchPrompt in core/branch-decisions.ts. Omitted or null:
    *  no decision section. */
@@ -147,6 +152,7 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
     offlineBusy: options.offlineBusy ?? false,
     money: options.money ?? null,
     walkedKm: options.walkedKm ?? null,
+    walkedLabel: options.walkedLabel,
     tomorrowDecision: options.tomorrowDecision ?? null,
     onSwapTomorrowDecision: options.onSwapTomorrowDecision,
     onResolveTomorrowDecision: options.onResolveTomorrowDecision,
@@ -547,7 +553,7 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
       );
     }
     if (state.walkedKm != null && state.walkedKm > 0) {
-      counts.appendChild(countRow(S.walkedToday, formatTrackDistance(state.walkedKm)));
+      counts.appendChild(countRow(state.walkedLabel ?? S.walkedToday, formatTrackDistance(state.walkedKm)));
     }
     body.appendChild(counts);
     renderMoney(body);

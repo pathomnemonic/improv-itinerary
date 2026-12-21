@@ -1,0 +1,23 @@
+-- SQL tests for the shared space migration.
+-- Shape follows supabase/tests/improv_push_events.sql.
+
+-- SCRIPTED CHECK STEPS:
+-- 1. Apply 2026-12-21-improv-shared-space.sql.
+-- 2. Create a trip owned by User A. Add User B as a member.
+-- 3. As User B: insert a reaction on the trip. Expect: success.
+-- 4. As User B: insert the same reaction again. Expect: conflict
+--    (partial unique index). The toggle: delete then re-insert.
+-- 5. Delete the reaction. Expect: 0 rows with that author/kind/target.
+-- 6. Create User C who is NOT a member.
+--    As User C: select from trip_reactions for the trip. Expect: 0 rows.
+--    As User C: insert a reaction. Expect: RLS violation.
+-- 7. As User B: call improv_nudge_send to User A. Expect: success.
+-- 8. As User A: select from trip_nudges. Expect: sees the nudge.
+-- 9. As User C: select from trip_nudges for the trip. Expect: 0 rows.
+-- 10. As User B: call improv_nudge_send with User B as recipient.
+--     Expect: error (cannot nudge yourself).
+-- 11. As User B: call improv_nudge_send with User C as recipient.
+--     Expect: error (not a member).
+-- 12. As User A: call improv_nudge_read. Expect: read_at stamped.
+-- 13. As User B: call improv_nudge_read on the same nudge.
+--     Expect: no change (recipient only).

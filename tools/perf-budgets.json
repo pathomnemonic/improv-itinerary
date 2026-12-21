@@ -1,0 +1,74 @@
+{
+  "budgets": {
+    "entry_js_raw_bytes": 3454000,
+    "entry_js_gzip_bytes": 939300,
+    "entry_css_raw_bytes": 411000,
+    "entry_css_gzip_bytes": 73400,
+    "all_js_gzip_bytes": 1420600,
+    "whole_dist_bytes": 8980000,
+    "startup_to_seeded_ms": 8500,
+    "first_contentful_paint_ms": 1000,
+    "median_frame_interval_ms": 25,
+    "p95_frame_interval_ms": 100,
+    "frames_over_50ms_percent": 26
+  },
+  "measured": {
+    "entry_js_raw_bytes": {
+      "value": 3139783,
+      "date": "2026-12-21",
+      "method": "production build at 6c4fa536, raw file size"
+    },
+    "entry_js_gzip_bytes": {
+      "value": 853878,
+      "date": "2026-12-21",
+      "method": "production build at 6c4fa536, gzip level 9"
+    },
+    "entry_css_raw_bytes": {
+      "value": 373613,
+      "date": "2026-12-21",
+      "method": "production build at 6c4fa536, raw file size"
+    },
+    "entry_css_gzip_bytes": {
+      "value": 66655,
+      "date": "2026-12-21",
+      "method": "production build at 6c4fa536, gzip level 9"
+    },
+    "all_js_gzip_bytes": {
+      "value": 1291404,
+      "date": "2026-12-21",
+      "method": "production build at 6c4fa536, all dist/assets/*.js gzip level 9"
+    },
+    "whole_dist_bytes": {
+      "value": 8552124,
+      "date": "2026-12-21",
+      "method": "production build at 6c4fa536, 38 files, total raw bytes in dist"
+    },
+    "startup_to_seeded_ms": {
+      "value_clean": 4213,
+      "value_contended_median": 14229,
+      "value_throttled_median": 46415,
+      "date": "2026-12-21",
+      "method": "Playwright Chromium headless shell, 390x844, software GL, shared dev VM, unthrottled"
+    },
+    "first_contentful_paint_ms": {
+      "value_range": "108 to 500",
+      "date": "2026-12-21",
+      "method": "same environment as startup"
+    },
+    "median_frame_interval_ms": {
+      "value": 16.7,
+      "date": "2026-12-21",
+      "method": "3 second scroll probe, requestAnimationFrame deltas, same environment"
+    },
+    "p95_frame_interval_ms": {
+      "value": 66.7,
+      "date": "2026-12-21",
+      "method": "95th percentile of frame deltas, same environment"
+    },
+    "frames_over_50ms_percent": {
+      "value": 17.3,
+      "date": "2026-12-21",
+      "method": "18 of 104 frames over 50ms, same environment"
+    }
+  }
+}
