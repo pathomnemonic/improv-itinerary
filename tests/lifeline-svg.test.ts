@@ -127,10 +127,12 @@ describe('lifeline-svg', () => {
     expect(svg).toContain('viewBox="0 0 ' + LIFELINE_WIDTH + ' ' + LIFELINE_HEIGHT + '"');
   });
 
-  it('default dpr is 2', () => {
+  it('default dpr is 1, matching the wallpaper bridge', () => {
     const lifeline = buildTestLifeline();
     const svg = renderLifelineSvg(lifeline, { width: 540, height: 960 });
-    expect(svg).toContain('width="1080"');
-    expect(svg).toContain('height="1920"');
+    expect(svg).toContain('width="540"');
+    expect(svg).toContain('height="960"');
+    const two = renderLifelineSvg(lifeline, { width: 540, height: 960, dpr: 2 });
+    expect(two).toContain('width="1080"');
   });
 });

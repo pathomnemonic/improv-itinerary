@@ -13,7 +13,7 @@ import { LIFELINE_WIDTH, LIFELINE_HEIGHT } from './lifeline';
 export interface LifelineDimensions {
   width: number;
   height: number;
-  /** Device pixel ratio for crisp rendering. Default 2. */
+  /** Device pixel ratio for crisp rendering. Default 1, the same default the wallpaper bridge uses, so the two cannot disagree. */
   dpr?: number;
 }
 
@@ -28,7 +28,7 @@ export function renderLifelineSvg(
   lifeline: Lifeline,
   dimensions: LifelineDimensions,
 ): string {
-  const dpr = dimensions.dpr ?? 2;
+  const dpr = dimensions.dpr ?? 1;
   const pxWidth = dimensions.width * dpr;
   const pxHeight = dimensions.height * dpr;
 

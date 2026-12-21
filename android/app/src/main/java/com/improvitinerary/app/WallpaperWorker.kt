@@ -47,6 +47,9 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : Worker(conte
         /** Default rasterization dimensions when none are cached. */
         const val DEFAULT_WIDTH = 1080
         const val DEFAULT_HEIGHT = 1920
+
+        /** How long a page may take before it is abandoned and destroyed. */
+        const val RASTER_TIMEOUT_MS = 25_000L
     }
 
     override fun doWork(): Result {
@@ -101,7 +104,7 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : Worker(conte
         }
 
         // Wait up to 30 seconds for the WebView to finish.
-        latch.await(30, TimeUnit.SECONDS)
+        latch.await(30, TimeUnit.SECONDS) // the 25 s page timeout fires first
 
         return if (success) Result.success() else Result.retry()
     }
@@ -117,6 +120,21 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : Worker(conte
         webView.settings.javaScriptEnabled = false
         webView.layout(0, 0, width, height)
 
+        // Call back exactly once. A page that never reports finished is
+        // given up on after the timeout and its WebView destroyed, so it
+        // cannot leak (the worker's own latch wait ends at the same time).
+        val handler = Handler(Looper.getMainLooper())
+        var done = false
+        val finish = { ok: Boolean ->
+            if (!done) {
+                done = true
+                handler.removeCallbacksAndMessages(null)
+                webView.destroy()
+                callback(ok)
+            }
+        }
+        handler.postDelayed({ finish(false) }, RASTER_TIMEOUT_MS)
+
         val html = """
             <!DOCTYPE html>
             <html><head><meta name="viewport" content="width=$width">
@@ -126,7 +144,8 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : Worker(conte
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
-                view.postDelayed({
+                handler.postDelayed({
+                    if (done) return@postDelayed
                     try {
                         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                         val canvas = Canvas(bitmap)
@@ -139,11 +158,10 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : Worker(conte
                             wm.setBitmap(bitmap)
                         }
                         bitmap.recycle()
-                        callback(true)
+                        finish(true)
                     } catch (_: Exception) {
-                        callback(false)
+                        finish(false)
                     }
-                    view.destroy()
                 }, 200)
             }
         }

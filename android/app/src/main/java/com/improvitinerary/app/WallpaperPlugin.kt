@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -32,6 +34,20 @@ class WallpaperPlugin : Plugin() {
 
     companion object {
         const val WORK_NAME = "lifeline-wallpaper-daily"
+
+        /** Give up on a page that never reports finished, and free its WebView. */
+        const val RASTER_TIMEOUT_MS = 30_000L
+
+        /** Largest SVG text and canvas edge accepted (same bounds the worker applies). */
+        const val MAX_SVG_CHARS = 2_000_000
+        const val MAX_EDGE_PX = 4096
+
+        /** True when the text is a non-blank SVG document of a sane size. */
+        fun isValidSvg(svg: String): Boolean =
+            svg.isNotBlank() && svg.length <= MAX_SVG_CHARS && svg.trimStart().startsWith("<svg")
+
+        fun isValidSize(width: Int, height: Int): Boolean =
+            width in 1..MAX_EDGE_PX && height in 1..MAX_EDGE_PX
     }
 
     @PluginMethod
@@ -43,11 +59,20 @@ class WallpaperPlugin : Plugin() {
         }
         val width = call.getInt("width", 1080)!!
         val height = call.getInt("height", 1920)!!
+        if (!isValidSvg(svg)) {
+            call.reject("Not a usable SVG")
+            return
+        }
+        if (!isValidSize(width, height)) {
+            call.reject("Unusable wallpaper size")
+            return
+        }
 
         activity.runOnUiThread {
             try {
-                rasterizeAndSet(svg, width, height)
-                call.resolve()
+                rasterizeAndSet(svg, width, height) { ok ->
+                    if (ok) call.resolve() else call.reject("Failed to set wallpaper")
+                }
             } catch (e: Exception) {
                 call.reject("Failed to set wallpaper: ${e.message}")
             }
@@ -81,13 +106,14 @@ class WallpaperPlugin : Plugin() {
     @PluginMethod
     fun enableDaily(call: PluginCall) {
         try {
+            // Once a day, within a four hour window.
             val request = PeriodicWorkRequestBuilder<WallpaperWorker>(
-                12, TimeUnit.HOURS,
-                2, TimeUnit.HOURS
+                24, TimeUnit.HOURS,
+                4, TimeUnit.HOURS
             ).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE, // moves an already scheduled 12 hour job to the daily cadence
                 request
             )
             call.resolve()
@@ -108,13 +134,28 @@ class WallpaperPlugin : Plugin() {
 
     /**
      * Rasterize an SVG string to a Bitmap via an off-screen WebView,
-     * then set it as the lock screen wallpaper.
+     * then set it as the lock screen wallpaper. Calls back exactly once:
+     * true on success, false on failure or when the page never reports
+     * finished within RASTER_TIMEOUT_MS (the WebView is then destroyed,
+     * so a page that never loads cannot leak it). Main thread only.
      */
-    private fun rasterizeAndSet(svg: String, width: Int, height: Int) {
+    private fun rasterizeAndSet(svg: String, width: Int, height: Int, callback: (Boolean) -> Unit) {
         val webView = WebView(context)
         webView.setBackgroundColor(Color.TRANSPARENT)
         webView.settings.javaScriptEnabled = false
         webView.layout(0, 0, width, height)
+
+        val handler = Handler(Looper.getMainLooper())
+        var done = false
+        val finish = { ok: Boolean ->
+            if (!done) {
+                done = true
+                handler.removeCallbacksAndMessages(null)
+                webView.destroy()
+                callback(ok)
+            }
+        }
+        handler.postDelayed({ finish(false) }, RASTER_TIMEOUT_MS)
 
         val html = """
             <!DOCTYPE html>
@@ -125,7 +166,9 @@ class WallpaperPlugin : Plugin() {
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
-                view.postDelayed({
+                // Brief delay for the WebView to finish layout.
+                handler.postDelayed({
+                    if (done) return@postDelayed
                     try {
                         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                         val canvas = Canvas(bitmap)
@@ -133,19 +176,16 @@ class WallpaperPlugin : Plugin() {
 
                         val wm = WallpaperManager.getInstance(context)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                            wm.setBitmap(
-                                bitmap, null, true,
-                                WallpaperManager.FLAG_LOCK
-                            )
+                            wm.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
                         } else {
                             wm.setBitmap(bitmap)
                         }
                         bitmap.recycle()
+                        finish(true)
                     } catch (_: Exception) {
-                        // Wallpaper set failed; silent degradation.
+                        finish(false)
                     }
-                    view.destroy()
-                }, 200) // Brief delay for the WebView to finish layout
+                }, 200)
             }
         }
 

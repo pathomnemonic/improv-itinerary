@@ -34,13 +34,13 @@ class WallpaperPluginTest {
         // Gate 9: enqueue the worker and verify it runs without crashing.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val request = PeriodicWorkRequestBuilder<WallpaperWorker>(
-            12, TimeUnit.HOURS,
-            2, TimeUnit.HOURS
+            24, TimeUnit.HOURS,
+            4, TimeUnit.HOURS
         ).build()
 
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             WallpaperPlugin.WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             request
         )
 

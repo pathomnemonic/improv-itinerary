@@ -21,10 +21,13 @@ describe('stop editor saves a booking mode and its fields', () => {
     sel.dispatchEvent(new Event('change', { bubbles: true }));
     (form!.elements.namedItem('bf-vessel') as HTMLInputElement).value = 'Sample Wave';
     form!.requestSubmit();
-    await new Promise((r) => setTimeout(r, 100));
-    const items = (await m.repo.listTripItems(SAMPLE_TRIP_ID));
-    const hit = items.find((i) => i.booking?.vessel === 'Sample Wave');
+    // Wait for the async save instead of a fixed pause, so a busy machine cannot fail it.
+    let hit;
+    for (let n = 0; n < 60 && !hit; n++) {
+      await new Promise((r) => setTimeout(r, 50));
+      hit = (await m.repo.listTripItems(SAMPLE_TRIP_ID)).find((i) => i.booking?.vessel === 'Sample Wave');
+    }
     expect(hit, 'id ' + id).toBeTruthy();
     expect(hit?.booking?.bookingKind).toBe('ferry');
-  });
+  }, 20000);
 });
