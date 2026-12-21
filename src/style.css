@@ -21068,3 +21068,26 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
     --spring: var(--spring-medium);
   }
 }
+
+/* Passport collection (ui/passport-collection.ts): a cover and a page per country with a round seal per place. */
+.home-passport { margin: var(--space-3) 0 0; font-weight: 600; }
+.pcoll { display: grid; gap: var(--space-4); max-inline-size: 44rem; margin-inline: auto; }
+.pcoll__cover { padding: var(--space-5) var(--space-4); border-radius: var(--radius-card); background: var(--paper-deep); color: var(--ink); text-align: center; border: 1px solid var(--hairline); }
+.pcoll__title { margin: 0 0 var(--space-2); font-family: var(--font-display); font-size: var(--type-display); letter-spacing: 0.04em; }
+.pcoll__lead { margin: 0; font-size: var(--type-body); color: var(--ink-soft); }
+.pcoll__page { padding: var(--space-4); border-radius: var(--radius-card); background: #fff8f1; color: #1d2a30; box-shadow: 0 1px 0 rgb(0 0 0 / 0.06), 0 6px 18px rgb(0 0 0 / 0.1); }
+.pcoll__country { margin: 0 0 var(--space-3); font-family: var(--font-display); font-size: var(--type-title); letter-spacing: 0.02em; }
+.pcoll__seals { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.pcoll__seal {
+  display: grid; align-content: center; justify-items: center; gap: 2px;
+  aspect-ratio: 1; padding: var(--space-3); text-align: center;
+  border-radius: 999px;
+  border: 2px solid hsl(var(--seal-hue) 45% 38%);
+  outline: 1px solid hsl(var(--seal-hue) 45% 38% / 0.5); outline-offset: 3px;
+  color: hsl(var(--seal-hue) 50% 28%);
+  transform: rotate(-3deg);
+}
+.pcoll__seal:nth-child(even) { transform: rotate(2.5deg); }
+.pcoll__seal-city { font-weight: 800; font-size: var(--type-label); line-height: 1.1; overflow-wrap: anywhere; }
+.pcoll__seal-meta, .pcoll__seal-nights { font-size: var(--type-micro); letter-spacing: 0.04em; }
+@media print { .pcoll__page { box-shadow: none; border: 1px solid #1d2a30; } }

@@ -341,6 +341,8 @@ import { budgetForecastCard } from './budget-forecast';
 import { moneyCustomsCard } from './money-customs';
 import { moneyCustomsFor } from '../data/money-customs';
 import { passportCard } from './passport-card';
+import { collectPassport } from '../core/passport-collection';
+import { passportCollectionView } from './passport-collection';
 import { packingAdviceCard } from './packing-advice';
 import { packingAdvice } from '../core/packing-advice';
 import { accessSettingsHtml, tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
@@ -1996,6 +1998,8 @@ export class App {
             : String((import.meta as { env?: Record<string, string> }).env?.VITE_PUBLIC_APP_URL ?? location.origin + location.pathname),
         });
       }
+    } else if (parts[0] === 'passport') {
+      await this.renderPassportBook();
     } else if (parts[0] === 'traveler') {
       this.renderTravelerSetup();
     } else if (parts[0] === 'glance') {
@@ -2660,7 +2664,7 @@ export class App {
       '<section class="card"><h2>' +
       s.trips +
       '</h2>' +
-      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { showAction: false }) + (shouldOfferSample() ? '<p><button type="button" class="btn-tertiary" data-action="load-fixture">Look around with a sample trip</button></p>' : '')) +
+      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul><p class="home-passport"><a href="#/passport">Your passport</a></p>' : emptyStateHtml('no-trips', { showAction: false }) + (shouldOfferSample() ? '<p><button type="button" class="btn-tertiary" data-action="load-fixture">Look around with a sample trip</button></p>' : '')) +
       // The two ways in differ, and the screen says how (iteration
       // 7, shell leg): New trip opens a short form and starts a
       // blank trip; the step by step path is the guided builder,
@@ -11383,6 +11387,17 @@ export class App {
   }
 
   // ---------- Wrapped view ----------
+
+  private async renderPassportBook(): Promise<void> {
+    const trips = await this.repo.listTrips();
+    const inputs = await Promise.all(
+      trips.map(async (t) => ({ days: await this.repo.listDays(t.id), items: await this.repo.listTripItems(t.id) })),
+    );
+    const collection = collectPassport(inputs, todayIso());
+    this.root.innerHTML =
+      '<header><a href="#/">Back to trips</a><h1>Your passport</h1></header><main><div id="passport-mount"></div></main>';
+    this.root.querySelector('#passport-mount')?.appendChild(passportCollectionView(collection));
+  }
 
   private async renderWrapped(tripId: string): Promise<void> {
     const trip = await this.repo.getTrip(tripId);
