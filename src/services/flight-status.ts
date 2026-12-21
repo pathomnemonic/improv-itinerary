@@ -46,7 +46,12 @@ export function flightQueryFor(item: Item): FlightQuery | null {
   if (!b || b.subtype !== 'flight' || !b.carrier || !b.flightNumber || !b.departureUtc) return null;
   const t = Date.parse(b.departureUtc);
   if (!Number.isFinite(t)) return null;
-  return { carrier: b.carrier, flightNumber: b.flightNumber.replace(/^[A-Za-z]{2}/, '').trim() || b.flightNumber, date: new Date(t).toISOString().slice(0, 10) };
+  // Drop the carrier prefix whatever it looks like: codes such as B6, U2, 9W
+  // and 3K carry a digit, and the number is asked for on its own.
+  const compact = b.flightNumber.replace(/\s+/g, '');
+  const prefix = b.carrier.replace(/\s+/g, '');
+  const bare = compact.toUpperCase().startsWith(prefix.toUpperCase()) ? compact.slice(prefix.length) : compact.replace(/^[A-Za-z]{2}/, '');
+  return { carrier: b.carrier, flightNumber: bare || compact, date: new Date(t).toISOString().slice(0, 10) };
 }
 
 function lineFor(item: Item, s: FlightStatus): string {

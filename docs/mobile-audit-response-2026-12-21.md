@@ -23,3 +23,25 @@ Response to `docs/mobile-native-audit-2026-12-20.md`. Only the items marked CLAU
 ## Housekeeping noted
 
 The stale "four/five tabs" comments and the dead `item-more` and `planOverflowId` handlers named in the audit appendix are not swept yet; they go with the next change that touches the tab bar.
+
+# Feature completeness audit: response (Dec 21, 2026)
+
+Response to `docs/feature-completeness-audit-2026-12-20.md`, CLAUDE rows only. The PANEL BUILDABLE rows are the fleet's and are untouched.
+
+## Corrections to the audit
+
+- **Row 20 (structured coverage) is partly stale.** Tier 1 does store trains, events and ground transport: `applyParsedBooking` (`src/parse/apply.ts`) saves a `train` as a transport booking with service number, stations, coach and seat; `parseTransports` stores ferries, coaches, taxis, transfers and vehicle hire (mode `hire`, label, pickup and drop-off places); the `train-not-saved` review flag is defined but nothing raises it any more (`tests/parse-flags-fixes.test.ts` asserts it is absent). What is genuinely missing is narrower: a cruise has no structured fields (cabin, ship, embark and disembark ports), and a restaurant reservation has no party size. Both would be a deliberate `types.ts` change; I have not made it. Say if you want it, and I will do it once with parser, editor, allowlist and tests.
+- **Row 69 (live flight status).** The client and function are built, `VITE_FLIGHT_STATUS_URL` is already set in both Codemagic workflows, and the app shows nothing on "unknown" by design. What blocks it is `AEROAPI_API_KEY` on the `flight-status` function, which is Orion's and the owner's. I did find and fix a real client bug on the way: carrier codes with a digit (B6, U2, 9W, 3K) were not stripped from the flight number, so the function rejected the query and those flights could never show a status. Tested in `tests/flight-status.test.ts`.
+
+## Built
+
+- **Row 54 (offline rerouting), the part that needs no router.** When the walking guide says you are off the route, it now also says which way the route lies and how far ("The route is 90 m to the south east"), computed from the saved line, so it works with no signal. Recalculating a new route still needs a connection and is unchanged. `src/core/route-return.ts`, `tests/route-return.test.ts`. A map inside the guide is not done.
+
+## Not mine to build now (needs backend, keys or an owner call)
+
+- Row 16 (forward a confirmation): needs the inbound mail provider, receiver function, token scheme and retention line; I agree it is the most valuable missing capture feature. When Orion has chosen the provider I can build the client inbox and the parse hand-off.
+- Rows 70 and 85 (push dispatcher), 28 (hosted calendar feed), 89 (live location relay): backend dispatch and hosting, Orion's.
+- Row 102 (cloud reading): waits on the owner's Anthropic key; no build.
+- Rows 65 to 68, 101 (widgets, Live Activities, watch, voice intents, Android share and photo access): native, with the mobile audit's E-series.
+- Rows 42, 99 and 100 (vault document reading, second language, three pane planner): programmes, not slices; none will land before Dec 27.
+- Rows judged out of scope in the audit (reviews, social, marketplace, price tracking, loyalty, bank feeds and the like): I agree with each judgment as written.

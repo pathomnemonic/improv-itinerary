@@ -28,3 +28,14 @@ describe('live flight status seam', () => {
     expect(await p.lookup({ carrier: 'AB', flightNumber: '123', date: '2027-05-14' })).toMatchObject({ state: 'delayed', delayMin: 30 });
   });
 });
+
+describe('flightQueryFor carrier prefixes', () => {
+  const mk = (carrier: string, flightNumber: string): Item =>
+    ({ ...flight('x', '2027-05-14T12:00:00Z'), booking: { ...(flight('x', '2027-05-14T12:00:00Z') as { booking: object }).booking, carrier, flightNumber } }) as unknown as Item;
+  it('strips letter, digit-bearing and spaced carrier prefixes', () => {
+    expect(flightQueryFor(mk('B6', 'B6 123'))?.flightNumber).toBe('123');
+    expect(flightQueryFor(mk('9W', '9W402'))?.flightNumber).toBe('402');
+    expect(flightQueryFor(mk('CI', 'CI35'))?.flightNumber).toBe('35');
+    expect(flightQueryFor(mk('CI', '35'))?.flightNumber).toBe('35');
+  });
+});

@@ -56,6 +56,7 @@ import { attachDayCollapse, dayCollapseButtonHtml, isDayCollapsed } from './day-
 import { attachScrollBar } from './scroll-bar';
 import { playHaptic, tickHaptic } from '../services/haptics-capacitor';
 import { navDirection } from './nav-direction';
+import { routeReturn } from '../core/route-return';
 import { attachReorder } from './reorder-drag';
 import { attachRetimeDrag } from './retime-drag';
 import { wireCaptureExtras } from './capture-extras';
@@ -15464,6 +15465,7 @@ export class App {
     let state: ReturnType<typeof follow> = null;
     let off: number[] = [];
     let accuracy: number | undefined;
+    let lastFix: { lat: number; lng: number } | null = null;
     let offRoute = false;
     let following = false;
     let timer: ReturnType<typeof setInterval> | null = null;
@@ -15476,7 +15478,7 @@ export class App {
     const card = this.root.querySelector<HTMLElement>('#nav-card') as HTMLElement;
     const list = this.root.querySelector<HTMLElement>('#nav-steps') as HTMLElement;
     const draw = (): void => {
-      card.innerHTML = liveCardHtml({ steps, state, accuracyM: accuracy, offRoute, following }, total);
+      card.innerHTML = liveCardHtml({ steps, state, accuracyM: accuracy, offRoute, following, returnLine: offRoute && lastFix ? routeReturn(lastFix, line)?.line : undefined }, total);
       list.innerHTML = stepsHtml(steps, following && state && !state.arrived ? state.stepIndex : null);
       card.querySelector('[data-nav-reroute]')?.addEventListener('click', () => void reroute());
     };
@@ -15498,6 +15500,7 @@ export class App {
       const fix = await this.measuredPosition(false);
       if (!fix) return;
       accuracy = fix.accuracyM;
+      lastFix = { lat: fix.lat, lng: fix.lng };
       state = follow({ lat: fix.lat, lng: fix.lng }, line, steps);
       if (state) {
         off = [...off, state.offRouteM].slice(-3);

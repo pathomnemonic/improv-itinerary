@@ -34,6 +34,8 @@ export interface LiveCard {
   offRoute: boolean;
   /** True once at least one position has been read. */
   following: boolean;
+  /** Plain words for the way back onto the route; works with no signal. */
+  returnLine?: string;
 }
 
 /** The big card: what to do next, how far, and how long is left. */
@@ -50,7 +52,7 @@ export function liveCardHtml(c: LiveCard, totalM: number): string {
   if (c.offRoute) {
     return (
       '<p class="nav-card__next">You look off the route.</p>' +
-      '<p class="muted">About ' + esc(distanceWords(c.state.offRouteM)) + ' from it. Walk back toward the line on the map, or recalculate.</p>' +
+      '<p class="muted">About ' + esc(distanceWords(c.state.offRouteM)) + ' from it. ' + (c.returnLine ? esc(c.returnLine) + ' ' : 'Walk back toward the line on the map. ') + 'Or recalculate when you have a connection.</p>' +
       '<p><button type="button" class="btn-secondary" data-nav-reroute>Recalculate from here</button></p>'
     );
   }
