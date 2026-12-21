@@ -21335,3 +21335,28 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .journey__track--draw::before { animation: none; }
 }
+
+/* B7: the whole day is a quiet peek under the answer while a day is under way. */
+.today-whole-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: var(--tap-min);
+  margin-block: var(--space-3);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--type-small);
+  font-weight: 700;
+  cursor: pointer;
+}
+.today-whole-toggle::after { content: "\203A"; transition: transform var(--motion-fast, 160ms) ease; }
+.today-whole-toggle[aria-expanded="true"]::after { transform: rotate(90deg); }
+.today-whole-toggle:hover { border-color: var(--leaf-strong); }
+.today-whole-toggle:focus-visible { outline: 3px solid var(--leaf-strong); outline-offset: 2px; }
+.today-whole-day[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .today-whole-toggle::after { transition: none; } }

@@ -62,6 +62,7 @@ import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
 import { attachStopLadder } from './stop-ladder';
+import { dayIsFolded, wholeDayLabel } from '../core/day-fold';
 import { askThenRun } from './permission-ask';
 import { attachDayCollapse, dayCollapseButtonHtml, isDayCollapsed } from './day-collapse';
 import { attachScrollBar } from './scroll-bar';
@@ -8499,9 +8500,11 @@ export class App {
       // on an untimed carried item is exactly that case), and
       // showDetail has nowhere to render without the host.
       '<div id="today-next-detail"></div>' +
+      this.wholeDayToggleHtml(previewDate === null, !!next, visible.length) +
+      '<div class="today-whole-day"' + this.wholeDayAttrs(previewDate === null, !!next) + '>' +
       '<h3>' +
       s.journeyTitle +
-      '</h3><div id="today-scrub"></div><div id="today-journey"></div>' +
+      '</h3><div id="today-scrub"></div><div id="today-journey"></div></div>' +
       '<h3>' +
       s.decksTitle +
       '</h3><div id="today-decks"></div>' +
@@ -8622,6 +8625,14 @@ export class App {
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays
     // its atmospheric wash over the shell.
+    const wholeToggle = this.root.querySelector<HTMLButtonElement>('.today-whole-toggle');
+    const wholeBody = this.root.querySelector<HTMLElement>('#today-whole-day');
+    wholeToggle?.addEventListener('click', () => {
+      const open = wholeToggle.getAttribute('aria-expanded') !== 'true';
+      this.wholeDayOpen = open;
+      wholeToggle.setAttribute('aria-expanded', String(open));
+      if (wholeBody) wholeBody.hidden = !open;
+    });
     const shellEl = this.root.querySelector('.today-shell');
     if (shellEl) {
       // A non finite clock reading yields no band: the shell then
@@ -14151,6 +14162,22 @@ export class App {
     a.title = 'Settings';
     a.innerHTML = icon('settings');
     head.appendChild(a);
+  }
+
+  /** B7: the Today answer comes first; the whole day is one tap away while it is under way. */
+  private wholeDayOpen: boolean | null = null;
+  private wholeDayFolded(isToday: boolean, hasNext: boolean): boolean {
+    return dayIsFolded({ isToday, hasNowOrNext: hasNext, userOpen: this.wholeDayOpen });
+  }
+  private wholeDayToggleHtml(isToday: boolean, hasNext: boolean, count: number): string {
+    const folded = this.wholeDayFolded(isToday, hasNext);
+    return (
+      '<button type="button" class="today-whole-toggle" aria-expanded="' + (folded ? 'false' : 'true') +
+      '" aria-controls="today-whole-day">' + esc(wholeDayLabel(count)) + '</button>'
+    );
+  }
+  private wholeDayAttrs(isToday: boolean, hasNext: boolean): string {
+    return ' id="today-whole-day"' + (this.wholeDayFolded(isToday, hasNext) ? ' hidden' : '');
   }
 
   private bindCommon(): void {
