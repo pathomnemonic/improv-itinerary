@@ -1,0 +1,18 @@
+# Window seat view (flight days)
+
+A small porthole on a flight booking that shows the flight as a curved line across a stylised globe, with progress by the schedule. Schedule only: no live tracking, no network.
+
+## Data
+From `src/data/airports.ts` (`iata`, and add a `lat` and `lon` per airport in that file, a data addition, not a model change), the flight booking's from and to IATA codes and its depart and arrive times with time zones (existing booking fields; if either airport is not in the table, the view does not render).
+
+## Build
+- `src/core/great-circle.ts` (new, pure): `arcPoints(a, b, n)` returning n+1 `{lat, lon}` along the great circle (slerp), `bearingAt(a, b, t)`, and `progress(departISO, arriveISO, nowISO)` clamped 0 to 1 (before departure 0, after arrival 1). Handle antipodal points (return a straight meridian) and identical points (return a single point).
+- `src/core/globe-projection.ts` (new, pure): orthographic projection `project(lat, lon, center)` to `{x, y, visible}` in a unit disc; centre the globe on the arc midpoint.
+- `src/ui/window-seat.ts` (new): `mountWindowSeat(host, flight)`, an SVG: a disc (the globe), faint graticule lines every 30 degrees, a dotted arc, a small plane glyph at `progress`, two dots with IATA labels. Visible side only (points behind the disc are skipped).
+- Where it shows: on the flight's pass in the wallet sheet and on Today while that flight is in progress, one mount each. Mine to place; you build the component and the mount points get one line each in `src/ui/app.ts` and `src/ui/wallet-deck.ts` (flag if those files are open in your branch).
+
+## Rules
+No network. No ticket number, seat or reference in the view. Plane glyph moves once a minute at most; no animation loop. Reduced motion: no motion at all (static progress). SVG text via `textContent`. Tokens only; I write `.window-seat*` rules in `src/style.css`.
+
+## Proof
+`tests/great-circle.test.ts`: known pairs (distance and midpoint within tolerance), antipodal, identical, date line crossing, progress clamping. `tests/window-seat.test.ts` jsdom: renders for a known pair, does not render for an unknown IATA, textContent only. I judge it in the browser at three widths.
