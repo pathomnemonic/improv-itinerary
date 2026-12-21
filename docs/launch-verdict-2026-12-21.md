@@ -20,9 +20,13 @@ C7 photo to stop matching (`core/photo-match.ts`, EXIF, gallery review), D9 glan
 ## Built after the first verdict
 Marks (handwriting, stickers, stamps, tape) on a stop, synced with the trip by owner ruling (`ee4e02c`, migration `2026-12-21-sync-annotations.sql` not applied until Orion applies it; sheet viewed at 390 only; never in a share view).
 
+D6 reactions and nudges on a stop (`331e823`): fixed reactions, four fixed nudge sentences, ten minute limit, shared trips only, over Orion's live tables. Jsdom and a simulated two account test pass; never seen in a browser or on two real accounts.
+
+## Landing
+Trial merge of `origin/main` into the branch is conflict free; tsc clean and 757 files, 8,214 tests pass on the merged tree. Landing and the live two device checks are Orion's (`docs/landing-note-2026-12-21.md`).
+
 ## Not built, with reason
 - C5 camera: boarding pass and QR scan exist; point and translate and the arrow overlay need a native text and camera plugin behind an owned interface (Fleet).
-- D6 live shared space: members, comments and presence exist (`services/collaboration.ts`); reactions and nudges need a backend table (Orion) before any UI.
 - #194 lost phone restore, #195 missed check in, #197 self healing data: need backend or native work and an owner decision on privacy; specs written in `docs/ideas-specs-2026-12-21.md`.
 - B2 signature typeface: the owner's; #205 vetoed; microphone features removed by ruling.
 - Native halves of widgets, Live Activity, actionable notifications, watch, Siri: specs in `docs/native/ecosystem-specs.md`.
