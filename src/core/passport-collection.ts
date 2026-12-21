@@ -1,6 +1,6 @@
 // The passport collection: every place the traveler has actually stayed, across all their trips,
 // grouped by country. Derived from the plans (nothing stored); only stays that have started count,
-// so a trip still to come is not a stamp yet. Pure.
+// so a trip still to come is not a stamp yet, and only places in a recognised country get a seal. Pure.
 
 import { postcardsFor, type Postcard } from './postcards';
 import type { Day, Item } from './types';
@@ -29,8 +29,6 @@ export interface PassportTripInput {
   items: readonly Item[];
 }
 
-const ELSEWHERE = 'Other places';
-
 export function collectPassport(trips: readonly PassportTripInput[], todayISO: string): PassportCollection {
   const byCountry = new Map<string, Map<string, PassportPlace>>();
   let tripsCounted = 0;
@@ -40,8 +38,10 @@ export function collectPassport(trips: readonly PassportTripInput[], todayISO: s
     if (cards.length === 0) continue;
     tripsCounted++;
     for (const c of cards) {
+      // A stay whose country cannot be told is usually a day title, not a place: no stamp for it.
+      if (!c.country) continue;
       nights += c.nights;
-      const country = c.country ?? ELSEWHERE;
+      const country = c.country;
       const places = byCountry.get(country) ?? new Map<string, PassportPlace>();
       byCountry.set(country, places);
       const key = c.city.trim().toLowerCase();
@@ -59,14 +59,9 @@ export function collectPassport(trips: readonly PassportTripInput[], todayISO: s
     const places = [...m.values()].sort((a, b) => a.firstDate.localeCompare(b.firstDate) || a.city.localeCompare(b.city));
     return { country, firstDate: places[0].firstDate, places };
   });
-  countries.sort((a, b) => {
-    if (a.country === ELSEWHERE) return 1;
-    if (b.country === ELSEWHERE) return -1;
-    return a.firstDate.localeCompare(b.firstDate) || a.country.localeCompare(b.country);
-  });
-  const realCountries = countries.filter((c) => c.country !== ELSEWHERE).length;
+  countries.sort((a, b) => a.firstDate.localeCompare(b.firstDate) || a.country.localeCompare(b.country));
   return {
     countries,
-    totals: { countries: realCountries, places: countries.reduce((n, c) => n + c.places.length, 0), nights, trips: tripsCounted },
+    totals: { countries: countries.length, places: countries.reduce((n, c) => n + c.places.length, 0), nights, trips: tripsCounted },
   };
 }
