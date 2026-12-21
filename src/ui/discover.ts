@@ -11,6 +11,7 @@
 import type { Day, Item, Trip } from '../core/types';
 import type { PlaceCandidate } from '../data/places';
 import { cityForDay } from '../core/jit';
+import { dateLabel } from '../core/time';
 import {
   DISCOVER_KIND_LABELS,
   DISCOVER_KINDS,
@@ -159,7 +160,7 @@ export function mount(container: HTMLElement, options: DiscoverOptions): Discove
       'Day ' +
       (index + 1) +
       ' · ' +
-      day.date +
+      dateLabel(day.date) +
       (derived ? ' · ' + derived.city : '')
     );
   }

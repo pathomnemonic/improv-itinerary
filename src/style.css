@@ -20048,3 +20048,16 @@ details.day-bench[open] > summary h3::after { transform: rotate(90deg); }
   overflow-wrap: break-word;
   text-wrap: balance;
 }
+
+/* Album cover: the gradient (and the scrim over a photo) is fixed and dark in
+   every palette, so its text needs a fixed light ink. --ink-shell follows the
+   palette and is dark in the light ones, which put dark brown text on a brown
+   gradient. */
+.album__page--cover,
+.album__page--cover .album__cover-title,
+.album__page--cover .album__cover-dates,
+.album__page--cover .album__cover-places,
+.album__page--cover .album__credit,
+.album__page--cover .album__credit a {
+  color: #fff7ec;
+}

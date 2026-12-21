@@ -6,10 +6,11 @@
 import { emptyArt } from './states';
 import type { Day, Item, Trip } from '../core/types';
 import { buildLearnPlan, type Lesson } from '../core/learn';
+import { dateLabel } from '../core/time';
 
 export const LEARN_STRINGS = {
   heading: 'Learn',
-  dayHeading: (dayNumber: number, date: string) => 'Day ' + dayNumber + ' · ' + date,
+  dayHeading: (dayNumber: number, date: string) => 'Day ' + dayNumber + ' · ' + dateLabel(date),
   empty: 'No lessons yet. They appear when the trip reaches a place with a phrase pack.',
   omitted: (countries: string[]) =>
     'Phrase lessons for ' + countries.join(', ') + ' are not available yet.',
