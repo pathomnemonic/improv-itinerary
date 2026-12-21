@@ -236,3 +236,15 @@ export class PluginScreenBrightnessService implements ScreenBrightnessService {
     }
   }
 }
+
+// --- Permissions (C10): one port the permissions center talks to. `state` never prompts. ---
+export type PermissionName = 'camera' | 'location' | 'notifications' | 'photos' | 'microphone' | 'contacts' | 'motion' | 'calendar';
+export type PermissionState = 'granted' | 'denied' | 'prompt' | 'limited' | 'unavailable';
+export interface PermissionsPort {
+  /** Reads the current answer. Never shows a system prompt. */
+  state(name: PermissionName): Promise<PermissionState>;
+  /** Asks the system. Only ever called from a tap on that permission's own row. */
+  request(name: PermissionName): Promise<PermissionState>;
+  /** Opens the app's page in system settings, where a denied permission is changed. */
+  openSettings(): Promise<void>;
+}

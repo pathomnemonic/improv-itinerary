@@ -328,6 +328,7 @@ import { passportCard } from './passport-card';
 import { packingAdviceCard } from './packing-advice';
 import { packingAdvice } from '../core/packing-advice';
 import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
+import { permissionsCenterHtml, readPermissionStates, wirePermissionsCenter } from './permissions-center';
 import { suggestPrefs, type PrefSuggestion } from '../core/learned-prefs';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { buildTripBook } from '../core/trip-book';
@@ -3373,6 +3374,7 @@ export class App {
 
   private async renderSettings(): Promise<void> {
     const tuneSuggestions = await this.learnedSuggestions();
+    const permStates = await readPermissionStates();
     const account = this.account;
     let body: string;
     if (!account) {
@@ -3485,6 +3487,7 @@ export class App {
       body +
       '</section>' +
       tuningSettingsHtml(tuneSuggestions) +
+      permissionsCenterHtml(permStates) +
       hiddenCardsHtml() +
       gestureHelpHtml() +
       '<section class="card settings-card settings-card--home"><h2>Where is home?</h2>' +
@@ -3576,6 +3579,7 @@ export class App {
         }
       });
     });
+    wirePermissionsCenter(this.root, () => { void this.renderSettings(); });
     wireTuningSettings(this.root, () => { void playHaptic('done'); void this.renderSettings(); }, tuneSuggestions);
     // Email forwarding settings: load state and render into the mount.
     void (async () => {

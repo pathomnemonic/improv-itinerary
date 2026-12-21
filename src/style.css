@@ -20438,3 +20438,11 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 @media (prefers-reduced-motion: no-preference) {
   .today-header__progress-dot { transition: left var(--motion-slow) var(--spring); }
 }
+
+/* --- Permissions center --- */
+.perm-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.perm { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--app-hairline); }
+.perm__label { font-weight: 700; }
+.perm__status { color: var(--ink-soft); font-size: var(--type-small); margin-inline-start: var(--space-2); }
+.perm__why, .perm__without { margin: var(--space-1) 0 0; }
+.perm__btn { flex: none; min-height: var(--tap-min); padding: 0 var(--space-4); }
