@@ -79,6 +79,9 @@ jobs:
           STRICT=1 WIDTH=820 HEIGHT=1180 node tools/route-smoke.mjs
           STRICT=1 WIDTH=1440 HEIGHT=900 node tools/route-smoke.mjs
 
+      - name: Gesture smoke (real touch input) at phone and tablet width
+        run: STRICT=1 node tools/gesture-smoke.mjs
+
       # Coarse screenshot comparison of eleven routes at phone and desktop.
       # Non-blocking until it has run green on CI once (the runner's fonts may
       # differ from where the baselines were made); then drop continue-on-error.
