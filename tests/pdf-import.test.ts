@@ -59,3 +59,12 @@ describe('PDF import (G1)', () => {
     expect(pdfBranch).toContain('text.value = extracted');
   });
 });
+
+import { workerSource } from '../src/services/pdf-extract';
+describe('pdf worker source', () => {
+  it('maps the test run forms to a file path and leaves shipped URLs alone', () => {
+    expect(workerSource('/@fs/a/b/pdf.worker.mjs')).toBe('/a/b/pdf.worker.mjs');
+    expect(workerSource('/node_modules/pdfjs-dist/build/pdf.worker.mjs', '/work/app/')).toBe('/work/app/node_modules/pdfjs-dist/build/pdf.worker.mjs');
+    expect(workerSource('/assets/pdf.worker-abc123.mjs', '/work/app')).toBe('/assets/pdf.worker-abc123.mjs');
+  });
+});
