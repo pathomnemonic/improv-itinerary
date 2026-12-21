@@ -1244,6 +1244,10 @@ export class App {
   // The last hash rendered, so an action re render on the same route
   // keeps the traveler's scroll position instead of jumping to the top.
   private lastHash = '';
+  // Scroll position per history entry, so returning lands where you left.
+  private scrollByEntry = new Map<string, number>();
+  private entryKey: string | null = null;
+  private entryCounter = 0;
   // The default travel time provider is OSRM routing over OpenStreetMap
   // data (free sources first). It only answers through the seam when
   // both ends of a leg resolve to catalog coordinates; every other leg
@@ -1435,6 +1439,7 @@ export class App {
     // field initializer's routed provider stands, unchanged.
     if (forecast !== null) this.forecast = forecast;
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
+    if (typeof root.addEventListener === 'function') this.wireFxAutoSave();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
     if (typeof root.addEventListener === 'function') {
       root.addEventListener('toggle', (e) => {
@@ -1593,7 +1598,24 @@ export class App {
     // Transitions API, skipped under reduced motion and where the
     // browser lacks it). Data driven re-renders do not animate.
     let lastHash = location.hash;
+    // Tapping the tab you are already on goes back to the top of it. When
+    // the tab is showing one of its own sub pages the link navigates to
+    // the tab root as usual.
+    document.addEventListener('click', (ev) => {
+      const link = (ev.target as Element | null)?.closest?.('a.tab-bar__link--active') as HTMLAnchorElement | null;
+      if (!link || ev.defaultPrevented) return;
+      if (link.getAttribute('href') !== location.hash) return;
+      ev.preventDefault();
+      window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
+    });
     window.addEventListener('hashchange', () => {
+      if (this.entryKey !== null) {
+        this.scrollByEntry.set(this.entryKey, window.scrollY);
+        if (this.scrollByEntry.size > 60) {
+          const oldest = this.scrollByEntry.keys().next().value;
+          if (oldest !== undefined) this.scrollByEntry.delete(oldest);
+        }
+      }
       document.documentElement.dataset.navDir = navDirection(lastHash, location.hash);
       lastHash = location.hash;
       const doc = document as Document & {
@@ -1914,7 +1936,23 @@ export class App {
     hydrateVoices(this.root);
     if (location.hash !== this.lastHash) {
       this.lastHash = location.hash;
-      window.scrollTo(0, 0);
+      // Coming back lands where you left: a history entry visited before
+      // keeps its scroll position; a fresh navigation starts at the top.
+      const hasHistory = typeof history !== 'undefined';
+      const key = hasHistory ? (history.state as { k?: string } | null)?.k : undefined;
+      const saved = key !== undefined ? this.scrollByEntry.get(key) : undefined;
+      if (key !== undefined && saved !== undefined) {
+        this.entryKey = key;
+        window.scrollTo(0, saved);
+      } else {
+        window.scrollTo(0, 0);
+        this.entryKey = 'e' + ++this.entryCounter + '-' + Math.random().toString(36).slice(2, 7);
+        try {
+          if (hasHistory) history.replaceState({ ...(history.state ?? {}), k: this.entryKey }, '');
+        } catch {
+          /* a sandboxed frame; the entry just starts at the top next time */
+        }
+      }
     }
     if (this.scrollToDay) {
       const id = this.scrollToDay;
@@ -2050,6 +2088,26 @@ export class App {
     }
     if (day !== original) await this.repo.saveDayUndoable(day, 'Day order changed');
     await this.render();
+  }
+
+  /** Exchange rates commit when you leave a field, like a phone setting. The
+   *  Save button still works. Focus is put back on the field you moved to. */
+  private wireFxAutoSave(): void {
+    this.root.addEventListener('change', (e) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.matches?.('.fx-rate-input, #fx-home, #fx-fee')) return;
+      setTimeout(() => {
+        const active = document.activeElement as HTMLElement | null;
+        const key = active?.id
+          ? '#' + active.id
+          : active?.classList?.contains('fx-rate-input') && active.dataset.currency
+            ? '.fx-rate-input[data-currency="' + active.dataset.currency + '"]'
+            : null;
+        void this.handleAction({ action: 'fx-save' } as DOMStringMap, el).then(() => {
+          if (key) this.root.querySelector<HTMLElement>(key)?.focus();
+        });
+      }, 0);
+    });
   }
 
   private wireSwipeRows(): void {

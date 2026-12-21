@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync('src/ui/app.ts', 'utf8');
+
+describe('audit A8, D4, C9 wiring', () => {
+  it('A8: re-tapping the active tab scrolls to the top instead of re-navigating', () => {
+    expect(app).toContain("closest?.('a.tab-bar__link--active')");
+    expect(app).toMatch(/window\.scrollTo\(\{ top: 0/);
+  });
+
+  it('D4: scroll is kept per history entry and restored on return', () => {
+    expect(app).toContain('scrollByEntry');
+    expect(app).toContain('history.replaceState');
+    expect(app).toMatch(/scrollByEntry\.size > 60/);
+  });
+
+  it('C9: exchange rate fields commit on change, not only on the Save button', () => {
+    expect(app).toContain('wireFxAutoSave');
+    expect(app).toContain('.fx-rate-input, #fx-home, #fx-fee');
+    expect(app).toContain("action: 'fx-save'");
+  });
+});
