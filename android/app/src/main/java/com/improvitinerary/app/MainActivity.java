@@ -47,6 +47,9 @@ public class MainActivity extends BridgeActivity {
         // App local plugin: the NFC tap to share and tap to read
         // behind the NfcBridge bridge (F12 sensors).
         registerPlugin(NfcBridgePlugin.class);
+        // App local plugin: the app settings opener behind the
+        // OpenSettings bridge (the permissions center's way out, F2).
+        registerPlugin(OpenSettingsPlugin.class);
         super.onCreate(savedInstanceState);
         // A share that cold started the app: deposit it before the web
         // layer's first drain of the share inbox.
