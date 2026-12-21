@@ -114,3 +114,9 @@ Built in the web layer: face down Quiet (`core/face-down.ts`, `ui/face-down.ts`)
 Native, for Fleet, none verified on a device: step count for the walked-today line (HealthKit and Health Connect behind an owned interface, read only, optional, with a free manual route); Wallet passes for boarding passes and tickets (PassKit and Google Wallet, built from data already in the app); a quick settings tile and a home screen shortcut for Add a stop; NFC read for transit passes only if a free route exists; Siri and Assistant shortcuts for "what is next". No microphone use anywhere, by owner ruling.
 
 Device checks: face down at a restaurant table with the screen going quiet and returning on pickup, no flicker when the phone is set down sideways, no effect on an Android tablet lying flat on a lap.
+
+## C9 notifications as a product: audit (Dec 21, 2026)
+
+Already built in the web and server layers: per category switches, quiet hours with an urgent bypass, daily digest, per trip mute (`core/notification-customization.ts`, Settings card), channel specs per category (`services/push-share/notificationChannels`).
+
+Native, for Fleet, none verified on a device: lock screen actions (Running late, Snooze 10, Done) per section 3 of this file; iOS time sensitive interruption level for leave-by and safety only, never for digests or comments; Android channels one per category so the system settings mirror the app; grouping by trip with a summary line; a notification never carries a booking reference or document text. Device checks: quiet hours hold a comment push and pass a safety push; Snooze 10 re-fires once.
