@@ -21393,3 +21393,23 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 .day-map__preview-btn:hover { background: var(--paper-deep); }
 .day-map__preview-btn:focus-visible { outline: 3px solid var(--leaf-strong); outline-offset: 2px; }
 .day-map__preview-btn[hidden] { display: none; }
+
+/* C3 and C4: scroll-linked large titles. The page title eases down to a compact size as the page
+   scrolls, driven by the scroll itself (no script). Browsers without scroll-driven animation keep
+   the title as it is. Never under reduced motion. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .home-head h1,
+    .settings-head h1,
+    main > header > h1.title-edit {
+      transform-origin: left center;
+      animation: large-title-collapse linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 96px;
+    }
+    @keyframes large-title-collapse {
+      from { transform: scale(1); opacity: 1; }
+      to { transform: scale(0.78); opacity: 0.92; }
+    }
+  }
+}
