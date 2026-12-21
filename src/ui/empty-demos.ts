@@ -3,8 +3,10 @@
 // Each of five empty states gains a local DOM demo that teaches the
 // move by letting the person make it once on a ghost version. Nothing
 // here touches the repo or the store; the demos are local DOM only
-// and save nothing. Ghost elements carry aria-hidden="true"; the text
-// above them is the accessible content.
+// and save nothing. The four interactive demos (empty-day, no-documents,
+// no-ideas, no-tasks) are real controls and stay in the accessibility
+// tree. Only the purely decorative no-trips looping picture is hidden
+// from the accessibility tree with aria-hidden="true".
 //
 // The spec author writes the style.css rules: this module adds class
 // names empty-demo* only and she fills the rules (listed in the hand
@@ -137,7 +139,6 @@ function noTripsDemo(): HTMLElement {
 function emptyDayDemo(container: HTMLElement): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'empty-demo empty-demo-day';
-  wrap.setAttribute('aria-hidden', 'true');
 
   const reduced = reducedMotion();
 
@@ -155,7 +156,6 @@ function emptyDayDemo(container: HTMLElement): HTMLElement {
   ghostA.setAttribute('draggable', 'true');
   ghostA.tabIndex = 0;
   ghostA.setAttribute('role', 'button');
-  ghostA.setAttribute('aria-hidden', 'true');
 
   const ghostB = document.createElement('div');
   ghostB.className = 'empty-demo-day__ghost';
@@ -163,7 +163,6 @@ function emptyDayDemo(container: HTMLElement): HTMLElement {
   ghostB.setAttribute('draggable', 'true');
   ghostB.tabIndex = 0;
   ghostB.setAttribute('role', 'button');
-  ghostB.setAttribute('aria-hidden', 'true');
 
   bench.append(ghostA, ghostB);
 
@@ -172,8 +171,6 @@ function emptyDayDemo(container: HTMLElement): HTMLElement {
   showMe.type = 'button';
   showMe.className = 'empty-demo__show-me empty-demo-day__show-me';
   showMe.textContent = DEMO_COPY.showMe;
-  showMe.setAttribute('aria-hidden', 'true');
-  showMe.tabIndex = -1;
 
   let played = false;
 
@@ -261,7 +258,6 @@ function emptyDayDemo(container: HTMLElement): HTMLElement {
 function noDocumentsDemo(container: HTMLElement): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'empty-demo empty-demo-docs';
-  wrap.setAttribute('aria-hidden', 'true');
 
   const reduced = reducedMotion();
 
@@ -274,7 +270,6 @@ function noDocumentsDemo(container: HTMLElement): HTMLElement {
   card.className = 'empty-demo-docs__card';
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
-  card.setAttribute('aria-hidden', 'true');
 
   const front = document.createElement('div');
   front.className = 'empty-demo-docs__face empty-demo-docs__face--front';
@@ -297,8 +292,6 @@ function noDocumentsDemo(container: HTMLElement): HTMLElement {
   showMe.type = 'button';
   showMe.className = 'empty-demo__show-me empty-demo-docs__show-me';
   showMe.textContent = DEMO_COPY.showMe;
-  showMe.setAttribute('aria-hidden', 'true');
-  showMe.tabIndex = -1;
 
   let flipped = false;
 
@@ -345,7 +338,6 @@ function noDocumentsDemo(container: HTMLElement): HTMLElement {
 function noIdeasDemo(container: HTMLElement): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'empty-demo empty-demo-ideas';
-  wrap.setAttribute('aria-hidden', 'true');
 
   const reduced = reducedMotion();
 
@@ -358,7 +350,6 @@ function noIdeasDemo(container: HTMLElement): HTMLElement {
   cardA.textContent = 'Sunset viewpoint';
   cardA.tabIndex = 0;
   cardA.setAttribute('role', 'button');
-  cardA.setAttribute('aria-hidden', 'true');
 
   const cardB = document.createElement('div');
   cardB.className = 'empty-demo-ideas__card';
@@ -369,8 +360,6 @@ function noIdeasDemo(container: HTMLElement): HTMLElement {
   showMe.type = 'button';
   showMe.className = 'empty-demo__show-me empty-demo-ideas__show-me';
   showMe.textContent = DEMO_COPY.showMe;
-  showMe.setAttribute('aria-hidden', 'true');
-  showMe.tabIndex = -1;
 
   const THRESHOLD = 48; // matches swap-deck swipe threshold
   let played = false;
@@ -456,7 +445,6 @@ import { COMPLETE_BEAT_MS } from './complete-motion';
 function noTasksDemo(container: HTMLElement): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'empty-demo empty-demo-tasks';
-  wrap.setAttribute('aria-hidden', 'true');
 
   const reduced = reducedMotion();
 
@@ -467,7 +455,6 @@ function noTasksDemo(container: HTMLElement): HTMLElement {
   const circle = document.createElement('button');
   circle.type = 'button';
   circle.className = 'empty-demo-tasks__circle';
-  circle.setAttribute('aria-hidden', 'true');
   circle.tabIndex = 0;
 
   const label = document.createElement('span');
