@@ -31,6 +31,8 @@ import {
 import type { VaultService } from '../services/vault';
 import { isVaultLockedError } from '../services/vault-lock';
 import { attachTiltSheen } from './tilt-sheen';
+import { askPermission } from './permission-ask';
+import { getPermissionsPort } from '../services/permissions';
 
 export const WALLET_DECK_STRINGS = {
   heading: 'Wallet',
@@ -252,6 +254,14 @@ export function mount(container: HTMLElement, options: WalletDeckOptions): Walle
     });
     root.appendChild(list);
     cleanups.push(attachTiltSheen(root, '.wallet-pass'));
+    // Phones that gate motion behind a permission (iPhone): offer it here, in context, never on open.
+    void getPermissionsPort().state('motion').then((st) => {
+      if (st !== 'prompt' || !root.isConnected) return;
+      const shine = make('button', 'wallet__shine', 'Let passes shine as you tilt');
+      shine.setAttribute('type', 'button');
+      shine.addEventListener('click', () => void askPermission('motion').then(() => shine.remove()));
+      root.insertBefore(shine, list);
+    });
   }
 
   // ---- The full screen pass ----

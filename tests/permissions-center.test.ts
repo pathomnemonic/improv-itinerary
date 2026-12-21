@@ -9,7 +9,7 @@ describe('permission actions', () => {
     expect(permissionAction('prompt').kind).toBe('request');
     expect(permissionAction('denied').kind).toBe('settings');
     expect(permissionAction('limited').kind).toBe('settings');
-    expect(permissionAction('granted').label).toBeNull();
+    expect(permissionAction('granted')).toMatchObject({ label: 'Turn off', kind: 'settings' });
     expect(permissionAction('unavailable').label).toBeNull();
   });
   it('gives every permission plain copy', () => {
@@ -34,7 +34,7 @@ describe('permissions center', () => {
     expect(document.querySelector('[data-perm="contacts"]')).toBeNull();
     expect(document.querySelector('[data-perm="camera"]')?.getAttribute('data-perm-kind')).toBe('request');
     expect(document.querySelector('[data-perm="location"]')?.getAttribute('data-perm-kind')).toBe('settings');
-    expect(document.querySelector('[data-perm="motion"]')).toBeNull();
+    expect(document.querySelector('[data-perm="motion"]')?.getAttribute('data-perm-kind')).toBe('settings');
   });
   it('a tap on Allow requests only that permission; a denied row opens settings', async () => {
     const fake = new FakePermissionsPort({ camera: 'prompt', location: 'denied' });

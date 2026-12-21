@@ -32,7 +32,7 @@ export interface PermissionAction {
 
 export function permissionAction(state: PermissionState): PermissionAction {
   switch (state) {
-    case 'granted': return { label: null, kind: 'none', status: 'On' };
+    case 'granted': return { label: 'Turn off', kind: 'settings', status: 'On' };
     case 'limited': return { label: 'Change in Settings', kind: 'settings', status: 'Some access' };
     case 'denied': return { label: 'Turn on in Settings', kind: 'settings', status: 'Off' };
     case 'prompt': return { label: 'Allow', kind: 'request', status: 'Not asked yet' };
