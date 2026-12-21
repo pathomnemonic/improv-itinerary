@@ -25,15 +25,17 @@ describe('pull down gesture', () => {
     const { target, click } = setup();
     touch(target, 'touchstart', 100);
     touch(target, 'touchmove', 160);
-    const el = document.querySelector('.pull-reveal') as HTMLElement;
+    const el = document.querySelector('.pull-down-indicator') as HTMLElement;
     expect(el.textContent).toContain('Adjust my day');
-    expect(el.dataset.pull).toBe('pulling');
+    expect(el.dataset.armed).toBe('false');
+    expect(el.querySelector('[data-hint]')?.getAttribute('data-hint')).toBe('Keep pulling');
     touch(target, 'touchmove', 230);
-    expect(el.dataset.pull).toBe('armed');
+    expect(el.dataset.armed).toBe('true');
+    expect(el.querySelector('[data-hint]')?.getAttribute('data-hint')).toBe('Release to open');
     expect(click).not.toHaveBeenCalled();
     touch(target, 'touchend', 230);
     expect(click).toHaveBeenCalledTimes(1);
-    expect(el.dataset.pull).toBe('idle');
+    expect(el.style.opacity).toBe('0');
   });
   it('releasing short of the threshold cancels cleanly', () => {
     const { target, click } = setup();
@@ -41,7 +43,7 @@ describe('pull down gesture', () => {
     touch(target, 'touchmove', 160);
     touch(target, 'touchend', 160);
     expect(click).not.toHaveBeenCalled();
-    expect((document.querySelector('.pull-reveal') as HTMLElement).dataset.pull).toBe('idle');
+    expect((document.querySelector('.pull-down-indicator') as HTMLElement).style.opacity).toBe('0');
   });
   it('pulling back up before release cancels', () => {
     const { target, click } = setup();
@@ -57,6 +59,6 @@ describe('pull down gesture', () => {
     attachPullDown(root, '[data-action="adjust-open"]');
     touch(root.querySelector('#blank') as Element, 'touchstart', 100);
     touch(root.querySelector('#blank') as Element, 'touchmove', 230);
-    expect(document.querySelector('.pull-reveal')).toBeNull();
+    expect(document.querySelector('.pull-down-indicator')).toBeNull();
   });
 });

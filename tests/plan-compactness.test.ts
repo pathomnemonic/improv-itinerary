@@ -153,11 +153,13 @@ describe('A4: Add item row resting state', () => {
 // B(c): Day map zoom control source pin
 // ---------------------------------------------------------------------------
 
-describe('B(c): Day map has no zoom control', () => {
-  it('src/ui/day-map.ts does not add a Leaflet zoom control', () => {
+describe('B(c): Day map zoom control', () => {
+  it('src/ui/day-map.ts adds a Leaflet zoom control', () => {
     const dayMapSrc = readFileSync(resolve(__dirname, '../src/ui/day-map.ts'), 'utf-8');
-    // After the fix, the L.control.zoom line is removed.
-    expect(dayMapSrc).not.toContain('L.control.zoom');
+    // A6 (mobile native audit, Dec 20, 2026) reversed the earlier
+    // removal: the Today map carries a zoom control again, added
+    // beside the map options, in the app's own control styling.
+    expect(dayMapSrc).toContain('L.control.zoom');
     // zoomControl: false is still set in the map options.
     expect(dayMapSrc).toContain('zoomControl: false');
   });

@@ -47,7 +47,7 @@ import { safeStatusHtml, currentOnline } from './safe-status';
 import { showUndoBar } from './undo-bar';
 import { showToast } from './toast';
 import { renderInlineConfirm } from './inline-confirm';
-import { attachLongPressMenu } from './long-press-menu';
+import { attachLongPressMenu, type LongPressAction } from './long-press-menu';
 import { chromeIntact, routeExpectsTabBar, RESTORE_DELAY_MS } from './chrome-restore';
 import { registerAppStateChange } from '../services/auth-native';
 import { attachSwipe } from './swipe-row';
@@ -317,7 +317,7 @@ import { dateGuard } from '../core/date-guard';
 import { jetLagFor, jetLagPlanFor } from '../core/jet-lag';
 import { generateFlightCheckins } from '../core/flight-checkin-gen';
 import { flightCarbon, tripCarbonTotal } from '../core/carbon';
-import { compensationForItem } from '../core/compensation';
+import { compensationForItem, parseDelayMinutes, parseCancellation, withDelayMinutes, withCancellation } from '../core/compensation';
 import { mealFindings } from '../core/meal-gaps';
 import { headsUpCard } from './heads-up';
 import { whatIfCard } from './what-if-card';
@@ -1125,6 +1125,7 @@ export class App {
   private adjustApplied: (AdjustApplied & { undo: import('../core/reflow').ReflowUndo }) | null = null;
   private adjustOverlay: OverlayHandle | null = null;
   private tripMenuDetach: (() => void) | null = null;
+  private journeyMenuDetach: (() => void) | null = null;
   // The Itinerary day to scroll to once it renders.
   private scrollToDay: string | null = null;
   // The country whose Essentials block to scroll to once it renders,
@@ -1484,6 +1485,44 @@ export class App {
     if (typeof root.addEventListener === 'function') attachCardMute(root, () => void this.render());
     if (typeof root.addEventListener === 'function') attachPinchZoom(root);
     if (typeof root.addEventListener === 'function') attachPullDown(root, '[data-action="adjust-open"]');
+    // A2: the long press menu on Journey stop cards and Today List
+    // rows, through the same helper the trip cards use. actionsFor
+    // follows the Plan peek's set (peekActionsFor): a booking, and a
+    // stop that is no longer planned, only ever opens; a bench item
+    // leads with Put on the day; Remove arms the two step Drop, whose
+    // confirm step renders on the stop's Plan row.
+    if (typeof root.addEventListener === 'function') {
+      this.journeyMenuDetach = attachLongPressMenu(root, {
+        rowSelector: 'article.journey__stop[data-item-id], li.day-list__row[data-item-id]',
+        actionsFor: (row) => {
+          const id = row.dataset.itemId ?? '';
+          if (!id) return [];
+          const item = this.planAllItems.find((i) => i.id === id);
+          if (!item) return [];
+          const open: LongPressAction = {
+            label: 'Open',
+            action: () => {
+              row.querySelector<HTMLElement>('button.journey__stop-select, button.day-list__row-select')?.click();
+            },
+          };
+          if (item.kind === 'booking' || item.status !== 'planned') return [open];
+          const dispatch = (action: string): void => {
+            const d = document.createElement('div').dataset;
+            d.action = action;
+            d.item = id;
+            void this.handleAction(d, row);
+          };
+          const actions: LongPressAction[] = [open];
+          if (item.kind === 'bench') {
+            actions.push({ label: 'Put on the day', action: () => dispatch('item-promote') });
+          } else if (canDemote(item)) {
+            actions.push({ label: 'Move to ideas', action: () => dispatch('item-demote') });
+          }
+          actions.push({ label: 'Remove', danger: true, action: () => dispatch('item-drop') });
+          return actions;
+        },
+      });
+    }
     if (typeof root.addEventListener === 'function') attachStopPeek(root, (id) => this.planAllItems.find((i) => i.id === id), {
       days: (id) => {
         const it = this.planAllItems.find((i) => i.id === id);
@@ -2130,7 +2169,7 @@ export class App {
   private wireSwipeRows(): void {
     this.root.addEventListener('pointerover', (e) => {
       const row = (e.target as HTMLElement | null)?.closest<HTMLElement>(
-        'li.today-checks__item:not(.swipe-row), li.packing__item:not(.swipe-row), li.idea-list__row:not(.swipe-row)',
+        'li.today-checks__item:not(.swipe-row), li.packing__item:not(.swipe-row), li.idea-list__row:not(.swipe-row), li.plan-row:not(.swipe-row)',
       );
       if (!row) return;
       const press = (sel: string) => () => row.querySelector<HTMLButtonElement>(sel)?.click();
@@ -2139,6 +2178,27 @@ export class App {
         attachSwipe(row, { onRight: press('.idea-list__add'), mirror });
       } else if (row.classList.contains('packing__item')) {
         attachSwipe(row, { onRight: press('.packing__toggle'), onLeft: press('.packing__remove'), mirror });
+      } else if (row.classList.contains('plan-row')) {
+        // A1: Plan stop rows. The primary swipe performs the row's
+        // own primary act (Promote for bench, Done for scheduled; a
+        // booking only ever opens). The secondary presses the row's
+        // Drop button, arming the two step consequence step, never
+        // an instant delete.
+        const itemId = row.querySelector<HTMLElement>('.plan-row__details')?.dataset.item ?? '';
+        const planned = !row.classList.contains('done') && !row.classList.contains('dropped');
+        const isBench = row.classList.contains('plan-row--bench');
+        const isBooking = row.classList.contains('plan-row--booking');
+        const done = (): void => {
+          const d = document.createElement('div').dataset;
+          d.action = 'item-done';
+          d.item = itemId;
+          void this.handleAction(d, row);
+        };
+        attachSwipe(row, {
+          onRight: !planned || isBooking ? undefined : isBench ? press('.bench-place') : done,
+          onLeft: row.querySelector('[data-action="item-drop"]') ? press('[data-action="item-drop"]') : undefined,
+          mirror,
+        });
       } else {
         attachSwipe(row, { onRight: press('.today-checks__complete'), mirror });
       }
@@ -15520,6 +15580,17 @@ export class App {
         '</span>' +
         bookingFormHtml(item.booking) +
         '<label>Notes <textarea name="notes" rows="3" maxlength="2000" autocomplete="off">' + esc(item.notes) + '</textarea></label>' +
+        (() => {
+          const showDelay = item.kind === 'booking' && item.booking && item.booking.subtype === 'flight' && item.booking.fromCode && item.booking.toCode;
+          if (!showDelay) return '';
+          const existingDelay = parseDelayMinutes(item.notes);
+          const existingCancelled = parseCancellation(item.notes);
+          return '<fieldset class="stop-edit__delay"><legend>Delay or cancellation</legend>' +
+            '<label>Flight delayed (minutes) <input name="delayMinutes" type="number" min="0" max="9999" step="1" autocomplete="off" value="' + (existingDelay !== null && existingDelay > 0 ? String(existingDelay) : '') + '" /></label>' +
+            '<label class="stop-edit__delay-check"><input name="flightCancelled" type="checkbox"' + (existingCancelled ? ' checked' : '') + ' /> Flight cancelled</label>' +
+            '<p class="muted stop-edit__delay-guidance">This is what the compensation note on the flight card reads.</p>' +
+            '</fieldset>';
+        })() +
         '<p class="stop-edit__err muted" role="alert" hidden></p>' +
         '<span class="stop-edit__buttons"><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-stop-cancel>Cancel</button></span></form>';
       const form = host.querySelector('form') as HTMLFormElement;
@@ -15583,7 +15654,17 @@ export class App {
           startMin = s0;
           endMin = e0;
         }
-        const notes = (form.elements.namedItem('notes') as HTMLTextAreaElement).value;
+        let notes = (form.elements.namedItem('notes') as HTMLTextAreaElement).value;
+        const delayInput = form.elements.namedItem('delayMinutes') as HTMLInputElement | null;
+        const cancelledInput = form.elements.namedItem('flightCancelled') as HTMLInputElement | null;
+        if (delayInput) {
+          const rawVal = delayInput.value.trim();
+          const delayVal = rawVal === '' ? null : Math.max(0, Math.floor(Number(rawVal)));
+          notes = withDelayMinutes(notes, delayVal !== null && Number.isFinite(delayVal) ? delayVal : null);
+        }
+        if (cancelledInput) {
+          notes = withCancellation(notes, cancelledInput.checked);
+        }
         void (async () => {
           const booking = item.booking
             ? applyKindForm(item.booking, (n) => (form.elements.namedItem(n) as HTMLInputElement | null)?.value ?? null)
