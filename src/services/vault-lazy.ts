@@ -7,6 +7,7 @@
 // use when there is no client: the service is effectively absent
 // and surfaces that depend on it degrade honestly.
 
+import type { BiometricStatus, LockableVaultService, UnlockMethod, UnlockResult } from './vault-lock';
 import type {
   VaultService,
   VaultDocument,
@@ -16,7 +17,7 @@ import type {
   VaultRecoveryInfo,
 } from './vault';
 
-export class LazyVaultService implements VaultService {
+export class LazyVaultService implements LockableVaultService {
   private factory: () => Promise<VaultService>;
   private inner: VaultService | null = null;
   private pending: Promise<VaultService> | null = null;
@@ -41,6 +42,48 @@ export class LazyVaultService implements VaultService {
       );
     }
     return this.pending;
+  }
+
+  // The lock interface. The inner service is the one that locks, so it has to
+  // be reachable through this wrapper: without these the vault view finds no
+  // way to unlock, and a boot that fell back to the lazy vault would be a vault
+  // that can never be opened. Until the inner service exists the vault reads as
+  // locked, and unlock() is what creates it.
+  private lockable(svc: VaultService | null): LockableVaultService | null {
+    const c = svc as Partial<LockableVaultService> | null;
+    return c && typeof c.isUnlocked === 'function' && typeof c.unlock === 'function' ? (c as LockableVaultService) : null;
+  }
+
+  isUnlocked(): boolean {
+    if (!this.inner) return false;
+    const l = this.lockable(this.inner);
+    return l ? l.isUnlocked() : true;
+  }
+
+  async unlock(): Promise<UnlockResult> {
+    const svc = await this.resolve();
+    const l = this.lockable(svc);
+    return l ? l.unlock() : { method: 'none' };
+  }
+
+  lock(): void {
+    this.lockable(this.inner)?.lock();
+  }
+
+  unlockMethod(): UnlockMethod | null {
+    const l = this.lockable(this.inner);
+    return l ? l.unlockMethod() : this.inner ? 'none' : null;
+  }
+
+  async biometricAvailable(): Promise<boolean> {
+    const l = this.lockable(await this.resolve());
+    return l ? l.biometricAvailable() : false;
+  }
+
+  async biometricStatus(): Promise<BiometricStatus> {
+    const l = this.lockable(await this.resolve());
+    if (l) return l.biometricStatus();
+    return { state: 'no_hardware', biometryType: '', reason: 'This vault has no lock.', code: '' } as BiometricStatus;
   }
 
   async attach(file: Blob, input: AttachInput): Promise<VaultDocument> {

@@ -15,6 +15,7 @@ import type {
 import { reflowDay } from './reflow';
 import { normalizeProtectedSpans } from './derive';
 import { durationWords, minutesToLabel } from './time';
+import { closedOnDate } from './closed-days';
 
 // ---------------------------------------------------------------------------
 // Public interface
@@ -75,6 +76,24 @@ export function gapForDropped(item: Item): { startMin: number; endMin: number } 
 }
 
 // ---------------------------------------------------------------------------
+// The usable gap
+// ---------------------------------------------------------------------------
+
+/** The part of the gap that is still ahead of now. A traveler can drop an item
+ *  that has already started, so the gap it leaves may begin in the past; a
+ *  replacement is never placed there. The start rounds up to a tidy 5 minutes
+ *  while it stays inside the gap. Null when none of the gap is left. */
+export function usableGap(
+  gap: { startMin: number; endMin: number },
+  now: number,
+): { startMin: number; endMin: number } | null {
+  if (now <= gap.startMin) return gap;
+  const start = Math.min(Math.ceil(now / 5) * 5, gap.endMin);
+  if (start >= gap.endMin) return null;
+  return { startMin: start, endMin: gap.endMin };
+}
+
+// ---------------------------------------------------------------------------
 // Ranking
 // ---------------------------------------------------------------------------
 
@@ -124,6 +143,8 @@ function rankCandidates(
   for (const idea of ideas) {
     // Duration filter: must fit in the gap.
     if (durationOf(idea) > gapLength) continue;
+    // Never offer something its own notes say is shut on this day.
+    if (closedOnDate(idea, input.dayDate)?.closed) continue;
 
     const linked = isLinkedSubstitute(idea, input.dropped.id);
     const rank = suggestRankForDate(idea, input.dayDate);
@@ -205,6 +226,11 @@ function gapOverlapsProtected(
 export function proposeReplacement(input: ReplanInput): ReplanProposal | null {
   // A gap that overlaps a protected span must not be filled.
   if (gapOverlapsProtected(input.gap, input.day)) return null;
+
+  // Only the part of the gap that is still ahead of now can be filled.
+  const usable = usableGap(input.gap, input.now);
+  if (!usable) return null;
+  input = { ...input, gap: usable };
 
   const ranked = rankCandidates(input.benchIdeas, input);
   if (ranked.length === 0) return null;

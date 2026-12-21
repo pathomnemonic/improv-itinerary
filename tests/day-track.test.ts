@@ -244,3 +244,23 @@ describe('fog of war deletion paths', () => {
     expect(appSrc).toContain('never included in any export or backup');
   });
 });
+
+describe('track recording target (debug pass H5)', () => {
+  it('reports the running target and re-targets to another day', async () => {
+    const { recordingTarget, stopRecording: stop } = await import('../src/services/track-recording');
+    const store = makeStore();
+    const watcher = makeMockWatcher();
+    startRecording(store, 'trip1', 'day-preview', watcher);
+    expect(recordingTarget()).toEqual({ tripId: 'trip1', dayId: 'day-preview' });
+    startRecording(store, 'trip1', 'day-today', watcher);
+    expect(recordingTarget()).toEqual({ tripId: 'trip1', dayId: 'day-today' });
+    stop(watcher);
+    expect(recordingTarget()).toBeNull();
+  });
+
+  it('Today only records the real day and re-targets a stale recording', () => {
+    const src = readFileSync(resolve(__dirname, '../src/ui/app.ts'), 'utf-8');
+    expect(src).toContain('locationEnabled() && previewDate === null');
+    expect(src).toContain('target.dayId !== day.id');
+  });
+});

@@ -7895,9 +7895,12 @@ export class App {
     // Fog of war: foreground track recording while Today is open.
     // Starts only when this trip's opt in is on and location is on;
     // any other state stops a recording left running.
-    if (trackEnabled && locationEnabled()) {
-      const { startRecording, isRecording } = await import('../services/track-recording');
-      if (!isRecording()) {
+    // A previewed day (not the real today) never records, and a
+    // recording left on another day is re-targeted or stopped.
+    if (trackEnabled && locationEnabled() && previewDate === null) {
+      const { startRecording, recordingTarget } = await import('../services/track-recording');
+      const target = recordingTarget();
+      if (!target || target.tripId !== trip.id || target.dayId !== day.id) {
         startRecording(this.repo.rawStore(), trip.id, day.id);
       }
     } else {
@@ -7988,7 +7991,7 @@ export class App {
                 // Replan engine: propose a replacement from the bench.
                 const replanGap = gapForDropped(target);
                 if (replanGap && detailEl) {
-                  const replanBench = items.filter(
+                  const replanBench = visible.filter(
                     (i: Item) => i.kind === 'bench' && i.startMin === null && i.status === 'planned',
                   );
                   const replanPlace = cityForDay(day, items)?.city ?? null;
@@ -8663,7 +8666,7 @@ export class App {
             // Replan engine: propose a replacement from the bench.
             const replanGap = gapForDropped(it);
             if (replanGap && detailEl) {
-              const replanBench = items.filter(
+              const replanBench = visible.filter(
                 (i: Item) => i.kind === 'bench' && i.startMin === null && i.status === 'planned',
               );
               const replanPlace = cityForDay(day, items)?.city ?? null;
