@@ -20304,3 +20304,52 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 .dp-updated { color: var(--green, #2a7); }
 .dp-removal { padding: 0.5rem 0; }
 .city-ready__dp-row { padding-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem; }
+
+/* The pass sheen (ui/tilt-sheen.ts): a foil band, fine paper grain and a
+   shadow that follow the way the phone is held, or the mouse over the card.
+   Four variables carry it; with none set the card reads level. The band is a
+   soft light, never a colour block, so the ink on the pass stays readable. */
+.wallet-pass {
+  --sheen-band: 0.5;
+  --sheen-shadow-x: 0px;
+  --sheen-shadow-y: 5px;
+  --sheen-strength: 0.35;
+  box-shadow: var(--sheen-shadow-x) var(--sheen-shadow-y) 14px rgba(60, 40, 10, 0.14);
+  overflow: hidden;
+  isolation: isolate;
+}
+.wallet-pass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--sheen-strength);
+  background:
+    radial-gradient(
+      ellipse 38% 90% at calc(var(--sheen-band) * 100%) 40%,
+      hsl(0 0% 100% / 0.85),
+      transparent 70%
+    ),
+    linear-gradient(
+      112deg,
+      transparent calc(var(--sheen-band) * 100% - 34%),
+      hsl(48 100% 78% / 0.7) calc(var(--sheen-band) * 100% - 20%),
+      hsl(160 80% 80% / 0.65) calc(var(--sheen-band) * 100% - 8%),
+      hsl(200 90% 80% / 0.7) calc(var(--sheen-band) * 100% + 4%),
+      hsl(310 80% 84% / 0.65) calc(var(--sheen-band) * 100% + 16%),
+      transparent calc(var(--sheen-band) * 100% + 34%)
+    );
+}
+.wallet-pass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.12;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0.9 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+@media (prefers-reduced-motion: reduce) {
+  .wallet-pass::before { transition: none; }
+}

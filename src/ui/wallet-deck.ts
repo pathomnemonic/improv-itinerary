@@ -30,6 +30,7 @@ import {
 } from '../services/capabilities';
 import type { VaultService } from '../services/vault';
 import { isVaultLockedError } from '../services/vault-lock';
+import { attachTiltSheen } from './tilt-sheen';
 
 export const WALLET_DECK_STRINGS = {
   heading: 'Wallet',
@@ -250,6 +251,7 @@ export function mount(container: HTMLElement, options: WalletDeckOptions): Walle
       list.appendChild(li);
     });
     root.appendChild(list);
+    cleanups.push(attachTiltSheen(root, '.wallet-pass'));
   }
 
   // ---- The full screen pass ----
