@@ -189,6 +189,39 @@ const CHECKS = [
     },
   },
   {
+    name: 'holding a stop then sliding onto a day chip lights the chip and moves the stop on release',
+    route: '#/trip/' + TRIP,
+    async run({ page, f }) {
+      const pt = await page.evaluate(() => {
+        const li = document.querySelector('li.plan-row[id^="item-"]:not(.plan-row--booking)');
+        if (!li) return null;
+        li.scrollIntoView({ block: 'center' });
+        const r = li.getBoundingClientRect();
+        return { id: li.id, x: r.left + r.width / 2, y: r.top + Math.min(24, r.height / 2) };
+      });
+      if (!pt) return ['no movable stop row found'];
+      await f.down(pt.x, pt.y);
+      await page.waitForTimeout(700);
+      const chip = await page.evaluate(() => {
+        const c = document.querySelector('.carry-days__day[data-day]');
+        if (!c) return null;
+        const r = c.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      if (!chip) { await f.up(); return ['holding a stop laid no day strip']; }
+      await f.move(chip.x, chip.y);
+      await page.waitForTimeout(150);
+      const lit = await page.evaluate(() => !!document.querySelector('.carry-days__day--over'));
+      await f.up();
+      await page.waitForTimeout(400);
+      const gone = await page.evaluate(() => !document.querySelector('.carry-days'));
+      const problems = [];
+      if (!lit) problems.push('the day chip did not light while the held stop was over it');
+      if (!gone) problems.push('the day strip stayed after release');
+      return problems;
+    },
+  },
+  {
     name: 'a plain vertical scroll swipe does not open the peek card',
     route: '#/trip/' + TRIP,
     async run({ page, f, w }) {

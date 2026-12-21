@@ -27,16 +27,32 @@ export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item |
   let sx = 0;
   let sy = 0;
   let sliding = false;
+  let heldId = '';
+  let hotChip: HTMLElement | null = null;
+  let strip: HTMLElement | null = null;
+
+  const chipAt = (x: number, y: number): HTMLElement | null =>
+    ((document.elementFromPoint(x, y) as HTMLElement | null)?.closest?.('.carry-days__day[data-day]') as HTMLElement | null) ?? null;
+  const heat = (chip: HTMLElement | null): void => {
+    if (chip === hotChip) return;
+    hotChip?.classList.remove('carry-days__day--over');
+    hotChip = chip;
+    hotChip?.classList.add('carry-days__day--over');
+  };
 
   const close = (): void => {
     card?.remove();
     card = null;
     sliding = false;
+    heat(null);
+    strip?.remove();
+    strip = null;
   };
 
   const open = (li: HTMLElement, x: number, y: number, fromTouch: boolean): void => {
     close();
     const id = li.id.replace(/^item-/, '');
+    heldId = id;
     const item = itemOf(id);
     if (!item) return;
     const has = new Set<string>();
@@ -97,6 +113,24 @@ export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item |
     card.style.left = left + 'px';
     card.style.top = Math.max(8, y - (card.offsetHeight || 140) - 12) + 'px';
     sliding = fromTouch;
+    // Holding a stop on touch also lays a strip of the other days along the bottom, within thumb reach:
+    // slide past the card onto one and let go to move the stop there.
+    if (fromTouch && mover && item.kind !== 'booking' && item.status === 'planned') {
+      const days = mover.days(id).filter((d) => d.id !== item.dayId);
+      if (days.length) {
+        strip = document.createElement('div');
+        strip.className = 'carry-days';
+        strip.setAttribute('aria-hidden', 'true');
+        for (const d of days) {
+          const c = document.createElement('div');
+          c.className = 'carry-days__day';
+          c.dataset.day = d.id;
+          c.textContent = d.label;
+          strip.appendChild(c);
+        }
+        document.body.appendChild(strip);
+      }
+    }
     (card.querySelector('button') as HTMLElement | null)?.focus();
   };
 
@@ -123,6 +157,11 @@ export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item |
     if (card && sliding) {
       const hit = document.elementFromPoint(e.clientX, e.clientY);
       for (const b of Array.from(card.querySelectorAll('.stop-peek__action'))) b.classList.toggle('stop-peek__action--hot', b === hit);
+      // Carry the stop past the card onto a day chip: let go there to move it to that day.
+      const item = itemOf(heldId);
+      const canMove = !!mover && !!item && item.kind !== 'booking' && item.status === 'planned';
+      const chip = canMove ? chipAt(e.clientX, e.clientY) : null;
+      heat(chip && chip.dataset.day !== item?.dayId ? chip : null);
     }
   };
   const up = (e: PointerEvent): void => {
@@ -131,6 +170,16 @@ export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item |
     if (card && sliding) {
       const hit = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
       sliding = false;
+      const chip = hotChip;
+      strip?.remove();
+      strip = null;
+      heat(null);
+      if (chip?.dataset.day && mover) {
+        const day = chip.dataset.day;
+        close();
+        mover.move(heldId, day);
+        return;
+      }
       if (hit?.classList.contains('stop-peek__action')) hit.click();
     }
   };
@@ -154,6 +203,12 @@ export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item |
     if (card && !(e.target as HTMLElement).closest?.('.stop-peek')) close();
   };
 
+  // Once the card is up under a held finger the slide belongs to us, not to page scrolling; without this
+  // the browser takes the touch over on the first move and cancels it.
+  const hold = (e: TouchEvent): void => {
+    if (sliding && e.cancelable) e.preventDefault();
+  };
+  root.addEventListener('touchmove', hold as EventListener, { passive: false });
   root.addEventListener('pointerdown', down as EventListener);
   root.addEventListener('pointermove', move as EventListener);
   root.addEventListener('pointerup', up as EventListener);
@@ -163,6 +218,7 @@ export function attachStopPeek(root: HTMLElement, itemOf: (id: string) => Item |
   document.addEventListener('pointerdown', outside, true);
   return () => {
     close();
+    root.removeEventListener('touchmove', hold as EventListener);
     root.removeEventListener('pointerdown', down as EventListener);
     root.removeEventListener('pointermove', move as EventListener);
     root.removeEventListener('pointerup', up as EventListener);

@@ -20494,3 +20494,8 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 .trip-proof__text { flex: 1; display: grid; gap: var(--space-1); min-width: 0; }
 .trip-proof__label { font-weight: 700; }
 .trip-proof__live { margin-top: var(--space-3); }
+
+/* Carry strip: the other days, laid along the bottom while a stop is held on touch. */
+.carry-days { position: fixed; left: var(--space-3); right: var(--space-3); bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 60; display: flex; gap: var(--space-2); overflow: hidden; padding: var(--space-2); border-radius: var(--radius-lg); background: var(--surface-raised, var(--surface)); box-shadow: var(--shadow-3, 0 8px 24px rgb(0 0 0 / 0.2)); }
+.carry-days__day { flex: 1 1 0; min-width: 0; min-height: var(--tap-min); display: grid; place-items: center; padding: 0 var(--space-2); border-radius: var(--radius-pill); border: 1px solid var(--hairline-strong); color: var(--ink-soft); font-size: var(--type-small); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.carry-days__day--over { background: var(--leaf-strong); border-color: var(--leaf-strong); color: var(--on-leaf-strong, #fff); transform: scale(1.06); }

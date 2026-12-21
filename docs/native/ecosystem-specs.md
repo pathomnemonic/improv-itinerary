@@ -44,7 +44,7 @@ lock screen previews.
 Where: the notify seam, `src/services/notify-capacitor.ts`, and
 `src/services/alert-dispatch.ts` for what to say and when.
 
-Actions on a leave-by notification: Running late, Snooze 10, Done.
+Actions on a leave-by notification: Running late, Snooze 10, Open today (the third button opens the trip's Today; it does not complete the stop, because the alert fires before arrival and carries no item identity).
 - Running late: open the app at `#/trip/<tripId>/today?late=1`; the web layer opens
   Adjust my day with the delay prefilled. It never moves a booking.
 - Snooze 10: reschedule the same notification 10 minutes later; no app launch.
