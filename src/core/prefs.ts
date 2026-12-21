@@ -33,6 +33,8 @@ export interface Prefs {
   walkPace: WalkPace;
   /** How the map is drawn: the standard look, a sketch, a watercolor or a blueprint. Device local. */
   mapArt: MapArt;
+  /** Buzz the phone for turns while following a walking route. Device local. */
+  turnHaptics: boolean;
   celebrations: Celebrations;
   /** Minutes after midnight the traveler usually gets going; earlier starts cost extra energy. */
   wakeMin: number;
@@ -72,6 +74,7 @@ export const DEFAULT_PREFS: Prefs = {
   tempUnit: 'c',
   walkPace: 'average',
   mapArt: 'standard',
+  turnHaptics: true,
   celebrations: 'full',
   wakeMin: 8 * 60,
   windDownMin: 22 * 60,
@@ -120,6 +123,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     tempUnit: oneOf(r.tempUnit, ['c', 'f'], d.tempUnit),
     walkPace: oneOf(r.walkPace, ['slow', 'average', 'fast'], d.walkPace),
     mapArt: normalizeMapArt(r.mapArt),
+    turnHaptics: typeof r.turnHaptics === 'boolean' ? r.turnHaptics : d.turnHaptics,
     celebrations: oneOf(r.celebrations, ['full', 'quiet', 'off'], d.celebrations),
     wakeMin: clamp(r.wakeMin, 4 * 60, 12 * 60, d.wakeMin),
     windDownMin: clamp(r.windDownMin, 18 * 60, 26 * 60, d.windDownMin),

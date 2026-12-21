@@ -616,6 +616,7 @@ import { GtfsFeedService } from '../services/gtfs-feed';
 import { liveCardHtml, stepsHtml } from './navigate';
 import { follow, offRouteVerdict } from '../core/navigation';
 import { announce, initialAnnouncerState } from '../core/voice-guide';
+import { initialTurnHapticState, turnHaptic } from '../core/turn-haptics';
 import { buildRideLinks } from '../core/ride-links';
 import { buildCareQuery, careFallbackResult, parseCareResponse } from '../core/care-finder';
 import type { RouteStep } from '../services/day-route';
@@ -17328,6 +17329,8 @@ export class App {
       draw();
     };
     let announcerState = initialAnnouncerState();
+    let hapticState = initialTurnHapticState();
+    let turnBuzz = getPrefs().turnHaptics;
     const speaker = typeof window !== 'undefined' && window.speechSynthesis ? window.speechSynthesis : null;
     let voiceOn = false;
     const speakText = (text: string): void => {
@@ -17356,6 +17359,11 @@ export class App {
           const voiceResult = announce(state, steps, offRoute, announcerState);
           announcerState = voiceResult.state;
           if (voiceResult.utterance) speakText(voiceResult.utterance);
+          if (turnBuzz) {
+            const hv = turnHaptic(state, steps, offRoute, hapticState);
+            hapticState = hv.state;
+            if (hv.name) void playHaptic(hv.name);
+          }
           draw();
           };
           // Voice toggle: shown only when speech synthesis exists on this platform.
@@ -17372,6 +17380,23 @@ export class App {
             });
             const followBtn = this.root.querySelector('#nav-follow');
             if (followBtn?.parentElement) followBtn.parentElement.insertBefore(voiceBtn, followBtn.nextSibling);
+          }
+          {
+            const buzzBtn = document.createElement('button');
+            buzzBtn.type = 'button';
+            buzzBtn.className = 'btn-secondary';
+            buzzBtn.id = 'nav-buzz';
+            buzzBtn.setAttribute('aria-pressed', String(turnBuzz));
+            buzzBtn.textContent = turnBuzz ? 'Turn buzzes: on' : 'Turn buzzes: off';
+            buzzBtn.addEventListener('click', () => {
+              turnBuzz = !turnBuzz;
+              setPrefs({ turnHaptics: turnBuzz });
+              buzzBtn.setAttribute('aria-pressed', String(turnBuzz));
+              buzzBtn.textContent = turnBuzz ? 'Turn buzzes: on' : 'Turn buzzes: off';
+              if (turnBuzz) void playHaptic('turnLeft');
+            });
+            const followBtn = this.root.querySelector('#nav-follow');
+            if (followBtn?.parentElement) followBtn.parentElement.insertBefore(buzzBtn, followBtn.nextSibling);
           }
           this.root.querySelector('#nav-follow')?.addEventListener('click', () => {
       if (timer) return;

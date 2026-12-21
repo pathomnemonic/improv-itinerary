@@ -96,3 +96,13 @@ Web share target is done (`public/manifest.webmanifest`, route `#/share-target`)
 Native: the iOS share extension and the Android SEND intent drop text and files
 into the inbox that `src/services/share-inbox.ts` drains. Nothing else is needed
 in the web layer.
+
+## Haptic maps: three new words (Dec 21)
+
+`HapticName` gained `turnLeft`, `turnRight` and `turnAround` (patterns in `src/core/haptic-language.ts`, decided by `src/core/turn-haptics.ts`). The phone plays them through the existing `playHaptic`; when a watch is reachable the word goes to the wrist as before.
+
+For the watch bridge and any native haptic engine (Fleet): map the three new names. Intent, not the exact buzz:
+- `turnLeft`: two firm taps with a clear gap (about a third of a second).
+- `turnRight`: three quick light taps.
+- `turnAround`: light, medium, heavy in quick succession.
+An unknown name must fall back to a single tick, never to silence and never to `warning`. Device check: walk a leg with the phone in a pocket and confirm left and right can be told apart without looking. Not verified on a device; the web layer only emits the words.
