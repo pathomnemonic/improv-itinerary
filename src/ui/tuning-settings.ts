@@ -1,3 +1,4 @@
+import { MAP_ARTS, MAP_ART_LABELS, normalizeMapArt } from '../core/map-art';
 // "Make it yours": the settings that change how the app speaks and scores, all on this device, all
 // reversible. The same idea as the Energy calibration: the app starts with a sensible estimate and the
 // traveler decides what is right for them. Every control here is wired to real behaviour (core/prefs.ts).
@@ -115,6 +116,7 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     select('tune-distance', 'Distance', p.distanceUnit, [['km', 'Kilometres'], ['mi', 'Miles']]) +
     select('tune-temp', 'Temperature', p.tempUnit, [['c', 'Celsius'], ['f', 'Fahrenheit']]) +
     select('tune-pace', 'I walk', p.walkPace, [['slow', 'Slow'], ['average', 'Average'], ['fast', 'Fast']], 'Changes the walking times the app works out for you.') +
+    select('tune-mapart', 'Map style', p.mapArt, MAP_ARTS.map((a) => [a, MAP_ART_LABELS[a]] as [string, string]), 'Draws the same map as a sketch, a watercolor or a blueprint. Works offline. Applies the next time a map opens.') +
     timeInput('tune-wake', 'My day usually starts at', String(p.wakeMin), 'Starts earlier than this cost extra Energy.') +
     timeInput('tune-lunch', 'Lunch is usually around', String(p.lunchMin), 'Used to warn when a day leaves no room to eat.') +
     timeInput('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), 'Used to warn when a day leaves no room to eat.') +
@@ -182,6 +184,7 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
   on('tune-distance', (e) => setPrefs({ distanceUnit: e.value as DistanceUnit }));
   on('tune-temp', (e) => setPrefs({ tempUnit: e.value as TempUnit }));
   on('tune-pace', (e) => setPrefs({ walkPace: e.value as WalkPace }));
+  on('tune-mapart', (e) => setPrefs({ mapArt: normalizeMapArt(e.value) }));
   on('tune-wake', (e) => setPrefs({ wakeMin: timeToMinutes(e.value) }));
   on('tune-wind', (e) => setPrefs({ windDownMin: timeToMinutes(e.value) }));
   for (const k of INTEREST_KEYS) on('tune-int-' + k, (e) => setPrefs({ interestWeights: { [k]: Number(e.value) } as never }));

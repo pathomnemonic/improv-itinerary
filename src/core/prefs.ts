@@ -3,6 +3,7 @@
 // in one module level object (like the energy scale) so every surface, pure core code included, reads
 // the same value without it being threaded through. Nothing here ever syncs or enters a share.
 
+import { normalizeMapArt, type MapArt } from './map-art';
 export type TimeFormat = '12' | '24';
 export type DistanceUnit = 'km' | 'mi';
 export type TempUnit = 'c' | 'f';
@@ -30,6 +31,8 @@ export interface Prefs {
   distanceUnit: DistanceUnit;
   tempUnit: TempUnit;
   walkPace: WalkPace;
+  /** How the map is drawn: the standard look, a sketch, a watercolor or a blueprint. Device local. */
+  mapArt: MapArt;
   celebrations: Celebrations;
   /** Minutes after midnight the traveler usually gets going; earlier starts cost extra energy. */
   wakeMin: number;
@@ -68,6 +71,7 @@ export const DEFAULT_PREFS: Prefs = {
   distanceUnit: 'km',
   tempUnit: 'c',
   walkPace: 'average',
+  mapArt: 'standard',
   celebrations: 'full',
   wakeMin: 8 * 60,
   windDownMin: 22 * 60,
@@ -115,6 +119,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     distanceUnit: oneOf(r.distanceUnit, ['km', 'mi'], d.distanceUnit),
     tempUnit: oneOf(r.tempUnit, ['c', 'f'], d.tempUnit),
     walkPace: oneOf(r.walkPace, ['slow', 'average', 'fast'], d.walkPace),
+    mapArt: normalizeMapArt(r.mapArt),
     celebrations: oneOf(r.celebrations, ['full', 'quiet', 'off'], d.celebrations),
     wakeMin: clamp(r.wakeMin, 4 * 60, 12 * 60, d.wakeMin),
     windDownMin: clamp(r.windDownMin, 18 * 60, 26 * 60, d.windDownMin),

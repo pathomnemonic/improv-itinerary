@@ -1,3 +1,5 @@
+import { applyMapArt } from '../core/map-art';
+import { getPrefs } from '../core/prefs';
 // The MapLibre day map: vector tiles from OpenFreeMap, drawn on WebGL, with the
 // same pins, route and "you are here" as the Leaflet adapter. Tiles and glyphs
 // go through the ofm:// protocol (src/services/ofm.ts) so the map works from the
@@ -45,8 +47,9 @@ export const maplibreAdapterFactory: DayMapAdapterFactory = async (canvas, model
       }
     })();
     if (!canWebgl) return null;
-    const style = await loadStyle();
-    if (!style) return null;
+    const base = await loadStyle();
+    if (!base) return null;
+    const style = applyMapArt(base, getPrefs().mapArt);
     const ml = await import('maplibre-gl');
     await import('maplibre-gl/dist/maplibre-gl.css');
     const lib = ml.default ?? ml;
