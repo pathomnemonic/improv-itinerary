@@ -317,7 +317,7 @@ import { dateGuard } from '../core/date-guard';
 import { jetLagFor, jetLagPlanFor } from '../core/jet-lag';
 import { generateFlightCheckins } from '../core/flight-checkin-gen';
 import { flightCarbon, tripCarbonTotal } from '../core/carbon';
-import { compensationForItem } from '../core/compensation';
+import { compensationForItem, parseDelayMinutes, parseCancellation, withDelayMinutes, withCancellation } from '../core/compensation';
 import { mealFindings } from '../core/meal-gaps';
 import { headsUpCard } from './heads-up';
 import { whatIfCard } from './what-if-card';
@@ -15520,6 +15520,17 @@ export class App {
         '</span>' +
         bookingFormHtml(item.booking) +
         '<label>Notes <textarea name="notes" rows="3" maxlength="2000" autocomplete="off">' + esc(item.notes) + '</textarea></label>' +
+        (() => {
+          const showDelay = item.kind === 'booking' && item.booking && item.booking.subtype === 'flight' && item.booking.fromCode && item.booking.toCode;
+          if (!showDelay) return '';
+          const existingDelay = parseDelayMinutes(item.notes);
+          const existingCancelled = parseCancellation(item.notes);
+          return '<fieldset class="stop-edit__delay"><legend>Delay or cancellation</legend>' +
+            '<label>Flight delayed (minutes) <input name="delayMinutes" type="number" min="0" max="9999" step="1" autocomplete="off" value="' + (existingDelay !== null && existingDelay > 0 ? String(existingDelay) : '') + '" /></label>' +
+            '<label class="stop-edit__delay-check"><input name="flightCancelled" type="checkbox"' + (existingCancelled ? ' checked' : '') + ' /> Flight cancelled</label>' +
+            '<p class="muted stop-edit__delay-guidance">This is what the compensation note on the flight card reads.</p>' +
+            '</fieldset>';
+        })() +
         '<p class="stop-edit__err muted" role="alert" hidden></p>' +
         '<span class="stop-edit__buttons"><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-stop-cancel>Cancel</button></span></form>';
       const form = host.querySelector('form') as HTMLFormElement;
@@ -15583,7 +15594,17 @@ export class App {
           startMin = s0;
           endMin = e0;
         }
-        const notes = (form.elements.namedItem('notes') as HTMLTextAreaElement).value;
+        let notes = (form.elements.namedItem('notes') as HTMLTextAreaElement).value;
+        const delayInput = form.elements.namedItem('delayMinutes') as HTMLInputElement | null;
+        const cancelledInput = form.elements.namedItem('flightCancelled') as HTMLInputElement | null;
+        if (delayInput) {
+          const rawVal = delayInput.value.trim();
+          const delayVal = rawVal === '' ? null : Math.max(0, Math.floor(Number(rawVal)));
+          notes = withDelayMinutes(notes, delayVal !== null && Number.isFinite(delayVal) ? delayVal : null);
+        }
+        if (cancelledInput) {
+          notes = withCancellation(notes, cancelledInput.checked);
+        }
         void (async () => {
           const booking = item.booking
             ? applyKindForm(item.booking, (n) => (form.elements.namedItem(n) as HTMLInputElement | null)?.value ?? null)

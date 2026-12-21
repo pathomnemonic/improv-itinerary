@@ -238,6 +238,78 @@ export function parseCancellation(notes: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Token writing helpers (F1B: delay entry form)
+//
+// These are the ONLY writers of the delay:NNN and cancelled tokens.
+// A token write or removal touches the token itself and at most one
+// adjacent space (the space a write appended, or the space that
+// separated the token from the text before it), so every other
+// character of the notes text is preserved byte for byte, and adding
+// then removing a token returns the original notes text exactly.
+// ---------------------------------------------------------------------------
+
+/** Remove every match of `re` from `notes`, each with one adjacent space. */
+function removeTokenOccurrences(notes: string, re: RegExp): string {
+  const g = new RegExp(re.source, 'gi');
+  const matches: { index: number; length: number }[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = g.exec(notes)) !== null) matches.push({ index: m.index, length: m[0].length });
+  let out = notes;
+  // Work from the last match backwards so earlier indices stay valid.
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const { index, length } = matches[i];
+    let start = index;
+    let end = index + length;
+    if (start > 0 && out[start - 1] === ' ') start -= 1;
+    else if (end < out.length && out[end] === ' ') end += 1;
+    out = out.slice(0, start) + out.slice(end);
+  }
+  return out;
+}
+
+/**
+ * Return a copy of `notes` carrying exactly one delay:NNN token with
+ * value `minutes`, or no token when `minutes` is null or 0. An existing
+ * token is replaced where it sits; a new one is appended at the end.
+ */
+export function withDelayMinutes(notes: string, minutes: number | null): string {
+  const re = /\bdelay:\d+\b/i;
+  if (minutes === null || minutes <= 0) {
+    return removeTokenOccurrences(notes, re);
+  }
+  const token = 'delay:' + String(minutes);
+  const match = re.exec(notes);
+  if (!match) {
+    return notes.length === 0 ? token : notes + ' ' + token;
+  }
+  // Replace the first token in place, then drop any hand typed repeats
+  // so the result carries exactly one token.
+  const replaced =
+    notes.slice(0, match.index) + token + notes.slice(match.index + match[0].length);
+  const rest = replaced.slice(match.index + token.length);
+  return replaced.slice(0, match.index + token.length) + removeTokenOccurrences(rest, re);
+}
+
+/**
+ * Return a copy of `notes` with the standalone word "cancelled" present
+ * exactly once (when `cancelled` is true) or absent (when false).
+ */
+export function withCancellation(notes: string, cancelled: boolean): string {
+  const re = /\bcancelled\b/i;
+  if (!cancelled) {
+    return removeTokenOccurrences(notes, re);
+  }
+  const match = re.exec(notes);
+  if (!match) {
+    return notes.length === 0 ? 'cancelled' : notes + ' cancelled';
+  }
+  // Keep the first occurrence where it sits; drop any hand typed repeats.
+  const head = notes.slice(0, match.index + match[0].length);
+  const rest = notes.slice(match.index + match[0].length);
+  return head + removeTokenOccurrences(rest, re);
+}
+
+// ---------------------------------------------------------------------------
 // Eligibility result
 // ---------------------------------------------------------------------------
 
