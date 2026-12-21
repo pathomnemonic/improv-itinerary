@@ -36,19 +36,28 @@ export function bookingFormHtml(booking: BookingDetails | null | undefined): str
   );
 }
 
-/** The booking with the form's kind and fields applied. Fields of kinds not chosen are cleared. */
+/** The booking with the form's kind and fields applied. With no kind
+ * picked, nothing changes except that bookingKind is removed, so an
+ * older untyped booking keeps the type specific fields it carries.
+ * Fields of other kinds are cleared only when the kind actually
+ * changed from the stored one. */
 export function applyKindForm(booking: BookingDetails, get: (name: string) => string | null): BookingDetails {
   const picked = get('bkind') ?? '';
   const next: BookingDetails = { ...booking };
   const kind = isBookingKind(picked) ? picked : undefined;
-  const keep = new Set(fieldsFor(kind).map((s) => s.key as string));
-  for (const k of BOOKING_KINDS) {
-    for (const spec of fieldsFor(k)) {
-      if (!keep.has(spec.key)) delete (next as unknown as Record<string, unknown>)[spec.key];
+  if (!kind) {
+    delete next.bookingKind;
+    return next;
+  }
+  next.bookingKind = kind;
+  if (booking.bookingKind !== kind) {
+    const keep = new Set(fieldsFor(kind).map((s) => s.key as string));
+    for (const k of BOOKING_KINDS) {
+      for (const spec of fieldsFor(k)) {
+        if (!keep.has(spec.key)) delete (next as unknown as Record<string, unknown>)[spec.key];
+      }
     }
   }
-  if (kind) next.bookingKind = kind;
-  else delete next.bookingKind;
   for (const spec of fieldsFor(kind)) {
     const raw = (get('bf-' + spec.key) ?? '').trim();
     const rec = next as unknown as Record<string, unknown>;

@@ -58,7 +58,20 @@ describe('the editor form', () => {
     expect(out.provider).toBe('Sample Lines');
     const plain = applyKindForm(out, (n) => (n === 'bkind' ? '' : null));
     expect(plain.bookingKind).toBeUndefined();
-    expect(plain.partySize).toBeUndefined();
+    expect(plain.partySize).toBe(4);
+  });
+  it('editing an old untyped train booking leaves its seat and coach intact', () => {
+    const old: BookingDetails = { ...base, serviceNumber: 'IC 221', fromName: 'North Station', toName: 'South Station', coach: 'B', seat: '14A', platform: '6' };
+    const out = applyKindForm(old, (n) => (n === 'bkind' ? '' : null));
+    expect(out.bookingKind).toBeUndefined();
+    expect(out.seat).toBe('14A');
+    expect(out.coach).toBe('B');
+    expect(out.serviceNumber).toBe('IC 221');
+    expect(out.fromName).toBe('North Station');
+    expect(out.toName).toBe('South Station');
+    expect(out.platform).toBe('6');
+    expect(out.provider).toBe('Sample Lines');
+    expect(out.subtype).toBe('transport');
   });
 });
 
