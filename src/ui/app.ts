@@ -5,6 +5,8 @@ import { mountScrubber } from './scrubber';
 import { anchorForDeadline, checkIsOpen, checkWhoLine, overdue } from '../core/checks';
 import { wireInviteCodes } from './invite-qr';
 import { mountPlanDetail } from './plan-detail';
+import { glanceCardFor } from '../core/glance-card';
+import { glanceCardHtml } from './glance-card';
 import { isPlannerKey, stepId } from '../core/planner-keys';
 import type { Repo } from '../services/repo';
 import type { SqliteRecoveryInfo } from '../services/store';
@@ -3334,42 +3336,19 @@ export class App {
   private async renderGlance(): Promise<void> {
     const glance = await this.computeGlance();
     void publishGlance(glance);
-    const glanceLine = glance
-      ? glance.currentBlock && glance.nextBlock
-        ? 'Now: ' +
-          esc(glance.currentBlock.title) +
-          ' · Next: ' +
-          esc(glance.nextBlock.title) +
-          ' at ' +
-          esc(glance.nextBlock.timeLabel)
-        : glance.currentBlock
-          ? 'Now: ' + esc(glance.currentBlock.title)
-          : glance.nextBlock
-            ? 'Next: ' +
-              esc(glance.nextBlock.title) +
-              ' at ' +
-              esc(glance.nextBlock.timeLabel)
-            : esc(glance.statusLine) + '.'
-      : '';
+    const clock = glanceClockFor(new Date(), null);
+    const card = glanceCardHtml(glanceCardFor(glance, { nowMin: clock.nowMin }));
     const body = glance
-      ? '<p class="glance__trip">' +
-        esc(glance.tripTitle) +
-        '</p>' +
-        '<p class="glance__day">' +
-        esc(glance.dayLabel) +
-        '</p>' +
-        '<p class="glance__next">' +
-        glanceLine +
-        '</p>' +
+      ? card +
         '<p><a class="settings-link" href="#/trip/' +
         glance.tripId +
         '/today">Open today<span class="settings-link__arrow" aria-hidden="true">›</span></a></p>'
-      : '<p class="muted">No trip covers today yet. When one does, its next step will show here, and on the home screen widget.</p>';
+      : card;
     this.root.innerHTML =
       '<header class="settings-head"><a href="#/">' +
       s.appName +
       '</a><h1>Today at a glance</h1></header><main class="glance-page">' +
-      '<section class="card glance-card">' +
+      '<section class="glance-card">' +
       body +
       '</section></main>';
   }

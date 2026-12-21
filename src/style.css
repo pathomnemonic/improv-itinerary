@@ -20559,3 +20559,27 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
   .plan-rail-pane__day--today .plan-rail-pane__date::after { content: ' \00b7 today'; font-weight: 500; color: var(--leaf-strong); }
   .plan-rail-pane__day--current { background: var(--surface); border-color: var(--hairline-strong); box-shadow: inset 3px 0 0 var(--leaf-strong); }
 }
+
+/* The glance card: one design for the lock screen, the watch and Today. */
+.gcard { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--hairline); color: var(--ink); }
+.gcard__dial { position: relative; flex: 0 0 auto; width: 6.5rem; height: 6.5rem; }
+.gcard__ring { width: 100%; height: 100%; }
+.gcard__track, .gcard__fill { fill: none; stroke-width: 8; }
+.gcard__track { stroke: var(--hairline-strong); }
+.gcard__fill { stroke: var(--amber); stroke-linecap: round; transition: stroke-dasharray var(--motion-medium, 300ms) var(--spring, ease-out); }
+.gcard--now .gcard__fill, .gcard--done .gcard__fill { stroke: var(--leaf-strong); }
+.gcard__count { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.gcard__num { font-size: var(--type-title); font-weight: 800; font-variant-numeric: tabular-nums; }
+.gcard__unit, .gcard__word { font-size: var(--type-caption); color: var(--ink-soft); font-weight: 600; text-align: center; }
+.gcard__words { min-width: 0; }
+.gcard__words > * { margin: 0; }
+.gcard__kicker { font-size: var(--type-caption); color: var(--ink-soft); }
+.gcard__head { font-size: var(--type-title); line-height: 1.2; overflow-wrap: anywhere; }
+.gcard__verb { font-size: var(--type-small); color: var(--ink-soft); }
+.gcard__detail { font-size: var(--type-small); color: var(--ink-soft); }
+.gcard--leave { background: var(--amber); border-color: var(--amber); color: #241a08; }
+.gcard--leave .gcard__fill { stroke: #241a08; }
+.gcard--leave .gcard__kicker, .gcard--leave .gcard__detail { color: #4a3a14; }
+.gcard--idle, .gcard--done { background: transparent; }
+.gcard__kicker { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gcard__verb { font-weight: 700; color: var(--ink); }
