@@ -62,6 +62,7 @@ import {
 import { authoredDayOrder } from '../core/day-order';
 import { allInLeaveByBreakdown, type Pacing } from '../core/leaveby';
 import { durationWords, minutesToLabelRelative } from '../core/time';
+import { timeLeftDisplay } from '../core/time-left';
 import type { Branch, Day, Item } from '../core/types';
 import { fillTargetFor, layoutTrack, nowPlacementFor } from './journey';
 import { shouldAnnouncePhase } from './departure-horizon';
@@ -458,7 +459,19 @@ export function mount(container: HTMLElement, options: TodayHeaderOptions): Toda
         sep.textContent = ' \u00b7 ';
         const rest = document.createElement('span');
         rest.textContent = row.text.slice(sepAt + 3);
-        sub.append(sep, rest);
+        // The time left is the one giant answer: a numeral drawn at display scale, with the plain
+        // sentence kept for screen readers and copy (the stylesheet hides it from the eye).
+        const big = row.key === 'now' && data.now !== null ? timeLeftDisplay(data.now.remainingMin) : null;
+        if (big) {
+          // Drawn by the stylesheet from these two attributes, so the row's text stays the plain sentence.
+          rest.className = 'sr-only';
+          sub.classList.add('today-header__sub--big');
+          sub.dataset.big = big.big;
+          sub.dataset.unit = big.unit;
+          sub.append(sep, rest);
+        } else {
+          sub.append(sep, rest);
+        }
         const name = document.createElement('span');
         name.textContent = row.text.slice(0, sepAt);
         text.append(name, sub);
@@ -482,6 +495,15 @@ export function mount(container: HTMLElement, options: TodayHeaderOptions): Toda
         fill.className = 'today-header__progress-fill';
         fill.style.width = pct + '%';
         track.appendChild(fill);
+        // The path: a marker where the stop has got to, and the next stop waiting at the far end.
+        const dot = document.createElement('span');
+        dot.className = 'today-header__progress-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        dot.style.left = pct + '%';
+        const end = document.createElement('span');
+        end.className = 'today-header__progress-end';
+        end.setAttribute('aria-hidden', 'true');
+        track.append(dot, end);
         line.appendChild(track);
       }
       if (row.key === 'leaveBy' && data.action === 'check-travel-time') {

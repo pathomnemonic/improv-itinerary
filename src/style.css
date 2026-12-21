@@ -122,6 +122,8 @@
      Values are the old px sizes divided by 16, so the rendered
      size at the default root is unchanged. */
   --type-display: 2.125rem;
+  /* The one giant answer on Today: the time left in the stop, at numeral scale. */
+  --type-numeral: clamp(3.75rem, 19vw, 6rem);
   /* Two steps the rendered app already used as literal px, which
      ignore the platform text size: the screen title (every h1, 24px)
      and the callout figure (the emergency numbers, 22px). They are rem
@@ -20381,4 +20383,57 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 }
 @media (prefers-reduced-motion: reduce) {
   .wallet-pass::before { transition: none; }
+}
+
+/* Today spike: the time left is the one giant answer, and the stop's progress is a path with a marker. */
+.today-header__sub--big::before {
+  content: attr(data-big) / "";
+  display: inline-block;
+  margin-top: var(--space-1);
+  margin-inline-end: var(--space-2);
+  color: var(--amber-text);
+  font-size: var(--type-numeral);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.today-header__sub--big::after {
+  content: attr(data-unit) / "";
+  display: inline-block;
+  color: var(--ink-soft);
+  font-size: var(--type-title);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.today-header__progress {
+  position: relative;
+  overflow: visible;
+  height: 6px;
+  margin-block: var(--space-4);
+}
+.today-header__progress-dot,
+.today-header__progress-end {
+  position: absolute;
+  top: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.today-header__progress-dot {
+  inline-size: 18px;
+  block-size: 18px;
+  background: var(--amber-bright);
+  border: 3px solid var(--surface);
+  box-shadow: 0 2px 6px rgb(var(--ink-shell-rgb) / 0.3);
+}
+.today-header__progress-end {
+  left: 100%;
+  inline-size: 12px;
+  block-size: 12px;
+  background: var(--surface);
+  border: 2px solid rgb(var(--ink-shell-rgb) / 0.4);
+  transform: translate(-100%, -50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .today-header__progress-dot { transition: left var(--motion-slow) var(--spring); }
 }
