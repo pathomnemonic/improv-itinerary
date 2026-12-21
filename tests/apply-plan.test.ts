@@ -122,3 +122,29 @@ describe('prep lines in an import go to Checks (S-372)', () => {
     expect(items.some((i) => i.title.startsWith('Walk the Alfama'))).toBe(true);
   });
 });
+
+describe('applyImportPlan atomicity (debug pass M4)', () => {
+  function failingOnThird(r: Repo): void {
+    const orig = r.saveItem.bind(r);
+    let n = 0;
+    r.saveItem = async (i) => {
+      if (++n === 3) throw new Error('disk full');
+      return orig(i);
+    };
+  }
+  it('a failure on a new trip leaves no half built trip', async () => {
+    failingOnThird(repo);
+    await expect(applyImportPlan(repo, plan(), 'tester')).rejects.toThrow('disk full');
+    expect(await repo.listTrips()).toHaveLength(0);
+  });
+  it('a failure into an existing trip puts it back as it was', async () => {
+    const ok = await applyImportPlan(repo, plan(), 'tester');
+    const before = (await repo.rawStore().allByTrip('items', ok.trip.id)).length;
+    const p = plan();
+    failingOnThird(repo);
+    const wider = { ...p, endDate: '2027-06-30', title: p.title };
+    await expect(applyImportPlan(repo, wider, 'tester', ok.trip)).rejects.toThrow();
+    expect((await repo.rawStore().allByTrip('items', ok.trip.id)).length).toBe(before);
+    expect((await repo.getTrip(ok.trip.id))?.endDate).toBe(ok.trip.endDate);
+  });
+});

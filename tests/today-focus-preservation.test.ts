@@ -192,28 +192,13 @@ const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 // --- Header -----------------------------------------------------------------
 
 describe('today header focus preservation', () => {
-  it('returns focus to the same action button after a tick', () => {
+  it('an unknown travel time draws no warning row or button', () => {
     const container = new FakeElement('div');
     const handle = mountTodayHeader(container as unknown as HTMLElement, {
       facts: buildTodayHeader(headerInput({ nowMin: 560, travelMin: null })),
       onAction: () => {},
     });
-    const before = findAll(container, 'button').find(
-      (b) => b.textContent === 'Check the travel time',
-    )!;
-    expect(before.dataset.action).toBe('check-travel-time');
-    before.focus();
-    expect(activeEl()).toBe(before);
-    handle.update({
-      facts: buildTodayHeader(headerInput({ nowMin: 561, travelMin: null })),
-      onAction: () => {},
-    });
-    const after = activeEl();
-    expect(after).not.toBe(before);
-    expect(after?.tagName).toBe('BUTTON');
-    expect(after?.dataset.action).toBe('check-travel-time');
-    expect(after?.textContent).toBe('Check the travel time');
-    expect(container.contains(after)).toBe(true);
+    expect(findAll(container, 'button')).toHaveLength(0);
     handle.destroy();
   });
 

@@ -38,6 +38,13 @@ export async function undoImport(store: Store, snap: TripSnapshot): Promise<numb
         changed++;
       }
     }
+    // Rows the import removed (a ticked drop) come back.
+    const present = new Set(now.map((r) => r.id));
+    for (const [id, old] of before) {
+      if (present.has(id)) continue;
+      await store.put(c, old as { id: string });
+      changed++;
+    }
   }
   return changed;
 }

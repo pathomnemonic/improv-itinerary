@@ -58,18 +58,16 @@ test('sample day at 9:20 AM: Now, the folded warning, and the plan leave by', ()
   const facts = buildTodayHeader(sampleInput({ nowMin: 560, travelMin: null }));
   assert.deepEqual(rowTexts(facts), [
     'Now: Feira da Ladra flea market · 40 minutes left',
-    'Leave by: Travel time unknown',
-    'Next: Tram or train to Belém is next. Its start, 10:30 AM, is fixed. ' +
-      'There are 30 minutes unscheduled before it, ' +
-      'and the plan holds that as a buffer for getting there.',
+    'Next: Tram or train to Belém · starts 10:30 AM',
   ]);
   assert.equal(facts.now?.item.title, 'Feira da Ladra flea market');
   assert.equal(facts.now?.remainingMin, 40);
   assert.equal(facts.next?.item.title, 'Tram or train to Belém');
   assert.equal(facts.next?.startMin, 630);
-  assert.equal(facts.leaveBy?.kind, 'unknown');
+  assert.equal(facts.leaveBy, null);
   assert.equal(facts.horizon.phase, 'unknown');
-  assert.equal(facts.action, 'check-travel-time');
+  // An unknown travel time is not shown: no Leave by row, no action.
+  assert.equal(facts.action, null);
   // The Prepare card's minute, from the same builder: the tram's
   // all in lead puts its leave by at 10:00 AM, the fact comparison
   // A showed as the day's only Leave by before this leg.
@@ -173,7 +171,7 @@ test('a fallback day states no Now (the Journey marker gating)', () => {
   );
   assert.equal(facts.now, null);
   assert.equal(facts.next?.item.title, 'Tram or train to Belém');
-  assert.equal(facts.leaveBy?.kind, 'unknown');
+  assert.equal(facts.leaveBy, null);
 });
 
 test('an empty day states nothing', () => {
@@ -193,7 +191,7 @@ test('an empty day states nothing', () => {
   assert.equal(facts.leaveByPlan, null);
 });
 
-test('mount: the sample header renders its three rows and the warning action', () => {
+test('mount: the sample header renders its two rows and no warning action', () => {
   installFakeDocument();
   const container = new FakeElement('div');
   const actions: string[] = [];
@@ -206,22 +204,16 @@ test('mount: the sample header renders its three rows and the warning action', (
   assert.equal(root.className, 'today-header');
   assert.equal(root.hidden, false);
   const rows = root.children.filter((c) => c.className.startsWith('today-header__row'));
-  assert.equal(rows.length, 3);
+  assert.equal(rows.length, 2);
   const texts = rows.map((row) => {
     const label = row.children[0] as unknown as FakeElement;
     const text = row.children[1] as unknown as FakeElement;
     return label.textContent + ': ' + text.textContent;
   });
   assert.deepEqual(texts, rowTexts(facts));
-  // The folded warning's action rides the Leave by row.
-  const leaveByRow = rows[1];
-  const button = leaveByRow.children[2] as unknown as FakeElement;
-  assert.equal(button.textContent, 'Check the travel time');
-  // Iteration 13 item 5: the check action is the most urgent action on
-  // the screen, so it carries the filled primary styling.
-  assert.equal(button.className, 'today-header__action btn-primary');
-  button.dispatch('click', {});
-  assert.deepEqual(actions, ['check-travel-time']);
+  // Unknown travel time draws no Leave by row and no action button.
+  assert.equal(texts.some((t) => t.includes('Travel time unknown')), false);
+  assert.deepEqual(actions, []);
   handle.destroy();
   assert.equal(container.children.length, 0);
 });

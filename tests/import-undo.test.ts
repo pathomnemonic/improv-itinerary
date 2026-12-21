@@ -27,4 +27,13 @@ describe('undo an import', () => {
     await s.put('items', { id: 'a', tripId: 't', title: 'x' });
     expect(await undoImport(s, await snapshotTrip(s, 't'))).toBe(0);
   });
+  it('puts back a row the import removed (debug pass M3)', async () => {
+    const s = new MemoryStore();
+    await s.init();
+    await s.put('items', { id: 'a', tripId: 't', title: 'x' });
+    const snap = await snapshotTrip(s, 't');
+    await s.remove('items', 'a');
+    expect(await undoImport(s, snap)).toBe(1);
+    expect(await s.get('items', 'a')).not.toBeNull();
+  });
 });

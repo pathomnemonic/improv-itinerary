@@ -249,8 +249,13 @@ export function buildTodayHeader(input: TodayHeaderInput): TodayHeaderFacts {
       // the Next line is its reason, both verbatim, so the fixed
       // start stands beside the unverified travel time and both
       // intervals are named, exactly as settled.
-      leaveBy = { kind: 'unknown', text: horizon.label };
-      next = { item: nextItem, startMin, text: horizon.detail ?? '' };
+      // Unknown travel time is not shown at all: no "Leave by" line, no
+      // warning label, no action. The Next line alone says what is coming.
+      next = {
+        item: nextItem,
+        startMin,
+        text: nextItem.title + ' · starts ' + minutesToLabelRelative(startMin),
+      };
     } else {
       next = {
         item: nextItem,
@@ -342,11 +347,11 @@ export function buildTodayHeader(input: TodayHeaderInput): TodayHeaderFacts {
     leaveBy,
     rows,
     horizon,
-    action: horizon.action,
+    action: horizon.action === 'check-travel-time' ? null : horizon.action,
     leaveByPlan,
     ariaLabel:
       rows.map((r) => r.label + ': ' + r.text).join('. ') +
-      (horizon.action === 'check-travel-time' ? '. ' + horizon.ariaLabel : ''),
+      '',
   };
 }
 
