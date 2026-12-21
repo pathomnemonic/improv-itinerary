@@ -38,7 +38,7 @@ Open the app, then choose "Load the Southeast Asia fixture" on the home screen t
 
 * All product logic lives in the portable web layer. Native capabilities sit behind the owned interfaces in `src/services`, one function signature each, so a Capacitor bridge later is a replaceable part.
 * Local storage is SQLite through the store interface. The browser engine is sql.js; the exported database bytes persist in IndexedDB so a trip survives web data eviction as well as this phase allows.
-* No model weights ship in the app. Parsing runs in tiers behind the parse interface: tier 1 rules, a tier 2 on device model stub, and a tier 3 cloud stub that makes no live calls.
+* No model weights ship in the app. Parsing runs in tiers behind the parse interface: tier 1 rules, tier 2 the phone's own model through the native plugins in the tree (Android `OnDeviceAIPlugin.kt`, iOS `OnDeviceAIPlugin.swift`), and tier 3 cloud reading through the deployed `parse-document` function, which answers not configured until the Anthropic key is set.
 * User facing strings live in `src/i18n/en.ts` from day one.
 
 Internal working documents (build log, UI spec, panel design docs, mockups) are kept in an archive outside this repo.
