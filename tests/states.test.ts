@@ -87,6 +87,14 @@ describe('empty states', () => {
   it('art is decorative svg only', () => {
     for (const k of KINDS) expect(emptyArt(k)).toContain('aria-hidden="true"');
   });
+  it('the art is a button that names its practice, with a polite line for the answer', () => {
+    for (const k of KINDS) {
+      const html = emptyArt(k);
+      expect(html).toContain('<button type="button" class="es-art-btn"');
+      expect(html).toContain('aria-label="Try it:');
+      expect(html).toContain('role="status" hidden');
+    }
+  });
   it('keeps the vault copy the vault tests expect', () => {
     expect(EMPTY_COPY['no-documents'].title).toBe('No documents yet');
   });

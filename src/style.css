@@ -20726,3 +20726,15 @@ html[data-surfaces='plain'] .wax-seal { filter: none; }
 .access-sample__time { font-size: var(--type-title); font-weight: 800; font-variant-numeric: tabular-nums; }
 .access-sample__body { flex: 1 1 auto; min-width: 0; font-size: var(--type-body); }
 .access-sample__btn { min-height: var(--tap-min); display: inline-flex; align-items: center; padding: 0 var(--space-4); border-radius: var(--radius-pill); border: 1.5px solid var(--hairline-strong); font-weight: 700; }
+
+/* Empty-state art you can touch (ui/states.ts): a small practice of the move, then one line saying what to do for real. */
+.es-try-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.es-art-btn { display: block; padding: var(--space-2); background: none; border: 0; border-radius: var(--radius-card); cursor: pointer; color: inherit; min-width: var(--tap-min); min-height: var(--tap-min); }
+.es-art-btn:hover .es-art { filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.15)); }
+.es-art-btn:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.es-art-btn[data-done] .es-art { animation: es-pop 0.55s var(--spring, ease-out); }
+.es-art-btn[data-done] .es-check { stroke-dasharray: 40; animation: es-draw 0.6s ease-out; }
+.es-try { margin: 0; max-width: 20rem; text-align: center; font-size: var(--type-small); color: var(--ink-soft); }
+.es-try[hidden] { display: none; }
+@keyframes es-pop { 0% { transform: scale(1); } 35% { transform: scale(1.14) rotate(-3deg); } 70% { transform: scale(0.97) rotate(1deg); } 100% { transform: scale(1); } }
+@keyframes es-draw { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
