@@ -2,10 +2,14 @@
 // Computes counts, cell unions, and the outline drawing list from
 // stored day tracks and the kept coverage record. No DOM, no map,
 // no network.
+//
+// When a day has a recorded track but its decoded cells set is empty,
+// the builder derives cells from the track using cellsFromTrack
+// (read time only; no stored record is written or backfilled).
 
 import type { DayTrackRecord } from './day-track';
 import { trackDistanceKm } from './day-track';
-import { computeTripCounts, decodeCells, cellFromKey } from './fog-grid';
+import { computeTripCounts, decodeCells, cellFromKey, cellsFromTrack } from './fog-grid';
 import type { KeptCoverageRecord } from './fog-grid';
 
 // ---------------------------------------------------------------------------
@@ -64,7 +68,13 @@ export function buildFootprint(input: FootprintInput): Footprint {
   for (const day of input.days) {
     if (!day.track || day.track.points.length === 0) continue;
 
-    const dayCells = decodeCells(day.cellsEncoded);
+    let dayCells = decodeCells(day.cellsEncoded);
+
+    // THE FIX: when a day has a track but its stored cells are empty,
+    // derive cells from the track points at read time.
+    if (dayCells.size === 0) {
+      dayCells = cellsFromTrack(day.track.points);
+    }
 
     rows.push({
       date: day.date,

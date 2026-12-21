@@ -5,7 +5,10 @@ import type { FootprintInput } from '../src/core/footprint';
 import { mount } from '../src/ui/footprint';
 import {
   encodeCells,
+  decodeCells,
   cellKey,
+  cellFromKey,
+  cellsFromTrack,
   computeTripCounts,
 } from '../src/core/fog-grid';
 import { trackDistanceKm, type DayTrackRecord } from '../src/core/day-track';
@@ -223,3 +226,208 @@ describe('S11. Outline drawing', () => {
 
   // Negative control: the view does not exist at this head
 });
+
+// ---------------------------------------------------------------------------
+// G1. Track only day: derive cells from track when cellsEncoded is empty
+// ---------------------------------------------------------------------------
+
+describe('G1. Track only day', () => {
+  it('a day with a track and empty cellsEncoded yields cellCount equal to cellsFromTrack', () => {
+    // Fictional track that crosses cell boundaries: a walk in an invented town
+    const trackOnlyTrack = makeTrack('d-trackonly', 't-test', [
+      { lat: 38.7200, lng: -9.1400, t: 0 },
+      { lat: 38.7155, lng: -9.1400, t: 60000 }, // ~500m south
+    ]);
+    const derivedCells = cellsFromTrack(trackOnlyTrack.points);
+    // Confirm the track actually crosses cell boundaries
+    expect(derivedCells.size).toBeGreaterThan(0);
+
+    const input: FootprintInput = {
+      days: [
+        { date: '2027-04-10', track: trackOnlyTrack, cellsEncoded: '' },
+      ],
+      kept: null,
+    };
+    const fp = buildFootprint(input);
+
+    // Row cellCount equals the derived set size
+    expect(fp.rows).toHaveLength(1);
+    expect(fp.rows[0].cellCount).toBe(derivedCells.size);
+    expect(fp.rows[0].cellCount).toBeGreaterThan(0);
+
+    // Trip union includes the derived cells
+    expect(fp.tripCellCount).toBe(derivedCells.size);
+    for (const key of derivedCells) {
+      expect(fp.tripCells.has(key)).toBe(true);
+    }
+
+    // Outline carries entries for the derived cells
+    expect(fp.outline.length).toBeGreaterThan(0);
+    const outlineTripKeys = new Set(
+      fp.outline.filter((e) => !e.kept).map((e) => cellKey(e.cx, e.cy)),
+    );
+    for (const key of derivedCells) {
+      const { cx, cy } = cellFromKey(key);
+      expect(outlineTripKeys.has(cellKey(cx, cy))).toBe(true);
+    }
+  });
+
+  // Negative control: on the code at head ed4b49e5, the same input yields
+  // cellCount 0 and no outline entries, because buildFootprint uses
+  // decodeCells('') which returns an empty set, with no derivation fallback.
+});
+
+// ---------------------------------------------------------------------------
+// G2. Stored record wins
+// ---------------------------------------------------------------------------
+
+describe('G2. Stored record wins', () => {
+  it('a day with a non-empty cellsEncoded uses the stored set, not the derived set', () => {
+    // Fictional track
+    const storedTrack = makeTrack('d-stored', 't-test', [
+      { lat: 38.7200, lng: -9.1400, t: 0 },
+      { lat: 38.7155, lng: -9.1400, t: 60000 },
+    ]);
+    const derivedCells = cellsFromTrack(storedTrack.points);
+
+    // A stored set that is intentionally different from the derived set
+    const storedSet = new Set([cellKey(999, 888), cellKey(997, 886)]);
+    // Confirm the stored set differs from derived
+    expect(derivedCells.size).not.toBe(storedSet.size);
+
+    const input: FootprintInput = {
+      days: [
+        { date: '2027-04-11', track: storedTrack, cellsEncoded: encodeCells(storedSet) },
+      ],
+      kept: null,
+    };
+    const fp = buildFootprint(input);
+
+    // Row uses the stored count, not the derived count
+    expect(fp.rows[0].cellCount).toBe(storedSet.size);
+
+    // Trip union is the stored set
+    expect(fp.tripCellCount).toBe(storedSet.size);
+    for (const key of storedSet) {
+      expect(fp.tripCells.has(key)).toBe(true);
+    }
+
+    // Outline uses stored set entries
+    const outlineKeys = new Set(
+      fp.outline.filter((e) => !e.kept).map((e) => cellKey(e.cx, e.cy)),
+    );
+    for (const key of storedSet) {
+      const { cx, cy } = cellFromKey(key);
+      expect(outlineKeys.has(cellKey(cx, cy))).toBe(true);
+    }
+  });
+
+  // Negative control: the stored record already won at head ed4b49e5; this
+  // gate confirms the fix does not break that existing behavior.
+});
+
+// ---------------------------------------------------------------------------
+// G3. No track, no cells
+// ---------------------------------------------------------------------------
+
+describe('G3. No track, no cells', () => {
+  it('a day with no track and empty cellsEncoded stays at zero', () => {
+    const input: FootprintInput = {
+      days: [
+        { date: '2027-04-12', track: null, cellsEncoded: '' },
+      ],
+      kept: null,
+    };
+    const fp = buildFootprint(input);
+
+    // No rows (no track)
+    expect(fp.rows).toHaveLength(0);
+    // Trip union is empty
+    expect(fp.tripCellCount).toBe(0);
+    // Outline is empty
+    expect(fp.outline).toHaveLength(0);
+  });
+
+  // Negative control: this was already the behavior at head ed4b49e5; the
+  // gate confirms the fix does not alter it.
+});
+
+// ---------------------------------------------------------------------------
+// G4. Kept coverage unchanged
+// ---------------------------------------------------------------------------
+
+describe('G4. Kept coverage unchanged', () => {
+  it('keptCellCount and keptTripCount are unchanged by a track only day', () => {
+    // Fictional track that will derive cells
+    const trackOnlyTrack = makeTrack('d-kepttest', 't-test', [
+      { lat: 38.7200, lng: -9.1400, t: 0 },
+      { lat: 38.7155, lng: -9.1400, t: 60000 },
+    ]);
+    const derivedCells = cellsFromTrack(trackOnlyTrack.points);
+    expect(derivedCells.size).toBeGreaterThan(0);
+
+    // Pick a kept cell that does NOT overlap with derived cells, and one that does
+    const derivedKeys = Array.from(derivedCells);
+    const overlappingKeptKey = derivedKeys[0];
+    const nonOverlappingKeptKey = cellKey(1, 1); // very unlikely to overlap
+    expect(derivedCells.has(nonOverlappingKeptKey)).toBe(false);
+
+    const keptRecord = {
+      id: 'fog-kept' as const,
+      cells: encodeCells(new Set([overlappingKeptKey, nonOverlappingKeptKey])),
+      keptTripCount: 3,
+    };
+
+    // Input WITH the track only day
+    const inputWith: FootprintInput = {
+      days: [
+        { date: '2027-04-13', track: trackOnlyTrack, cellsEncoded: '' },
+      ],
+      kept: keptRecord,
+    };
+    const fpWith = buildFootprint(inputWith);
+
+    // Input WITHOUT the track only day (no days at all)
+    const inputWithout: FootprintInput = {
+      days: [],
+      kept: keptRecord,
+    };
+    const fpWithout = buildFootprint(inputWithout);
+
+    // Kept cell count and trip count are the same
+    expect(fpWith.keptCellCount).toBe(fpWithout.keptCellCount);
+    expect(fpWith.keptTripCount).toBe(fpWithout.keptTripCount);
+    expect(fpWith.keptCellCount).toBe(2);
+    expect(fpWith.keptTripCount).toBe(3);
+
+    // Kept only set shrinks: the overlapping key is now also in the trip union,
+    // so it leaves the kept only set. The non-overlapping key remains.
+    expect(fpWithout.keptOnlyCells.size).toBe(2); // both are kept only when no trip cells
+    expect(fpWith.keptOnlyCells.has(nonOverlappingKeptKey)).toBe(true);
+    expect(fpWith.keptOnlyCells.has(overlappingKeptKey)).toBe(false);
+    expect(fpWith.keptOnlyCells.size).toBe(fpWithout.keptOnlyCells.size - 1);
+  });
+
+  // Behavior pinned: the kept only set shrinks by any kept cell the derived
+  // day now also covers. The kept cells themselves and their count do not change.
+  //
+  // Negative control: at head ed4b49e5 the track only day derived no cells,
+  // so the overlapping key would remain in keptOnlyCells. With the fix it
+  // correctly leaves keptOnlyCells because the derived trip cells now cover it.
+});
+
+// ---------------------------------------------------------------------------
+// G5. Carried suites pass
+// ---------------------------------------------------------------------------
+
+// G5 is verified by running the full suite. No existing expectation in the
+// carried tests pinned the zero for a track only day (the fixture inputs in
+// S9/S10/S11 all supply non-empty cellsEncoded), so no existing expectation
+// needed correction. See (a) in the hand back.
+
+// ---------------------------------------------------------------------------
+// G6. Full suite and tsc pass
+// ---------------------------------------------------------------------------
+
+// G6 is verified by running npm test and npx tsc --noEmit. I cannot run the
+// suite in this environment. The tests are ready to run. See the hand back.
