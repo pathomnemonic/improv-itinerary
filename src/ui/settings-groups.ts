@@ -27,7 +27,7 @@ export function isSettingsGroup(v: string | undefined): v is SettingsGroupKey {
 export function groupOfCard(className: string): SettingsGroupKey | null {
   const has = (...names: string[]): boolean => names.some((n) => className.split(/\s+/).includes(n));
   if (has('settings-card--profile', 'settings-card--traveler')) return 'you';
-  if (has('settings-card--appearance', 'settings-card--calm', 'settings-card--hand')) return 'look';
+  if (has('settings-card--appearance', 'settings-card--access', 'settings-card--calm', 'settings-card--hand')) return 'look';
   if (
     has(
       'settings-card--location',

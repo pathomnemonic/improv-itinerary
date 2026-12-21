@@ -20686,3 +20686,43 @@ ul.settings-hub.plain > li { border: 0; padding: 0; background: none; box-shadow
 }
 .point-home__arrow::after { content: ''; position: absolute; inset: calc(50% - 4px); border-radius: 50%; background: #b8893a; box-shadow: 0 0 0 1px #7a5a1c; }
 .point-home__arrow--on { box-shadow: 0 0 0 4px #d6a74a, 0 0 0 6px #7a5a1c, 0 0 14px 3px rgb(214 167 74 / 0.7), inset 0 2px 4px rgb(60 40 10 / 0.25); }
+
+/* Reading and comfort (Settings): the app's accessibility choices, drawn as attributes on <html>
+   by ui/display-prefs.ts. Each one only adds to what the phone already asks for. */
+html[data-text='largest'] { --root-scale: 140%; }
+html[data-targets='large'] { --tap-min: 56px; }
+
+html[data-contrast='high'] {
+  --ink-soft: var(--ink);
+  --muted: var(--ink);
+  --hairline: color-mix(in srgb, var(--ink) 55%, transparent);
+  --hairline-strong: var(--ink);
+}
+html[data-contrast='high'] :focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
+html[data-contrast='high'] .muted { color: var(--ink); }
+@media (prefers-contrast: more) {
+  html:not([data-contrast]) {
+    --ink-soft: var(--ink);
+    --muted: var(--ink);
+    --hairline: color-mix(in srgb, var(--ink) 55%, transparent);
+    --hairline-strong: var(--ink);
+  }
+}
+
+html[data-motion='calm'] { scroll-behavior: auto; }
+html[data-motion='calm'] *, html[data-motion='calm'] *::before, html[data-motion='calm'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Plain surfaces: no grain, creases, tear lines, cut corners or shine. */
+html[data-surfaces='plain'] .wallet-pass { background-image: none; }
+html[data-surfaces='plain'] .wallet-pass::before, html[data-surfaces='plain'] .wallet-pass::after,
+html[data-surfaces='plain'] .card.day::after, html[data-surfaces='plain'] .today-header::before { display: none; }
+html[data-surfaces='plain'] .today-header { clip-path: none; background: var(--surface); }
+html[data-surfaces='plain'] .wax-seal { filter: none; }
+
+.access-sample { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); margin: var(--space-3) 0; border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--hairline); }
+.access-sample__time { font-size: var(--type-title); font-weight: 800; font-variant-numeric: tabular-nums; }
+.access-sample__body { flex: 1 1 auto; min-width: 0; font-size: var(--type-body); }
+.access-sample__btn { min-height: var(--tap-min); display: inline-flex; align-items: center; padding: 0 var(--space-4); border-radius: var(--radius-pill); border: 1.5px solid var(--hairline-strong); font-weight: 700; }

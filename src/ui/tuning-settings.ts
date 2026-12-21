@@ -11,6 +11,10 @@ import {
   type Celebrations,
   type Density,
   type TextSize,
+  type Contrast,
+  type MotionPref,
+  type Surfaces,
+  type Targets,
   type InterestKey,
   type DistanceUnit,
   type TempUnit,
@@ -84,6 +88,23 @@ function interestsHtml(w: Record<InterestKey, number>): string {
   );
 }
 
+/** Reading and comfort: the accessibility choices, each with a live sample above them. */
+export function accessSettingsHtml(): string {
+  const p = getPrefs();
+  return (
+    '<section class="card settings-card settings-card--access"><h2>Reading and comfort</h2>' +
+    '<p class="muted">Changes apply at once and stay on this device. They sit on top of your phone\'s own settings.</p>' +
+    '<div class="access-sample" aria-hidden="true"><span class="access-sample__time">9:40</span><span class="access-sample__body"><b>Tram 28 to Alfama</b><br /><span class="muted">Leave by 9:25 · 12 min walk</span></span><span class="access-sample__btn">Open</span></div>' +
+    select('tune-textsize', 'Text size', p.textSize, [['standard', 'Standard'], ['large', 'Large'], ['larger', 'Larger'], ['largest', 'Largest']]) +
+    select('tune-contrast', 'Contrast', p.contrast, [['standard', 'Standard'], ['high', 'Stronger']], 'Darker text and clear borders everywhere.') +
+    select('tune-motion', 'Motion', p.motion, [['system', 'Follow my phone'], ['calm', 'Always calm']], 'Calm turns off every animation, even if your phone allows them.') +
+    select('tune-surfaces', 'Surfaces', p.surfaces, [['paper', 'Paper'], ['plain', 'Plain']], 'Plain removes grain, creases, tear lines, cut corners and shine.') +
+    select('tune-targets', 'Touch targets', p.targets, [['standard', 'Standard'], ['large', 'Large']], 'Bigger buttons and rows that are easier to hit.') +
+    '<h3>With a screen reader</h3><p class="muted">Every screen is labelled. Each stop reads its kind, time and title in that order, and every swipe or drag has a button that does the same thing. Decorative drawings are skipped.</p>' +
+    '</section>'
+  );
+}
+
 export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []): string {
   const p = getPrefs();
   return (
@@ -99,7 +120,6 @@ export function tuningSettingsHtml(suggestions: readonly PrefSuggestion[] = []):
     timeInput('tune-dinner', 'Dinner is usually around', String(p.dinnerMin), 'Used to warn when a day leaves no room to eat.') +
     timeInput('tune-wind', 'I usually wind down by', String(p.windDownMin), 'Finishing later than this costs extra Energy.') +
     select('tune-celebrate', 'Celebrations', p.celebrations, [['full', 'Full'], ['quiet', 'Cards only'], ['off', 'Off']], 'Full adds confetti. Cards only keeps the end of day card.') +
-    select('tune-textsize', 'Text size', p.textSize, [['standard', 'Standard'], ['large', 'Large'], ['larger', 'Larger']], 'Makes the words in the app bigger. Your phone\'s own text size setting still applies on top.') +
     select('tune-density', 'Spacing', p.density, [['comfortable', 'Comfortable'], ['standard', 'Standard'], ['compact', 'Compact']], 'How much room the screens give each row.') +
     select('tune-bench', 'Ideas under each day', p.benchFold, [['auto', 'Long trips'], ['open', 'Open'], ['folded', 'Folded']], 'Long trips scroll a lot. Folded Ideas stay one tap away.') +
     toggle('tune-quiet', 'Quiet mode', p.quiet, 'Hides the greeting, seasonal and phrase lines, tips and celebrations.') +
@@ -172,6 +192,10 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
     setPrefs({ textSize: e.value as TextSize });
     applyDisplayPrefs();
   });
+  on('tune-contrast', (e) => { setPrefs({ contrast: e.value as Contrast }); applyDisplayPrefs(); });
+  on('tune-motion', (e) => { setPrefs({ motion: e.value as MotionPref }); applyDisplayPrefs(); });
+  on('tune-surfaces', (e) => { setPrefs({ surfaces: e.value as Surfaces }); applyDisplayPrefs(); });
+  on('tune-targets', (e) => { setPrefs({ targets: e.value as Targets }); applyDisplayPrefs(); });
   on('tune-density', (e) => {
     setPrefs({ density: e.value as Density });
     applyDisplayPrefs();
@@ -187,6 +211,7 @@ export function wireTuningSettings(root: ParentNode, onChange: () => void, sugge
   root.querySelector('#tune-reset')?.addEventListener('click', () => {
     resetPrefs();
     setPrefs({ ...DEFAULT_PREFS });
+    applyDisplayPrefs();
     onChange();
   });
 }

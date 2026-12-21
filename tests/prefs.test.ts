@@ -80,3 +80,18 @@ describe('text size (audit E12)', () => {
     expect(attrs.has('data-text')).toBe(false);
   });
 });
+
+describe('reading and comfort prefs', () => {
+  it('defaults leave the designed look alone', () => {
+    expect(DEFAULT_PREFS.contrast).toBe('standard');
+    expect(DEFAULT_PREFS.motion).toBe('system');
+    expect(DEFAULT_PREFS.surfaces).toBe('paper');
+    expect(DEFAULT_PREFS.targets).toBe('standard');
+  });
+  it('reads stored values and refuses junk', () => {
+    const p = normalizePrefs({ textSize: 'largest', contrast: 'high', motion: 'calm', surfaces: 'plain', targets: 'large' });
+    expect([p.textSize, p.contrast, p.motion, p.surfaces, p.targets]).toEqual(['largest', 'high', 'calm', 'plain', 'large']);
+    const q = normalizePrefs({ contrast: 'loud', motion: 1, surfaces: null, targets: 'huge' });
+    expect([q.contrast, q.motion, q.surfaces, q.targets]).toEqual(['standard', 'system', 'paper', 'standard']);
+  });
+});

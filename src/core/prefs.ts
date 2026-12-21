@@ -8,7 +8,11 @@ export type DistanceUnit = 'km' | 'mi';
 export type TempUnit = 'c' | 'f';
 export type WalkPace = 'slow' | 'average' | 'fast';
 /** full: confetti and the backpacker. quiet: the cards, no confetti. off: none of it. */
-export type TextSize = 'standard' | 'large' | 'larger';
+export type TextSize = 'standard' | 'large' | 'larger' | 'largest';
+export type Contrast = 'standard' | 'high';
+export type MotionPref = 'system' | 'calm';
+export type Surfaces = 'paper' | 'plain';
+export type Targets = 'standard' | 'large';
 export type Density = 'comfortable' | 'standard' | 'compact';
 export type Celebrations = 'full' | 'quiet' | 'off';
 /** Ideas under each itinerary day: auto folds them on long trips, open or folded forces it. */
@@ -46,6 +50,14 @@ export interface Prefs {
   density: Density;
   /** The app's own text size, for a traveler who wants it bigger than the phone gives. */
   textSize: TextSize;
+  /** Stronger text and borders than the designed palette. */
+  contrast: Contrast;
+  /** Follow the phone's reduce motion setting, or keep the app calm whatever the phone says. */
+  motion: MotionPref;
+  /** Paper grain, creases, tear lines and cut corners, or plain flat surfaces. */
+  surfaces: Surfaces;
+  /** Touch targets at the designed size, or larger. */
+  targets: Targets;
   /** One switch for a calmer app: no greeting, seasonal or phrase lines, tips, Energy, or celebrations. */
   quiet: boolean;
   benchFold: BenchFold;
@@ -68,6 +80,10 @@ export const DEFAULT_PREFS: Prefs = {
   cloudReplan: true,
   density: 'standard',
   textSize: 'standard',
+  contrast: 'standard',
+  motion: 'system',
+  surfaces: 'paper',
+  targets: 'standard',
   quiet: false,
   benchFold: 'auto',
 };
@@ -124,7 +140,11 @@ export function normalizePrefs(raw: unknown): Prefs {
     showGreeting: typeof r.showGreeting === 'boolean' ? r.showGreeting : d.showGreeting,
     cloudReplan: typeof r.cloudReplan === 'boolean' ? r.cloudReplan : d.cloudReplan,
     density: oneOf(r.density, ['comfortable', 'standard', 'compact'], d.density),
-    textSize: oneOf(r.textSize, ['standard', 'large', 'larger'], d.textSize),
+    textSize: oneOf(r.textSize, ['standard', 'large', 'larger', 'largest'], d.textSize),
+    contrast: oneOf(r.contrast, ['standard', 'high'], d.contrast),
+    motion: oneOf(r.motion, ['system', 'calm'], d.motion),
+    surfaces: oneOf(r.surfaces, ['paper', 'plain'], d.surfaces),
+    targets: oneOf(r.targets, ['standard', 'large'], d.targets),
     quiet: typeof r.quiet === 'boolean' ? r.quiet : d.quiet,
     benchFold: oneOf(r.benchFold, ['auto', 'open', 'folded'], d.benchFold),
   };

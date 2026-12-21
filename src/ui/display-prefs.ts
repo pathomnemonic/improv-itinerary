@@ -11,6 +11,14 @@ export function applyDisplayPrefs(doc: Document | undefined = (globalThis as { d
   else el.setAttribute('data-density', p.density);
   if (p.textSize === 'standard') el.removeAttribute('data-text');
   else el.setAttribute('data-text', p.textSize);
+  const flag = (name: string, on: boolean, value: string): void => {
+    if (on) el.setAttribute(name, value);
+    else el.removeAttribute(name);
+  };
+  flag('data-contrast', p.contrast === 'high', 'high');
+  flag('data-motion', p.motion === 'calm', 'calm');
+  flag('data-surfaces', p.surfaces === 'plain', 'plain');
+  flag('data-targets', p.targets === 'large', 'large');
   if (p.quiet) el.setAttribute('data-quiet', 'on');
   else el.removeAttribute('data-quiet');
 }

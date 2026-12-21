@@ -335,7 +335,7 @@ import { moneyCustomsFor } from '../data/money-customs';
 import { passportCard } from './passport-card';
 import { packingAdviceCard } from './packing-advice';
 import { packingAdvice } from '../core/packing-advice';
-import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
+import { accessSettingsHtml, tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
 import { permissionsCenterHtml, readPermissionStates, wirePermissionsCenter } from './permissions-center';
 import { suggestPrefs, type PrefSuggestion } from '../core/learned-prefs';
 import { awardsFor, postcardsFor } from '../core/postcards';
@@ -3509,6 +3509,7 @@ export class App {
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
+      accessSettingsHtml() +
       tuningSettingsHtml(tuneSuggestions) +
       permissionsCenterHtml(permStates) +
       hiddenCardsHtml() +
