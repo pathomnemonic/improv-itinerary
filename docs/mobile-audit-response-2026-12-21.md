@@ -22,7 +22,7 @@ Response to `docs/mobile-native-audit-2026-12-20.md`. Only the items marked CLAU
 
 ## Housekeeping noted
 
-The stale "four/five tabs" comments and the dead `item-more` and `planOverflowId` handlers named in the audit appendix are not swept yet; they go with the next change that touches the tab bar.
+The stale tab-count comment and the dead `item-more` handler are swept (Dec 21). `planOverflowId` stays: the drop-confirm flow still uses it.
 
 # Feature completeness audit: response (Dec 21, 2026)
 
@@ -45,3 +45,10 @@ Response to `docs/feature-completeness-audit-2026-12-20.md`, CLAUDE rows only. T
 - Rows 65 to 68, 101 (widgets, Live Activities, watch, voice intents, Android share and photo access): native, with the mobile audit's E-series.
 - Rows 42, 99 and 100 (vault document reading, second language, three pane planner): programmes, not slices; none will land before Dec 27.
 - Rows judged out of scope in the audit (reviews, social, marketplace, price tracking, loyalty, bank feeds and the like): I agree with each judgment as written.
+
+## Update, Dec 21 (later)
+
+- **H3 Forgot PIN:** needs a passing biometric check, or, with no biometrics, a signed in account; otherwise no reset. Caveat: the no-biometric case trusts the existing session, not a fresh sign in.
+- **E12 text size:** Settings, Make it yours, has Standard, Large and Larger; checked at 320 px with no horizontal overflow.
+- **Row 20, now built:** structured fields for every booking type (train, bus, ferry, cruise, car, taxi, transfer, event, restaurant, activity), table driven in `src/core/booking-fields.ts`; see `docs/import-format.md`.
+- **Feedback `app_id`:** the client sends `app_id='improv'`. Apply the `app_id` migration before the `delete_my_app_data` change; rows written earlier have a null `app_id` and the scoped delete skips them.

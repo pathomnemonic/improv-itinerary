@@ -4300,13 +4300,12 @@ export class App {
     });
   }
 
-  // ---------- App chrome: the four tabs and their section strips ----------
+  // ---------- App chrome: the five tabs and their section strips ----------
   //
-  // Navigation (clean round IA consensus, UI-SPEC.md): four bottom
-  // tabs. Today is the live day. Plan is the itinerary and builder,
-  // with the bench and Highlights and Learn the trip as its sections.
-  // Kit groups Tasks (checks, readiness, packing), Documents,
-  // Essentials, and Money. Trip holds companions and group votes,
+  // Navigation: five bottom tabs. Today is the live day. Itinerary
+  // is the plan and builder, with the bench as a section. Wallet
+  // (Kit) groups Tasks (checks, readiness, packing), Documents,
+  // Essentials, and Money. Explore holds Highlights and Learn. Trip holds companions and group votes,
   // Share my itinerary and exports, Memories, and Settings. Every
   // older route keeps working; the tabs and strips are presentation
   // over the same routes, never a second copy of a feature.
@@ -12926,7 +12925,7 @@ export class App {
     // only the actions that live inside it (its own toggle, and the
     // drop pair, whose armed state holds the overflow open). Any
     // other action closes it.
-    if (action !== 'item-more' && action !== 'item-drop' && action !== 'item-drop-confirm') {
+    if (action !== 'item-drop' && action !== 'item-drop-confirm') {
       this.planOverflowId = null;
     }
     if (action === 'build-bench-dismiss') {
@@ -14662,14 +14661,6 @@ export class App {
         // Learning is optional.
       }
       await this.setItemStatus(data.item, 'done');
-      await this.render();
-      return;
-    }
-    if (action === 'item-more' && data.item) {
-      // The row's overflow toggle: open this row's secondary
-      // actions, or close them if this row is the open one. No
-      // state outside the session changes.
-      this.planOverflowId = this.planOverflowId === data.item ? null : data.item;
       await this.render();
       return;
     }
