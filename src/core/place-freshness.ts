@@ -77,22 +77,6 @@ export function detectFindings(
   const timeConfirmations = confirmations.filter(
     (c) => c.itemId === itemId && c.field === 'time',
   );
-  const hoursStaleByConfirmation = timeConfirmations.some(
-    (c) => c.value !== null && itemFacts.costText !== undefined,
-    // Actually: the confirmation's value must not match the item's
-    // current field value. The confirmation binds to the 'time' field
-    // value from fieldConfirmationValue. We receive the confirmation
-    // as-is; a stale confirmation is one whose value is not null but
-    // differs from what it was bound to. Since we receive the
-    // confirmation records, the caller is responsible for providing
-    // the current field values. For the pure detector, we check
-    // against the item's facts.
-  );
-
-  // Simpler: a time confirmation whose value is not null and doesn't
-  // match indicates staleness. The confirmation value is opaque here;
-  // we need the caller to tell us the current time field value.
-  // For the detector, we check if the enrichment record is old.
   if (hoursStaleByAge && cached) {
     findings.push({
       itemId,
@@ -106,7 +90,7 @@ export function detectFindings(
     });
   }
 
-  // Also stale if any time confirmation's bound value changed.
+  // A time confirmation with no bound value leaves the field stale.
   for (const c of timeConfirmations) {
     if (c.value === null) {
       // Unbound confirmation: never confers certainty, field is stale.
@@ -163,27 +147,6 @@ export function detectFindings(
   // --- changed (price) ---
   // PlaceEnrichment does not carry a price fact, so price findings
   // come from confirmations alone.
-  const priceConfirmations = confirmations.filter(
-    (c) => c.itemId === itemId && c.field === 'cancellation-deadline',
-    // Note: the needs-check fields do not include a 'price' field directly.
-    // The cost text is not a NeedsCheckFieldKind. For the detector,
-    // we look for confirmations on any field that could relate to cost.
-    // However, the spec says "a confirmation bound to the item's cost
-    // text whose value no longer matches". Since cost is not a
-    // NeedsCheckFieldKind, we look for the scenario where a
-    // confirmation's value simply doesn't match current state.
-  );
-
-  // Check all confirmations for value drift.
-  for (const c of confirmations) {
-    if (c.itemId !== itemId) continue;
-    if (c.value === null) continue;
-    // A confirmation whose bound value changed means the confirmed
-    // fact is no longer certain.
-    // We cannot compute the current value here (pure module), but the
-    // caller passes currentValue externally via the service.
-  }
-
   return findings;
 }
 

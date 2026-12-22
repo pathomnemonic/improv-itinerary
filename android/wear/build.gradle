@@ -6,6 +6,14 @@ apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 android {
     namespace = "com.improvitinerary.wear"
     compileSdk = rootProject.ext.compileSdkVersion
+    // JVM targets (landing repair): the phone module gets these from
+    // its capacitor.build.gradle; without them this module's Java
+    // tasks default to 1.8 while its Kotlin tasks default to 21, and
+    // the build fails on the mismatch (Codemagic build 27).
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
     defaultConfig {
         applicationId "com.improvitinerary.app"
         minSdkVersion 30   // Wear OS 3 (Galaxy Watch 4 and later)
@@ -26,6 +34,15 @@ dependencies {
     implementation 'com.google.android.gms:play-services-wearable:18.1.0'
     implementation 'androidx.wear.tiles:tiles:1.4.1'
     implementation 'androidx.wear.tiles:tiles-material:1.4.1'
+    // Settlement additions (slice 3): the delivered complication
+    // service uses the legacy android.support.wearable.complications
+    // API, which lives in the support wearable library and in no
+    // dependency slice 2 declared; and the tile service imports
+    // androidx.wear.protolayout directly, declared here explicitly
+    // at the version paired with tiles 1.4.1 rather than relying on
+    // it arriving transitively.
+    implementation 'com.google.android.support:wearable:2.9.0'
+    implementation 'androidx.wear.protolayout:protolayout:1.2.1'
     implementation 'androidx.wear:wear:1.3.0'
     implementation 'androidx.wear.compose:compose-material:1.4.1'
     implementation 'androidx.wear.compose:compose-foundation:1.4.1'

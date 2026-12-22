@@ -1,6 +1,10 @@
 package com.improvitinerary.wear
 
+import android.content.ComponentName
+import android.content.Context
+import android.support.wearable.complications.ProviderUpdateRequester
 import android.util.Log
+import androidx.wear.tiles.TileService
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
@@ -13,9 +17,9 @@ import com.google.android.gms.wearable.WearableListenerService
  * state through PlanRepository. Plays haptic words through
  * HapticPlayer.
  *
- * Tile and complication update requests are behind [TileUpdater]
- * so this slice compiles before slice 3 lands the tile and
- * complication service classes. Slice 3 fills in the real calls.
+ * Tile and complication update requests are behind [TileUpdater];
+ * slice 3 landed the tile and complication service classes and
+ * filled in the real calls below.
  *
  * BUILD NOTE: this file has NOT been compiled.
  */
@@ -87,19 +91,35 @@ class PlanDataService : WearableListenerService() {
 }
 
 /**
- * Seam for tile and complication updates. In this slice (slice 2)
- * the calls are no-ops because slice 3's ImprovTileService and
- * ImprovComplicationService do not exist yet. Slice 3 replaces
- * this with real TileService.getUpdater and
- * ComplicationDataSourceUpdateRequester calls.
+ * Tile and complication update requests. Filled in slice 3 (a
+ * no-op seam in slice 2, when the classes did not exist): after a
+ * plan or follow write or delete, ask the system to update the
+ * Tile and every active complication, so the wrist surfaces
+ * re-render from the fresh store. The complication requester is
+ * the legacy support one, matching the legacy
+ * ComplicationProviderService that ImprovComplicationService
+ * extends (the manifest's SUPPORTED_TYPES meta-data is that
+ * API's shape; the slice 2 seam comment named the newer
+ * requester, which belongs to the newer data source API the
+ * delivered service does not use). Both calls are best
+ * effort, in this file's style: a failure is logged and the
+ * surfaces still re-render at their next frame boundary.
  */
 object TileUpdater {
-    fun requestUpdates(@Suppress("UNUSED_PARAMETER") context: android.content.Context) {
-        // Slice 3 fills this in with:
-        //   TileService.getUpdater(context)
-        //       .requestUpdate(ImprovTileService::class.java)
-        //   ComplicationDataSourceUpdateRequester.create(context,
-        //       ComponentName(context, ImprovComplicationService::class.java))
-        //       .requestUpdateAll()
+    fun requestUpdates(context: Context) {
+        try {
+            TileService.getUpdater(context)
+                .requestUpdate(ImprovTileService::class.java)
+        } catch (e: Exception) {
+            Log.w("PlanDataService", "tile update request failed", e)
+        }
+        try {
+            ProviderUpdateRequester(
+                context,
+                ComponentName(context, ImprovComplicationService::class.java)
+            ).requestUpdateAll()
+        } catch (e: Exception) {
+            Log.w("PlanDataService", "complication update request failed", e)
+        }
     }
 }

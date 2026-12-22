@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder tile preview in the watch faces' own colors (ground,
+     track, amber, ink, muted from docs/watch/faces.html): the Next
+     face's ring filling toward full over the dark ground, with the
+     countdown and title lines as plain bars. This is a stand-in so
+     the resource links; a real 384x384 screenshot of the tile is an
+     owner side store step, still owed before any store submission. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="384dp"
+    android:height="384dp"
+    android:viewportWidth="384"
+    android:viewportHeight="384">
+    <path
+        android:fillColor="#071C24"
+        android:pathData="M0,0h384v384h-384z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1D4A57"
+        android:strokeWidth="26"
+        android:pathData="M192,44 A148,148 0 1 1 191.9,44" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFB84D"
+        android:strokeWidth="26"
+        android:pathData="M192,44 A148,148 0 1 1 44,192" />
+    <path
+        android:fillColor="#F3E9D2"
+        android:pathData="M117,164h150v28h-150z" />
+    <path
+        android:fillColor="#C9BA97"
+        android:pathData="M142,214h100v16h-100z" />
+</vector>

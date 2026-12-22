@@ -23,13 +23,14 @@ import {
 // disagree with what is stored; the recap in rollup.ts is the place that
 // applies branch visibility, not the money totals.
 //
-// Bench handling: bench items are live, so a bench idea carrying a cost
-// is inside the spend totals, disclosed by the benchTotal count below.
-// The Budget view (core/budget.ts) excludes bench items from its totals
-// on purpose: its planned side is commitments, and a bench idea is not
-// one. The two views answer different questions (every recorded cost
-// here, commitments versus actuals there); the difference is deliberate
-// and pinned by tests/pass3-slice05-money-budget.test.ts.
+// Bench handling: an idea still on the bench is a maybe, not a cost, so
+// a bench item is not inside the spend totals while it sits on the
+// bench; it counts once it is done, or when it is a statement line
+// (money already spent). The Budget view (core/budget.ts) excludes
+// bench items from its totals likewise. benchTotal below counts every
+// live bench item, costed or not: a count of waiting ideas, not of
+// money in the totals. The rule is pinned by
+// tests/pass3-slice05-money-budget.test.ts.
 //
 // Balances due: BookingDetails.balanceDueAmount is the amount still to
 // pay at the property, in balanceDueCurrency, distinct from the item's
@@ -145,8 +146,8 @@ export interface MoneyView {
   // totals are (never across currencies), so the view can say how
   // much of the total is branch contingent, not only how many items.
   branchSpendByCurrency: CurrencyTotal[];
-  // Live bench items carrying a cost: ideas, not commitments, also
-  // inside the totals above.
+  // Every live bench item, costed or not: a count of waiting ideas,
+  // not money inside the totals above.
   benchTotal: number;
   // Costed items whose dayId names no day of the trip (an import or a
   // legacy row pointing at a deleted day). In the trip totals, in no
