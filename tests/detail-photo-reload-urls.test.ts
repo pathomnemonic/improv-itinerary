@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 // Regression tests for fix/detail-photo-reload-urls:
@@ -12,6 +14,11 @@ import { describe, expect, it, vi } from 'vitest';
 // observable contract through a minimal simulation of the lifecycle
 // the closure implements: create URLs, track a revoke mount, reload,
 // and assert that the old URLs were revoked and the new ones are live.
+//
+// The second block below pins the production closure's contract
+// segments at the source (the detail-expansion-update-merge
+// precedent), so a drift in src/ui/app.ts fails a test even though
+// the closure stays unexportable.
 
 describe('detail photo reload URLs', () => {
   // Simulate the fixed lifecycle: a "mount set" that revokes its URLs
@@ -150,5 +157,44 @@ describe('detail photo reload URLs', () => {
 
     // With the fix, only the last set's mount would exist at close
     // time; the previous two would have been revoked on reload.
+  });
+});
+
+describe('detail photo reload URLs (loadOwnPhotos wiring, pinned at the source)', () => {
+  const appSource = readFileSync(join(process.cwd(), 'src/ui/app.ts'), 'utf8');
+  const start = appSource.indexOf('const loadOwnPhotos = async');
+  const end = appSource.indexOf('void loadOwnPhotos();', start);
+  const region = appSource.slice(start, end);
+
+  it('finds the loadOwnPhotos region', () => {
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    expect(region).toContain('listPhotosForItem');
+  });
+
+  it('destroys the previous revoke mount before registering the new set', () => {
+    const destroyAt = region.indexOf('ownPhotosRevokeMount.destroy();');
+    const registerAt = region.indexOf('ownPhotosRevokeMount = revokeMount;');
+    expect(destroyAt).toBeGreaterThan(-1);
+    expect(registerAt).toBeGreaterThan(destroyAt);
+  });
+
+  it('removes the destroyed mount from both trackers and clears the holder', () => {
+    expect(region).toContain('this.mounts = this.mounts.filter((m) => m !== dead);');
+    expect(region).toContain('detailMounts = detailMounts.filter((m) => m !== dead);');
+    expect(region).toContain('ownPhotosRevokeMount = null;');
+  });
+
+  it('assigns ownPhotoUrl unconditionally, null when the list is empty', () => {
+    expect(region).toContain('ownPhotoUrl = ownPhotos.length > 0 ? ownPhotos[0].url : null;');
+  });
+
+  it('registers a revoke mount only when the new list is not empty', () => {
+    const assignAt = region.indexOf('ownPhotoUrl = ownPhotos.length > 0');
+    const guardAt = region.indexOf('if (ownPhotos.length > 0) {', assignAt);
+    const registerAt = region.indexOf('ownPhotosRevokeMount = revokeMount;', guardAt);
+    expect(assignAt).toBeGreaterThan(-1);
+    expect(guardAt).toBeGreaterThan(assignAt);
+    expect(registerAt).toBeGreaterThan(guardAt);
   });
 });

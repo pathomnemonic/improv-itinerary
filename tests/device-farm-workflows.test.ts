@@ -220,6 +220,8 @@ describe('G10: Test Lab workflow', () => {
 });
 
 describe('G14: free tier ratchet', () => {
+  // The tests in this block are the ratchet: if any future edit adds
+  // a paid service or macOS runner, their assertions fail.
   const paidServices = [
     'browserstack',
     'saucelabs',
@@ -256,11 +258,5 @@ describe('G14: free tier ratchet', () => {
     for (const line of instanceTypes) {
       expect(line).toContain('mac_mini_m2');
     }
-  });
-
-  it('a workflow that named a paid service or macOS runner would be caught', () => {
-    // This test is the ratchet: if any future edit adds a paid service or macOS runner,
-    // the assertions above will fail.
-    expect(true).toBe(true);
   });
 });
