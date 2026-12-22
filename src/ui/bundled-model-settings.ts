@@ -139,6 +139,20 @@ export function wireBundledModelSettings(root: HTMLElement, manager: BundledSett
     if (status !== null && isActive(status.state)) {
       if (timer === null) {
         timer = setInterval(() => {
+          // Self cancel: the host replaces the Settings page's
+          // content on navigation, which detaches this section's
+          // container. A poll whose container has left the document
+          // has nothing left to observe, so it stops here, on its
+          // first tick after the page went away, instead of polling
+          // storage and repainting a detached node until the
+          // download settles on its own (and instead of a second
+          // interval stacking beside it on re entry). Only a
+          // positively detached container cancels: a container
+          // whose connected state is unknown keeps polling.
+          if (container.isConnected === false) {
+            stopPolling();
+            return;
+          }
           const tokenAtPollStart = generation;
           void manager.status().then((s) => {
             if (generation === tokenAtPollStart) {

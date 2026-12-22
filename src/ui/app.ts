@@ -350,7 +350,7 @@ import { citySkylineHtml } from './city-skyline';
 import { filmRollFor } from '../core/film-roll';
 import { windowSeatFor } from '../core/sky-view';
 import { whatIfCard } from './what-if-card';
-import { budgetForecastCard } from './budget-forecast';
+import { budgetForecastCard, saveTripBudget } from './budget-forecast';
 import { moneyCustomsCard } from './money-customs';
 import { moneyCustomsFor } from '../data/money-customs';
 import { passportCard } from './passport-card';
@@ -2169,6 +2169,13 @@ export class App {
       note.textContent = kind === 'booking' ? CAPTURE_STRINGS.bookingNote : CAPTURE_STRINGS.searchNote;
     });
     wireCaptureExtras(sheet, text, note);
+    // The photo control follows the extras pattern: it is rendered
+    // hidden and revealed only when this device can read text from
+    // a photo, so a device that cannot is never offered the button.
+    // The availability check on selection below stays, as does its
+    // plain note, for any path that still reaches it.
+    const photoControl = sheet.querySelector('.capture-sheet__photo') as HTMLElement | null;
+    if (photoControl && new BrowserPhotoTextReader().available()) photoControl.hidden = false;
     sheet.querySelector('.capture-sheet__photo-input')?.addEventListener('change', (ev) => {
       const file = (ev.target as HTMLInputElement).files?.[0];
       if (!file) return;
@@ -15551,6 +15558,12 @@ export class App {
             );
           }
           await this.repo.deleteTrip(this.vault, tripId);
+          // The trip's budget key lives in localStorage, outside
+          // the store deleteTrip clears, so the commit removes it
+          // here. This runs only when the deletion commits, never
+          // during the undo window, so undoing the delete keeps
+          // the budget with the trip.
+          saveTripBudget(tripId, null);
           if (this.pendingTripDelete === tripId) this.pendingTripDelete = null;
         },
       });
