@@ -126,6 +126,9 @@ workflows:
         script: npm ci
       - name: Run test suite
         script: npm test
+      - name: Run the Wear OS unit tests
+        script: |
+          cd android && ./gradlew :wear:test
       - name: Production web build
         script: npm run build
       - name: Capacitor sync (Android)
@@ -136,15 +139,26 @@ workflows:
         script: |
           perl -pi -e "s/versionCode [0-9]*/versionCode $BUILD_NUMBER/" android/app/build.gradle
           grep -n "versionCode $BUILD_NUMBER" android/app/build.gradle
+      - name: Set the version code (wear)
+        script: |
+          perl -pi -e "s/versionCode [0-9]*/versionCode $BUILD_NUMBER/" android/wear/build.gradle
+          grep -n "versionCode $BUILD_NUMBER" android/wear/build.gradle
       - name: Build the Android app bundle
         script: |
           chmod +x android/gradlew
           cd android && ./gradlew bundleRelease
+      - name: Build the Wear OS app bundle
+        script: |
+          cd android && ./gradlew :wear:bundleRelease
       - name: Sign the bundle
         script: |
           jarsigner -keystore "$CM_KEYSTORE_PATH" -storepass "$CM_KEYSTORE_PASSWORD" -keypass "$CM_KEY_PASSWORD" android/app/build/outputs/bundle/release/app-release.aab "$CM_KEY_ALIAS"
+      - name: Sign the Wear OS bundle
+        script: |
+          jarsigner -keystore "$CM_KEYSTORE_PATH" -storepass "$CM_KEYSTORE_PASSWORD" -keypass "$CM_KEY_PASSWORD" android/wear/build/outputs/bundle/release/wear-release.aab "$CM_KEY_ALIAS"
     artifacts:
       - android/app/build/outputs/bundle/release/*.aab
+      - android/wear/build/outputs/bundle/release/*.aab
     # Google Play publishing disabled (Dec 4, 2026): there is no Play Console record
     # for Improv yet, and Codemagic pre-validates the credentials variable below
     # before any build step runs, which blocked the signed AAB entirely. The sibling
