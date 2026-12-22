@@ -5,6 +5,7 @@
 import { registerPlugin } from '@capacitor/core';
 import type { Lifeline } from '../core/lifeline';
 import { renderLifelineSvg, type LifelineDimensions } from '../core/lifeline-svg';
+import { getErrorLog } from './error-log';
 
 interface WallpaperPluginApi {
   setLockScreen(options: { svg: string; width: number; height: number }): Promise<void>;
@@ -52,9 +53,18 @@ export async function setWallpaper(
     await plugin.setLockScreen({ svg, width, height });
     // Cache the SVG for the background worker so it can set the
     // wallpaper daily without spinning up the app's WebView bundle.
-    // Best-effort: a cache failure is swallowed and the foreground
-    // set above stands regardless.
-    await plugin.cacheSvg({ svg, width, height }).catch(() => {});
+    // Best-effort: the foreground set above stands regardless, but a
+    // cache failure is recorded in the error log, not swallowed: the
+    // daily worker reads exactly this cache, so a silent failure
+    // would leave it refreshing from a stale SVG, or from nothing,
+    // with no trace anywhere.
+    await plugin.cacheSvg({ svg, width, height }).catch((e: unknown) => {
+      try {
+        getErrorLog().record('error', e, 'wallpaper cache');
+      } catch {
+        // Logging a failure must never become one.
+      }
+    });
     return { ok: true, message: 'Lock screen wallpaper set.' };
   } catch (e) {
     const reason = e instanceof Error ? e.message : 'unknown error';

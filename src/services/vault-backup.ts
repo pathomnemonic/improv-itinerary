@@ -157,7 +157,7 @@ export async function restoreVaultBackup(vault: VaultService, text: string, pass
         tripId: d.tripId,
         dayId: d.dayId,
         itemId: d.itemId,
-        linkedItemId: d.linkedItemId,
+        linkedItemId: d.linkedItemId ?? null,
         name: d.name,
         createdBy: d.createdBy,
       });

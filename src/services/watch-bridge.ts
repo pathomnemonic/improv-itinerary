@@ -30,6 +30,18 @@ import { registerPlugin, WebPlugin } from '@capacitor/core';
 import { WATCH_PLAN_VERSION, type WatchPlan } from '../core/watch';
 import type { Follow } from '../core/navigation';
 import type { HapticName } from '../core/haptic-language';
+import { getErrorLog } from './error-log';
+
+// Watch failures never break a render, but they are not silent: they land in
+// the on device error log, where Settings can show them. (The shape is
+// widget-bridge.ts's noteFailure.)
+function noteFailure(what: string, error: unknown): void {
+  try {
+    getErrorLog().record('error', error, 'watch ' + what);
+  } catch {
+    // Logging a failure must never become one.
+  }
+}
 
 export const WATCH_PLAN_STORAGE_KEY = 'improv-itinerary.watch-plan';
 export const WATCH_FOLLOW_STORAGE_KEY = 'improv-itinerary.watch-follow';
@@ -180,7 +192,8 @@ export async function publishFollow(follow: Follow): Promise<{ written: boolean 
   }
   try {
     return await WatchBridge.publishFollow({ json });
-  } catch {
+  } catch (e) {
+    noteFailure('publish follow', e);
     return { written: false };
   }
 }
@@ -194,8 +207,8 @@ export async function clearFollow(): Promise<void> {
   }
   try {
     await WatchBridge.clearFollow();
-  } catch {
-    // Best effort.
+  } catch (e) {
+    noteFailure('clear follow', e);
   }
 }
 
@@ -214,8 +227,9 @@ export function readPublishedFollow(): Follow | null {
 export async function sendWatchHaptic(name: HapticName): Promise<void> {
   try {
     await WatchBridge.sendHaptic({ name });
-  } catch {
+  } catch (e) {
     // Best effort: no watch paired, or no native bridge.
+    noteFailure('haptic', e);
   }
 }
 
@@ -224,7 +238,8 @@ export async function isWatchReachable(): Promise<boolean> {
   try {
     const result = await WatchBridge.isReachable();
     return result.reachable;
-  } catch {
+  } catch (e) {
+    noteFailure('reachable', e);
     return false;
   }
 }
