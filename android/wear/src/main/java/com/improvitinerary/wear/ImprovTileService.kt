@@ -325,10 +325,11 @@ class ImprovTileService : TileService() {
     ): LayoutElementBuilders.LayoutElement {
         val col = Column.Builder()
             .setWidth(expand())
-            .setHeight(expand())
+            // Compile fix (build 32): Column.Builder in protolayout 1.2.1
+            // does not carry setVerticalAlignment. The Column wraps its
+            // content height; the outer Box centers it vertically.
+            .setHeight(wrap())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            // Slice 6: vertical centering
-            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
 
         // Help tap region at top (if plan has valid help)
         if (hasValidHelp(plan)) {
@@ -388,6 +389,11 @@ class ImprovTileService : TileService() {
         return Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
+            // Compile fix (build 32): vertical centering moved from
+            // Column (which lacks the member in protolayout 1.2.1) to
+            // this Box wrapper. Box.Builder.setVerticalAlignment exists
+            // since protolayout 1.0.0.
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
@@ -428,10 +434,11 @@ class ImprovTileService : TileService() {
     ): LayoutElementBuilders.LayoutElement {
         val col = Column.Builder()
             .setWidth(expand())
-            .setHeight(expand())
+            // Compile fix (build 32): Column.Builder in protolayout 1.2.1
+            // does not carry setVerticalAlignment. The Column wraps its
+            // content height; the outer Box centers it vertically.
+            .setHeight(wrap())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            // Slice 6: vertical centering
-            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
 
         // Top bar: Help tap + day label
         val topRow = Row.Builder()
@@ -589,6 +596,11 @@ class ImprovTileService : TileService() {
         return Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
+            // Compile fix (build 32): vertical centering moved from
+            // Column (which lacks the member in protolayout 1.2.1) to
+            // this Box wrapper. Box.Builder.setVerticalAlignment exists
+            // since protolayout 1.0.0.
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
@@ -614,10 +626,11 @@ class ImprovTileService : TileService() {
     ): LayoutElementBuilders.LayoutElement {
         val col = Column.Builder()
             .setWidth(expand())
-            .setHeight(expand())
+            // Compile fix (build 32): Column.Builder in protolayout 1.2.1
+            // does not carry setVerticalAlignment. The Column wraps its
+            // content height; the outer Box centers it vertically.
+            .setHeight(wrap())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            // Slice 6: vertical centering
-            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
 
         // Top bar
         val topRow = Row.Builder().setWidth(expand())
@@ -779,6 +792,11 @@ class ImprovTileService : TileService() {
         return Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
+            // Compile fix (build 32): vertical centering moved from
+            // Column (which lacks the member in protolayout 1.2.1) to
+            // this Box wrapper. Box.Builder.setVerticalAlignment exists
+            // since protolayout 1.0.0.
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
@@ -802,10 +820,11 @@ class ImprovTileService : TileService() {
     ): LayoutElementBuilders.LayoutElement {
         val col = Column.Builder()
             .setWidth(expand())
-            .setHeight(expand())
+            // Compile fix (build 32): Column.Builder in protolayout 1.2.1
+            // does not carry setVerticalAlignment. The Column wraps its
+            // content height; the outer Box centers it vertically.
+            .setHeight(wrap())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            // Slice 6: vertical centering
-            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
 
         // Top bar
         val topRow = Row.Builder().setWidth(expand())
@@ -896,6 +915,11 @@ class ImprovTileService : TileService() {
         return Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
+            // Compile fix (build 32): vertical centering moved from
+            // Column (which lacks the member in protolayout 1.2.1) to
+            // this Box wrapper. Box.Builder.setVerticalAlignment exists
+            // since protolayout 1.0.0.
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
