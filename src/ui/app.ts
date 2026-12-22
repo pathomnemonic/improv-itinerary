@@ -8385,6 +8385,19 @@ export class App {
       backgroundStateRecordId(trip.id),
     );
 
+    // The actual recording state at the moment this render builds
+    // the quickbar, read from the track recording module. The
+    // quickbar button and the explanation paragraph must state only
+    // what is true right now: "Recording walk" only while a
+    // recording for this trip and day is actually running.
+    const { isRecording: isTrackRecording, recordingTarget: trackTarget } =
+      await import('../services/track-recording');
+    const trackActuallyRecording =
+      isTrackRecording() &&
+      trackTarget()?.tripId === trip.id &&
+      trackTarget()?.dayId === day.id;
+    if (seq !== this.renderSeq) return;
+
     // Adjust my day: the hero button, or the open panel (choose, review,
     // or the applied confirmation with its undo).
     let adjustSection = '';
@@ -8447,7 +8460,7 @@ export class App {
       // only: one home per feature, no second entry point here.
       '<nav class="today-quickbar" aria-label="Today options"><button class="today-quickbar__btn" data-action="track-recording" data-trip="' + esc(trip.id) + '">' +
     icon('plan') +
-    (trackEnabled ? 'Recording walk' : 'Record walk') +
+    (trackActuallyRecording ? 'Recording walk' : trackEnabled ? 'Walk recording on' : 'Record walk') +
     '</button>' +
     // Background recording controls (fog fork build): only when the
     // production bridge reports available on this device. With the
@@ -8510,7 +8523,9 @@ export class App {
         ? '<p class="today-track-explain muted">' +
           (backgroundRecord && backgroundRecord.state !== 'Finished'
             ? esc(backgroundExplanationCopy(backgroundRecord.mode))
-            : 'Your location is recorded every few seconds while Today is open and drawn on the day\u2019s map. Recording stops when you leave Today or close the app. Your track stays on this phone only and is never included in any export or backup. You can clear a day\u2019s track from the map, or delete all tracks by deleting the trip.') +
+            : trackActuallyRecording
+              ? 'Your location is recorded every few seconds while Today is open and drawn on the day\u2019s map. Recording stops when you leave Today or close the app. Your track stays on this phone only and is never included in any export or backup. You can clear a day\u2019s track from the map, or delete all tracks by deleting the trip.'
+              : 'Walk recording is on. Recording starts when location is on and Today is showing the day you are on. Your track stays on this phone only and is never included in any export or backup. You can clear a day\u2019s track from the map, or delete all tracks by deleting the trip.') +
           '</p>' +
           // The fog battery check mounts here, under the explanation:
           // it belongs to this recording surface and nowhere else.
@@ -9024,6 +9039,14 @@ export class App {
       return null;
     };
 
+    // Routed only: the travel time seam alone, with no walking
+    // fallback. Used for the Today header, where a walking figure
+    // must never stand behind a leave by minute.
+    const routedTravelFromHere = async (item: Item): Promise<number | null> => {
+      if (!positionQuery) return null;
+      return resolveTravelMin(this.travelTime, positionQuery, placeQueryFor(item));
+    };
+
     // Direction D components: the next stop's expansion, the
     // journey day view, and one swap deck per branch on this day.
     // The large Next card that used to head this section is gone
@@ -9062,7 +9085,7 @@ export class App {
         ?.item;
       let headerTravelMin: number | null = null;
       if (todayPosition && headerTarget) {
-        headerTravelMin = await travelFromHere(headerTarget);
+        headerTravelMin = await routedTravelFromHere(headerTarget);
         if (seq !== this.renderSeq) return;
       }
       this.mountPresence(todayPosition, visible, previewDate === null, headerTarget ?? null, now);
