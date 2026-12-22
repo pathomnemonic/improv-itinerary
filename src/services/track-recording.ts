@@ -35,13 +35,18 @@ export interface GeolocationWatcher {
  *  clears the watch an earlier start opened. */
 let sharedWatcher: GeolocationWatcher | null = null;
 
+export function defaultWatcherForTest() { return defaultWatcher(); }
+
 function defaultWatcher(): GeolocationWatcher | null {
   if (sharedWatcher) return sharedWatcher;
-  let callbackId: string | null = null;
-  let stopped = false;
+  // Each watch() owns its own generation, so a stop that lands while an
+  // earlier start is still waiting for its native id cannot be undone by a
+  // later start: the late id is cleared because its generation is stale.
+  let generation = 0;
+  const live = new Set<string>();
   sharedWatcher = {
     watch(cb, opts) {
-      stopped = false;
+      const mine = ++generation;
       void Geolocation.watchPosition(
         {
           enableHighAccuracy: true,
@@ -49,7 +54,7 @@ function defaultWatcher(): GeolocationWatcher | null {
           ...(opts?.interval ? { minimumUpdateInterval: opts.interval } : {}),
         },
         (pos) => {
-          if (stopped || !pos) return;
+          if (mine !== generation || !pos) return;
           cb({
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
@@ -59,17 +64,22 @@ function defaultWatcher(): GeolocationWatcher | null {
         },
       )
         .then((id) => {
-          callbackId = id;
-          if (stopped) void Geolocation.clearWatch({ id }).catch(() => undefined);
+          if (mine === generation) live.add(id);
+          else void Geolocation.clearWatch({ id }).catch(() => undefined);
         })
         .catch(() => undefined);
+      // A new watch replaces any earlier one that already has an id.
+      for (const id of [...live]) {
+        live.delete(id);
+        void Geolocation.clearWatch({ id }).catch(() => undefined);
+      }
       return 'capacitor-geolocation';
     },
     clear() {
-      stopped = true;
-      if (callbackId !== null) {
-        void Geolocation.clearWatch({ id: callbackId }).catch(() => undefined);
-        callbackId = null;
+      generation++;
+      for (const id of [...live]) {
+        live.delete(id);
+        void Geolocation.clearWatch({ id }).catch(() => undefined);
       }
     },
   };

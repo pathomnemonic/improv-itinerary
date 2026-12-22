@@ -191,6 +191,16 @@ function syncColumnsFor(collection: CollectionName): string {
   return ENVELOPE_COLUMNS + ',client_id,extras,' + codecCols.join(',');
 }
 
+/** A select or upsert that names a column the table does not have is
+ *  refused whole by PostgREST (42703 from Postgres, PGRST204 from the
+ *  schema cache). Collections that hit it fall back to the envelope
+ *  columns alone for the rest of the session, so a codec column that
+ *  ships ahead of its migration degrades to payload only sync. */
+function isMissingColumnError(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === '42703' || code === 'PGRST204';
+}
+
 const PAGE_SIZE = 500;
 const PUSH_BATCH = 200;
 /** The trip visibility reconcile lists the account's trips in one
@@ -600,6 +610,8 @@ export class SupabaseStore implements Store {
   // the exact entry object that failed is counted, so a newer edit
   // starts its own count.
   private pushFailures = new Map<string, { entry: OutboxEntry; attempts: number }>();
+  /** Synced collections whose table refused a codec column: envelope only for this session (see isMissingColumnError). */
+  private envelopeOnly = new Set<CollectionName>();
   // Set when the persisted state predates account partitions: its
   // outbox and cursors are attributed, once, to the first account
   // that signs in after the upgrade.
@@ -1811,7 +1823,8 @@ export class SupabaseStore implements Store {
       updated_by: userId,
       deleted: entry.deleted,
     };
-    if (record && !entry.deleted && isSyncedCollection(entry.collection)) {
+    const envelopeBody = body;
+    if (record && !entry.deleted && isSyncedCollection(entry.collection) && !this.envelopeOnly.has(entry.collection)) {
       const ids = this.codecIds();
       const encoded = encodeRecord(entry.collection, record as Record<string, unknown>, ids);
       // Merge the codec's column values into the body. The codec produces
@@ -1821,9 +1834,15 @@ export class SupabaseStore implements Store {
       const { trip_id: _codecTripId, ...columnValues } = encoded;
       body = { ...body, ...columnValues };
     }
-    const { error } = APPEND_ONLY.has(entry.collection)
-      ? await client.from(this.table(entry.collection)).upsert(body, { onConflict: 'id', ignoreDuplicates: true })
-      : await client.from(this.table(entry.collection)).upsert(body, { onConflict: 'id' });
+    const send = (b: Record<string, unknown>) =>
+      APPEND_ONLY.has(entry.collection)
+        ? client.from(this.table(entry.collection)).upsert(b, { onConflict: 'id', ignoreDuplicates: true })
+        : client.from(this.table(entry.collection)).upsert(b, { onConflict: 'id' });
+    let { error } = await send(body);
+    if (error && isMissingColumnError(error) && body !== envelopeBody && isSyncedCollection(entry.collection)) {
+      this.envelopeOnly.add(entry.collection);
+      ({ error } = await send(envelopeBody));
+    }
     if (error) throw error;
     if (this.pushFailures.get(key)?.entry === entry) this.pushFailures.delete(key);
     if (entry.collection === 'trips' && !entry.deleted) {
@@ -1971,7 +1990,7 @@ export class SupabaseStore implements Store {
       const cursor = this.state.cursors[collection];
       let query = client
         .from(this.table(collection))
-        .select(syncColumnsFor(collection) as '*')
+        .select((this.envelopeOnly.has(collection) ? ENVELOPE_COLUMNS : syncColumnsFor(collection)) as '*')
         .order('synced_at', { ascending: true })
         .order('id', { ascending: true })
         .limit(PAGE_SIZE);
@@ -1980,7 +1999,12 @@ export class SupabaseStore implements Store {
           `synced_at.gt.${cursor.syncedAt},and(synced_at.eq.${cursor.syncedAt},id.gt.${cursor.id ?? ''})`,
         );
       }
-      const { data, error } = await query;
+      let { data, error } = await query;
+      if (error && isMissingColumnError(error) && isSyncedCollection(collection) && !this.envelopeOnly.has(collection)) {
+        this.envelopeOnly.add(collection);
+        page -= 1;
+        continue;
+      }
       if (error) throw error;
       const rows = (data ?? []) as RemoteRow[];
       for (const row of rows) {
