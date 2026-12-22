@@ -16,7 +16,7 @@
      mkdir -p .ci-serve && cp -r dist/* .ci-serve/ \
        && cp dist-seed/seed.html .ci-serve/ && cp -r dist-seed/assets/. .ci-serve/assets/
      STRICT=1 node tools/gesture-smoke.mjs
-   Env: SERVE_DIR (default .ci-serve), SIZES ("390x844,820x1180"), STRICT=1, ONLY (run checks whose name contains this text). */
+   Env: SERVE_DIR (default .ci-serve), SIZES ("390x844,820x1180,1440x900"; touch checks run below 1100 wide, mouse and keyboard checks at 1100 and up), STRICT=1, ONLY (run checks whose name contains this text). */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -32,7 +32,7 @@ try {
 
 const SERVE_DIR = path.resolve(process.env.SERVE_DIR || '.ci-serve');
 const TRIP = 'trip-sample-lisbon-porto';
-const SIZES = (process.env.SIZES || '390x844,820x1180').split(',').map((s) => s.split('x').map(Number));
+const SIZES = (process.env.SIZES || '390x844,820x1180,1440x900').split(',').map((s) => s.split('x').map(Number));
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm',
@@ -541,6 +541,50 @@ CHECKS.push(
   },
 );
 
+// Mouse and keyboard equivalents on the wide planner (three panes, 1100 px and up).
+CHECKS.push(
+  {
+    name: 'three-pane: clicking a day tab swaps the timeline and the map (mouse)',
+    wide: true,
+    route: '#/trip/' + TRIP,
+    async run({ page }) {
+      const problems = [];
+      if (!(await page.$('.three-pane'))) return ['the three pane planner did not mount at this width'];
+      const titles = () => page.evaluate(() => [...document.querySelectorAll('.three-pane__item-title')].map((e) => e.textContent).join('|'));
+      const before = await titles();
+      await page.click('.three-pane__week-day[data-day]:nth-child(2)');
+      await page.waitForTimeout(500);
+      const after = await titles();
+      if (after === before) problems.push('the timeline did not change after clicking the second day');
+      const pressed = await page.evaluate(() => document.querySelector('.three-pane__week-day--selected')?.getAttribute('aria-pressed'));
+      if (pressed !== 'true') problems.push('the clicked day is not marked pressed');
+      return problems;
+    },
+  },
+  {
+    name: 'three-pane: arrow keys move along the day strip and select; a stop title opens the detail pane',
+    wide: true,
+    route: '#/trip/' + TRIP,
+    async run({ page }) {
+      const problems = [];
+      if (!(await page.$('.three-pane'))) return ['the three pane planner did not mount at this width'];
+      // The day strip is one tab stop; the arrow keys move along it and select as they go.
+      await page.focus('.three-pane__week-day--selected');
+      const firstDay = await page.evaluate(() => document.activeElement?.dataset.day);
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(400);
+      const now = await page.evaluate(() => ({ day: document.activeElement?.dataset.day, sel: document.querySelector('.three-pane__week-day--selected')?.dataset.day }));
+      if (!now.day || now.day === firstDay) problems.push('ArrowRight on the day strip did not move focus to the next day');
+      else if (now.sel !== now.day) problems.push('ArrowRight moved focus but did not select that day');
+      await page.click('.three-pane__item-title');
+      await page.waitForTimeout(400);
+      const shown = await page.evaluate(() => !!document.querySelector('.three-pane .plan-detail, .three-pane [class*="plan-detail"]'));
+      if (!shown) problems.push('clicking a stop title did not open the detail pane');
+      return problems;
+    },
+  },
+);
+
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
@@ -548,7 +592,13 @@ let failures = 0;
 for (const [w, h] of SIZES) {
   for (const check of CHECKS) {
     if (process.env.ONLY && !check.name.includes(process.env.ONLY)) continue;
-    const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, timezoneId: 'Europe/Lisbon' });
+    // Touch checks need a phone or tablet; the wide planner is driven with a mouse and the keyboard.
+    if (Boolean(check.wide) !== w >= 1100) continue;
+    const ctx = await browser.newContext(
+      w >= 1100
+        ? { viewport: { width: w, height: h }, timezoneId: 'Europe/Lisbon' }
+        : { viewport: { width: w, height: h }, isMobile: true, hasTouch: true, timezoneId: 'Europe/Lisbon' },
+    );
     // Nothing leaves the machine: a live routing answer would change what Today draws.
     await ctx.route((u) => !/127\.0\.0\.1/.test(u.hostname) && u.protocol.startsWith('http'), (r) => r.abort());
     const page = await ctx.newPage();
