@@ -1,0 +1,258 @@
+{
+  "description": "Watch fixture generated from the fictional Lisbon trip in tests/watch.test.ts. All data is fictional.",
+  "entries": [
+    {
+      "plan": {
+        "version": 1,
+        "generatedAtUtc": "2027-05-15T07:00:00Z",
+        "tripTitle": "Lisbon and Porto",
+        "dateISO": "2027-05-15",
+        "validFromUtc": "2027-05-14T23:00:00.000Z",
+        "validUntilUtc": "2027-05-15T23:00:00.000Z",
+        "help": null,
+        "state": "today",
+        "dayLabel": "Day 3 of 9",
+        "frames": [
+          {
+            "fromUtc": "2027-05-14T23:00:00.000Z",
+            "untilUtc": "2027-05-15T08:00:00.000Z",
+            "phase": "before",
+            "current": null,
+            "next": {
+              "title": "Monastery",
+              "kind": "fixed",
+              "timeLabel": "9:00 AM",
+              "startUtc": "2027-05-15T08:00:00.000Z",
+              "endUtc": "2027-05-15T09:00:00.000Z"
+            },
+            "targetUtc": "2027-05-15T08:00:00.000Z",
+            "targetKind": "start",
+            "blocksLeft": 2
+          },
+          {
+            "fromUtc": "2027-05-15T08:00:00.000Z",
+            "untilUtc": "2027-05-15T09:00:00.000Z",
+            "phase": "now",
+            "current": {
+              "title": "Monastery",
+              "kind": "fixed",
+              "timeLabel": "9:00 AM",
+              "startUtc": "2027-05-15T08:00:00.000Z",
+              "endUtc": "2027-05-15T09:00:00.000Z"
+            },
+            "next": {
+              "title": "Tower",
+              "kind": "fixed",
+              "timeLabel": "2:00 PM",
+              "startUtc": "2027-05-15T13:00:00.000Z",
+              "endUtc": "2027-05-15T14:00:00.000Z"
+            },
+            "targetUtc": "2027-05-15T09:00:00.000Z",
+            "targetKind": "end",
+            "blocksLeft": 2
+          },
+          {
+            "fromUtc": "2027-05-15T09:00:00.000Z",
+            "untilUtc": "2027-05-15T12:20:00.000Z",
+            "phase": "between",
+            "current": null,
+            "next": {
+              "title": "Tower",
+              "kind": "fixed",
+              "timeLabel": "2:00 PM",
+              "startUtc": "2027-05-15T13:00:00.000Z",
+              "endUtc": "2027-05-15T14:00:00.000Z"
+            },
+            "targetUtc": "2027-05-15T12:20:00.000Z",
+            "targetKind": "leave",
+            "blocksLeft": 1
+          },
+          {
+            "fromUtc": "2027-05-15T12:20:00.000Z",
+            "untilUtc": "2027-05-15T13:00:00.000Z",
+            "phase": "leave",
+            "current": null,
+            "next": {
+              "title": "Tower",
+              "kind": "fixed",
+              "timeLabel": "2:00 PM",
+              "startUtc": "2027-05-15T13:00:00.000Z",
+              "endUtc": "2027-05-15T14:00:00.000Z"
+            },
+            "targetUtc": "2027-05-15T13:00:00.000Z",
+            "targetKind": "start",
+            "blocksLeft": 1
+          },
+          {
+            "fromUtc": "2027-05-15T13:00:00.000Z",
+            "untilUtc": "2027-05-15T14:00:00.000Z",
+            "phase": "now",
+            "current": {
+              "title": "Tower",
+              "kind": "fixed",
+              "timeLabel": "2:00 PM",
+              "startUtc": "2027-05-15T13:00:00.000Z",
+              "endUtc": "2027-05-15T14:00:00.000Z"
+            },
+            "next": null,
+            "targetUtc": "2027-05-15T14:00:00.000Z",
+            "targetKind": "end",
+            "blocksLeft": 1
+          },
+          {
+            "fromUtc": "2027-05-15T14:00:00.000Z",
+            "untilUtc": "2027-05-15T23:00:00.000Z",
+            "phase": "done",
+            "current": null,
+            "next": null,
+            "targetUtc": null,
+            "targetKind": null,
+            "blocksLeft": 0
+          }
+        ]
+      },
+      "instants": [
+        {
+          "label": "before",
+          "nowMs": 1810364400000,
+          "expectedPhase": "before",
+          "expectedTargetUtc": "2027-05-15T08:00:00.000Z",
+          "expectedTargetKind": "start",
+          "expectedCurrentTitle": null,
+          "expectedNextTitle": "Monastery"
+        },
+        {
+          "label": "now (first block)",
+          "nowMs": 1810369800000,
+          "expectedPhase": "now",
+          "expectedTargetUtc": "2027-05-15T09:00:00.000Z",
+          "expectedTargetKind": "end",
+          "expectedCurrentTitle": "Monastery",
+          "expectedNextTitle": "Tower"
+        },
+        {
+          "label": "between",
+          "nowMs": 1810375200000,
+          "expectedPhase": "between",
+          "expectedTargetUtc": "2027-05-15T12:20:00.000Z",
+          "expectedTargetKind": "leave",
+          "expectedCurrentTitle": null,
+          "expectedNextTitle": "Tower"
+        },
+        {
+          "label": "leave",
+          "nowMs": 1810383900000,
+          "expectedPhase": "leave",
+          "expectedTargetUtc": "2027-05-15T13:00:00.000Z",
+          "expectedTargetKind": "start",
+          "expectedCurrentTitle": null,
+          "expectedNextTitle": "Tower"
+        },
+        {
+          "label": "now (second block)",
+          "nowMs": 1810386600000,
+          "expectedPhase": "now",
+          "expectedTargetUtc": "2027-05-15T14:00:00.000Z",
+          "expectedTargetKind": "end",
+          "expectedCurrentTitle": "Tower",
+          "expectedNextTitle": null
+        },
+        {
+          "label": "done",
+          "nowMs": 1810393200000,
+          "expectedPhase": "done",
+          "expectedTargetUtc": null,
+          "expectedTargetKind": null,
+          "expectedCurrentTitle": null,
+          "expectedNextTitle": null
+        },
+        {
+          "label": "outside window (before day)",
+          "nowMs": 1810335540000,
+          "expectedPhase": null,
+          "expectedTargetUtc": null,
+          "expectedTargetKind": null,
+          "expectedCurrentTitle": null,
+          "expectedNextTitle": null
+        },
+        {
+          "label": "outside window (after day)",
+          "nowMs": 1810422000000,
+          "expectedPhase": null,
+          "expectedTargetUtc": null,
+          "expectedTargetKind": null,
+          "expectedCurrentTitle": null,
+          "expectedNextTitle": null
+        }
+      ]
+    },
+    {
+      "plan": {
+        "version": 1,
+        "generatedAtUtc": "2027-03-28T00:00:00Z",
+        "tripTitle": "Lisbon and Porto",
+        "dateISO": "2027-03-28",
+        "validFromUtc": "2027-03-28T00:00:00.000Z",
+        "validUntilUtc": "2027-03-28T23:00:00.000Z",
+        "help": null,
+        "state": "today",
+        "dayLabel": "Day 2 of 4",
+        "frames": [
+          {
+            "fromUtc": "2027-03-28T00:00:00.000Z",
+            "untilUtc": "2027-03-28T08:00:00.000Z",
+            "phase": "before",
+            "current": null,
+            "next": {
+              "title": "Walk",
+              "kind": "fixed",
+              "timeLabel": "9:00 AM",
+              "startUtc": "2027-03-28T08:00:00.000Z",
+              "endUtc": "2027-03-28T09:00:00.000Z"
+            },
+            "targetUtc": "2027-03-28T08:00:00.000Z",
+            "targetKind": "start",
+            "blocksLeft": 1
+          },
+          {
+            "fromUtc": "2027-03-28T08:00:00.000Z",
+            "untilUtc": "2027-03-28T09:00:00.000Z",
+            "phase": "now",
+            "current": {
+              "title": "Walk",
+              "kind": "fixed",
+              "timeLabel": "9:00 AM",
+              "startUtc": "2027-03-28T08:00:00.000Z",
+              "endUtc": "2027-03-28T09:00:00.000Z"
+            },
+            "next": null,
+            "targetUtc": "2027-03-28T09:00:00.000Z",
+            "targetKind": "end",
+            "blocksLeft": 1
+          },
+          {
+            "fromUtc": "2027-03-28T09:00:00.000Z",
+            "untilUtc": "2027-03-28T23:00:00.000Z",
+            "phase": "done",
+            "current": null,
+            "next": null,
+            "targetUtc": null,
+            "targetKind": null,
+            "blocksLeft": 0
+          }
+        ]
+      },
+      "instants": [
+        {
+          "label": "spring forward before",
+          "nowMs": 1806217200000,
+          "expectedPhase": "before",
+          "expectedTargetUtc": "2027-03-28T08:00:00.000Z",
+          "expectedTargetKind": "start",
+          "expectedCurrentTitle": null,
+          "expectedNextTitle": "Walk"
+        }
+      ]
+    }
+  ]
+}
