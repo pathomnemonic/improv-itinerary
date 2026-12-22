@@ -180,3 +180,12 @@ describe('gated Paste button in step 3 (G-E10)', () => {
     expect(hub).toContain("from '../core/clipboard-sniff'");
   });
 });
+
+describe('import: a cut off paste is a note, not an error', () => {
+  const hub = readFileSync('src/ui/import-hub.ts', 'utf8');
+  it('has a status note with both ways forward and a prominent primary file button', () => {
+    expect(hub).toContain('id="doc-import-note"');
+    expect(hub).toContain('Only part of the reply came across');
+    expect(hub).toContain('class="btn-primary import-hub__file-label"');
+  });
+});
