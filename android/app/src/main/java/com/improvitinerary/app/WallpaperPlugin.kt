@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -33,6 +34,7 @@ import java.util.concurrent.TimeUnit
 class WallpaperPlugin : Plugin() {
 
     companion object {
+        const val TAG = "WallpaperPlugin"
         const val WORK_NAME = "lifeline-wallpaper-daily"
 
         /** Give up on a page that never reports finished, and free its WebView. */
@@ -182,7 +184,10 @@ class WallpaperPlugin : Plugin() {
                         }
                         bitmap.recycle()
                         finish(true)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        // The set still fails, exactly as before; the
+                        // record is what makes the failure diagnosable.
+                        Log.e(TAG, "rasterize and set failed", e)
                         finish(false)
                     }
                 }, 200)

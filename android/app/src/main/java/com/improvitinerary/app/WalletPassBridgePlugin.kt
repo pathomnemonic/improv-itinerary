@@ -1,11 +1,14 @@
 package com.improvitinerary.app
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.result.ActivityResult
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 
 @CapacitorPlugin(name = "WalletPassBridge")
@@ -13,10 +16,7 @@ class WalletPassBridgePlugin : Plugin() {
 
     companion object {
         private const val GOOGLE_WALLET_URL = "https://pay.google.com/gp/v/save/"
-        private const val REQUEST_SAVE_PASS = 10001
     }
-
-    private var pendingCall: PluginCall? = null
 
     @PluginMethod
     fun addPkpass(call: PluginCall) {
@@ -35,20 +35,16 @@ class WalletPassBridgePlugin : Plugin() {
             call.resolve(result)
             return
         }
-        pendingCall = call
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(GOOGLE_WALLET_URL + jwt))
-        startActivityForResult(call, intent, REQUEST_SAVE_PASS)
+        startActivityForResult(call, intent, "onSavePassResult")
     }
 
-    override fun handleOnActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.handleOnActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_SAVE_PASS) {
-            val call = pendingCall ?: return
-            pendingCall = null
-            val result = JSObject()
-            // RESULT_OK (-1) means the user accepted.
-            result.put("accepted", resultCode == android.app.Activity.RESULT_OK)
-            call.resolve(result)
-        }
+    @ActivityCallback
+    private fun onSavePassResult(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        val out = JSObject()
+        // RESULT_OK (-1) means the user accepted.
+        out.put("accepted", result.resultCode == Activity.RESULT_OK)
+        call.resolve(out)
     }
 }

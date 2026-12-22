@@ -9,13 +9,16 @@
 // in the native filesystem instead (the Filesystem Data directory), so the
 // wipe carries a filesystem step for them too, behind the same injected
 // environment; on the web there is no such directory and the step is
-// absent. A filesystem deletion that fails is recorded in the on device
-// error log, never swallowed: the erase promises every saved file is gone.
+// absent. The step also clears the motion plugin's SharedPreferences
+// store (the step baseline and its day stamp), which lives outside that
+// directory and is reached through the plugin that owns it. A filesystem
+// deletion that fails is recorded in the on device error log, never
+// swallowed: the erase promises every saved file is gone.
 //
 // Environment is injected so the function is testable and never reaches
 // for globals itself.
 
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { getErrorLog } from './error-log';
 
@@ -32,6 +35,10 @@ export const GLANCE_FILE = 'glance.json';
  *  Data directory on Android (WallpaperWorker.SVG_CACHE_FILE and the
  *  dimensions file WallpaperPlugin writes beside it). */
 export const WALLPAPER_CACHE_FILES = ['lifeline-wallpaper-cache.svg', 'lifeline-wallpaper-dims.txt'];
+/** The motion plugin's SharedPreferences store on Android
+ *  (MotionBridgePlugin.kt, PREFS_NAME): the step baseline and its
+ *  day stamp. */
+export const MOTION_PREFS_NAME = 'improv-motion';
 
 /** The native filesystem step of the erase: deletions inside the
  *  Filesystem Data directory, which the storage steps cannot reach.
@@ -39,6 +46,11 @@ export const WALLPAPER_CACHE_FILES = ['lifeline-wallpaper-cache.svg', 'lifeline-
 export interface WipeFilesystem {
   deleteFile(path: string): Promise<void>;
   removeDirectory(path: string): Promise<void>;
+  /** Clear an Android SharedPreferences store by name, through the
+   *  app plugin that owns it: the stores live outside the Data
+   *  directory, so no file path reaches them. Present only where a
+   *  native step can do this (Android); absent elsewhere. */
+  clearSharedPreferences?(name: string): Promise<void>;
 }
 
 export interface WipeEnv {
@@ -136,9 +148,27 @@ export async function wipeDevice(env: WipeEnv): Promise<WipeResult> {
         noteFailure('wallpaper cache', e);
       }
     }
+    if (fs.clearSharedPreferences) {
+      try {
+        await fs.clearSharedPreferences(MOTION_PREFS_NAME);
+      } catch (e) {
+        noteFailure('motion preferences', e);
+      }
+    }
   }
   return result;
 }
+
+/** The motion plugin, for the one call the erase makes: clearing its
+ *  SharedPreferences store. Registered here rather than through
+ *  motion-bridge.ts because the erase means the plugin's store, not
+ *  the motion port. The plugin's clear method names its own store;
+ *  MOTION_PREFS_NAME is the seam's record of which store that is. */
+interface MotionBridgeWipePlugin {
+  clearStepBaseline(): Promise<void>;
+}
+
+const MotionBridgeWipe = registerPlugin<MotionBridgeWipePlugin>('MotionBridge');
 
 /** The filesystem step over @capacitor/filesystem's Data directory.
  *  Native platforms only: the web has no such directory, and an install
@@ -146,7 +176,7 @@ export async function wipeDevice(env: WipeEnv): Promise<WipeResult> {
 function nativeWipeFilesystem(): WipeFilesystem | null {
   try {
     if (!Capacitor.isNativePlatform()) return null;
-    return {
+    const step: WipeFilesystem = {
       async deleteFile(path: string): Promise<void> {
         await Filesystem.deleteFile({ path, directory: Directory.Data });
       },
@@ -154,6 +184,14 @@ function nativeWipeFilesystem(): WipeFilesystem | null {
         await Filesystem.rmdir({ path, directory: Directory.Data, recursive: true });
       },
     };
+    // SharedPreferences is an Android store; the other platforms'
+    // motion plugins keep no such store, so the clear rides only here.
+    if (Capacitor.getPlatform() === 'android') {
+      step.clearSharedPreferences = async (): Promise<void> => {
+        await MotionBridgeWipe.clearStepBaseline();
+      };
+    }
+    return step;
   } catch {
     return null;
   }

@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.work.Worker
@@ -43,6 +44,8 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : Worker(conte
     companion object {
         /** The cache file name, shared with WallpaperPlugin.cacheSvg. */
         const val SVG_CACHE_FILE = "lifeline-wallpaper-cache.svg"
+
+        const val TAG = "WallpaperWorker"
 
         /** Default rasterization dimensions when none are cached. */
         const val DEFAULT_WIDTH = 1080
@@ -159,7 +162,11 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : Worker(conte
                         }
                         bitmap.recycle()
                         finish(true)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        // The worker still retries, exactly as before;
+                        // the record is what makes a failure that
+                        // repeats daily diagnosable.
+                        Log.e(TAG, "rasterize and set failed", e)
                         finish(false)
                     }
                 }, 200)
