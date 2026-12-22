@@ -326,9 +326,6 @@ export function showCutOffNote(root: ParentNode, textarea?: HTMLTextAreaElement 
   }
 }
 
-// Cache of held summaries for offline display.
-let _cachedSummaries: HeldEmailSummary[] | null = null;
-
 export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Promise<void> {
   const text = root.querySelector('#doc-import-text') as HTMLTextAreaElement | null;
   const file = root.querySelector('#doc-import-file') as HTMLInputElement | null;
@@ -337,18 +334,31 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
   if (pasteBtn && text) {
     const clipRead = (navigator as { clipboard?: { readText?: () => Promise<string> } }).clipboard?.readText;
     if (typeof clipRead === 'function') {
-      void navigator.clipboard.readText().then(
-        (copied) => {
-          if (!looksLikeBooking(copied).yes) return;
-          pasteBtn.hidden = false;
-          pasteBtn.addEventListener('click', () => {
-            text.value = text.value ? text.value + copied : copied;
-            text.dispatchEvent(new Event('input'));
-            pasteBtn.hidden = true;
-          });
-        },
-        () => undefined,
-      );
+      let pasteShown = false;
+      const tryShowPaste = (): void => {
+        void navigator.clipboard.readText().then(
+          (copied) => {
+            if (pasteShown || !looksLikeBooking(copied).yes) return;
+            pasteShown = true;
+            pasteBtn.hidden = false;
+            pasteBtn.addEventListener('click', () => {
+              text.value = text.value ? text.value + copied : copied;
+              text.dispatchEvent(new Event('input'));
+              pasteBtn.hidden = true;
+            });
+          },
+          () => undefined,
+        );
+      };
+      tryShowPaste();
+      // Some browsers refuse a clipboard read until the traveler has
+      // actually touched the page, so the wiring time read above can
+      // be refused however suitable the clipboard's contents are.
+      // Retry the same read once on the textarea's first focus, a
+      // real gesture, when it did not already show the button.
+      text.addEventListener('focus', () => {
+        if (!pasteShown) tryShowPaste();
+      }, { once: true });
     }
   }
   const err = root.querySelector('#doc-import-error') as HTMLElement | null;
@@ -368,6 +378,11 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
     emailMount.innerHTML = emailSectionHtml(summaries, drafts, offline, stale);
     wireEmailActions();
   };
+
+  // Cache of held summaries for offline display, scoped to this
+  // mount: the offline fallback holds only what this mount itself
+  // fetched, and a remount starts from an honest empty state.
+  let cachedSummaries: HeldEmailSummary[] | null = null;
 
   const refreshEmails = async (): Promise<void> => {
     if (!emailMount) return;
@@ -389,11 +404,11 @@ export async function wireImportHub(root: HTMLElement, deps: ImportHubDeps): Pro
     let stale = false;
     try {
       summaries = await emailService.refresh();
-      _cachedSummaries = summaries;
+      cachedSummaries = summaries;
     } catch {
       offline = true;
-      if (_cachedSummaries) {
-        summaries = _cachedSummaries;
+      if (cachedSummaries) {
+        summaries = cachedSummaries;
         stale = true;
       }
     }
