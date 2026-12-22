@@ -71,6 +71,8 @@ export interface BundledRuntime {
   isSupported(): Promise<boolean>;
   /** Run one prompt against the downloaded model file. Raw text out. */
   generate(options: { modelPath: string; prompt: string; maxOutputTokens: number }): Promise<{ text: string }>;
+  /** Free the loaded engine. The next generate loads it again. Optional: a runtime without it is never released early. */
+  release?(): Promise<void>;
 }
 
 /**
