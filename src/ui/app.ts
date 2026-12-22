@@ -5700,7 +5700,7 @@ export class App {
         }
       }
     })();
-    this.mountPlanMap(days, allItems);
+    this.mountPlanMap(days, allItems, trip);
     // Transit legs per day, filled in the background: only for a
     // registry city with an openly published GTFS feed. Consecutive
     // timed stops on the day that both resolve to catalog places get
@@ -17717,13 +17717,52 @@ export class App {
   // Desktop planner: on a wide screen the Itinerary is a list of days with a
   // sticky map of the day being read beside it. The map follows the day in
   // view (or the day picked in the rail); a pin opens its stop in the list.
-  private mountPlanMap(days: Day[], allItems: Item[]): void {
+  // At the same width the three pane planner (launch list A5) takes the
+  // split over when the full planner is on screen (the rail is present):
+  // trip card left, day timeline middle, route map right. The simple view
+  // keeps the map beside the list, as does any failure to load the module.
+  private mountPlanMap(days: Day[], allItems: Item[], trip: Trip): void {
     const pane = this.root.querySelector<HTMLElement>('#plan-map-pane');
     const host = this.root.querySelector<HTMLElement>('#plan-map-host');
     const title = this.root.querySelector<HTMLElement>('#plan-map-title');
     if (!pane || !host || !title || days.length === 0) return;
     if (typeof window === 'undefined' || !window.matchMedia || !window.matchMedia('(min-width: 1100px)').matches) return;
     pane.hidden = false;
+    const split = this.root.querySelector<HTMLElement>('.plan-split');
+    if (split && split.querySelector('.plan-rail-pane')) {
+      void import('./three-pane')
+        .then(({ mountThreePane }) => {
+          if (!split.isConnected) return;
+          const handle = mountThreePane(split, {
+            trip,
+            days,
+            allItems,
+            forecast: this.forecast,
+            resolveCoords: (item) => {
+              const c = cityForDay(days.find((d) => d.id === item.dayId) ?? days[0], allItems)?.city ?? null;
+              return catalogCoordsForItem(item, c);
+            },
+            loadRoute: (stops) => this.dayRoute.routeForStops(stops),
+            onEdit: (id) =>
+              this.root
+                .querySelector<HTMLElement>('[data-action="item-edit"][data-item="' + id + '"]')
+                ?.click(),
+            onSelect: (item) => {
+              this.planDetailSel = item.id;
+            },
+          });
+          split.classList.add('plan-split--three-pane');
+          this.root.querySelector<HTMLElement>('[data-action="plan-expand-all"]')?.setAttribute('hidden', '');
+          this.mounts.push({
+            destroy: () => {
+              handle.destroy();
+              split.classList.remove('plan-split--three-pane');
+            },
+          });
+        })
+        .catch(() => undefined);
+      return;
+    }
     const detailHost = this.root.querySelector<HTMLElement>('#plan-detail-host');
     const detail = detailHost
       ? mountPlanDetail(detailHost, (id) => this.root.querySelector<HTMLElement>('[data-action="item-edit"][data-item="' + id + '"]')?.click())
