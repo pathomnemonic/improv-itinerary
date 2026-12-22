@@ -22,7 +22,7 @@ import { FakeElement, findAll, installFakeDocument } from './fake-dom';
 // ---------------------------------------------------------------------------
 
 const NOTES =
-  'Suggested: only if the morning visit leaves energy. Why: the classic first sights of the old town, close together. Verify: opening hours. Map: https://www.google.com/maps/search/?api=1&query=Hilltop+Castle+Millbrook';
+  'Where: Old Town, Millbrook\nSuggested: only if the morning visit leaves energy. Why: the classic first sights of the old town, close together. Verify: opening hours. Map: https://www.google.com/maps/search/?api=1&query=Hilltop+Castle+Millbrook';
 
 const MAPS_URL =
   'https://www.google.com/maps/search/?api=1&query=Hilltop+Castle+Millbrook';
@@ -50,7 +50,6 @@ function makeFixtureItem(overrides: Partial<Item> = {}): Item {
     costCurrency: 'THB',
     daypart: 'afternoon',
     gloss: 'The classic first sights of the old town.',
-    place: 'Old Town, Millbrook',
     createdBy: 'user_1',
     visibility: 'shared',
     createdAtISO: '2027-03-01T00:00:00Z',
@@ -89,7 +88,7 @@ describe('Plan: item detail rendering (Defect 31)', () => {
     expect(textOnly).not.toContain('google.com/maps');
   });
 
-  // (b) The place text "Old Town, Millbrook" appears as the Directions
+  // (b) The place text "Old Town, Millbrook" (a Where line in the notes, the model has no place field) appears as the Directions
   // tile's value or as a place element of its own, not inside a notes
   // sentence.
   it('(b) place text appears as the Directions tile value', () => {

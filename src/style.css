@@ -21749,3 +21749,25 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 .pivot-card--open .pivot-card__details summary {
   color: var(--ink);
 }
+
+/* The visible "More" button on a stop (R69-2): the same menu as a long press or the context menu key. */
+.row-more {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--type-body);
+  line-height: 1;
+  cursor: pointer;
+}
+.row-more:hover,
+.row-more:focus-visible { background: var(--surface-2, var(--surface-1)); color: var(--ink); }
+.journey__stop, .day-list__row { position: relative; }
+/* Keep the stop's words clear of the button. */
+.journey__stop:has(> .row-more), .journey__stop:has(.row-more) .journey__stop-title, .day-list__row:has(> .row-more) > .day-list__row-select { padding-inline-end: calc(var(--space-6) + var(--space-6)); }

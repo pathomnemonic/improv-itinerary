@@ -43,6 +43,7 @@
 // view reads one way.
 
 import { withoutPhotoLines } from '../core/photo-lines';
+import { moreActionsButton } from './long-press-menu';
 import { deriveDaySpan, protectedSpansOf } from '../core/derive';
 import { attachSheetDrag, DAY_DETENTS, type SheetHandle } from './sheet-drag';
 import {
@@ -1028,6 +1029,7 @@ export function mount(container: HTMLElement, options: DayListOptions): DayListH
           for (const part of content) select.appendChild(part);
           select.addEventListener('click', () => onSelect(item));
           li.appendChild(select);
+          li.appendChild(moreActionsButton(item.title, 'data-stop-more'));
         } else {
           appendParts(li, content);
         }

@@ -284,7 +284,7 @@ describe('journey mount semantics (panel 19)', () => {
     const container = new FakeElement('div');
     const stop = item({ title: '', startMin: 600, endMin: 660 });
     mountJourney(container as unknown as HTMLElement, { day, items: [stop], nowMin: 500, onSelect: () => {} });
-    const buttons = findAll(container, 'button');
+    const buttons = findAll(container, 'button').filter((b) => !String(b.className).includes('row-more'));
     expect(buttons.length).toBe(1);
     expect(buttons[0].textContent).toBe('Untitled stop');
     expect(buttons[0].parent?.tagName).toBe('H3');

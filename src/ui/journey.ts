@@ -21,6 +21,7 @@
 // prefers-reduced-motion.
 
 import { emptyArt } from './states';
+import { moreActionsButton } from './long-press-menu';
 import { buildDemo } from './empty-demos';
 import {
   deriveDaySpan,
@@ -1517,6 +1518,7 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       title.textContent = titleText;
     }
     body.appendChild(title);
+    if (state.onSelect) body.appendChild(moreActionsButton(titleText, 'data-stop-more'));
     body.appendChild(head);
 
     // Defect 30: substitute chips on this stop's card
@@ -1683,6 +1685,7 @@ export function mount(container: HTMLElement, options: JourneyOptions): JourneyH
       title.textContent = titleText;
     }
     row.appendChild(title);
+    if (state.onSelect) row.appendChild(moreActionsButton(titleText, 'data-stop-more'));
 
     // Defect 30: substitute chips on this stop's row (second site)
     if (item.status !== 'done') {

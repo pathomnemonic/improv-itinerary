@@ -510,6 +510,7 @@ CHECKS.push(
   },
   {
     name: 'drawing on a stop with a finger in the Mark up sheet leaves a line, and a scroll swipe without Draw leaves none',
+    covers: ['ink'],
     route: '#/trip/' + TRIP,
     async run({ page, f }) {
       const opened = await page.evaluate(() => {
