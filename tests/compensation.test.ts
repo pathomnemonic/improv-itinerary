@@ -75,8 +75,9 @@ describe('G1: delay token round trip', () => {
     expect(withDelayMinutes('', 0)).toBe('');
   });
 
-  // Negative control: at this head there is no withDelayMinutes function,
-  // so this test would not compile; the token round trip behavior is absent.
+  // Negative control: at the pre build head there was no withDelayMinutes
+  // function, so this test would not compile; the token round trip behavior
+  // was absent.
 });
 
 // --- G2: Cancellation round trip ---
@@ -127,8 +128,9 @@ describe('G2: cancellation token round trip', () => {
     expect(matches!.length).toBe(1);
   });
 
-  // Negative control: at this head there is no withCancellation function,
-  // so this test would not compile; the cancellation round trip behavior is absent.
+  // Negative control: at the pre build head there was no withCancellation
+  // function, so this test would not compile; the cancellation round trip
+  // behavior was absent.
 });
 
 // --- G3: Editor wiring ---
@@ -179,9 +181,9 @@ describe('G3: editor wiring', () => {
     expect(parseCancellation(notes)).toBe(true);
   });
 
-  // Negative control: at this head the stop editor renders no delay field for
-  // any item. The stop editor form (lines 15651-15740) has no input named
-  // delayMinutes and no checkbox named flightCancelled.
+  // Negative control: at the pre build head the stop editor rendered no delay
+  // field for any item. The stop editor form (lines 15651-15740) had no input
+  // named delayMinutes and no checkbox named flightCancelled.
 });
 
 // --- G4: Card reflection ---
@@ -218,8 +220,9 @@ describe('G4: card reflection', () => {
     expect(compensationForItem(clearedItem)).toBeNull();
   });
 
-  // Negative control: at this head, an item with no delay token in its notes
-  // returns null from compensationForItem, and there is no form to enter one.
+  // Negative control: an item with no delay token in its notes returns null
+  // from compensationForItem; at the pre build head there was no form to
+  // enter one.
 });
 
 // --- G5: Untouched save ---
@@ -246,9 +249,10 @@ describe('G5: untouched save', () => {
     expect(afterCancel).toContain('Flight was late');
   });
 
-  // Negative control: at this head the stop editor has no delay fields,
-  // so the save path never reads delayMinutes or flightCancelled, and the
-  // notes value is never processed through withDelayMinutes or withCancellation.
+  // Negative control: at the pre build head the stop editor had no delay
+  // fields, so the save path never read delayMinutes or flightCancelled, and
+  // the notes value was never processed through withDelayMinutes or
+  // withCancellation.
 });
 
 // --- G8: band boundaries ---

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { BookingDetails, Check, Day, Item } from '../src/core/types';
+import type { Day } from '../src/core/types';
 import {
   cancellationDecisions,
   isCancellationDeadlineCheck,
@@ -7,83 +7,10 @@ import {
 } from '../src/core/checks';
 import { mount as mountTodayChecks } from '../src/ui/today-checks';
 import { FakeElement, findAll, installFakeDocument } from './fake-dom';
+import { bookingItem, cancelCheckFor, check } from './checks-factories';
 
 // Round 2, item 9a: cancellation deadline decisions and the
 // Before you go / Today checks split. All data fictional.
-
-let seq = 0;
-
-function check(over: Partial<Check> = {}): Check {
-  seq += 1;
-  return {
-    id: 'chk_' + seq,
-    tripId: 'trip_1',
-    dayId: null,
-    itemId: null,
-    title: 'Check ' + seq,
-    deadline: '2027-04-01',
-    done: false,
-    createdBy: 'user_1',
-    createdAtISO: new Date(Date.UTC(2027, 2, 1) + seq * 1000).toISOString(),
-    ...over,
-  };
-}
-
-function bookingDetails(over: Partial<BookingDetails> = {}): BookingDetails {
-  return {
-    subtype: 'hotel',
-    provider: 'Fictional Stays',
-    reference: 'FICT-123',
-    address: '1 Invented Street',
-    cutoffs: [],
-    checkInDate: '2027-04-10',
-    checkOutDate: '2027-04-12',
-    nights: 2,
-    cancellationDeadlineISO: '2027-04-01',
-    cancellationPolicy: 'FICTIONAL POLICY SNIPPET never rendered',
-    ...over,
-  };
-}
-
-function bookingItem(over: Partial<Item> = {}, details: Partial<BookingDetails> = {}): Item {
-  seq += 1;
-  return {
-    id: 'itm_' + seq,
-    tripId: 'trip_1',
-    dayId: 'day_1',
-    kind: 'booking',
-    title: 'Hotel Fictional',
-    notes: '',
-    startMin: null,
-    endMin: null,
-    durationMin: null,
-    leaveByBufferMin: null,
-    conditions: null,
-    booking: bookingDetails(details),
-    branchId: null,
-    branchOptionId: null,
-    status: 'planned',
-    sortOrder: 0,
-    costAmount: 240,
-    costCurrency: 'EUR',
-    createdBy: 'user_1',
-    visibility: 'private',
-    createdAtISO: '2027-03-01T00:00:00.000Z',
-    ...over,
-  };
-}
-
-function cancelCheckFor(item: Item, over: Partial<Check> = {}): Check {
-  return check({
-    dayId: item.dayId,
-    itemId: item.id,
-    title: 'Cancellation deadline: ' + item.title,
-    deadline: '2027-04-01',
-    generated: true,
-    sourceRef: item.id,
-    ...over,
-  });
-}
 
 const NOW = '2027-04-01T12:00:00Z'; // the deadline day itself
 
