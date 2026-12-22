@@ -34,6 +34,13 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
 
+        <!-- Slice 11: trampoline for the Tile's Help tap. -->
+        <activity
+            android:name=".HelpTapActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <service
             android:name=".PlanDataService"
             android:exported="true"

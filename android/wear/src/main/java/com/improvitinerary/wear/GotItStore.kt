@@ -17,6 +17,10 @@ import android.content.Context
  * Settlement addition (slice 3): the delivery's hand back named
  * this wiring as the piece it could not carry; FaceRenderer already
  * takes the dismissal as its gotItDismissed input.
+ *
+ * Slice 9: added clearDismissal for mis-tap recovery. When more
+ * than 5 minutes remain to the target, the tile clears the
+ * dismissal so the button returns.
  */
 object GotItStore {
 
@@ -32,6 +36,18 @@ object GotItStore {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_PREFIX + frameFromUtc, true)
+            .apply()
+    }
+
+    /**
+     * Slice 9: clear a dismissal for mis-tap recovery. Called by the
+     * Tile when more than 5 minutes remain to the target, so the
+     * "Got it" button and warning return.
+     */
+    fun clearDismissal(context: Context, frameFromUtc: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_PREFIX + frameFromUtc)
             .apply()
     }
 }

@@ -81,6 +81,10 @@ private fun parseUtcMs(iso: String): Long? {
 /**
  * The freshness gate and the frame lookup, reimplemented from the
  * TypeScript watchFaceAt. Returns null for the placeholder face.
+ *
+ * Slice 2: this is the single surviving implementation. The
+ * duplicate in WatchFaceEngine has been removed; every caller
+ * (Activity, Tile, complication service) reaches this function.
  */
 fun watchFaceAt(plan: WatchPlan?, nowMs: Long): WatchFrame? {
     if (plan == null || plan.version != 1) return null

@@ -1,7 +1,9 @@
 package com.improvitinerary.wear
 
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Bundle
 import android.view.animation.PathInterpolator
 import androidx.activity.ComponentActivity
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.MaterialTheme
@@ -61,8 +64,10 @@ import kotlinx.coroutines.delay
  *   computeFaceState, the same pure function the Tile and the
  *   complications use, so all three surfaces agree.
  * - A coroutine ticks every second while the activity is
- *   foregrounded, recomputing the frame (WatchFaceEngine) and the
- *   count from the current time; the Tile cannot tick, this can.
+ *   foregrounded and in interactive mode, recomputing the frame
+ *   and the count from the current time; the Tile cannot tick,
+ *   this can. Slice 7: the tick pauses in ambient via
+ *   AmbientLifecycleObserver to save battery.
  * - A long press opens the Help face; the Tile's "Help" tap region
  *   also lands here, through the "show_help" intent extra.
  * - The "Got it" button writes the same GotItStore dismissal the
@@ -93,8 +98,29 @@ class WearMainActivity : ComponentActivity(), DataClient.OnDataChangedListener {
     private var ticking by mutableStateOf(false)
     private var faceVersion by mutableStateOf(0)
 
+    // Slice 7: AmbientLifecycleObserver gates the per second tick.
+    // When the watch enters ambient, ticking stops; when it returns
+    // to interactive, ticking resumes. No ambient layout, no color
+    // change: this is the tick gate only.
+    private val ambientCallback = object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+        override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
+            ticking = false
+        }
+
+        override fun onExitAmbient() {
+            ticking = true
+            nowMs = System.currentTimeMillis()
+        }
+    }
+
+    private lateinit var ambientObserver: AmbientLifecycleObserver
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        ambientObserver = AmbientLifecycleObserver(this, ambientCallback)
+        lifecycle.addObserver(ambientObserver)
+
         repository = (application as ImprovWearApp).repository
         plan = repository.readPlan()
         showHelp = intent?.getBooleanExtra(EXTRA_SHOW_HELP, false) == true
@@ -150,10 +176,28 @@ class WearMainActivity : ComponentActivity(), DataClient.OnDataChangedListener {
         @Suppress("UNUSED_EXPRESSION")
         faceVersion
 
-        val frame = plan?.let { WatchFaceEngine.faceAt(it, nowMs) }
+        // Slice 2: repointed from WatchFaceEngine.faceAt to the
+        // surviving FaceRenderer.watchFaceAt.
+        val frame = plan?.let { watchFaceAt(it, nowMs) }
         val dismissed = frame?.let { GotItStore.isDismissed(context, it.fromUtc) } ?: false
         val face = computeFaceState(plan, nowMs, showHelp = showHelp, gotItDismissed = dismissed)
         val reduceMotion = isReduceMotionOn(context)
+
+        // Slice 10: read battery level for low battery line.
+        val batteryPct = remember { mutableStateOf(100) }
+        LaunchedEffect(Unit) {
+            val batteryStatus: Intent? = context.registerReceiver(
+                null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+            )
+            if (batteryStatus != null) {
+                val level = batteryStatus.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val scale = batteryStatus.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                if (level >= 0 && scale > 0) {
+                    batteryPct.value = (level * 100) / scale
+                }
+            }
+        }
+        val showLowBattery = batteryPct.value < 15
 
         val fade = remember(face.kind) { Animatable(if (reduceMotion) 1f else 0f) }
         LaunchedEffect(face.kind, reduceMotion) {
@@ -205,7 +249,8 @@ class WearMainActivity : ComponentActivity(), DataClient.OnDataChangedListener {
                     reduceMotion = reduceMotion,
                     onGotIt = onGotIt,
                     onCall = onCall,
-                    onCloseHelp = { showHelp = false }
+                    onCloseHelp = { showHelp = false },
+                    showLowBattery = showLowBattery,
                 )
             }
         }
@@ -222,18 +267,19 @@ private fun FaceContent(
     reduceMotion: Boolean,
     onGotIt: () -> Unit,
     onCall: (String) -> Unit,
-    onCloseHelp: () -> Unit
+    onCloseHelp: () -> Unit,
+    showLowBattery: Boolean,
 ) {
     when (face.kind) {
-        FaceKind.LEAVE -> LeaveContent(face, onGotIt)
-        FaceKind.HELP -> HelpContent(face, onCall, onCloseHelp)
-        FaceKind.PLACEHOLDER -> PlaceholderContent(face)
-        else -> RingContent(face, reduceMotion)
+        FaceKind.LEAVE -> LeaveContent(face, onGotIt, showLowBattery)
+        FaceKind.HELP -> HelpContent(face, onCall, onCloseHelp, showLowBattery)
+        FaceKind.PLACEHOLDER -> PlaceholderContent(face, showLowBattery)
+        else -> RingContent(face, reduceMotion, showLowBattery)
     }
 }
 
 @Composable
-private fun RingContent(face: FaceState, reduceMotion: Boolean) {
+private fun RingContent(face: FaceState, reduceMotion: Boolean, showLowBattery: Boolean) {
     val springInterpolator = remember { PathInterpolator(0.34f, 1.56f, 0.64f, 1f) }
     // Compile fix: face.progress -> face.ringProgress (FaceState's real field)
     val ringProgress by animateFloatAsState(
@@ -281,18 +327,19 @@ private fun RingContent(face: FaceState, reduceMotion: Boolean) {
         ) {
             if (face.kind == FaceKind.DONE) {
                 Text(
-                    text = "✓",
+                    text = "\u2713",
                     color = Color(FaceColors.LEAF),
                     fontSize = 28.sp,
                     textAlign = TextAlign.Center
                 )
             }
+            // Slice 5: countdown from 20.sp to 28.sp.
             // Compile fix: face.countdownText -> face.countdownLabel (FaceState's real field)
             if (face.countdownLabel.isNotEmpty()) {
                 Text(
                     text = face.countdownLabel,
                     color = Color(FaceColors.INK),
-                    fontSize = 20.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     textAlign = TextAlign.Center
@@ -313,12 +360,21 @@ private fun RingContent(face: FaceState, reduceMotion: Boolean) {
                     textAlign = TextAlign.Center
                 )
             }
+            // Slice 10: low battery line
+            if (showLowBattery) {
+                Text(
+                    text = "Low battery",
+                    color = Color(FaceColors.MUTED),
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun LeaveContent(face: FaceState, onGotIt: () -> Unit) {
+private fun LeaveContent(face: FaceState, onGotIt: () -> Unit, showLowBattery: Boolean) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -361,6 +417,15 @@ private fun LeaveContent(face: FaceState, onGotIt: () -> Unit) {
                 Text(text = "Got it")
             }
         }
+        // Slice 10: low battery line
+        if (showLowBattery) {
+            Text(
+                text = "Low battery",
+                color = Color(0xFF4A3512.toInt()),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -368,7 +433,8 @@ private fun LeaveContent(face: FaceState, onGotIt: () -> Unit) {
 private fun HelpContent(
     face: FaceState,
     onCall: (String) -> Unit,
-    onCloseHelp: () -> Unit
+    onCloseHelp: () -> Unit,
+    showLowBattery: Boolean,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -412,11 +478,20 @@ private fun HelpContent(
                 Text(text = "Call")
             }
         }
+        // Slice 10: low battery line
+        if (showLowBattery) {
+            Text(
+                text = "Low battery",
+                color = Color(FaceColors.MUTED),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
 @Composable
-private fun PlaceholderContent(face: FaceState) {
+private fun PlaceholderContent(face: FaceState, showLowBattery: Boolean) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -424,9 +499,12 @@ private fun PlaceholderContent(face: FaceState) {
             .fillMaxSize()
             .padding(horizontal = 18.dp)
     ) {
-        if (face.headline.isNotEmpty()) {
+        // Slice 1: read face.placeholderTitle instead of face.headline
+        // for the placeholder. computeFaceState sets headline = "" on
+        // the placeholder branch; the trip title rides in placeholderTitle.
+        if (face.placeholderTitle?.isNotEmpty() == true) {
             Text(
-                text = face.headline,
+                text = face.placeholderTitle ?: "",
                 color = Color(FaceColors.INK),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -440,5 +518,14 @@ private fun PlaceholderContent(face: FaceState) {
             fontSize = 13.sp,
             textAlign = TextAlign.Center
         )
+        // Slice 10: low battery line
+        if (showLowBattery) {
+            Text(
+                text = "Low battery",
+                color = Color(FaceColors.MUTED),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
