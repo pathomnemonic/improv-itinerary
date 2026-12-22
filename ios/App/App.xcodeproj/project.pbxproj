@@ -19,6 +19,15 @@
 		D3C1A1026E1F4A2B8C000001 /* WidgetBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1A1016E1F4A2B8C000001 /* WidgetBridgePlugin.swift */; };
 		D3C1A2026E1F4A2B8C000002 /* TripMediaLibraryPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1A2016E1F4A2B8C000002 /* TripMediaLibraryPlugin.swift */; };
 		D3C1A3026E1F4A2B8C000003 /* ShareInboxPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1A3016E1F4A2B8C000003 /* ShareInboxPlugin.swift */; };
+		D3C1A4026E1F4A2B8C000004 /* BundledModelAIPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1A4016E1F4A2B8C000004 /* BundledModelAIPlugin.swift */; };
+		D3C1A5026E1F4A2B8C000005 /* MotionBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1A5016E1F4A2B8C000005 /* MotionBridgePlugin.swift */; };
+		D3C1A6026E1F4A2B8C000006 /* NfcBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1A6016E1F4A2B8C000006 /* NfcBridgePlugin.swift */; };
+		D3C1A7026E1F4A2B8C000007 /* OnDeviceAIPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1A7016E1F4A2B8C000007 /* OnDeviceAIPlugin.swift */; };
+		D3C1A8026E1F4A2B8C000008 /* OpenSettingsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1A8016E1F4A2B8C000008 /* OpenSettingsPlugin.swift */; };
+		D3C1A9026E1F4A2B8C000009 /* QuickActionBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1A9016E1F4A2B8C000009 /* QuickActionBridgePlugin.swift */; };
+		D3C1AA026E1F4A2B8C00000A /* ScannerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1AA016E1F4A2B8C00000A /* ScannerPlugin.swift */; };
+		D3C1AB026E1F4A2B8C00000B /* WalletPassBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1AB016E1F4A2B8C00000B /* WalletPassBridgePlugin.swift */; };
+		D3C1AC026E1F4A2B8C00000C /* WatchBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3C1AC016E1F4A2B8C00000C /* WatchBridgePlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -36,6 +45,15 @@
 		D3C1A1016E1F4A2B8C000001 /* WidgetBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridgePlugin.swift; sourceTree = "<group>"; };
 		D3C1A2016E1F4A2B8C000002 /* TripMediaLibraryPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripMediaLibraryPlugin.swift; sourceTree = "<group>"; };
 		D3C1A3016E1F4A2B8C000003 /* ShareInboxPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareInboxPlugin.swift; sourceTree = "<group>"; };
+		D3C1A4016E1F4A2B8C000004 /* BundledModelAIPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundledModelAIPlugin.swift; sourceTree = "<group>"; };
+		D3C1A5016E1F4A2B8C000005 /* MotionBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionBridgePlugin.swift; sourceTree = "<group>"; };
+		D3C1A6016E1F4A2B8C000006 /* NfcBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NfcBridgePlugin.swift; sourceTree = "<group>"; };
+		D3C1A7016E1F4A2B8C000007 /* OnDeviceAIPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDeviceAIPlugin.swift; sourceTree = "<group>"; };
+		D3C1A8016E1F4A2B8C000008 /* OpenSettingsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenSettingsPlugin.swift; sourceTree = "<group>"; };
+		D3C1A9016E1F4A2B8C000009 /* QuickActionBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActionBridgePlugin.swift; sourceTree = "<group>"; };
+		D3C1AA016E1F4A2B8C00000A /* ScannerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerPlugin.swift; sourceTree = "<group>"; };
+		D3C1AB016E1F4A2B8C00000B /* WalletPassBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletPassBridgePlugin.swift; sourceTree = "<group>"; };
+		D3C1AC016E1F4A2B8C00000C /* WatchBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBridgePlugin.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -75,6 +93,15 @@
 				D3C1A1016E1F4A2B8C000001 /* WidgetBridgePlugin.swift */,
 				D3C1A2016E1F4A2B8C000002 /* TripMediaLibraryPlugin.swift */,
 				D3C1A3016E1F4A2B8C000003 /* ShareInboxPlugin.swift */,
+				D3C1A4016E1F4A2B8C000004 /* BundledModelAIPlugin.swift */,
+				D3C1A5016E1F4A2B8C000005 /* MotionBridgePlugin.swift */,
+				D3C1A6016E1F4A2B8C000006 /* NfcBridgePlugin.swift */,
+				D3C1A7016E1F4A2B8C000007 /* OnDeviceAIPlugin.swift */,
+				D3C1A8016E1F4A2B8C000008 /* OpenSettingsPlugin.swift */,
+				D3C1A9016E1F4A2B8C000009 /* QuickActionBridgePlugin.swift */,
+				D3C1AA016E1F4A2B8C00000A /* ScannerPlugin.swift */,
+				D3C1AB016E1F4A2B8C00000B /* WalletPassBridgePlugin.swift */,
+				D3C1AC016E1F4A2B8C00000C /* WatchBridgePlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -174,6 +201,15 @@
 				D3C1A1026E1F4A2B8C000001 /* WidgetBridgePlugin.swift in Sources */,
 				D3C1A2026E1F4A2B8C000002 /* TripMediaLibraryPlugin.swift in Sources */,
 				D3C1A3026E1F4A2B8C000003 /* ShareInboxPlugin.swift in Sources */,
+				D3C1A4026E1F4A2B8C000004 /* BundledModelAIPlugin.swift in Sources */,
+				D3C1A5026E1F4A2B8C000005 /* MotionBridgePlugin.swift in Sources */,
+				D3C1A6026E1F4A2B8C000006 /* NfcBridgePlugin.swift in Sources */,
+				D3C1A7026E1F4A2B8C000007 /* OnDeviceAIPlugin.swift in Sources */,
+				D3C1A8026E1F4A2B8C000008 /* OpenSettingsPlugin.swift in Sources */,
+				D3C1A9026E1F4A2B8C000009 /* QuickActionBridgePlugin.swift in Sources */,
+				D3C1AA026E1F4A2B8C00000A /* ScannerPlugin.swift in Sources */,
+				D3C1AB026E1F4A2B8C00000B /* WalletPassBridgePlugin.swift in Sources */,
+				D3C1AC026E1F4A2B8C00000C /* WatchBridgePlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -269,7 +269,9 @@ import {
   type Glance,
 } from '../core/glance';
 import { clearGlance, publishGlance } from '../services/widget-bridge';
-import { clearWatchPlan } from '../services/watch-bridge';
+import { buildWatchPlan, watchFaceAt, type WatchPlan } from '../core/watch';
+import { clearFollow, clearWatchPlan, publishWatchPlan } from '../services/watch-bridge';
+import { endLiveActivity, syncLiveActivity } from '../services/live-activity-bridge';
 import { readGlanceHideTitles, setGlanceHideTitles } from './glance-settings';
 import { getErrorLog } from '../services/error-log';
 import type { FeedbackService } from '../services/feedback';
@@ -3194,8 +3196,18 @@ export class App {
         if (account && account.isEnabled() && !account.currentUser()) {
           await clearGlance();
           await clearWatchPlan();
+          await clearFollow();
+          await endLiveActivity();
         } else {
-          await publishGlance(await this.computeGlance());
+          const glance = await this.computeGlance();
+          await publishGlance(glance);
+          const plan = await this.computeWatchPlan();
+          await publishWatchPlan(plan);
+          if (plan) {
+            await syncLiveActivity(watchFaceAt(plan, Date.now()));
+          } else {
+            await endLiveActivity();
+          }
         }
       } catch {
         // Best effort, per the bridge's own contract.
@@ -3371,6 +3383,32 @@ export class App {
       ? { dateISO: clock.todayISO, items: items.filter((i) => i.dayId === todayDay.id), zone: dayZoneFor(todayDay, items, finalTrip.destinations) }
       : null;
     return buildGlance(trips, days, items, clock.todayISO, clock.nowMin, { hideTitles });
+  }
+
+  private async computeWatchPlan(): Promise<WatchPlan | null> {
+    const trips = await this.repo.listTrips();
+    const hideTitles = readGlanceHideTitles();
+    const now = new Date();
+    const loadFor = async (tripId: string): Promise<{ days: Day[]; items: Item[] }> => ({
+      days: await this.repo.listDays(tripId),
+      items: await this.repo.listTripItems(tripId),
+    });
+    const deviceClock = glanceClockFor(now, null);
+    const first = selectGlanceTrip(trips, deviceClock.todayISO);
+    if (!first) return null;
+    let { days, items } = await loadFor(first.trip.id);
+    const probeDay =
+      days.find((d) => d.date === deviceClock.todayISO) ?? days[0];
+    const zone = probeDay
+      ? dayZoneFor(probeDay, items, first.trip.destinations)
+      : null;
+    if (!zone) return null;
+    const clock = glanceClockFor(now, zone);
+    const second = selectGlanceTrip(trips, clock.todayISO);
+    if (second && second.trip.id !== first.trip.id) {
+      ({ days, items } = await loadFor(second.trip.id));
+    }
+    return buildWatchPlan(trips, days, items, clock.todayISO, now.toISOString(), { zone, hideTitles });
   }
 
   private glanceStripSource: { dateISO: string; items: Item[]; zone: string | null } | null = null;
@@ -3851,6 +3889,8 @@ export class App {
           // lingering until some later publish replaces it.
           await clearGlance();
           await clearWatchPlan();
+          await clearFollow();
+          await endLiveActivity();
         } catch (e) {
           this.settingsMessage = e instanceof Error ? e.message : 'Sign out failed.';
         }

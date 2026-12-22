@@ -12,5 +12,15 @@
 	<array>
 		<string>group.com.improvitinerary.app</string>
 	</array>
+	<!-- NFC reader session formats (F12 sensors): without this
+	     entitlement NFCNDEFReaderSession reports reading unavailable
+	     and the NfcBridge read side resolves its unavailable answer.
+	     Named in the F12 hand back as a settlement check; it was
+	     absent and is added at settlement. NDEF only: the plugin
+	     reads and writes NDEF text records and nothing else. -->
+	<key>com.apple.developer.nfc.readersession.formats</key>
+	<array>
+		<string>NDEF</string>
+	</array>
 </dict>
 </plist>

@@ -1,16 +1,21 @@
 package com.improvitinerary.app
 
 import android.Manifest
+import android.app.Activity
 import android.content.ContentUris
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Base64
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
@@ -33,6 +38,9 @@ import java.util.Locale
  *     carries id, name, takenAt (same wall clock format), and
  *     lat/lng when the store still has a position for the photo.
  *   read({id}) -> { base64, mimeType }
+ *   pick({multiple}) -> { assets } opens the system photo picker
+ *     (Android photo picker). No library permission is requested
+ *     for a pick.
  *
  * The manifest already declares the read permissions for the photo
  * attach feature (READ_MEDIA_IMAGES, and READ_EXTERNAL_STORAGE up to
@@ -173,5 +181,87 @@ class TripMediaLibraryPlugin : Plugin() {
         } catch (e: Exception) {
             call.reject("read could not load the photo")
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // pick: Android photo picker (no permission needed)
+    // -----------------------------------------------------------------------
+
+    @PluginMethod
+    fun pick(call: PluginCall) {
+        val multiple = call.getBoolean("multiple") ?: false
+        try {
+            val intent = if (multiple) {
+                android.content.Intent(android.content.Intent.ACTION_PICK).apply {
+                    type = "image/*"
+                    putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }
+            } else {
+                android.content.Intent(android.content.Intent.ACTION_PICK).apply {
+                    type = "image/*"
+                }
+            }
+            startActivityForResult(call, intent, "onPickResult")
+        } catch (e: Exception) {
+            val out = JSObject()
+            out.put("assets", JSArray())
+            call.resolve(out)
+        }
+    }
+
+    @ActivityCallback
+    private fun onPickResult(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        val assets = JSArray()
+        if (result.resultCode != Activity.RESULT_OK || result.data == null) {
+            val out = JSObject()
+            out.put("assets", assets)
+            call.resolve(out)
+            return
+        }
+        val data = result.data!!
+        val uris = mutableListOf<Uri>()
+        val clipData = data.clipData
+        if (clipData != null) {
+            for (i in 0 until clipData.itemCount) {
+                clipData.getItemAt(i)?.uri?.let { uris.add(it) }
+            }
+        } else {
+            data.data?.let { uris.add(it) }
+        }
+        val format = wallClock()
+        for (uri in uris) {
+            val entry = JSObject()
+            // Try to resolve a MediaStore ID for the picked URI.
+            val idStr = uri.lastPathSegment ?: uri.toString()
+            entry.put("id", idStr)
+            // Try to read metadata from MediaStore if the URI is a content URI.
+            try {
+                val projection = arrayOf(
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    MediaStore.Images.Media.DATE_TAKEN
+                )
+                context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameCol = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
+                        val takenCol = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
+                        if (nameCol >= 0) {
+                            val name = cursor.getString(nameCol)
+                            if (name != null) entry.put("name", name)
+                        }
+                        if (takenCol >= 0) {
+                            val taken = cursor.getLong(takenCol)
+                            if (taken > 0) entry.put("takenAt", format.format(Date(taken)))
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Metadata not available; the web layer matches by time alone.
+            }
+            assets.put(entry)
+        }
+        val out = JSObject()
+        out.put("assets", assets)
+        call.resolve(out)
     }
 }

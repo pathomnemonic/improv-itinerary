@@ -74,6 +74,20 @@
                 android:resource="@xml/glance_widget_info" />
         </receiver>
 
+        <!-- Quick settings tile (F12, sensors and system surfaces):
+             a single tile whose tap delivers the first registered
+             action's id to the QuickActionBridge listener. -->
+        <service
+            android:name=".QuickActionTileService"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -107,4 +121,11 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <!-- Photo library read on older Android (up to API 32): same photo attach feature -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- NFC: tap to share and tap to read NDEF text records (F12 sensors).
+         Normal permission, auto granted. The uses-feature entry below keeps
+         required false so a phone with no NFC still installs the app. -->
+    <uses-permission android:name="android.permission.NFC" />
+
+    <!-- NFC hardware is optional: the app still installs on phones without it. -->
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
 </manifest>

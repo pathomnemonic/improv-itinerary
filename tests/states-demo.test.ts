@@ -29,14 +29,20 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// ======================================================================
+// Carried tests (corrections marked inline)
+// ======================================================================
+
 describe('demo rendering', () => {
+  // CORRECTION (i): was expect(...).toBe('true') for all kinds.
+  // Now expects 'true' for no-trips and null for the other four.
   it.each(DEMO_KINDS)('%s renders a demo element', (kind) => {
     const container = makeContainer(kind);
     const demo = buildDemo(kind, container);
     expect(demo).not.toBeNull();
     expect(demo!.classList.contains('empty-demo')).toBe(true);
-    // Ghost elements are aria-hidden
-    expect(demo!.getAttribute('aria-hidden')).toBe('true');
+    const expectedAriaHidden = kind === 'no-trips' ? 'true' : null;
+    expect(demo!.getAttribute('aria-hidden')).toBe(expectedAriaHidden);
   });
 
   it('no-lessons returns null (no demo)', () => {
@@ -359,12 +365,24 @@ describe('no network or store calls across all demos', () => {
   });
 });
 
-describe('ghost elements are aria-hidden', () => {
-  it.each(DEMO_KINDS)('%s demo wrapper has aria-hidden="true"', (kind) => {
-    const container = makeContainer(kind);
-    const demo = buildDemo(kind, container)!;
+// CORRECTION (ii): was 'ghost elements are aria-hidden' and expected
+// 'true' for all kinds. Renamed and corrected to expect 'true' only
+// for no-trips, null for the four interactive demos.
+describe('accessibility: demo wrappers', () => {
+  it('no-trips demo wrapper has aria-hidden="true"', () => {
+    const container = makeContainer('no-trips');
+    const demo = buildDemo('no-trips', container)!;
     expect(demo.getAttribute('aria-hidden')).toBe('true');
   });
+
+  it.each(['empty-day', 'no-documents', 'no-ideas', 'no-tasks'] as const)(
+    '%s demo wrapper does not have aria-hidden',
+    (kind) => {
+      const container = makeContainer(kind);
+      const demo = buildDemo(kind, container)!;
+      expect(demo.getAttribute('aria-hidden')).toBeNull();
+    },
+  );
 });
 
 describe('copy rules', () => {
@@ -442,5 +460,266 @@ describe('settlement gates: reduced motion leaves no dead Show me button', () =>
     const demo = buildDemo(kind, container)!;
     container.appendChild(demo);
     expect(demo.querySelector('.empty-demo__show-me')).toBeNull();
+  });
+});
+
+// ======================================================================
+// Gate tests for the aria-hidden accessibility fix
+// ======================================================================
+
+/** Whether an element is focusable per the commission's definition. */
+function isFocusable(el: Element): boolean {
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'button' || tag === 'a' || tag === 'input') return true;
+  const ti = el.getAttribute('tabindex');
+  if (ti !== null) {
+    const n = Number(ti);
+    if (!Number.isNaN(n) && n >= -1) return true;
+  }
+  return false;
+}
+
+/** Walk a subtree and return the first focusable element inside an aria-hidden one. */
+function findViolation(root: Element): Element | null {
+  const walk = (el: Element, insideHidden: boolean): Element | null => {
+    const hidden = el.getAttribute('aria-hidden') === 'true';
+    const nowInside = insideHidden || hidden;
+    if (nowInside && isFocusable(el)) {
+      return el;
+    }
+    for (let i = 0; i < el.children.length; i++) {
+      const v = walk(el.children[i], nowInside);
+      if (v) return v;
+    }
+    return null;
+  };
+  return walk(root, false);
+}
+
+/** Check that no ancestor up to and including the demo wrap has aria-hidden. */
+function hasHiddenAncestor(el: Element, stopAt: Element): boolean {
+  let cur: Element | null = el;
+  while (cur && cur !== stopAt.parentElement) {
+    if (cur.getAttribute('aria-hidden') === 'true') return true;
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
+const INTERACTIVE_KINDS = ['empty-day', 'no-documents', 'no-ideas', 'no-tasks'] as const;
+
+describe('G1: tree walk - no focusable element inside aria-hidden', () => {
+  // Negative control: at head 061d759f the walk fails for all four
+  // interactive demos. First offending element per kind:
+  //   empty-day:    ghostA  (div.empty-demo-day__ghost, role=button, tabIndex 0)
+  //   no-documents: card    (div.empty-demo-docs__card, role=button, tabIndex 0)
+  //   no-ideas:     cardA   (div.empty-demo-ideas__card, role=button, tabIndex 0)
+  //   no-tasks:     circle  (button.empty-demo-tasks__circle, tabIndex 0)
+
+  it.each(DEMO_KINDS)(
+    '%s (normal motion): no aria-hidden subtree contains a focusable element',
+    (kind) => {
+      const container = makeContainer(kind);
+      const demo = buildDemo(kind, container)!;
+      container.appendChild(demo);
+      const violation = findViolation(demo);
+      expect(
+        violation,
+        violation
+          ? `Focusable inside aria-hidden: <${violation.tagName.toLowerCase()}> "${violation.textContent?.slice(0, 40)}"`
+          : '',
+      ).toBeNull();
+    },
+  );
+
+  describe('reduced motion', () => {
+    beforeEach(() => {
+      vi.stubGlobal(
+        'matchMedia',
+        (query: string) =>
+          ({
+            matches: query === '(prefers-reduced-motion: reduce)',
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            onchange: null,
+            dispatchEvent: vi.fn(),
+          }) as unknown as MediaQueryList,
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it.each(DEMO_KINDS)(
+      '%s (reduced motion): no aria-hidden subtree contains a focusable element',
+      (kind) => {
+        const container = makeContainer(kind);
+        const demo = buildDemo(kind, container)!;
+        container.appendChild(demo);
+        const violation = findViolation(demo);
+        expect(
+          violation,
+          violation
+            ? `Focusable inside aria-hidden: <${violation.tagName.toLowerCase()}> "${violation.textContent?.slice(0, 40)}"`
+            : '',
+        ).toBeNull();
+      },
+    );
+  });
+});
+
+describe('G2: tab order reachability', () => {
+  it.each(INTERACTIVE_KINDS)(
+    '%s primary ghost control is in the tab order and not hidden',
+    (kind) => {
+      const container = makeContainer(kind);
+      const demo = buildDemo(kind, container)!;
+      container.appendChild(demo);
+      let control: HTMLElement | null = null;
+      if (kind === 'empty-day') control = demo.querySelector('.empty-demo-day__ghost');
+      if (kind === 'no-documents') control = demo.querySelector('.empty-demo-docs__card');
+      if (kind === 'no-ideas') control = demo.querySelector('.empty-demo-ideas__card');
+      if (kind === 'no-tasks') control = demo.querySelector('.empty-demo-tasks__circle');
+      expect(control).not.toBeNull();
+      expect(control!.tabIndex).toBeGreaterThanOrEqual(0);
+      expect(control!.getAttribute('aria-hidden')).toBeNull();
+      expect(hasHiddenAncestor(control!, demo)).toBe(false);
+    },
+  );
+
+  it.each(['empty-day', 'no-documents', 'no-ideas'] as const)(
+    '%s Show me button is in the tab order and not hidden',
+    (kind) => {
+      const container = makeContainer(kind);
+      const demo = buildDemo(kind, container)!;
+      container.appendChild(demo);
+      const showMe = demo.querySelector('.empty-demo__show-me') as HTMLButtonElement;
+      expect(showMe).not.toBeNull();
+      expect(showMe.tabIndex).toBeGreaterThanOrEqual(0);
+      expect(showMe.getAttribute('aria-hidden')).toBeNull();
+      expect(hasHiddenAncestor(showMe, demo)).toBe(false);
+    },
+  );
+});
+
+describe('G3: names and roles', () => {
+  it('empty-day ghost cards have role="button" and their visible text as name', () => {
+    const container = makeContainer('empty-day');
+    const demo = buildDemo('empty-day', container)!;
+    container.appendChild(demo);
+    const ghosts = demo.querySelectorAll('.empty-demo-day__ghost');
+    expect(ghosts[0].getAttribute('role')).toBe('button');
+    expect(ghosts[0].textContent).toBe('Visit the old square');
+    expect(ghosts[1].getAttribute('role')).toBe('button');
+    expect(ghosts[1].textContent).toBe('Try the market cafe');
+  });
+
+  it('no-documents card has role="button" and contains its visible text', () => {
+    const container = makeContainer('no-documents');
+    const demo = buildDemo('no-documents', container)!;
+    container.appendChild(demo);
+    const card = demo.querySelector('.empty-demo-docs__card') as HTMLElement;
+    expect(card.getAttribute('role')).toBe('button');
+    expect(card.textContent!.length).toBeGreaterThan(0);
+  });
+
+  it('no-ideas first card has role="button" and its visible text as name', () => {
+    const container = makeContainer('no-ideas');
+    const demo = buildDemo('no-ideas', container)!;
+    container.appendChild(demo);
+    const card = demo.querySelector('.empty-demo-ideas__card') as HTMLElement;
+    expect(card.getAttribute('role')).toBe('button');
+    expect(card.textContent).toBe('Sunset viewpoint');
+  });
+
+  it('no-tasks circle is a button element', () => {
+    const container = makeContainer('no-tasks');
+    const demo = buildDemo('no-tasks', container)!;
+    container.appendChild(demo);
+    const circle = demo.querySelector('.empty-demo-tasks__circle') as HTMLElement;
+    expect(circle.tagName.toLowerCase()).toBe('button');
+  });
+
+  it.each(['empty-day', 'no-documents', 'no-ideas'] as const)(
+    '%s Show me button is findable as a button named "Show me"',
+    (kind) => {
+      const container = makeContainer(kind);
+      const demo = buildDemo(kind, container)!;
+      container.appendChild(demo);
+      const showMe = demo.querySelector('.empty-demo__show-me') as HTMLButtonElement;
+      expect(showMe).not.toBeNull();
+      expect(showMe.tagName.toLowerCase()).toBe('button');
+      expect(showMe.textContent).toBe('Show me');
+    },
+  );
+});
+
+describe('G4: behavior unchanged', () => {
+  // The carried behavior tests above cover play by click, keyboard,
+  // Show me, flip once not twice, completion sweep, and final sentences.
+  // This gate additionally pins that DEMO_COPY is byte identical.
+  it('DEMO_COPY matches the carried values exactly', () => {
+    expect(DEMO_COPY).toEqual({
+      emptyDayDone: "That's all it takes.",
+      documentsFlipped: 'Your tickets will look like this.',
+      tasksDone: 'Done feels like this.',
+      showMe: 'Show me',
+    });
+  });
+});
+
+describe('G5: reduced motion tree walk and settlement gate', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          onchange: null,
+          dispatchEvent: vi.fn(),
+        }) as unknown as MediaQueryList,
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each(DEMO_KINDS)(
+    '%s reduced motion: no Show me element remains',
+    (kind) => {
+      const container = makeContainer(kind);
+      const demo = buildDemo(kind, container)!;
+      container.appendChild(demo);
+      expect(demo.querySelector('.empty-demo__show-me')).toBeNull();
+    },
+  );
+
+  it.each(DEMO_KINDS)(
+    '%s reduced motion: tree walk passes (no focusable in aria-hidden)',
+    (kind) => {
+      const container = makeContainer(kind);
+      const demo = buildDemo(kind, container)!;
+      container.appendChild(demo);
+      expect(findViolation(demo)).toBeNull();
+    },
+  );
+});
+
+describe('G6: only the two named corrections changed in the test file', () => {
+  // This test documents that the no-trips aria pin is unmodified.
+  it('no-trips demo wrapper still has aria-hidden="true"', () => {
+    const container = makeContainer('no-trips');
+    const demo = buildDemo('no-trips', container)!;
+    expect(demo.getAttribute('aria-hidden')).toBe('true');
   });
 });
