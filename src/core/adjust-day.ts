@@ -417,7 +417,7 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
       notes.push('Still ' + LEVEL_LABEL[load.level].toLowerCase() + ' after this. What is left is booked or marked must do.');
     }
     const fitLow = all.filter((i) => i.kind === 'bench' && i.status === 'planned' && !i.branchId && !skips.has(i.id) && i.conditions?.energy === 'low');
-    if (fitLow.length && skips.size > 0) notes.push('Easy ideas to swap in: ' + fitLow.slice(0, 3).map((i) => i.title).join(', ') + '.');
+    if (fitLow.length && skips.size > 0) notes.push('Nothing is added for you. Easy ideas on your bench if you want to fill the time: ' + fitLow.slice(0, 3).map((i) => i.title).join(', ') + '.');
     for (const id of skips.keys()) dropItem(id);
   } else if (situation.type === 'ease') {
     const rain = situation.reason === 'rain';
@@ -443,7 +443,7 @@ export function proposeAdjustment(input: AdjustInput): AdjustProposal {
     );
     if (fit.length) {
       notes.push(
-        (rain ? 'Ideas that suit rain: ' : 'Ideas that are easy on energy: ') +
+        (rain ? 'Nothing is added for you. Ideas on your bench that suit rain: ' : 'Nothing is added for you. Ideas on your bench that are easy on energy: ') +
           fit.slice(0, 3).map((i) => i.title).join(', ') + '.',
       );
     }

@@ -250,7 +250,7 @@ export function buildArrivalCards(input: CardInput): ArrivalCard[] {
       ...data,
       { text: 'Airport and station Wi-Fi is usually the quickest first connection. Save offline maps while you are on it.', source: 'built-in' },
     ],
-    actions: [{ label: 'Save an offline map', href: '#/trip/' + input.tripId }],
+    actions: [{ label: 'Save an offline map', href: '#/trip/' + input.tripId + '/offline' }],
   });
 
   // A first good meal nearby.

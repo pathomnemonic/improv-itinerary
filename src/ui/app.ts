@@ -2079,6 +2079,10 @@ export class App {
       await this.renderTripHub(parts[1]);
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'ticket' && parts[3]) {
       await this.renderTicket(parts[1], parts[3]);
+    } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'offline') {
+      // The arrival card's "Save an offline map" lands on the Offline pack section itself.
+      await this.renderTrip(parts[1]);
+      this.root.querySelector<HTMLElement>('.offline-pack')?.scrollIntoView?.({ behavior: preferredScrollBehavior(), block: 'start' });
     } else if (parts[0] === 'trip' && parts[1]) {
       await this.renderTrip(parts[1]);
     } else {
@@ -3421,7 +3425,9 @@ export class App {
     const clock = glanceClockFor(new Date(), null);
     const src = this.glanceStripSource;
     const stripHtml = src && glance && glance.state === 'today' ? glanceStripFor(src, clock.nowMin) : '';
-    const card = glanceCardHtml(glanceCardFor(glance, { nowMin: clock.nowMin })) + stripHtml;
+    // "Open the app to see today" is the widget's line; on this page the app is already open.
+    const shown = glance && glance.state === 'missing-day' ? { ...glance, statusLine: 'No plan for this day yet' } : glance;
+    const card = glanceCardHtml(glanceCardFor(shown, { nowMin: clock.nowMin })) + stripHtml;
     const body = glance
       ? card +
         '<p><a class="settings-link" href="#/trip/' +
