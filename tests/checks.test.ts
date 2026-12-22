@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BookingDetails, Check, Day, Item } from '../src/core/types';
+import type { Check, Day, Item } from '../src/core/types';
 import {
   cancellationDecisionReport,
   cancellationDecisions,
@@ -12,24 +12,10 @@ import {
   sortChecks,
   splitChecks,
 } from '../src/core/checks';
+import { bookingItem, cancelCheckFor, check } from './checks-factories';
 
 let seq = 0;
 
-function check(over: Partial<Check> = {}): Check {
-  seq += 1;
-  return {
-    id: 'chk_' + seq,
-    tripId: 'trip_1',
-    dayId: null,
-    itemId: null,
-    title: 'Check ' + seq,
-    deadline: '2024-05-01',
-    done: false,
-    createdBy: 'user_1',
-    createdAtISO: new Date(Date.UTC(2024, 3, 1) + seq * 1000).toISOString(),
-    ...over,
-  };
-}
 function item(over: Partial<Item> = {}): Item {
   seq += 1;
   return {
@@ -376,45 +362,6 @@ describe('zone fallback diagnostic', () => {
 // a keep cost (Claude 7), and the sourceRef fallback only follows
 // values the booking itself corroborates as an item link (Claude 5).
 // All data fictional.
-
-function bookingDetails(over: Partial<BookingDetails> = {}): BookingDetails {
-  return {
-    subtype: 'hotel',
-    provider: 'Fictional Stays',
-    reference: 'FICT-123',
-    address: '1 Invented Street',
-    cutoffs: [],
-    checkInDate: '2027-04-10',
-    checkOutDate: '2027-04-12',
-    nights: 2,
-    cancellationDeadlineISO: '2027-04-01',
-    cancellationPolicy: 'FICTIONAL POLICY SNIPPET never rendered',
-    ...over,
-  };
-}
-
-function bookingItem(over: Partial<Item> = {}, details: Partial<BookingDetails> = {}): Item {
-  return item({
-    kind: 'booking',
-    title: 'Hotel Fictional',
-    costAmount: 240,
-    costCurrency: 'EUR',
-    booking: bookingDetails(details),
-    ...over,
-  });
-}
-
-function cancelCheckFor(it: Item, over: Partial<Check> = {}): Check {
-  return check({
-    dayId: it.dayId,
-    itemId: it.id,
-    title: 'Cancellation deadline: ' + it.title,
-    deadline: '2027-04-01',
-    generated: true,
-    sourceRef: it.id,
-    ...over,
-  });
-}
 
 const DECISION_NOW = '2027-04-01T12:00:00Z'; // the deadline day itself
 

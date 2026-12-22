@@ -2,101 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BundledStatus } from '../src/services/bundled-model';
 import type { BundledSettingsManager } from '../src/ui/bundled-model-settings';
 import { wireBundledModelSettings } from '../src/ui/bundled-model-settings';
+import { FakeRoot, ticks } from './bundled-model-fake-dom';
 
-// Minimal fake DOM elements sufficient to exercise wireBundledModelSettings,
-// following the harness pattern of bundled-model-settings-poll-race.test.ts:
-// the shared tests/fake-dom FakeElement has no innerHTML, no id property,
-// and no querySelector, so the settings wiring cannot run against it.
-
-type Listener = (e: unknown) => void;
-
-class FakeElement {
-  innerHTML = '';
-  private listeners: Record<string, Listener[]> = {};
-  children: FakeElement[] = [];
-  dataset: Record<string, string> = {};
-  tagName: string;
-
-  constructor(tagName = 'div') {
-    this.tagName = tagName;
-  }
-
-  querySelector(selector: string): FakeElement | null {
-    if (selector === '#bundled-model-body') return this;
-    const match = selector.match(/\[data-action="([^"]+)"\]/);
-    if (match) {
-      const action = match[1];
-      for (const child of this.children) {
-        if (child.dataset['action'] === action) return child;
-        const found = child.querySelector(selector);
-        if (found) return found;
-      }
-      if (this.innerHTML.includes(`data-action="${action}"`)) {
-        const btn = new FakeElement('button');
-        btn.dataset['action'] = action;
-        this.children.push(btn);
-        return btn;
-      }
-    }
-    return null;
-  }
-
-  addEventListener(event: string, handler: Listener): void {
-    (this.listeners[event] ??= []).push(handler);
-  }
-
-  dispatchEvent(event: string): void {
-    for (const handler of this.listeners[event] ?? []) {
-      handler({});
-    }
-  }
-}
-
-class FakeRoot extends FakeElement {
-  container: FakeElement;
-
-  constructor() {
-    super('div');
-    this.container = new FakeContainerElement();
-  }
-
-  querySelector(selector: string): FakeElement | null {
-    if (selector === '#bundled-model-body') return this.container;
-    return super.querySelector(selector);
-  }
-}
-
-class FakeContainerElement extends FakeElement {
-  private _innerHTML = '';
-
-  constructor() {
-    super('div');
-    Object.defineProperty(this, 'innerHTML', {
-      get: () => this._innerHTML,
-      set: (value: string) => {
-        this._innerHTML = value;
-        this.children = [];
-        const re = /data-action="([^"]+)"/g;
-        let m: RegExpExecArray | null;
-        while ((m = re.exec(value)) !== null) {
-          const btn = new FakeElement('button');
-          btn.dataset['action'] = m[1];
-          this.children.push(btn);
-        }
-      },
-    });
-  }
-}
-
-// A tick is a microtask yield, not a timer: these tests run under
-// vi.useFakeTimers(), after which a setTimeout based tick would never
-// fire. Every flow being awaited here settles through promise
-// microtasks, so a microtask tick is sufficient.
-const tick = () => Promise.resolve();
-
-async function ticks(n: number): Promise<void> {
-  for (let i = 0; i < n; i++) await tick();
-}
+// The fake DOM (FakeRoot and friends) and the microtask ticks are
+// shared with bundled-model-settings-poll-race.test.ts in
+// tests/bundled-model-fake-dom.ts (S75-2).
 
 /**
  * A manager whose status() returns a controllable BundledStatus,

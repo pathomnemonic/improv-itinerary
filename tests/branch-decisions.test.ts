@@ -5,7 +5,7 @@ import {
   freshUnresolvedBranch,
   unresolvedBranchDecisions,
 } from '../src/core/branch-decisions';
-import { flaggedBookingsNotice, resolveBranch } from '../src/core/branches';
+import { branchRestoredItems, flaggedBookingsNotice, resolveBranch } from '../src/core/branches';
 import { buildTomorrowPack, packSummary } from '../src/core/tomorrow-pack';
 import type { Branch, Day, Item } from '../src/core/types';
 import { mount as mountTomorrowPack } from '../src/ui/tomorrow-pack';
@@ -678,5 +678,38 @@ describe('journey mid day collapse (pinned)', () => {
       }
     }
     handle.destroy();
+  });
+});
+
+describe('item category survives resolution and restore (S75-1)', () => {
+  it('keeps the category on a demoted item through the demotion and the recap restore round trip', () => {
+    // One branch fixture member carries the Dec 20 model field
+    // (types.ts:286). No branch code reads it, so its survival
+    // through the branch path is structural: the demotion patch
+    // names only the resolution fields, and the restore spreads
+    // the whole item under its snapshot. This pins that shape: a
+    // future field by field rebuild of items in the branch path
+    // would drop the field silently without this test.
+    const items = [
+      item({ id: 'a1', kind: 'anchor', title: 'Harbor promenade', startMin: 1080, endMin: 1140, sortOrder: 1, branchId: 'br_1', branchOptionId: 'opt_a' }),
+      item({ id: 'b1', kind: 'anchor', title: 'Supper at Rosa', startMin: 1140, endMin: 1260, sortOrder: 2, branchId: 'br_1', branchOptionId: 'opt_b', category: 'food' }),
+    ];
+    const res = resolveBranch(branch(), 'opt_a', items, [], { atISO: '2025-05-09T20:00:00.000Z' });
+    // The demotion half: the losing anchor's patch, applied the way
+    // patches are applied (spread over the item), leaves the
+    // category in place.
+    const patch = res.itemPatches.find((pt) => pt.itemId === 'b1')!;
+    expect(patch).toBeDefined();
+    const demoted = { ...items[1], ...patch.changes };
+    expect(demoted.kind).toBe('bench');
+    expect(demoted.category).toBe('food');
+    // The restore half: branchRestoredItems is the set the recap
+    // prompt reads; the restored day is the original day, the
+    // category included.
+    const afterItems = items.map((i) => (i.id === 'b1' ? demoted : i));
+    const afterBranch = { ...branch(), selectedOptionId: 'opt_a' };
+    const restored = branchRestoredItems(afterBranch, afterItems, res.undo);
+    expect(restored).toEqual(items);
+    expect(restored.find((i) => i.id === 'b1')!.category).toBe('food');
   });
 });

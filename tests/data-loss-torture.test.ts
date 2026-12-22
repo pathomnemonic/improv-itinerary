@@ -512,7 +512,7 @@ describe('torture: export, wipe, restore drill', () => {
     await repo.saveCompanion({ id: 'companion_torture', tripId: trip.id, name: 'Fictional Friend' } as never);
     await repo.saveVote({
       id: 'vote_torture', tripId: trip.id, subjectKind: 'item', subjectId: ferry.id,
-      companionId: 'companion_torture', choice: 'yes', atISO: '2027-01-06T00:00:00.000Z',
+      companionId: 'companion_torture', choice: 'up', atISO: '2027-01-06T00:00:00.000Z',
     } as never);
     await repo.saveCostSplit({
       id: 'split_torture', tripId: trip.id, itemId: dinner.id, companionIds: ['companion_torture'],
