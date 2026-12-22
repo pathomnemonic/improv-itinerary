@@ -28,6 +28,13 @@ export const SPRING_HAPTIC: Record<SpringWeight, 'light' | 'medium' | 'heavy'> =
 export function springAt(spec: SpringSpec, t: number): number {
   const w0 = Math.sqrt(spec.stiffness);
   const z = spec.damping;
+  if (z > 1) {
+    // The true overdamped step response, from the two real roots.
+    const s = Math.sqrt(z * z - 1);
+    const r1 = -w0 * (z - s);
+    const r2 = -w0 * (z + s);
+    return 1 - ((r2 * Math.exp(r1 * t) - r1 * Math.exp(r2 * t)) / (r2 - r1));
+  }
   if (z >= 1) return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
   const wd = w0 * Math.sqrt(1 - z * z);
   return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + ((z * w0) / wd) * Math.sin(wd * t));

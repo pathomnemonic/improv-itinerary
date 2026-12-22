@@ -403,7 +403,7 @@ export function buildRecoverySequence(input: {
         i.title.trim() === title,
     );
     if (suppliedRef !== '' || backing) {
-      const reference = suppliedRef || (backing?.booking?.reference.trim() ?? '');
+      const reference = suppliedRef || (backing?.booking?.reference ?? '').trim();
       confirmedReplacement = {
         title,
         ...(reference ? { reference } : {}),
@@ -414,8 +414,8 @@ export function buildRecoverySequence(input: {
     const item = itemsById.get(selected.itemId);
     confirmedReplacement = {
       title: selected.title,
-      ...(item?.booking?.reference.trim()
-        ? { reference: item.booking.reference.trim() }
+      ...((item?.booking?.reference ?? '').trim()
+        ? { reference: (item?.booking?.reference ?? '').trim() }
         : {}),
     };
   }

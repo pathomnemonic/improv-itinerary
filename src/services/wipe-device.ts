@@ -8,7 +8,7 @@
 // for globals itself.
 
 export const OWN_DATABASES = ['daybench', 'daybench-vault', 'daybench-vault-key'];
-export const OWN_KEY_PREFIXES = ['improv-itinerary.', 'daybench'];
+export const OWN_KEY_PREFIXES = ['improv-itinerary.', 'daybench', 'share-circle:'];
 
 export interface WipeEnv {
   localStorage?: Pick<Storage, 'length' | 'key' | 'removeItem'> | null;
