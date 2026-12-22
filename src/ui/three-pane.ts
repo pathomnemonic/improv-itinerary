@@ -165,6 +165,8 @@ export interface ThreePaneOptions {
   loadRoute: (stops: readonly DayStop[]) => Promise<DayRoute | null>;
   onEdit: (itemId: string) => void;
   onSelect: (item: Item) => void;
+  /** Extra summary rows (planned costs, spent, budget, saved ideas), computed by the caller from real figures. */
+  summaryRows?: readonly { label: string; value: string }[];
 }
 
 export interface ThreePaneHandle {
@@ -234,6 +236,7 @@ export function mountThreePane(
   addSummaryRow('Itinerary', days.length + (days.length === 1 ? ' day' : ' days'));
   const plannedItems = allItems.filter((i) => i.status !== 'dropped');
   addSummaryRow('Items', plannedItems.length);
+  for (const r of options.summaryRows ?? []) addSummaryRow(r.label, r.value);
   leftPane.appendChild(summaryList);
 
   // Route stops

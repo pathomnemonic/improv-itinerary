@@ -1,4 +1,5 @@
 import { buildRibbon } from '../core/trip-ribbon';
+import { tripSummaryRows } from '../core/trip-summary';
 import { tripRibbonHtml } from './trip-ribbon';
 import { SETTINGS_GROUPS, applySettingsGroup, isSettingsGroup, settingsHubHtml, type SettingsGroupKey } from './settings-groups';
 import { mountScrubber } from './scrubber';
@@ -351,6 +352,7 @@ import { filmRollFor } from '../core/film-roll';
 import { windowSeatFor } from '../core/sky-view';
 import { whatIfCard } from './what-if-card';
 import { budgetForecastCard, saveTripBudget } from './budget-forecast';
+import { readTripBudget } from './budget-forecast';
 import { moneyCustomsCard } from './money-customs';
 import { moneyCustomsFor } from '../data/money-customs';
 import { passportCard } from './passport-card';
@@ -17731,9 +17733,22 @@ export class App {
     const split = this.root.querySelector<HTMLElement>('.plan-split');
     if (split && split.querySelector('.plan-rail-pane')) {
       void import('./three-pane')
-        .then(({ mountThreePane }) => {
+        .then(async ({ mountThreePane }) => {
+          // Real figures for the trip card: planned and spent from the budget view (home currency),
+          // the traveler's own budget, and saved ideas. A failure leaves the rows out, never invented.
+          let view: ReturnType<typeof buildBudgetView> | null = null;
+          try {
+            const fx = await this.repo.getFxSettings();
+            const expenses = await this.repo.listExpenses(trip.id);
+            const ecb = await ensureEcbRates(this.repo, this.ecbFetcher, todayIso());
+            view = buildBudgetView({ trip, days, items: allItems, expenses, homeCurrency: fx.homeCurrency, table: ecb.table });
+          } catch {
+            view = null;
+          }
           if (!split.isConnected) return;
+          const summaryRows = tripSummaryRows({ view, budgetCents: readTripBudget(trip.id), items: allItems });
           const handle = mountThreePane(split, {
+            summaryRows,
             trip,
             days,
             allItems,
