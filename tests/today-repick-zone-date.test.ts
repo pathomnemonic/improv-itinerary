@@ -109,3 +109,21 @@ describe('the zone frames the defect needs genuinely disagree near midnight', ()
     expect(utcToLocalInZone('Not/AZone', instant)).toBeNull();
   });
 });
+
+// M10 (debug pass Dec 20): two adjacent days about 22 hours apart in zone
+// give no day whose own place clock reads that day's date. There is no
+// loop, because the pick runs once and then reads the final zone; the rule
+// is that the day stays and the header reads "not today" for it, which is
+// true in its own place.
+describe('M10: zones about 22 hours apart settle without a loop', () => {
+  it('the instant reads Jun 15 in Auckland and Jun 14 in Honolulu, so neither day is today', () => {
+    const instant = '2027-06-15T03:30:00Z';
+    expect(utcToLocalInZone('Pacific/Auckland', instant)?.dateIso).toBe('2027-06-15');
+    expect(utcToLocalInZone('Pacific/Honolulu', instant)?.dateIso).toBe('2027-06-14');
+  });
+
+  it('renderToday repicks once and never loops', () => {
+    expect(todaySegment.match(/pickDay\(today\)/g)?.length).toBe(1);
+    expect(todaySegment).not.toMatch(/while\s*\(/);
+  });
+});

@@ -29,7 +29,7 @@ Worked Dec 21, 2026 on branch `claude/amazing-brown-tkzqui`. Every fix carries a
 | M7 | Fixed | Replan skips ideas closed on the day. |
 | M8 | Fixed | An untimed locked block stays out of the AI replan request, so valid proposals can pass. |
 | M9 | Fixed | A kept block stretched past its span is rejected (engine and its byte-identical edge function copy). |
-| M10 | **Open, rare** | Only reachable when two adjacent days sit in zones about 22 hours apart (the report's Auckland then Honolulu). There the repick can oscillate between the two days, so a loop does not converge; it needs a rule for which day wins at that instant. Not a concern for a single region trip. |
+| M10 | Settled, no code change | The repick runs once and reads the final zone, so there is no loop. For zones about 22 hours apart neither day's own clock matches its date; the day stays and reads as not today there, which is true in its place. Pinned in `tests/today-repick-zone-date.test.ts`. |
 | M11 | Fixed | A password sign in applies the returned session and retries a failed boot init first. Magic link, Google and Apple return through the auth listener or deep link and are not changed. |
 | M12 | Fixed | A failed sync store start turns the gate off and can be retried. |
 | M13 | Fixed | Attach that crosses a lock is taken back; delete that already happened is reported as done. Link is unchanged (metadata only). |
@@ -39,9 +39,9 @@ Worked Dec 21, 2026 on branch `claude/amazing-brown-tkzqui`. Every fix carries a
 | L3 | Fixed | Plan day card filters dropped items before ordering. |
 | L4 | Fixed | Replan bench pool uses branch-visible items. |
 | L5 | Fixed | `allByTrip` asserts the collection in both stores. |
-| L6 | Open (low) | Capacitor watcher stop/start race. |
+| L6 | Fixed | Each start owns a generation, a late native id from a stale start is cleared, and a stop clears every live id. `tests/watcher-race.test.ts`. |
 | L7 | Fixed | The error log records only `#/` app routes, without query. |
-| L8 | Open (latent) | No envelope-only select fallback; harmless while the live columns exist. |
+| L8 | Fixed | A select or upsert refused for a missing column (42703, PGRST204) falls back to the envelope columns for that collection for the session. `tests/sync-missing-column.test.ts`. |
 | M16 | Fixed | Failed restore removes what it wrote and returns a plain failure. |
 
 ## Where I disagree or qualify
