@@ -24,7 +24,6 @@ export const PLACE_HOURS: Readonly<Record<string, PlaceHoursRecord>> = {
   "lis-pasteis-belem": { openingHours: "Mo-Su 08:00-21:00", osm: "node/398922337" },
   "lis-alfama-se": { openingHours: "Mo-Sa 09:30-19:00", osm: "relation/19372558" },
   "lis-sao-jorge": { openingHours: "Mo-Su 09:00-21:00", osm: "way/1382432568" },
-  "lis-tile-museum": { openingHours: "closed", osm: "way/1451054092" },
   "lis-time-out": { openingHours: "Mo-Su 10:00-00:00", osm: "way/1286260412" },
   "kyo-kinkakuji": { openingHours: "Mo-Su 09:00-17:00", osm: "way/98115917" },
   "kyo-arashiyama": { openingHours: "24/7", osm: "relation/17656638" },

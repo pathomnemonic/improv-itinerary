@@ -109,7 +109,7 @@ function buildFamilyCheck(
   } else {
     title = rule.title;
     if (staleness === 'stale') {
-      title += '; info last checked ' + monDY(rule.checkedAt);
+      title += '; info last written ' + monDY(rule.checkedAt);
     }
   }
   return {

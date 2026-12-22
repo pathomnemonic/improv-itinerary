@@ -326,7 +326,7 @@ describe('family readiness — staleness', () => {
       [stale],
     );
     expect(plan.create[0].title).toContain(
-      'info last checked Aug 20, 2026',
+      'info last written Aug 20, 2026',
     );
   });
 });
