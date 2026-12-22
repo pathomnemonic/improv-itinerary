@@ -166,6 +166,14 @@ describe('calendar export', () => {
     expect(ev).not.toContain('DTEND:20250602T110000Z');
   });
 
+  it('a start only anchor exports a start only event: no DTEND, no invented length (R58-1)', () => {
+    const ics = build({ items: [makeItem({ id: 'itm_start', title: 'Check in', startMin: 840, endMin: null, durationMin: null })] });
+    const ev = eventFor(ics, 'itm_start');
+    expect(ev).toContain('DTSTART;TZID=Europe/Lisbon:20250602T140000');
+    expect(ev).not.toContain('DTEND');
+    expect(ev).not.toContain('DURATION');
+  });
+
   it('exports no event for a bench item', () => {
     const ics = build({
       items: [

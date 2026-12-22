@@ -30,6 +30,11 @@
 // update period, iOS's timeline policy) and gate what they read
 // on the glance's own date, so a payload the app never gets to
 // refresh still cannot pose as a later day's plan.
+// That date is a plain calendar date the payload carries; it holds no
+// time zone, so the widgets compare it with the device's own date and a
+// traveler whose phone has not switched zones may see the change of day a
+// few hours early or late. The promise is the date gate, not zone
+// accuracy (ruling R62-1; widen it only if the payload gains a zone).
 //
 // The localStorage copy is written on every platform: it is the
 // fallback the web surface and the tests read, and it costs

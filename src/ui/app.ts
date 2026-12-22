@@ -651,6 +651,7 @@ import { promoteHighlight } from '../core/highlights';
 import { distanceFrom, ideasForDay, planPosition, scheduleIdea } from '../core/idea-suggest';
 import { buildPackingItem } from '../core/packing';
 import { buildEmergencyContact, formatEmergencyContacts } from '../core/emergency-contacts';
+import { readOwnPhotos, revokeOwnPhotos } from './own-photos';
 import { formatLocalWallClockISO, openPhoto, type PhotoRecord } from '../services/photos';
 import { setItemPhotos } from '../data/item-photos';
 import { rankPhotoMatchSuggestions } from '../core/photo-match';
@@ -10008,24 +10009,9 @@ export class App {
       const loadOwnPhotos = async (): Promise<void> => {
         const records = await this.repo.listPhotosForItem(item.id);
         if (seqNow !== this.renderSeq || !detailEl.isConnected) return;
-        const ownPhotos: OwnPhoto[] = [];
-        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-          for (const record of records) {
-            try {
-              const blob = await openPhoto(this.vault, record);
-              ownPhotos.push({
-                id: record.id,
-                url: URL.createObjectURL(blob),
-                name: record.name,
-                ...(record.sourceUrl ? { credit: record.credit, license: record.license, sourceUrl: record.sourceUrl } : {}),
-              });
-            } catch {
-              // A photo that cannot be read is skipped, never fatal.
-            }
-          }
-        }
+        const ownPhotos: OwnPhoto[] = await readOwnPhotos(records, (record) => openPhoto(this.vault, record));
         if (seqNow !== this.renderSeq || !detailEl.isConnected) {
-          for (const photo of ownPhotos) URL.revokeObjectURL(photo.url);
+          revokeOwnPhotos(ownPhotos);
           return;
         }
         // fix/detail-photo-reload-urls: revoke the previous call's
