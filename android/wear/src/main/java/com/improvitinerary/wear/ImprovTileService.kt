@@ -44,6 +44,9 @@ import com.google.common.util.concurrent.ListenableFuture
 //
 // Help is a small "Help" text region at the top (a platform forced
 // change: long press on a Tile belongs to the system).
+//
+// Compile fix (build 28 point 2): Futures.immediateFuture requires
+// com.google.guava:guava, now declared in build.gradle.
 // ---------------------------------------------------------------------------
 
 private const val HELP_CLICKABLE_ID = "help_tap"
