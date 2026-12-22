@@ -58,6 +58,9 @@ const COUNTRY_CODES: Record<string, string> = {
   Türkiye: 'TR',
   'United Kingdom': 'GB',
   'United States': 'US',
+  // Hong Kong reads as its own country in the catalog (R65-1); its holidays still resolve through the
+  // code they always did, so this does not change which calendar is fetched.
+  'Hong Kong': 'CN',
 };
 
 function countryKey(country: string): string {

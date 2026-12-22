@@ -479,6 +479,8 @@ import {
 import {
   generateFamilyReadiness,
   overallFamilyReadiness,
+  countriesWithoutReadiness,
+  readinessGapLine,
   checksForFamily,
 } from '../core/readiness-families-gen';
 import {
@@ -5098,6 +5100,12 @@ export class App {
           );
         }
       }
+    }
+
+    {
+      // R66-1: say so for a country with no readiness list, so silence is not read as "nothing to check".
+      const gapLine = readinessGapLine(countriesWithoutReadiness(days, allItems.filter((i) => i.tripId === trip.id)));
+      if (gapLine) cards.push('<section class="card readiness-gap-card"><h2>Not covered yet</h2><p class="muted">' + esc(gapLine) + '</p></section>');
     }
 
     // To-dos that landed in the days (an import, or typed in): offer to

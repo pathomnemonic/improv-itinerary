@@ -46,7 +46,8 @@ import type { CountryEssentials } from '../data/essentials-content';
 import type { CountryPhrases } from '../data/phrases';
 import { isPlaceholderTrip, PLACEHOLDER_LINE } from './placeholder';
 import { stayPresenceForDay } from './stay-days';
-import { addDays, minutesToLabel } from './time';
+import { minutesToLabel } from './time';
+import { calendarTomorrow } from './tomorrow-day';
 import type { Check, Day, Item, Trip } from './types';
 import type { LifelineEmergency, LifelineStay } from './lifeline';
 
@@ -193,12 +194,7 @@ export function buildOfflineContract(input: OfflineContractInput): OfflineContra
   // preparing July 3's tickets under tomorrow's name. When today
   // itself was not found, the same rule applies from the calendar:
   // tomorrow is the stored day dated today plus one, if one exists.
-  let tomorrow: Day | null = null;
-  if (today) {
-    tomorrow = days.find((d) => d.date === addDays(today.date, 1)) ?? null;
-  } else {
-    tomorrow = days.find((d) => d.date === addDays(todayDateKey, 1)) ?? null;
-  }
+  const tomorrow: Day | null = calendarTomorrow(days, today, todayDateKey);
   const tripEnds = tomorrow === null;
 
   // Placeholder detection (Defect 13): the auto-created startup trip

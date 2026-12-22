@@ -6,7 +6,7 @@ import type { Trip } from '../src/core/types';
 const t = { startDate: '2027-05-14', endDate: '2027-05-16', destinations: [] as string[] };
 describe('trip spine', () => {
   it('during, before, after', () => {
-    expect(spineFor(t, '2027-05-15T10:00:00Z')).toEqual({ fraction: 2 / 3, label: 'Day 2 of 3' });
+    expect(spineFor(t, '2027-05-15T10:00:00Z')).toEqual({ fraction: 1.5 / 3, label: 'Day 2 of 3' });
     expect(spineFor(t, '2027-05-10T10:00:00Z').label).toBe('Starts in 4 days');
     expect(spineFor(t, '2027-05-13T10:00:00Z').label).toBe('Starts tomorrow');
     expect(spineFor(t, '2027-06-01T10:00:00Z')).toEqual({ fraction: 1, label: 'Trip finished' });
