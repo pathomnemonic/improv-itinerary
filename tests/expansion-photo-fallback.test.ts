@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Item } from '../src/core/types';
 import { FALLBACK_ART_TONES, mount } from '../src/ui/expansion';
 import { mount as mountPlaceView, buildPlaceViewData } from '../src/ui/place-view';
-import { FakeElement, findAll } from './fake-dom';
+import { FakeElement, findAll, installFakeDocument } from './fake-dom';
 
 // UI phase 2 capture defect: a detail card's photo area rendered as
 // a large empty cream panel, intermittently, for the same card that
@@ -16,12 +16,7 @@ import { FakeElement, findAll } from './fake-dom';
 // never a bare blank. These tests pin each state.
 
 function installFakeDom(): void {
-  const doc = {
-    createElement: (tag: string) => new FakeElement(tag),
-    createElementNS: (_ns: string, tag: string) => new FakeElement(tag),
-    activeElement: null,
-  };
-  (globalThis as { document?: unknown }).document = doc;
+  installFakeDocument();
   const g = globalThis as { HTMLButtonElement?: unknown; HTMLAnchorElement?: unknown };
   g.HTMLButtonElement = FakeElement;
   g.HTMLAnchorElement = FakeElement;

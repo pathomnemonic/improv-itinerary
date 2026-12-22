@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BookingDetails, Item } from '../src/core/types';
 import { mount } from '../src/ui/expansion';
-import { FakeElement, findAll } from './fake-dom';
+import { FakeElement, findAll, installFakeDocument } from './fake-dom';
 
 // The detail card's Departs and Arrives rows read as local times at
 // each endpoint's airport (local times fix, Nov 29, 2026): a traveler
@@ -10,12 +10,7 @@ import { FakeElement, findAll } from './fake-dom';
 // and then it keeps its explicit UTC label.
 
 function installFakeDom(): void {
-  const doc = {
-    createElement: (tag: string) => new FakeElement(tag),
-    createElementNS: (_ns: string, tag: string) => new FakeElement(tag),
-    activeElement: null,
-  };
-  (globalThis as { document?: unknown }).document = doc;
+  installFakeDocument();
   const g = globalThis as { HTMLButtonElement?: unknown; HTMLAnchorElement?: unknown };
   g.HTMLButtonElement = FakeElement;
   g.HTMLAnchorElement = FakeElement;
