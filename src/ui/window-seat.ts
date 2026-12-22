@@ -8,7 +8,7 @@
 
 import { arcPoints, progress, type GeoPoint } from '../core/great-circle';
 import { project, type GlobeCenter } from '../core/globe-projection';
-import { airportByCode } from '../data/airports';
+import { airportPosition } from '../data/airport-coords';
 
 /** The narrow flight shape: only what the view draws. */
 export interface WindowSeatFlight {
@@ -51,12 +51,11 @@ export function mountWindowSeat(
     return noop;
   }
 
-  const fromAirport = airportByCode(flight.fromCode);
-  const toAirport = airportByCode(flight.toCode);
-  if (!fromAirport || !toAirport) return noop;
-
-  const from: GeoPoint = { lat: fromAirport.lat, lon: fromAirport.lon };
-  const to: GeoPoint = { lat: toAirport.lat, lon: toAirport.lon };
+  const fromPos: GeoPoint | null = airportPosition(flight.fromCode);
+  const toPos: GeoPoint | null = airportPosition(flight.toCode);
+  if (!fromPos || !toPos) return noop;
+  const from: GeoPoint = fromPos;
+  const to: GeoPoint = toPos;
 
   // Arc and centre.
   const pts = arcPoints(from, to, ARC_SEGMENTS);
