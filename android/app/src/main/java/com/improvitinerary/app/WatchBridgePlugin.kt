@@ -7,6 +7,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
+import com.google.android.gms.wearable.CapabilityClient
 
 /**
  * WatchBridge: the web layer's bridge to the Wear OS companion
@@ -16,14 +17,15 @@ import com.google.android.gms.wearable.Wearable
  * Methods mirror the TypeScript side:
  *   publish({json}) -> { written }  puts the plan JSON as a
  *     data item at /improv/watch-plan.
- *   clear()  deletes that path's items.
+ *   clear()  deletes the plan path's items across all nodes.
  *   publishFollow({json}) -> { written }  puts the follow
  *     state at /improv/watch-follow.
- *   clearFollow()  deletes the follow path.
+ *   clearFollow()  deletes the follow path's items across all
+ *     nodes.
  *   sendHaptic({name})  sends a haptic word as a message to
  *     all connected nodes.
- *   isReachable() -> { reachable }  whether any watch node is
- *     connected.
+ *   isReachable() -> { reachable }  whether any watch node
+ *     carrying the companion capability is reachable.
  *
  * BUILD NOTE (Dec 21, 2026): this file has NOT been compiled.
  * This environment has no Android SDK. It follows the
@@ -72,6 +74,7 @@ class WatchBridgePlugin : Plugin() {
             dataClient.deleteDataItems(
                 android.net.Uri.Builder()
                     .scheme("wear")
+                    .authority("*")
                     .path(planPath)
                     .build()
             )
@@ -118,6 +121,7 @@ class WatchBridgePlugin : Plugin() {
             dataClient.deleteDataItems(
                 android.net.Uri.Builder()
                     .scheme("wear")
+                    .authority("*")
                     .path(followPath)
                     .build()
             )
@@ -147,10 +151,13 @@ class WatchBridgePlugin : Plugin() {
     @PluginMethod
     fun isReachable(call: PluginCall) {
         try {
-            val nodeClient = Wearable.getNodeClient(context)
-            nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+            val capabilityClient = Wearable.getCapabilityClient(context)
+            capabilityClient.getCapability(
+                "improv_watch_companion",
+                CapabilityClient.FILTER_REACHABLE
+            ).addOnSuccessListener { capabilityInfo ->
                 val result = JSObject()
-                result.put("reachable", nodes.isNotEmpty())
+                result.put("reachable", capabilityInfo.nodes.isNotEmpty())
                 call.resolve(result)
             }.addOnFailureListener {
                 val result = JSObject()
