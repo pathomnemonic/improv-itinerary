@@ -10,10 +10,9 @@
 5. Content fact check of the Essentials, money and entry rules (each is a source, not a verification).
 
 ## Status against main
-- Main head is `cabca796` plus the specs landing `175fbb04` (the per item spec files and index from `23339f0`, documentation only, byte for byte; Orion's gates: tsc clean, 8,374 of 8,374, privacy scan clean).
-- Earlier landings: `911195a` (branch up to `2d2449d`), `b0a33584` (`3f15ed9`, L6/L8/M10) and `cabca796` (this verdict).
-- `a5d1d6a` (design settlements) landed as `a9129040`, merged three ways with main's audit spot fixes. The offline map route was then viewed at 390 and showed a bug (the scroll ran before the page finished filling in); fixed and viewed again, to land. The token surfaces (discover, archive, carry days) are still not viewed in a browser.
-- Gate on my branch tip: tsc clean, 772 files, 8,382 tests, route smoke, clutter ratchet and privacy scan clean; real-touch gesture smoke clean at 390 and 820 widths.
+- Everything of mine is landed. Landings in order: `911195a` (branch up to `2d2449d`), `b0a33584` (L6, L8, M10), `cabca796` (this verdict), `175fbb04` (per item specs), `a9129040` (design settlements, merged with the audit spot fixes), `e15992a1` (jet lag westbound 23:00, offline route scroll settle, status line) and `865d75ae` (past trips rows and carry days strip after the rendered check).
+- Orion's gates on the last landing: tsc and production build clean, 8,410 of 8,411 tests (the one failure is the known timing flake, green on its own), pages looked right at phone, tablet and desktop, privacy scan clean.
+- Rendered checks owed and done: offline route (390), Discover collections, Past trips, carry days (390 and 820, synthetic touch). Not viewed: other palettes and 200% text on the new archive rows; carry days on a real finger.
 
 ## Verdict
 The web layer is ready for the Dec 27 trip as far as headless browser checks and unit tests can show. It is not signed off: nothing below has been run on a real device, a real purchase or a store build.
