@@ -1,4 +1,4 @@
-# Launch and trip readiness verdict (Dec 21, 2026)
+# Launch and trip readiness verdict (final, Dec 22, 2026)
 
 **Sign-off: WITHHELD.** Nothing below was checked on a real device, a real purchase or a store build. Headless browser checks and unit tests do not stand in for those.
 
@@ -9,27 +9,36 @@
 4. Store steps: listing, legal pages, signed builds (Orion).
 5. Content fact check of the Essentials, money and entry rules (each is a source, not a verification).
 
-## Built and landed on `claude/predeparture-ui-1797900000` (gated: tsc, 753 files, 8,177 tests, route smoke, clutter ratchet, privacy scan)
-Viewed in the rendered app at phone width: C1, C2, A1 (also 820), B3 skyline and tile texture, B7, C3 sky, C4 large titles (computed transform), D5 mode chip, A6 harness.
-Unit-tested only, not seen: B4 rail draw-in, B6 sheet grow, C3 flythrough, C6 presence (sample stops carry no coordinates), C8 face-down Quiet, haptic maps and sounds, arrival rise, other skyline textures.
-Tablet and desktop widths were not viewed for B7, D5, C3 and B3.
+## Status against main
+- Main is `911195a`: the predeparture branch up to `2d2449d` has landed (confirmed by Orion).
+- One piece is still being landed: `3f15ed9` (L6 watcher stop/start race, L8 envelope-only sync fallback, M10 settled with a pinning test). Verified on the branch by Orion; landing in hand on their side.
+- Gate on the branch tip: tsc clean, 760 files, 8,219 tests, route smoke, clutter ratchet and privacy scan clean; real-touch gesture smoke clean at 390 and 820 widths (pull down, time slider, swipes, ink drawing and the rest).
 
-## Already built earlier, found during audit
-C7 photo to stop matching (`core/photo-match.ts`, EXIF, gallery review), D9 glance card (`core/glance-card.ts`, `docs/glance-card.md`), C9 web and server half (quiet hours, digest, trip mute).
+## Verdict
+The web layer is ready for the Dec 27 trip as far as headless browser checks and unit tests can show. It is not signed off: nothing below has been run on a real device, a real purchase or a store build.
 
-## Built after the first verdict
-Marks (handwriting, stickers, stamps, tape) on a stop, synced with the trip by owner ruling (`ee4e02c`, migration `2026-12-21-sync-annotations.sql` not applied until Orion applies it; sheet viewed at 390 only; never in a share view).
+## Viewed in the rendered app
+Phone width: C1, C2, A1, B3 skyline and tile texture, B7, C3 sky, C4 large titles, D5 mode chip, Mark up sheet (390 only). Tablet and desktop: Today quick bar and sheet at 820 and 1440 (a layout bug was found and fixed), A1 at 820. At 1440 the map behind the sheet is blank in the harness (tiles blocked), so the wide-screen map is not judged.
 
-D6 reactions and nudges on a stop (`331e823`): fixed reactions, four fixed nudge sentences, ten minute limit, shared trips only, over Orion's live tables. Jsdom and a simulated two account test pass; never seen in a browser or on two real accounts.
-
-## Landing
-Trial merge of `origin/main` into the branch is conflict free; tsc clean and 757 files, 8,214 tests pass on the merged tree. Landing and the live two device checks are Orion's (`docs/landing-note-2026-12-21.md`).
+## Unit tested only, never seen
+B4 rail draw-in, B6 sheet grow, C3 flythrough, C6 presence, C8 face-down Quiet, haptic maps and sounds, arrival rise, other skyline textures, D5/B7/C3/B3 at tablet and desktop widths, marks at tablet and desktop, reactions and nudges (a simulated two-account test passes; never on two real accounts or devices), L6 and L8 (fake plugin and fake client only).
 
 ## Not built, with reason
-- C5 camera: boarding pass and QR scan exist; point and translate and the arrow overlay need a native text and camera plugin behind an owned interface (Fleet).
-- #194 lost phone restore, #195 missed check in, #197 self healing data: need backend or native work and an owner decision on privacy; specs written in `docs/ideas-specs-2026-12-21.md`.
-- B2 signature typeface: the owner's; #205 vetoed; microphone features removed by ruling.
-- Native halves of widgets, Live Activity, actionable notifications, watch, Siri: specs in `docs/native/ecosystem-specs.md`.
+- C5 camera (point, translate, arrow overlay): needs a native camera and text plugin behind an owned interface (Fleet).
+- #194 lost-phone restore, #195 missed check-in, #197 self-healing data: backend or native work and an owner privacy decision; specs in `docs/ideas-specs-2026-12-21.md`.
+- B2 signature typeface: the owner's. #205 vetoed. Microphone features removed by ruling.
+- Native halves of widgets, Live Activity, actionable notifications, watch taps, Siri: specs in `docs/native/ecosystem-specs.md`.
 
-## Departure on Dec 27
-Web layer is in a landable state. Orion should land the branch (skip intermediate `e696ffb` and `fd5933f`, which had failing tests) and keep the fleet off the hot files listed in the hand-off note.
+## Known notes for the trip
+- At a stop, Today folds the rest of the day behind "The whole day"; the time slider is inside it.
+- Migrations `2026-12-21-sync-annotations.sql` and `-annotations-delete.sql` were applied live by Orion.
+- M10 (zones about 22 hours apart): the day stays and reads as not today there; accepted.
+
+## What closes sign-off (owners)
+1. Device checklist (`docs/device-checklist.md`) on real phones: Orion/owner.
+2. Native confirmation: prompts, haptics, widgets, notification actions, Wallet, share targets: Orion.
+3. A real purchase test end to end: Orion/owner.
+4. Store steps: listing, legal pages, signed builds: Orion.
+5. Content fact check of Essentials, money and entry rules: owner.
+6. Live two-account, two-device check of reactions, nudges and marks.
+Sign-off stays WITHHELD until those are confirmed by their owners.
