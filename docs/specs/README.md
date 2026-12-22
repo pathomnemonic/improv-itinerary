@@ -1,4 +1,4 @@
-# Specs index (Dec 22, 2026)
+# Specs index (Dec 22, 2026; the four B and D specs (teaching empty states, window seat, zine, D9) carry an As built section)
 
 Every launch-list item that needed a spec has one. B8 is `B8-keepsake-pages.md`, written Dec 21 and already built and landed from it (`src/core/trip-book.ts`, `src/ui/trip-book-pages.ts`, `tests/trip-book-pages.test.ts`). This index says where each spec is and what is built, so nothing reads as outstanding when it is not. "Built" is from the tree, not from memory.
 

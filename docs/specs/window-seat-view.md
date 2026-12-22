@@ -16,3 +16,10 @@ No network. No ticket number, seat or reference in the view. Plane glyph moves o
 
 ## Proof
 `tests/great-circle.test.ts`: known pairs (distance and midpoint within tolerance), antipodal, identical, date line crossing, progress clamping. `tests/window-seat.test.ts` jsdom: renders for a known pair, does not render for an unknown IATA, textContent only. I judge it in the browser at three widths.
+
+## As built (Dec 22)
+- `src/core/great-circle.ts` (`arcPoints`, `bearingAt`, `progress`), `src/core/globe-projection.ts` (`project`), `src/ui/window-seat.ts` (`mountWindowSeat(host, flight)` with `{fromCode, toCode, departureUtc, arrivalUtc}`, returns a handle with `destroy`). `lat` and `lon` were added to all 29 entries in `src/data/airports.ts` (a data addition, no model change).
+- Two mounts, as specced: the flight's pass in the wallet deck (`ui/wallet-deck.ts`) and Today's flight detail only while the flight is in the air (`ui/app.ts`, departure at or before now and arrival after). An airport not in the table, or a missing departure or arrival time, renders nothing.
+- Rules held and pinned in `tests/window-seat.test.ts`: no network, map library or animation frame in the source; the clock timer is 60 seconds or slower; reduced motion sets no timer; a planted ticket number, seat or reference never appears; labels by `textContent`; no arc point behind the disc on a long flight. Maths in `tests/great-circle.test.ts`; settlement fixes in `tests/window-seat-settlement.test.ts`.
+- Viewed in a browser when built and settled. Progress is by schedule only, so it is not a live position; the copy never says it is.
+- Open: only 29 airports carry coordinates, so a flight to any other airport shows no window. Adding airports is a data task.

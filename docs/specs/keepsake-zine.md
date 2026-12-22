@@ -16,3 +16,9 @@ All text through `textContent`. Private notes excluded by default (existing `inc
 
 ## Proof
 `tests/zine-layout.test.ts`: imposition for 4, 8, 12, 16, 3 and 1 pages (every logical page appears once, blanks only as padding, front/back pairs correct for a folded booklet); condensing for 20 days; empty trip. jsdom test that `renderZine` makes the right number of sheets for letter and A4. Route smoke clean. I judge a printed preview (Chromium `page.pdf`) at both paper sizes before it lands.
+
+## As built (Dec 22)
+- `src/core/zine-layout.ts`: `impose(pageCount, perSheet = 8)` and `zinePages(book, perSheet)`; `src/ui/zine-print.ts`: `renderZine(book, { paper })`, mounted on the book page (`ui/app.ts`) with a paper switch (Letter or A4) and a Print button that calls `window.print()`. Print rules are `.zine*` under `@media print` with `@page`; fold marks are `.zine-fold`.
+- Behaviour as specced: standard booklet imposition padded to a multiple of eight with blanks only as padding; one page per day, and from more days than fit two sheets two days per page, never dropping a day; cover, postcards page, awards page, back cover; private notes excluded by default; all text by `textContent`; no PDF library (the page tells the reader to choose Save as PDF in the print dialog).
+- Proof: `tests/zine-layout.test.ts` (imposition for 1, 3, 4, 8, 12 and 16 pages, front and back pairs, 20 day condensing, empty trip, sheet counts for Letter and A4, `.zine-slot` and `.zine-fold`, textContent only) and `tests/zine-print-ui.test.ts`.
+- Viewed as a Chromium PDF preview at both paper sizes when built. Not checked on a real printer or a copy shop's folding; that is an owner check.
