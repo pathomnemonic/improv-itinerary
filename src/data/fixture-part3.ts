@@ -646,10 +646,10 @@ export function buildPart3Fixture(): FixtureData {
     }),
     makeItem(mar25.id, {
       title: 'SA541 web check in, 48 hour domestic window opens',
-      startMin: 1080,
-      endMin: 1080,
+      startMin: 1050,
+      endMin: 1050,
       notes:
-        'At the 6:00 PM dinner, before the prep block; a morning attempt finds it closed. Screenshot the pass today. SA540 is international with a 24 hour window opening 6:55 AM Mar 26, so its check in sits on Mar 26 morning (flag 9, verified).',
+        'At 5:30 PM, just before the 6:00 PM dinner and the prep block; a morning attempt finds it closed. Screenshot the pass today. SA540 is international with a 24 hour window opening 6:55 AM Mar 26, so its check in sits on Mar 26 morning (flag 9, verified).',
     }),
     makeItem(mar25.id, {
       title: 'Protected interview prep',
@@ -759,7 +759,7 @@ export function buildPart3Fixture(): FixtureData {
     makeItem(mar26.id, {
       title: 'Boarding passes: SA540 check in, SA541 re verified',
       notes:
-        'This morning, after the wake. SA540 is international; its 24 hour window opened 6:55 AM today, so check in and screenshot its pass now (flag 9, verified). SA541 was checked in at 6:00 PM on Mar 25 under its 48 hour domestic window; re verify that screenshot. The 6:00 PM SA541 items on each branch apply only if the Mar 25 attempt failed. Nothing about passes is left to tonight.',
+        'This morning, after the wake. SA540 is international; its 24 hour window opened 6:55 AM today, so check in and screenshot its pass now (flag 9, verified). SA541 was checked in at 5:30 PM on Mar 25 under its 48 hour domestic window; re verify that screenshot. The 5:30 PM SA541 items on each branch apply only if the Mar 25 attempt failed. Nothing about passes is left to tonight.',
     }),
     makeItem(mar26.id, {
       title: 'Finish packing the bag, second stage',
@@ -874,8 +874,8 @@ export function buildPart3Fixture(): FixtureData {
         fromCity: 'Sucre',
         toCity: 'Quito',
         terminal: '',
-        departureUtc: '2027-03-26T23:55:00.000Z',
-        arrivalUtc: '2027-03-27T05:00:00.000Z',
+        departureUtc: '2027-03-27T10:55:00.000Z',
+        arrivalUtc: '2027-03-27T15:30:00.000Z',
       },
     }),
     makeItem(mar27.id, {
@@ -899,7 +899,7 @@ export function buildPart3Fixture(): FixtureData {
         provider: 'SkyAndes',
         reference: 'TESTE5',
         address: 'Quito Terminal 1',
-        cutoffs: [{ label: 'Web check in opens, 48 hour domestic window (Sucre time)', atISO: '2027-03-25T18:00:00' }],
+        cutoffs: [{ label: 'Web check in opens, 48 hour domestic window (Sucre time)', atISO: '2027-03-25T17:30:00' }],
         carrier: 'SA',
         carrierName: 'SkyAndes',
         flightNumber: 'SA541',
@@ -908,8 +908,8 @@ export function buildPart3Fixture(): FixtureData {
         fromCity: 'Quito',
         toCity: 'Guayaquil',
         terminal: '1',
-        departureUtc: '2027-03-27T11:00:00.000Z',
-        arrivalUtc: '2027-03-27T12:00:00.000Z',
+        departureUtc: '2027-03-27T21:30:00.000Z',
+        arrivalUtc: '2027-03-27T22:30:00.000Z',
       },
     }),
     makeItem(mar27.id, {
@@ -1177,7 +1177,7 @@ export function buildPart3Fixture(): FixtureData {
     makeCheck({
       id: 'check-flag9-6e109-checkin',
       title:
-        'Flag 9: SA541 web check in at 6:00 PM Sucre time, 48 hour domestic window; screenshot the pass',
+        'Flag 9: SA541 web check in at 5:30 PM Sucre time, 48 hour domestic window; screenshot the pass',
       deadline: '2027-03-25',
       dayId: mar25.id,
     }),

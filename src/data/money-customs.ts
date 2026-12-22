@@ -39,7 +39,7 @@ export const MONEY_CUSTOMS: Record<string, MoneyCustoms> = {
   Morocco: { tip: 'Tipping is customary: about 10 percent in restaurants, and small amounts for guides, porters and drivers.', pay: 'Carry dirhams. Cards work at hotels and larger restaurants, not in souks.' },
   Egypt: { tip: 'Tipping (baksheesh) is expected for most services: guides, drivers, porters, and about 10 to 15 percent in restaurants if service is not included.', pay: 'Carry small Egyptian pound notes for tips. Cards work at hotels and larger restaurants.' },
   Brazil: { tip: 'A 10 percent service charge is usually on the bill and is optional but customary to pay.', pay: 'Cards are common in cities. Carry some reais for small places.' },
-  Argentina: { tip: 'About 10 percent in restaurants.', pay: 'Cash is useful and exchange arrangements vary, so check current guidance on rates before you travel.' },
+  Argentina: { tip: 'About 10 percent in restaurants.', pay: 'Cards are widely accepted in cities; carry pesos for small places and cash only spots, and check current guidance on rates before you travel.' },
   Iceland: { tip: 'Tipping is not expected; service is included.', pay: 'Cards are accepted nearly everywhere, even for small purchases. Little cash is needed.' },
   Singapore: { tip: 'Not customary; a 10 percent service charge is usually added at restaurants.', pay: 'Cards and tap to pay work almost everywhere.' },
   'United Arab Emirates': { tip: 'About 10 to 15 percent in restaurants if service is not included on the bill.', pay: 'Cards and phone payments work almost everywhere.' },
