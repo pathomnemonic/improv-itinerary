@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BookingDetails, Check, Item, Trip } from '../src/core/types';
 import { generateFlightCheckins } from '../src/core/flight-checkin-gen';
-import { CHECKIN_LINKS } from '../src/data/checkin-links';
+import { CHECKIN_LINKS, checkinLinkFor } from '../src/data/checkin-links';
 
 const TODAY = '2026-12-20';
 
@@ -154,7 +154,7 @@ describe('G3: carrier check-in link', () => {
     const item = flightItem({ booking: booking({ carrier: 'BA' }) });
     const plan = generateFlightCheckins(trip(), [item], [], TODAY);
     expect(plan.create).toHaveLength(1);
-    expect(plan.create[0].notes).toContain(CHECKIN_LINKS['BA']);
+    expect(plan.create[0].notes).toContain(CHECKIN_LINKS['BA'].url);
   });
 
   it('a carrier not in the table yields the check with no link', () => {
@@ -163,5 +163,18 @@ describe('G3: carrier check-in link', () => {
     expect(plan.create).toHaveLength(1);
     expect(plan.create[0].notes).toContain('not in our records');
     expect(plan.create[0].notes).not.toContain('http');
+  });
+
+  it('every record in the table carries its verification date beside the URL', () => {
+    const entries = Object.entries(CHECKIN_LINKS);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const [code, rec] of entries) {
+      expect(rec.url, code).toMatch(/^https:\/\//);
+      expect(rec.verifiedAt, code).toBe('2026-12-20');
+    }
+    expect(checkinLinkFor('BA')).toEqual(CHECKIN_LINKS['BA']);
+    expect(checkinLinkFor(' ba ')?.url).toBe(CHECKIN_LINKS['BA'].url);
+    expect(checkinLinkFor('ZZ')).toBeNull();
+    expect(checkinLinkFor(undefined)).toBeNull();
   });
 });

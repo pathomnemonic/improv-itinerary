@@ -11,6 +11,7 @@ describe('airport cards', () => {
       codes.add(a.iata);
       expect(a.into.length, a.iata).toBeGreaterThan(0);
       expect(a.tip.length, a.iata).toBeGreaterThan(10);
+      expect(a.writtenAt, a.iata).toBe('2026-12');
       expect(canonicalCountry(a.country), a.iata + ' ' + a.country).toBe(a.country);
       expect([...a.into, a.tip].join(' '), a.iata).not.toMatch(/[$€£]\s?\d/);
     }

@@ -96,7 +96,7 @@ export function generateFlightCheckins(
     if (!deadline) continue;
 
     const title = flightTitle(item);
-    const link = checkinLinkFor(item.booking.carrier);
+    const link = checkinLinkFor(item.booking.carrier)?.url ?? null;
     const key = keyOf(item.id, deadline);
 
     if (!desired.has(key)) {

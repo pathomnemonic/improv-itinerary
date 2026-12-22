@@ -63,6 +63,11 @@ export interface PlaceCandidate {
   osmRef?: string;
 }
 
+// What a dish typically costs, judged against local prices for a
+// typical serving in the record's own city: 'low' is cheap by that
+// city's standards, 'mid' is ordinary, and 'high' is a splurge there.
+// The band is relative to the city's own prices, never to the
+// traveler's home currency.
 export type PriceBand = 'low' | 'mid' | 'high';
 
 export interface DishSeed {

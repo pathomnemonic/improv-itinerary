@@ -12707,7 +12707,7 @@ export class App {
     const airportHtml = airportList.length && !picked
       ? '<section class="essentials-airports"><h2>Your airports</h2>' +
         airportList.map((a) => '<article class="airport-card"><h3>' + esc(a.name) + ' <span class="muted">' + esc(a.iata) + '</span></h3><ul>' + a.into.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul><p class="muted">' + esc(a.tip) + '</p></article>').join('') +
-        '<p class="muted">Written from general knowledge, with times that are only about right. Check the operator before you rely on a service.</p></section>'
+        '<p class="muted">Written from general knowledge, with times that are only about right. Check the operator before you rely on a service. Written ' + esc(airportList[0].writtenAt) + '.</p></section>'
       : '';
     const uncovered = uncoveredForTrip(trip);
     const noGuideHtml = uncovered.length
