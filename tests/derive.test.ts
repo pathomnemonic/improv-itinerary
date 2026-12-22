@@ -244,3 +244,10 @@ describe('branch visibility', () => {
     expect(visible.map((i) => i.title)).toEqual(['Always', 'Option A']);
   });
 });
+
+describe('busyMinutes convention', () => {
+  it('a point item adds zero busy minutes', () => {
+    const point = { id: 'p', tripId: 't', dayId: 'd', kind: 'anchor', title: 'Ferry leaves', notes: '', startMin: 600, endMin: null, durationMin: null, status: 'planned' } as unknown as Parameters<typeof busyMinutes>[0][number];
+    expect(busyMinutes([point])).toBe(0);
+  });
+});

@@ -141,6 +141,17 @@
   --type-label: 0.75rem;
   --type-caption: 0.8125rem;
   --type-micro: 0.6875rem;
+  /* Names the stylesheet already used but never declared. Each is an
+     alias of a declared token, so every surface that used the bare name
+     now resolves to the design value instead of dropping the property. */
+  --type-small: var(--type-caption);
+  --line: var(--hairline);
+  --border: var(--hairline);
+  --surface-1: var(--surface);
+  --accent: var(--leaf-strong);
+  --radius: var(--radius-control);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
   /* Quickbar geometry (UI phase 2 fix; compacted in phase 3
      pass 3, and again in iteration 4 item 8; button row raised
      to the 44px tap floor in the iteration 5 accessibility
@@ -21498,4 +21509,9 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
     flex: 0 0 auto;
     padding-inline: var(--space-5);
   }
+}
+
+/* The trip's own accent, where the app root sets one. */
+#app {
+  --accent: var(--trip-accent, var(--leaf-strong));
 }

@@ -188,7 +188,10 @@ export function benchForGap(items: Item[], gap: Gap): Item[] {
 // bench, never deleting it.
 // Busy minutes with overlaps counted once: intervals are merged before
 // summing, so two overlapping bookings do not double count toward the
-// ten hour line.
+// ten hour line. Convention: a point item (no end) is a moment, not a
+// block, so it adds zero busy minutes. The behind schedule check floors a
+// point at one minute only to tell that it has passed; the two answer
+// different questions and are meant to differ.
 export function busyMinutes(items: Item[]): number {
   const spans = timedItems(items)
     .map((i) => {
