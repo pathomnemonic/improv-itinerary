@@ -15,6 +15,9 @@
 - Orion's gates on the last landing: tsc and production build clean, 8,410 of 8,411 tests (the one failure is the known timing flake, green on its own), pages looked right at phone, tablet and desktop, privacy scan clean.
 - Rendered checks owed and done: offline route (390), Discover collections, Past trips, carry days (390 and 820, synthetic touch). Past trips rows were also viewed at 200% text and in the midnight palette (390). Not viewed: the remaining palettes (the Choice card was viewed in four), tablet and desktop at 200% text, and carry days on a real finger.
 
+## Branch tip after the rulings batch (Dec 22, later)
+Not yet landed on main, in order: `60fe0e9`, `cc2c14d`, `c68463a`, `fcf4b4c` (plus the earlier `190bb29`, `27ba7f0`, `028a262`, `dc66e89`, `e949378`). They carry the owner approved rulings in `docs/rulings-2026-12-22.md`: one tomorrow, spine mid day, Hong Kong naming, the Not covered yet readiness card, the visible More button and keyboard route for the stop menu, S69-1, start only calendar events pinned, the engine release policy, and a 200% text fix to the Today card rail. Each commit passed tsc, the full suite (8,565 tests at the last run), route smoke, the clutter check and the privacy scan. Rendered checks added: Today at 820 and 1440 (D5 mode line, B3 skyline, C3 sky tint all show), Today at 390 in 100% and 200% text (the card rail was clipped at 200% and is fixed). Still not viewed: the wide map (tiles blocked in the harness), the Not covered yet card, and the More button at 820 and 1440.
+
 ## Verdict
 The web layer is ready for the Dec 27 trip as far as headless browser checks and unit tests can show. It is not signed off: nothing below has been run on a real device, a real purchase or a store build.
 
