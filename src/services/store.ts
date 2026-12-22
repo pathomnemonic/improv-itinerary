@@ -20,6 +20,7 @@ export type CollectionName =
   | 'companions'
   | 'votes'
   | 'costSplits'
+  | 'annotations'
   | 'expenses'
   | 'emergencyContacts'
   | 'packingItems'
@@ -41,6 +42,7 @@ export const COLLECTIONS: CollectionName[] = [
   'companions',
   'votes',
   'costSplits',
+  'annotations',
   'expenses',
   'emergencyContacts',
   'packingItems',

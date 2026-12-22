@@ -1,3 +1,6 @@
+import { applyMapArt } from '../core/map-art';
+import { canFly, flightPlan } from '../core/flythrough';
+import { getPrefs } from '../core/prefs';
 // The MapLibre day map: vector tiles from OpenFreeMap, drawn on WebGL, with the
 // same pins, route and "you are here" as the Leaflet adapter. Tiles and glyphs
 // go through the ofm:// protocol (src/services/ofm.ts) so the map works from the
@@ -45,8 +48,9 @@ export const maplibreAdapterFactory: DayMapAdapterFactory = async (canvas, model
       }
     })();
     if (!canWebgl) return null;
-    const style = await loadStyle();
-    if (!style) return null;
+    const base = await loadStyle();
+    if (!base) return null;
+    const style = applyMapArt(base, getPrefs().mapArt);
     const ml = await import('maplibre-gl');
     await import('maplibre-gl/dist/maplibre-gl.css');
     const lib = ml.default ?? ml;
@@ -72,6 +76,52 @@ export const maplibreAdapterFactory: DayMapAdapterFactory = async (canvas, model
       fadeDuration: 0,
     });
     map.addControl(new lib.NavigationControl({ showCompass: false }), 'top-right');
+    // C3: Preview my day. A ten second flight over the stops in order; stops on tap or Escape.
+    // Hidden under reduced motion, where the list and the pins already tell the day.
+    const reducedMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let flying = false;
+    let flightPins: Array<{ lat: number; lng: number }> = model.pins.map((p) => p.coords).filter(Boolean) as Array<{ lat: number; lng: number }>;
+    if (!reducedMotion) {
+      const ctl = document.createElement('div');
+      ctl.className = 'maplibregl-ctrl maplibregl-ctrl-group day-map__preview';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Preview my day';
+      btn.className = 'day-map__preview-btn';
+      btn.hidden = !canFly(flightPins);
+      const stop = (): void => {
+        if (!flying) return;
+        flying = false;
+        map.stop();
+        btn.textContent = 'Preview my day';
+        fit();
+      };
+      btn.addEventListener('click', () => {
+        if (flying) return stop();
+        const steps = flightPlan(flightPins);
+        if (steps.length === 0) return;
+        flying = true;
+        btn.textContent = 'Stop preview';
+        let i = 0;
+        const next = (): void => {
+          if (!flying || i >= steps.length) {
+            if (flying) stop();
+            return;
+          }
+          const st = steps[i++];
+          map.once('moveend', next);
+          map.flyTo({ center: [st.lng, st.lat], zoom: st.zoom, duration: Math.round(st.durationMs * 0.8), essential: false });
+        };
+        next();
+      });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') stop(); });
+      ctl.appendChild(btn);
+      map.addControl({ onAdd: () => ctl, onRemove: () => ctl.remove() } as never, 'top-right');
+      (map as unknown as { __previewBtn?: HTMLButtonElement; __setFlight?: (p: typeof flightPins) => void }).__setFlight = (p) => {
+        flightPins = p;
+        btn.hidden = !canFly(p);
+      };
+    }
     // The style's vector source carries the OpenFreeMap credit (rewriteStyle).
     map.addControl(new lib.AttributionControl({ compact: true }), 'bottom-left');
     const markers: Array<{ remove: () => void }> = [];
@@ -136,6 +186,7 @@ export const maplibreAdapterFactory: DayMapAdapterFactory = async (canvas, model
     };
 
     const render = (m: DayMapModel): void => {
+      (map as unknown as { __setFlight?: (p: Array<{ lat: number; lng: number }>) => void }).__setFlight?.(m.pins.map((p) => p.coords));
       if (!ready) {
         pending = m;
         return;

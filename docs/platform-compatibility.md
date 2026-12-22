@@ -18,7 +18,6 @@ OS supplies its own WebView, so the floor is set by the oldest WebView we accept
 | View Transitions | `ui/app.ts` render | Feature checked, and skipped under reduced motion. The screen changes with no animation. |
 | `AbortSignal.timeout`, `AbortSignal.any` | `services/supabase-client.ts` | `timeoutAfter` uses a timer; `any` falls back to the timeout signal alone. |
 | `structuredClone` | not used (replaced by a JSON copy) | n/a |
-| Web Speech recognition | `ui/capture-extras.ts` | The Speak button is hidden. WKWebView and most Android WebViews do not provide it. |
 | `BarcodeDetector`, `TextDetector` | `ui/capture-extras.ts`, `services/photo-text.ts` | Scan and photo reading are hidden or fall back to the phone's own copy-text. |
 | Contacts picker | `ui/` companion add | Hidden. Typing a name always works. |
 | Vibration | `core/haptic-language.ts` | On native, the Capacitor haptics plugin; on the web, `navigator.vibrate` where present. Silent otherwise. |

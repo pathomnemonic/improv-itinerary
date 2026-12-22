@@ -3,12 +3,18 @@
 // in one module level object (like the energy scale) so every surface, pure core code included, reads
 // the same value without it being threaded through. Nothing here ever syncs or enters a share.
 
+import { normalizeSoundMode, type SoundMode } from './sound-language';
+import { normalizeMapArt, type MapArt } from './map-art';
 export type TimeFormat = '12' | '24';
 export type DistanceUnit = 'km' | 'mi';
 export type TempUnit = 'c' | 'f';
 export type WalkPace = 'slow' | 'average' | 'fast';
 /** full: confetti and the backpacker. quiet: the cards, no confetti. off: none of it. */
-export type TextSize = 'standard' | 'large' | 'larger';
+export type TextSize = 'standard' | 'large' | 'larger' | 'largest';
+export type Contrast = 'standard' | 'high';
+export type MotionPref = 'system' | 'calm';
+export type Surfaces = 'paper' | 'plain';
+export type Targets = 'standard' | 'large';
 export type Density = 'comfortable' | 'standard' | 'compact';
 export type Celebrations = 'full' | 'quiet' | 'off';
 /** Ideas under each itinerary day: auto folds them on long trips, open or folded forces it. */
@@ -26,6 +32,12 @@ export interface Prefs {
   distanceUnit: DistanceUnit;
   tempUnit: TempUnit;
   walkPace: WalkPace;
+  /** How the map is drawn: the standard look, a sketch, a watercolor or a blueprint. Device local. */
+  mapArt: MapArt;
+  /** Buzz the phone for turns while following a walking route. Device local. */
+  turnHaptics: boolean;
+  /** Soft chimes that mirror the haptic words. Off unless chosen. Device local. */
+  sounds: SoundMode;
   celebrations: Celebrations;
   /** Minutes after midnight the traveler usually gets going; earlier starts cost extra energy. */
   wakeMin: number;
@@ -46,6 +58,14 @@ export interface Prefs {
   density: Density;
   /** The app's own text size, for a traveler who wants it bigger than the phone gives. */
   textSize: TextSize;
+  /** Stronger text and borders than the designed palette. */
+  contrast: Contrast;
+  /** Follow the phone's reduce motion setting, or keep the app calm whatever the phone says. */
+  motion: MotionPref;
+  /** Paper grain, creases, tear lines and cut corners, or plain flat surfaces. */
+  surfaces: Surfaces;
+  /** Touch targets at the designed size, or larger. */
+  targets: Targets;
   /** One switch for a calmer app: no greeting, seasonal or phrase lines, tips, Energy, or celebrations. */
   quiet: boolean;
   benchFold: BenchFold;
@@ -56,6 +76,9 @@ export const DEFAULT_PREFS: Prefs = {
   distanceUnit: 'km',
   tempUnit: 'c',
   walkPace: 'average',
+  mapArt: 'standard',
+  turnHaptics: true,
+  sounds: 'off',
   celebrations: 'full',
   wakeMin: 8 * 60,
   windDownMin: 22 * 60,
@@ -68,6 +91,10 @@ export const DEFAULT_PREFS: Prefs = {
   cloudReplan: true,
   density: 'standard',
   textSize: 'standard',
+  contrast: 'standard',
+  motion: 'system',
+  surfaces: 'paper',
+  targets: 'standard',
   quiet: false,
   benchFold: 'auto',
 };
@@ -99,6 +126,9 @@ export function normalizePrefs(raw: unknown): Prefs {
     distanceUnit: oneOf(r.distanceUnit, ['km', 'mi'], d.distanceUnit),
     tempUnit: oneOf(r.tempUnit, ['c', 'f'], d.tempUnit),
     walkPace: oneOf(r.walkPace, ['slow', 'average', 'fast'], d.walkPace),
+    mapArt: normalizeMapArt(r.mapArt),
+    sounds: normalizeSoundMode(r.sounds),
+    turnHaptics: typeof r.turnHaptics === 'boolean' ? r.turnHaptics : d.turnHaptics,
     celebrations: oneOf(r.celebrations, ['full', 'quiet', 'off'], d.celebrations),
     wakeMin: clamp(r.wakeMin, 4 * 60, 12 * 60, d.wakeMin),
     windDownMin: clamp(r.windDownMin, 18 * 60, 26 * 60, d.windDownMin),
@@ -124,7 +154,11 @@ export function normalizePrefs(raw: unknown): Prefs {
     showGreeting: typeof r.showGreeting === 'boolean' ? r.showGreeting : d.showGreeting,
     cloudReplan: typeof r.cloudReplan === 'boolean' ? r.cloudReplan : d.cloudReplan,
     density: oneOf(r.density, ['comfortable', 'standard', 'compact'], d.density),
-    textSize: oneOf(r.textSize, ['standard', 'large', 'larger'], d.textSize),
+    textSize: oneOf(r.textSize, ['standard', 'large', 'larger', 'largest'], d.textSize),
+    contrast: oneOf(r.contrast, ['standard', 'high'], d.contrast),
+    motion: oneOf(r.motion, ['system', 'calm'], d.motion),
+    surfaces: oneOf(r.surfaces, ['paper', 'plain'], d.surfaces),
+    targets: oneOf(r.targets, ['standard', 'large'], d.targets),
     quiet: typeof r.quiet === 'boolean' ? r.quiet : d.quiet,
     benchFold: oneOf(r.benchFold, ['auto', 'open', 'folded'], d.benchFold),
   };

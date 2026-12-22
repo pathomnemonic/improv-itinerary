@@ -86,7 +86,7 @@ export class CapacitorNotifyService implements NotifyService {
             actions: [
               { id: ACTION_LEAVEBY_RUNNING_LATE, title: 'Running late' },
               { id: ACTION_LEAVEBY_SNOOZE, title: 'Snooze 10' },
-              { id: ACTION_LEAVEBY_DONE, title: 'Done' },
+              { id: ACTION_LEAVEBY_DONE, title: 'Open today' },
             ],
           },
         ],
@@ -144,10 +144,9 @@ export class CapacitorNotifyService implements NotifyService {
           // No app launch from the user's perspective (the handler
           // runs but nothing surfaces in the UI).
         } else if (actionId === ACTION_LEAVEBY_DONE) {
-          // Done: open the app at the item's route so the web layer
-          // can mark it done through the repo. On both iOS and
-          // Android, the local notifications plugin delivers actions
-          // by starting the app process, so the web layer is available.
+          // The button reads "Open today" because that is all it does: a leave-by alert fires before the
+          // traveler has arrived, so completing the stop from here would be wrong, and the extra carries
+          // no item identity. The action id keeps its old value so alerts already scheduled still work.
           if (route && route.startsWith('#/')) {
             location.hash = route;
           }

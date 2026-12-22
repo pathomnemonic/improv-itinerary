@@ -44,7 +44,7 @@ lock screen previews.
 Where: the notify seam, `src/services/notify-capacitor.ts`, and
 `src/services/alert-dispatch.ts` for what to say and when.
 
-Actions on a leave-by notification: Running late, Snooze 10, Done.
+Actions on a leave-by notification: Running late, Snooze 10, Open today (the third button opens the trip's Today; it does not complete the stop, because the alert fires before arrival and carries no item identity).
 - Running late: open the app at `#/trip/<tripId>/today?late=1`; the web layer opens
   Adjust my day with the delay prefilled. It never moves a booking.
 - Snooze 10: reschedule the same notification 10 minutes later; no app launch.
@@ -96,3 +96,27 @@ Web share target is done (`public/manifest.webmanifest`, route `#/share-target`)
 Native: the iOS share extension and the Android SEND intent drop text and files
 into the inbox that `src/services/share-inbox.ts` drains. Nothing else is needed
 in the web layer.
+
+## Haptic maps: three new words (Dec 21)
+
+`HapticName` gained `turnLeft`, `turnRight` and `turnAround` (patterns in `src/core/haptic-language.ts`, decided by `src/core/turn-haptics.ts`). The phone plays them through the existing `playHaptic`; when a watch is reachable the word goes to the wrist as before.
+
+For the watch bridge and any native haptic engine (Fleet): map the three new names. Intent, not the exact buzz:
+- `turnLeft`: two firm taps with a clear gap (about a third of a second).
+- `turnRight`: three quick light taps.
+- `turnAround`: light, medium, heavy in quick succession.
+An unknown name must fall back to a single tick, never to silence and never to `warning`. Device check: walk a leg with the phone in a pocket and confirm left and right can be told apart without looking. Not verified on a device; the web layer only emits the words.
+
+## C8 sensors and system surfaces: what is built and what is native (Dec 21, 2026)
+
+Built in the web layer: face down Quiet (`core/face-down.ts`, `ui/face-down.ts`): the phone laid screen down for 1.5 seconds hides the same decorative cards as Quiet mode until it is picked up; temporary, nothing stored; on iPhone it starts only after motion was allowed in context. Screen awake while a QR pass is open already exists (`ScreenAwakeService`).
+
+Native, for Fleet, none verified on a device: step count for the walked-today line (HealthKit and Health Connect behind an owned interface, read only, optional, with a free manual route); Wallet passes for boarding passes and tickets (PassKit and Google Wallet, built from data already in the app); a quick settings tile and a home screen shortcut for Add a stop; NFC read for transit passes only if a free route exists; Siri and Assistant shortcuts for "what is next". No microphone use anywhere, by owner ruling.
+
+Device checks: face down at a restaurant table with the screen going quiet and returning on pickup, no flicker when the phone is set down sideways, no effect on an Android tablet lying flat on a lap.
+
+## C9 notifications as a product: audit (Dec 21, 2026)
+
+Already built in the web and server layers: per category switches, quiet hours with an urgent bypass, daily digest, per trip mute (`core/notification-customization.ts`, Settings card), channel specs per category (`services/push-share/notificationChannels`).
+
+Native, for Fleet, none verified on a device: lock screen actions (Running late, Snooze 10, Done) per section 3 of this file; iOS time sensitive interruption level for leave-by and safety only, never for digests or comments; Android channels one per category so the system settings mirror the app; grouping by trip with a summary line; a notification never carries a booking reference or document text. Device checks: quiet hours hold a comment push and pass a safety push; Snooze 10 re-fires once.

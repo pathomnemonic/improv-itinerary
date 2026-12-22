@@ -60,6 +60,14 @@ on a build from the release branch, signed out and signed in. Mark each pass or 
 - [ ] The 21-day, five-city sample scrolls without stalls; the map pans smoothly.
 - [ ] Ten minutes on Today with the screen on: the phone does not get warm.
 
+## 9b. Permissions, ask in context (C10)
+- [ ] Value first, then the system prompt, for each: Notifications (turn a reminder switch on), Photos (gallery scan), Motion (wallet tilt offer, Compass). Nothing asks at launch.
+- [ ] iPhone: after tapping Allow on the value sheet, the system motion prompt still appears (the sheet sits between the tap and the system call). If it does not, the sheet must hand off inside the same tap.
+- [ ] iPhone: allow motion in the wallet offer, then shake after a change: Undo fires. Before allowing, a shake does nothing.
+- [ ] Say Not now on each: the feature explains what still works, and the same ask stays quiet for 14 days.
+- [ ] Deny in system Settings, return to the app: the row reads Off, the feature says it is turned off, and Settings, What the app can use leads to the right system page.
+- [ ] Turn off from the permissions center on each granted row: the app opens the system page and, on return, the row reads Off.
+
 ## 10. Report
 Record the phone model, OS version, build number and every failure with a screenshot. Send it to the
 panel; each failure becomes a fix item.

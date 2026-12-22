@@ -91,6 +91,9 @@ const TABLES: Record<CollectionName, string> = {
   companions: 'companions',
   votes: 'votes',
   costSplits: 'cost_splits',
+  // Handwriting, stickers, stamps and tape sync with the trip (owner ruling Dec 21, 2026), envelope
+  // payload only, no column map: supabase/migrations/2026-12-21-sync-annotations.sql.
+  annotations: 'annotations',
   // The shared expense ledger rides along with cost splits: local
   // only, absent from SYNC_ORDER, this mapping never used by the
   // sync loops.
@@ -131,6 +134,7 @@ const SYNC_ORDER: CollectionName[] = [
   'companions',
   'votes',
   'costSplits',
+  'annotations',
   'events',
 ];
 

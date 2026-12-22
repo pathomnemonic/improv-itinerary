@@ -1,0 +1,67 @@
+// The passport collection: every place the traveler has actually stayed, across all their trips,
+// grouped by country. Derived from the plans (nothing stored); only stays that have started count,
+// so a trip still to come is not a stamp yet, and only places in a recognised country get a seal. Pure.
+
+import { postcardsFor, type Postcard } from './postcards';
+import type { Day, Item } from './types';
+
+export interface PassportPlace {
+  city: string;
+  hue: number;
+  firstDate: string;
+  nights: number;
+  trips: number;
+}
+
+export interface PassportCountry {
+  country: string;
+  firstDate: string;
+  places: PassportPlace[];
+}
+
+export interface PassportCollection {
+  countries: PassportCountry[];
+  totals: { countries: number; places: number; nights: number; trips: number };
+}
+
+export interface PassportTripInput {
+  days: readonly Day[];
+  items: readonly Item[];
+}
+
+export function collectPassport(trips: readonly PassportTripInput[], todayISO: string): PassportCollection {
+  const byCountry = new Map<string, Map<string, PassportPlace>>();
+  let tripsCounted = 0;
+  let nights = 0;
+  for (const t of trips) {
+    const cards: Postcard[] = postcardsFor(t.days, t.items).filter((p) => p.firstDate <= todayISO);
+    if (cards.length === 0) continue;
+    tripsCounted++;
+    for (const c of cards) {
+      // A stay whose country cannot be told is usually a day title, not a place: no stamp for it.
+      if (!c.country) continue;
+      nights += c.nights;
+      const country = c.country;
+      const places = byCountry.get(country) ?? new Map<string, PassportPlace>();
+      byCountry.set(country, places);
+      const key = c.city.trim().toLowerCase();
+      const have = places.get(key);
+      if (have) {
+        have.nights += c.nights;
+        have.trips += 1;
+        if (c.firstDate < have.firstDate) have.firstDate = c.firstDate;
+      } else {
+        places.set(key, { city: c.city, hue: c.hue, firstDate: c.firstDate, nights: c.nights, trips: 1 });
+      }
+    }
+  }
+  const countries: PassportCountry[] = [...byCountry.entries()].map(([country, m]) => {
+    const places = [...m.values()].sort((a, b) => a.firstDate.localeCompare(b.firstDate) || a.city.localeCompare(b.city));
+    return { country, firstDate: places[0].firstDate, places };
+  });
+  countries.sort((a, b) => a.firstDate.localeCompare(b.firstDate) || a.country.localeCompare(b.country));
+  return {
+    countries,
+    totals: { countries: countries.length, places: countries.reduce((n, c) => n + c.places.length, 0), nights, trips: tripsCounted },
+  };
+}

@@ -12,8 +12,10 @@ describe('stop editor saves a booking mode and its fields', () => {
     for (const b of btns) {
       b.click();
       await new Promise((r) => setTimeout(r, 30));
-      const sel = m.root.querySelector<HTMLSelectElement>('select[name=bkind]');
+      // The editor is a bottom sheet on the body, not inline in the row.
+      const sel = document.querySelector<HTMLSelectElement>('.stop-sheet select[name=bkind]');
       if (sel) { form = sel.form; id = b.dataset.id ?? b.closest<HTMLElement>('[data-id]')?.dataset.id ?? ''; break; }
+      document.querySelector('.stop-sheet .sheet__panel')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     }
     expect(form).not.toBeNull();
     const sel = form!.elements.namedItem('bkind') as HTMLSelectElement;

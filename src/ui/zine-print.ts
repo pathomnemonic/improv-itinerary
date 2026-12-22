@@ -1,82 +1,10 @@
 // Zine print: renders the printable zine as DOM elements.
 // Uses createElement and textContent exclusively (no innerHTML, no network).
-// At this head B8 (renderBookPage) is not present; the simple text page
-// fallback is used, built from BookPage's own fields.
+// Day pages are the keepsake book pages (renderBookPage), set small for the zine.
 
+import { renderBookPage } from './trip-book-pages';
 import type { TripBook, BookPage } from '../core/trip-book';
 import { impose, zinePages, type ImposedSide, type ZinePage } from '../core/zine-layout';
-
-/**
- * B8 (renderBookPage) is not present in the tree at this head, so day pages
- * use the simple text page fallback below, built from BookPage's own fields.
- * When B8 lands, renderDaySlot is the one place that switches to it.
- */
-const renderBookPage: ((page: BookPage) => HTMLElement) | null = null;
-
-/** Build a simple text page from a BookPage's own fields (the B8 fallback). */
-function renderSimplePage(page: BookPage): HTMLElement {
-  const div = document.createElement('div');
-  div.className = 'zine-page';
-
-  const h = document.createElement('h3');
-  h.className = 'zine-page__date';
-  h.textContent = page.date;
-  div.appendChild(h);
-
-  if (page.title) {
-    const t = document.createElement('p');
-    t.className = 'zine-page__title';
-    t.textContent = page.title;
-    div.appendChild(t);
-  }
-
-  if (page.city) {
-    const c = document.createElement('p');
-    c.className = 'zine-page__city';
-    c.textContent = page.city;
-    div.appendChild(c);
-  }
-
-  if (page.stops.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'zine-page__empty';
-    empty.textContent = 'A day left open.';
-    div.appendChild(empty);
-  } else {
-    const ul = document.createElement('ul');
-    ul.className = 'zine-page__stops';
-    for (const stop of page.stops) {
-      const li = document.createElement('li');
-      li.className = 'zine-page__stop';
-      if (stop.time) {
-        const timeSpan = document.createElement('span');
-        timeSpan.className = 'zine-page__time';
-        timeSpan.textContent = stop.time;
-        li.appendChild(timeSpan);
-        li.appendChild(document.createTextNode(' '));
-      }
-      const titleSpan = document.createElement('strong');
-      titleSpan.textContent = stop.title;
-      li.appendChild(titleSpan);
-      if (stop.fate === 'skipped') {
-        const skipped = document.createElement('span');
-        skipped.className = 'zine-page__skipped';
-        skipped.textContent = ' (skipped)';
-        li.appendChild(skipped);
-      }
-      if (stop.note) {
-        const note = document.createElement('span');
-        note.className = 'zine-page__note';
-        note.textContent = ' ' + stop.note;
-        li.appendChild(note);
-      }
-      ul.appendChild(li);
-    }
-    div.appendChild(ul);
-  }
-
-  return div;
-}
 
 /** Render one day page (possibly condensed: two days). */
 function renderDaySlot(book: TripBook, zinePage: ZinePage): HTMLElement {
@@ -85,7 +13,10 @@ function renderDaySlot(book: TripBook, zinePage: ZinePage): HTMLElement {
   for (const idx of zinePage.dayIndices) {
     const bp = book.pages[idx];
     if (!bp) continue;
-    const el = renderBookPage ? renderBookPage(bp) : renderSimplePage(bp);
+    const el = renderBookPage(bp);
+    el.classList.add('book-page--zine');
+    if (bp.stops.length > 14) el.classList.add('zine-page--tight');
+    else if (bp.stops.length > 8) el.classList.add('zine-page--dense');
     wrapper.appendChild(el);
   }
   return wrapper;

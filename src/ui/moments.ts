@@ -7,6 +7,7 @@
 import { getPrefs } from '../core/prefs';
 import type { Stamp } from '../core/stamps';
 import { mascotFigure, type MascotPose } from './mascot';
+import { playHaptic } from '../services/haptics-capacitor';
 import { confetti, stampElement } from './stamps';
 
 export interface MomentCardOptions {
@@ -80,8 +81,29 @@ export function puffOnce(key: string, host: HTMLElement): void {
     if (done.has(key)) return;
     done.add(key);
     (globalThis as { localStorage?: Storage }).localStorage?.setItem(SEEN, JSON.stringify([...done].slice(-200)));
+    landStamp(host);
     confetti(host);
   } catch {
     // Decoration only.
   }
 }
+
+/** A new stamp presses into the page: it drops from above, lands with a squash, the ink spreads and
+ *  settles, a ring spreads in the paper, and the phone gives one soft thump at the moment of contact.
+ *  Only on the first showing (the caller's seen key), so a redraw never replays it; with reduced motion
+ *  the stamp is simply there, and no thump is played. */
+export function landStamp(host: HTMLElement): void {
+  const stamp = host.querySelector<HTMLElement>('.stamp');
+  if (!stamp) return;
+  try {
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  } catch {
+    return;
+  }
+  stamp.classList.add('stamp--landing');
+  host.classList.add('moment-card--landing');
+  setTimeout(() => void playHaptic('arrival'), STAMP_CONTACT_MS);
+}
+
+/** When, in the landing animation, the stamp touches the paper (ms). Keep in step with stamp-land in the stylesheet. */
+export const STAMP_CONTACT_MS = 400;

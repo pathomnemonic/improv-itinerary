@@ -10,7 +10,24 @@ const UNDO = '[data-action="unified-undo"],[data-action="disruption-undo"],[data
 export function attachShakeUndo(root: HTMLElement): () => void {
   if (typeof window === 'undefined' || typeof DeviceMotionEvent === 'undefined') return () => undefined;
   const needsAsk = typeof (DeviceMotionEvent as unknown as { requestPermission?: unknown }).requestPermission === 'function';
-  if (needsAsk) return () => undefined;
+  // Where the phone gates motion (iPhone) the shake starts only after the traveler allowed motion
+  // somewhere in context (the wallet offer, Compass); it never prompts out of the blue.
+  if (needsAsk) {
+    let inner: (() => void) | null = null;
+    const start = (e: Event): void => {
+      if ((e as CustomEvent).detail?.name !== 'motion' || inner) return;
+      inner = listen(root);
+    };
+    window.addEventListener('permission-granted', start);
+    return () => {
+      window.removeEventListener('permission-granted', start);
+      inner?.();
+    };
+  }
+  return listen(root);
+}
+
+function listen(root: HTMLElement): () => void {
   const detect = makeShakeDetector();
   const onMotion = (e: DeviceMotionEvent): void => {
     const a = e.accelerationIncludingGravity;

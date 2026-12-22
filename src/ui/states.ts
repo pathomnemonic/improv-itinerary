@@ -137,7 +137,7 @@ const ART: Record<EmptyKind, string> = {
   'no-tasks':
     '<rect class="es-art__fill" x="28" y="18" width="56" height="64" rx="10"/>' +
     '<rect class="es-art__line" x="28" y="18" width="56" height="64" rx="10"/>' +
-    '<path class="es-art__line" d="M42 40l5 5 9-10M42 62l5 5 9-10"/>' +
+    '<path class="es-art__line es-check" d="M42 40l5 5 9-10M42 62l5 5 9-10"/>' +
     '<path class="es-art__line" d="M62 42h14M62 64h14"/>',
   'no-ideas':
     '<path class="es-art__fill" d="M60 16c-14 0-24 10-24 24 0 14 24 42 24 42s24-28 24-42c0-14-10-24-24-24z"/>' +
@@ -149,13 +149,44 @@ const ART: Record<EmptyKind, string> = {
     '<path class="es-art__line" d="M36 36h30M36 46h18"/>',
 };
 
-/** The illustration alone, for places that lay out their own text. */
+/** What the drawing says back when the traveler touches it: one sentence that names the real move. */
+export const EMPTY_TRY: Record<EmptyKind, { ask: string; said: string }> = {
+  'no-trips': { ask: 'Try it: raise the sail', said: 'Sail up. A trip you start sits here, ready to open.' },
+  'empty-day': { ask: 'Try it: let the sun up', said: 'Sun is up. Drag an idea onto this day, or tap Add.' },
+  'no-documents': { ask: 'Try it: stamp the page', said: 'Stamped. A ticket you attach stays here, even without signal.' },
+  'no-tasks': { ask: 'Try it: tick the list', said: 'Ticked. Your real to-dos tick the same way, and keep their deadlines.' },
+  'no-ideas': { ask: 'Try it: pin the place', said: 'Pinned. Saved ideas wait here until you drop one on a day.' },
+  'no-lessons': { ask: 'Try it: say something', said: 'Said. Phrases show up once your trip reaches a place with a pack.' },
+};
+
+let tryWired = false;
+function wireEmptyTry(): void {
+  if (tryWired || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+  tryWired = true;
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest?.('.es-art-btn') as HTMLElement | null;
+    if (!btn) return;
+    const kind = btn.dataset.esTry as EmptyKind | undefined;
+    const say = btn.parentElement?.querySelector<HTMLElement>('.es-try');
+    if (!kind || !say || !EMPTY_TRY[kind]) return;
+    btn.removeAttribute('data-done');
+    void btn.offsetWidth;
+    btn.setAttribute('data-done', 'true');
+    say.textContent = EMPTY_TRY[kind].said;
+    say.hidden = false;
+  });
+}
+
+/** The illustration alone, for places that lay out their own text. Touching it is a small
+ *  practice of the move that fills the screen: it answers, in one line, what to do for real. */
 export function emptyArt(kind: EmptyKind): string {
+  wireEmptyTry();
   return (
+    '<span class="es-try-wrap"><button type="button" class="es-art-btn" data-es-try="' + kind + '" aria-label="' + esc(EMPTY_TRY[kind].ask) + '">' +
     '<svg class="es-art" viewBox="0 0 120 96" width="120" height="96" aria-hidden="true" focusable="false"' +
     ' fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
     ART[kind] +
-    '</svg>'
+    '</svg></button><span class="es-try" role="status" hidden></span></span>'
   );
 }
 

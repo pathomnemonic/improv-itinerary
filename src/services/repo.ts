@@ -42,6 +42,7 @@ import type {
   Check,
   Companion,
   CostSplit,
+  Annotation,
   Day,
   DayRecapRecord,
   EmergencyContact,
@@ -629,6 +630,21 @@ export class Repo {
 
   async removeCostSplit(id: string): Promise<void> {
     await this.store.remove('costSplits', id);
+  }
+
+  // ---------- Annotations (handwriting, stickers, stamps, tape) ----------
+  // Sync with the trip; never part of a share view (the sanitizer reads trip, days and items only).
+  async saveAnnotation(mark: Annotation): Promise<void> {
+    await this.store.put('annotations', mark);
+  }
+
+  async listAnnotations(tripId: string): Promise<Annotation[]> {
+    const rows = await this.store.allByTrip<Annotation>('annotations', tripId);
+    return rows.sort((a, b) => a.createdAtISO.localeCompare(b.createdAtISO) || a.id.localeCompare(b.id));
+  }
+
+  async removeAnnotation(id: string): Promise<void> {
+    await this.store.remove('annotations', id);
   }
 
   // ---------- Emergency contacts ----------

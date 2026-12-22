@@ -5,6 +5,12 @@ import { mountScrubber } from './scrubber';
 import { anchorForDeadline, checkIsOpen, checkWhoLine, overdue } from '../core/checks';
 import { wireInviteCodes } from './invite-qr';
 import { mountPlanDetail } from './plan-detail';
+import { dryTheInk } from './fresh-ink';
+import { waxSealHtml } from './wax-seal';
+import { glanceCardFor } from '../core/glance-card';
+import { glanceCardHtml } from './glance-card';
+import { glanceStripFor } from './glance-strip';
+import { isPlannerKey, stepId } from '../core/planner-keys';
 import type { Repo } from '../services/repo';
 import type { SqliteRecoveryInfo } from '../services/store';
 import type { ParseService, ParseOutcome } from '../services/parse';
@@ -56,6 +62,14 @@ import { attachShortcuts } from './shortcuts';
 import { attachCompleteMotion } from './complete-motion';
 import { attachDaySwipe } from './day-swipe';
 import { attachStopLadder } from './stop-ladder';
+import { wholeDayLabel } from '../core/day-fold';
+import { cityCenter } from '../core/city-center';
+import { sunPosition, skyLook, type SkyLook } from '../core/sun';
+import { itemCoords } from '../core/item-coords';
+import { presenceFor, presenceLine, leaveNowFrom, leaveNowLine, type Fix, type StopPoint } from '../core/stop-presence';
+import { chooseMode, nextMode, modeFoldsDay, MODE_LABEL, type ModeChoice, type TodayMode } from '../core/today-mode';
+import { arrivalKey, markSeen, shouldRise } from '../core/arrival-ceremony';
+import { askThenRun } from './permission-ask';
 import { attachDayCollapse, dayCollapseButtonHtml, isDayCollapsed } from './day-collapse';
 import { attachScrollBar } from './scroll-bar';
 import { playHaptic, tickHaptic } from '../services/haptics-capacitor';
@@ -68,6 +82,8 @@ import { attachRetimeDrag } from './retime-drag';
 import { wireCaptureExtras } from './capture-extras';
 import { mountPointHome } from './point-home';
 import { attachShakeUndo } from './shake-undo';
+import { attachFaceDownQuiet } from './face-down';
+import { openMarksSheet } from './marks-sheet';
 import { gestureHelpHtml, showHintOnce, wireGestureHelp } from './gesture-help';
 import { tripPhase } from '../core/trip-phase';
 import { authoredDayOrder } from '../core/day-order';
@@ -79,9 +95,12 @@ import { applyDisplayPrefs } from './display-prefs';
 import { attachPullDown } from './pull-down';
 import { attachPinchZoom } from './pinch-zoom';
 import { attachDayDrop } from './day-drop';
+import { tripIdentity } from '../core/trip-identity';
 import { moneyFxSectionHtml as buildFxSectionHtml, moneyOverviewHtml as buildOverviewHtml, moneyExpensesSectionHtml as buildExpensesSectionHtml, moneyBudgetSectionHtml as buildBudgetSectionHtml, moneySplitSectionHtml as buildSplitSectionHtml, companionDisplayName, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from './money-view';
 import { applyHiddenCards, attachCardMute, hiddenCardsHtml, wireHiddenCards } from './card-mute';
 import { attachStopPeek } from './stop-peek';
+import { attachPeek } from './peek';
+import { openFormSheet } from './form-sheet';
 import { CAPTURE_STRINGS, captureSheetHtml, classifyCapture } from './capture';
 import { handPickerHtml, isHand, readHand, setHand } from './handedness';
 import { locationCardHtml, locationEnabled, setLocationEnabled } from './location-settings';
@@ -250,7 +269,9 @@ import {
   type Glance,
 } from '../core/glance';
 import { clearGlance, publishGlance } from '../services/widget-bridge';
-import { clearWatchPlan } from '../services/watch-bridge';
+import { buildWatchPlan, watchFaceAt, type WatchPlan } from '../core/watch';
+import { clearFollow, clearWatchPlan, publishWatchPlan } from '../services/watch-bridge';
+import { endLiveActivity, syncLiveActivity } from '../services/live-activity-bridge';
 import { readGlanceHideTitles, setGlanceHideTitles } from './glance-settings';
 import { getErrorLog } from '../services/error-log';
 import type { FeedbackService } from '../services/feedback';
@@ -312,7 +333,7 @@ import { catalogPlaceForItem, type GeoPoint } from '../core/location-line';
 import { greetingFor } from '../core/greeting';
 import { seasonNote } from '../core/season-note';
 import { categoryOf, CATEGORY_LABEL } from '../core/item-category';
-import { benchFolded, getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
+import { benchFolded, formatTemp, getPrefs, loadPrefs, resetPrefs, setPrefs } from '../core/prefs';
 import { celebrationsOn, momentCard, puffOnce } from './moments';
 import { conflictsFor } from '../core/group-conflicts';
 import { geographyFindings, lintDay } from '../core/plan-lint';
@@ -323,14 +344,22 @@ import { flightCarbon, tripCarbonTotal } from '../core/carbon';
 import { compensationForItem, parseDelayMinutes, parseCancellation, withDelayMinutes, withCancellation } from '../core/compensation';
 import { mealFindings } from '../core/meal-gaps';
 import { headsUpCard } from './heads-up';
+import { windowSeatCard } from './sky-view';
+import { filmRollCard } from './film-roll';
+import { citySkylineHtml } from './city-skyline';
+import { filmRollFor } from '../core/film-roll';
+import { windowSeatFor } from '../core/sky-view';
 import { whatIfCard } from './what-if-card';
 import { budgetForecastCard } from './budget-forecast';
 import { moneyCustomsCard } from './money-customs';
 import { moneyCustomsFor } from '../data/money-customs';
 import { passportCard } from './passport-card';
+import { collectPassport } from '../core/passport-collection';
+import { passportCollectionView } from './passport-collection';
 import { packingAdviceCard } from './packing-advice';
 import { packingAdvice } from '../core/packing-advice';
-import { tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
+import { accessSettingsHtml, tuningSettingsHtml, wireTuningSettings } from './tuning-settings';
+import { permissionsCenterHtml, readPermissionStates, wirePermissionsCenter } from './permissions-center';
 import { suggestPrefs, type PrefSuggestion } from '../core/learned-prefs';
 import { awardsFor, postcardsFor } from '../core/postcards';
 import { buildTripBook, type BookPage, type PageForDayCtx } from '../core/trip-book';
@@ -581,6 +610,9 @@ import { buildGpx, parseGpxTrack, mergeImportedTrack } from '../core/gpx-track';
 import { buildFootprint } from '../core/footprint';
 import { mount as mountFootprint } from './footprint';
 import { mountTripHealth } from './trip-health-card';
+import { mountTripProof } from './trip-proof-card';
+import type { ProofInput } from '../core/trip-proof';
+import { LAST_GOOD_KEY } from '../services/forecast-last-good';
 import { LastGoodForecastStore } from '../services/forecast-last-good';
 import { RoutedForecastProvider } from '../services/weather';
 import {
@@ -601,6 +633,7 @@ import { GtfsFeedService } from '../services/gtfs-feed';
 import { liveCardHtml, stepsHtml } from './navigate';
 import { follow, offRouteVerdict } from '../core/navigation';
 import { announce, initialAnnouncerState } from '../core/voice-guide';
+import { initialTurnHapticState, turnHaptic } from '../core/turn-haptics';
 import { buildRideLinks } from '../core/ride-links';
 import { buildCareQuery, careFallbackResult, parseCareResponse } from '../core/care-finder';
 import type { RouteStep } from '../services/day-route';
@@ -611,7 +644,6 @@ import { adjustDayHandoff, tripCheckHandoff } from '../parse/ai-handoff';
 import { LiveTransitService, liveLegLine, replanDelayMin } from '../services/transit-live';
 import { promoteHighlight } from '../core/highlights';
 import { distanceFrom, ideasForDay, planPosition, scheduleIdea } from '../core/idea-suggest';
-import { itemCoords } from '../core/item-coords';
 import { buildPackingItem } from '../core/packing';
 import { buildEmergencyContact, formatEmergencyContacts } from '../core/emergency-contacts';
 import { formatLocalWallClockISO, openPhoto, type PhotoRecord } from '../services/photos';
@@ -1512,6 +1544,7 @@ export class App {
     // field initializer's routed provider stands, unchanged.
     if (forecast !== null) this.forecast = forecast;
     if (typeof root.addEventListener === 'function') this.wireSwipeRows();
+    if (typeof root.addEventListener === 'function') attachPeek(root);
     if (typeof root.addEventListener === 'function') this.wireFxAutoSave();
     if (typeof root.addEventListener === 'function') attachCompleteMotion(root);
     if (typeof root.addEventListener === 'function') {
@@ -1537,6 +1570,7 @@ export class App {
     if (typeof root.addEventListener === 'function') attachStopLadder(root);
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') attachScrollBar(window, root, '.plan-bar');
     if (typeof root.addEventListener === 'function') attachShakeUndo(root);
+    attachFaceDownQuiet();
     if (typeof root.addEventListener === 'function') attachCardMute(root, () => void this.render());
     if (typeof root.addEventListener === 'function') attachPinchZoom(root);
     if (typeof root.addEventListener === 'function') attachPullDown(root, '[data-action="adjust-open"]');
@@ -1977,6 +2011,8 @@ export class App {
             : String((import.meta as { env?: Record<string, string> }).env?.VITE_PUBLIC_APP_URL ?? location.origin + location.pathname),
         });
       }
+    } else if (parts[0] === 'passport') {
+      await this.renderPassportBook();
     } else if (parts[0] === 'traveler') {
       this.renderTravelerSetup();
     } else if (parts[0] === 'glance') {
@@ -2578,7 +2614,7 @@ export class App {
     const tripRowList = await Promise.all(
       visibleTrips.map(async (t) => {
         const display = sampleTripDisplay(t);
-        const n = heroAccentIndex(t.destinations[0] ?? t.title);
+        const identity = tripIdentity(t);
         let items: Item[] = [];
         try {
           items = await this.repo.listTripItems(t.id);
@@ -2593,13 +2629,15 @@ export class App {
           '<li class="trip-row"><a class="trip-row__link" href="#/trip/' +
           t.id +
           '/today"><span class="trip-row__cover' +
-          (cover ? ' trip-row__cover--photo' : n > 0 ? ' trip-row__cover--accent-' + n : '') +
-          '" aria-hidden="true">' +
+          (cover ? ' trip-row__cover--photo' : ' trip-row__cover--id trip-id--' + identity.pattern) +
+          '"' +
+          (cover ? '' : ' style="--id-hue:' + identity.hue + ';--id-hue2:' + identity.hue2 + '"') +
+          ' aria-hidden="true">' +
           (cover
             ? '<img class="trip-row__cover-img" src="' +
               esc(sizedPhotoRef(cover.imageRef, 960)) +
               '" alt="" loading="lazy" />'
-            : '') +
+            : '<span class="trip-row__monogram">' + esc(identity.monogram) + '</span>') +
           '</span><span class="trip-row__body"><span class="trip-row__title">' +
           esc(display.title) +
           '</span>' +
@@ -2639,7 +2677,7 @@ export class App {
       '<section class="card"><h2>' +
       s.trips +
       '</h2>' +
-      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul>' : emptyStateHtml('no-trips', { showAction: false }) + (shouldOfferSample() ? '<p><button type="button" class="btn-tertiary" data-action="load-fixture">Look around with a sample trip</button></p>' : '')) +
+      (visibleTrips.length ? '<ul class="plain">' + tripRows + '</ul><p class="home-passport"><a href="#/passport">Your passport</a></p>' : emptyStateHtml('no-trips', { showAction: false }) + (shouldOfferSample() ? '<p><button type="button" class="btn-tertiary" data-action="load-fixture">Look around with a sample trip</button></p>' : '')) +
       // The two ways in differ, and the screen says how (iteration
       // 7, shell leg): New trip opens a short form and starts a
       // blank trip; the step by step path is the guided builder,
@@ -3158,8 +3196,18 @@ export class App {
         if (account && account.isEnabled() && !account.currentUser()) {
           await clearGlance();
           await clearWatchPlan();
+          await clearFollow();
+          await endLiveActivity();
         } else {
-          await publishGlance(await this.computeGlance());
+          const glance = await this.computeGlance();
+          await publishGlance(glance);
+          const plan = await this.computeWatchPlan();
+          await publishWatchPlan(plan);
+          if (plan) {
+            await syncLiveActivity(watchFaceAt(plan, Date.now()));
+          } else {
+            await endLiveActivity();
+          }
         }
       } catch {
         // Best effort, per the bridge's own contract.
@@ -3329,48 +3377,60 @@ export class App {
     if (second && second.trip.id !== first.trip.id) {
       ({ days, items } = await loadFor(second.trip.id));
     }
+    const finalTrip = trips.find((t) => items.length > 0 && t.id === items[0].tripId) ?? first.trip;
+    const todayDay = days.find((d) => d.date === clock.todayISO) ?? null;
+    this.glanceStripSource = todayDay
+      ? { dateISO: clock.todayISO, items: items.filter((i) => i.dayId === todayDay.id), zone: dayZoneFor(todayDay, items, finalTrip.destinations) }
+      : null;
     return buildGlance(trips, days, items, clock.todayISO, clock.nowMin, { hideTitles });
   }
+
+  private async computeWatchPlan(): Promise<WatchPlan | null> {
+    const trips = await this.repo.listTrips();
+    const hideTitles = readGlanceHideTitles();
+    const now = new Date();
+    const loadFor = async (tripId: string): Promise<{ days: Day[]; items: Item[] }> => ({
+      days: await this.repo.listDays(tripId),
+      items: await this.repo.listTripItems(tripId),
+    });
+    const deviceClock = glanceClockFor(now, null);
+    const first = selectGlanceTrip(trips, deviceClock.todayISO);
+    if (!first) return null;
+    let { days, items } = await loadFor(first.trip.id);
+    const probeDay =
+      days.find((d) => d.date === deviceClock.todayISO) ?? days[0];
+    const zone = probeDay
+      ? dayZoneFor(probeDay, items, first.trip.destinations)
+      : null;
+    if (!zone) return null;
+    const clock = glanceClockFor(now, zone);
+    const second = selectGlanceTrip(trips, clock.todayISO);
+    if (second && second.trip.id !== first.trip.id) {
+      ({ days, items } = await loadFor(second.trip.id));
+    }
+    return buildWatchPlan(trips, days, items, clock.todayISO, now.toISOString(), { zone, hideTitles });
+  }
+
+  private glanceStripSource: { dateISO: string; items: Item[]; zone: string | null } | null = null;
 
   private async renderGlance(): Promise<void> {
     const glance = await this.computeGlance();
     void publishGlance(glance);
-    const glanceLine = glance
-      ? glance.currentBlock && glance.nextBlock
-        ? 'Now: ' +
-          esc(glance.currentBlock.title) +
-          ' · Next: ' +
-          esc(glance.nextBlock.title) +
-          ' at ' +
-          esc(glance.nextBlock.timeLabel)
-        : glance.currentBlock
-          ? 'Now: ' + esc(glance.currentBlock.title)
-          : glance.nextBlock
-            ? 'Next: ' +
-              esc(glance.nextBlock.title) +
-              ' at ' +
-              esc(glance.nextBlock.timeLabel)
-            : esc(glance.statusLine) + '.'
-      : '';
+    const clock = glanceClockFor(new Date(), null);
+    const src = this.glanceStripSource;
+    const stripHtml = src && glance && glance.state === 'today' ? glanceStripFor(src, clock.nowMin) : '';
+    const card = glanceCardHtml(glanceCardFor(glance, { nowMin: clock.nowMin })) + stripHtml;
     const body = glance
-      ? '<p class="glance__trip">' +
-        esc(glance.tripTitle) +
-        '</p>' +
-        '<p class="glance__day">' +
-        esc(glance.dayLabel) +
-        '</p>' +
-        '<p class="glance__next">' +
-        glanceLine +
-        '</p>' +
+      ? card +
         '<p><a class="settings-link" href="#/trip/' +
         glance.tripId +
         '/today">Open today<span class="settings-link__arrow" aria-hidden="true">›</span></a></p>'
-      : '<p class="muted">No trip covers today yet. When one does, its next step will show here, and on the home screen widget.</p>';
+      : card;
     this.root.innerHTML =
       '<header class="settings-head"><a href="#/">' +
       s.appName +
       '</a><h1>Today at a glance</h1></header><main class="glance-page">' +
-      '<section class="card glance-card">' +
+      '<section class="glance-card">' +
       body +
       '</section></main>';
   }
@@ -3417,6 +3477,7 @@ export class App {
 
   private async renderSettings(): Promise<void> {
     const tuneSuggestions = await this.learnedSuggestions();
+    const permStates = await readPermissionStates();
     const account = this.account;
     let body: string;
     if (!account) {
@@ -3528,7 +3589,9 @@ export class App {
       '<section class="card settings-card settings-card--account"><h2>Account</h2>' +
       body +
       '</section>' +
+      accessSettingsHtml() +
       tuningSettingsHtml(tuneSuggestions) +
+      permissionsCenterHtml(permStates) +
       hiddenCardsHtml() +
       gestureHelpHtml() +
       '<section class="card settings-card settings-card--home"><h2>Where is home?</h2>' +
@@ -3620,6 +3683,7 @@ export class App {
         }
       });
     });
+    wirePermissionsCenter(this.root, () => { void this.renderSettings(); });
     wireTuningSettings(this.root, () => { void playHaptic('done'); void this.renderSettings(); }, tuneSuggestions);
     // Email forwarding settings: load state and render into the mount.
     void (async () => {
@@ -3825,6 +3889,8 @@ export class App {
           // lingering until some later publish replaces it.
           await clearGlance();
           await clearWatchPlan();
+          await clearFollow();
+          await endLiveActivity();
         } catch (e) {
           this.settingsMessage = e instanceof Error ? e.message : 'Sign out failed.';
         }
@@ -4015,6 +4081,15 @@ export class App {
           );
           if (!group) return;
           this.pushMessage = '';
+          if ((el as HTMLInputElement).checked) {
+            // Value first: what the reminders are for, and what still works if you say no.
+            const asked = await askThenRun('notifications', async () => true, (line) => { this.pushMessage = line; });
+            if (!asked.ok) {
+              (el as HTMLInputElement).checked = false;
+              await this.render();
+              return;
+            }
+          }
           try {
             for (const category of group.categories) {
               await svc.setPreference(category, (el as HTMLInputElement).checked);
@@ -5395,7 +5470,23 @@ export class App {
       dedupeNotice +
       importUndoNotice +
       changedReplanHtml +
-      '<div class="plan-split"><div class="plan-days">' + cards.join('') + '</div>' +
+      '<div class="plan-split">' +
+      (simpleView
+        ? ''
+        : '<nav class="plan-rail-pane" id="plan-rail-pane" aria-label="Days of the trip">' +
+          days
+            .map(
+              (d) =>
+                '<button type="button" class="plan-rail-pane__day' +
+                (d.date === todayIso() ? ' plan-rail-pane__day--today' : '') +
+                '" data-action="plan-jump" data-day="' + esc(d.id) + '" tabindex="-1">' +
+                '<span class="plan-rail-pane__date">' + esc(dateLabel(d.date)) + '</span>' +
+                (d.title ? '<span class="plan-rail-pane__title">' + esc(d.title) + '</span>' : '') +
+                '</button>',
+            )
+            .join('') +
+          '</nav>') +
+      '<div class="plan-days">' + cards.join('') + '</div>' +
       '<aside class="plan-map-pane" id="plan-map-pane" aria-label="Map of the day" hidden><h2 class="plan-map-pane__title" id="plan-map-title"></h2><div id="plan-map-host"></div><div id="plan-detail-host"></div></aside></div>' +
       '<div class="plan-after">' +
       readinessHtml +
@@ -5892,7 +5983,7 @@ export class App {
         activeShareLinks
           .map(
             (l) =>
-              '<li class="share-links__row"><a class="share-links__link" href="#/share/' +
+              '<li class="share-links__row">' + waxSealHtml() + '<a class="share-links__link" href="#/share/' +
               esc(l.token) +
               '">#/share/' +
               esc(l.token) +
@@ -5973,7 +6064,7 @@ export class App {
       memoryLink('#/trip/' + trip.id + '/wrapped', s.wrapped) +
       memoryLink('#/trip/' + trip.id + '/trails', s.trails) +
       '</ul></section></div>' +
-      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-health"></div><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2>' +
+      '<div class="hub-sec" data-sec="manage" hidden><div id="hub-proof"></div><div id="hub-health"></div><div id="hub-cities"></div><section class="card hub-card hub-card--manage"><h2>Manage this trip</h2>' +
       hubCountsHtml +
       hubFootprintLinkHtml +
       '<p><button type="button" class="btn-secondary" data-action="export-trip" data-trip="' +
@@ -6029,6 +6120,8 @@ export class App {
     void this.mountStampPage(trip);
     void this.mountCityReadiness(trip);
     void this.mountDataPackOffer(trip);
+    const proofHost = this.root.querySelector<HTMLElement>('#hub-proof');
+    if (proofHost) mountTripProof(proofHost, () => this.gatherTripProof(trip));
     const healthHost = this.root.querySelector<HTMLElement>('#hub-health');
     if (healthHost) {
       mountTripHealth(healthHost, trip.id, async () => ({ days: await this.repo.listDays(trip.id), items: await this.allTripItems(trip.id) }), todayIso(), (dayId) => {
@@ -6380,17 +6473,15 @@ export class App {
         '</button>',
     ).join(' ');
     return (
-      '<div class="daypart"><span class="muted">Time of day on ' +
-      dateLabel(day.date) +
-      ': </span>' +
-      buttons +
-      (current === null
-        ? ' <button data-action="daypart-skip" data-item="' +
-          item.id +
-          '">Not sure yet</button>'
-        : ' <button data-action="daypart-clear" data-item="' +
-          item.id +
-          '">No set time</button>') +
+      '<div class="daypart">' +
+      this.choiceRowHtml(
+        'Time of day',
+        current ? DAYPART_LABEL[current] : 'Anytime',
+        '<span class="muted">Time of day on ' + dateLabel(day.date) + ': </span>' + buttons +
+          (current === null
+            ? ' <button data-action="daypart-skip" data-item="' + item.id + '">Not sure yet</button>'
+            : ' <button data-action="daypart-clear" data-item="' + item.id + '">No set time</button>'),
+      ) +
       '</div>'
     );
   }
@@ -6861,6 +6952,7 @@ export class App {
                 })()
               : '') +
             '<button type="button" class="btn-secondary plan-row__edit" data-action="item-edit" data-item="' + item.id + '" aria-label="Edit ' + esc(item.title) + '">' + icon('pencil') + ' Edit</button>' +
+            '<button type="button" class="btn-secondary plan-row__marks" data-action="item-marks" data-item="' + item.id + '" aria-label="Mark up ' + esc(item.title) + '">Mark up</button>' +
             this.howItCountsHtml(item, day.date) +
             (canDemote(item)
               ? '<button class="btn-secondary" data-action="item-demote" data-item="' + item.id + '">' + s.demote + '</button>'
@@ -6922,6 +7014,7 @@ export class App {
         '</span>' +
         (preview ? '<span class="plan-row__preview muted">' + esc(preview) + '</span>' : '') +
         '<span class="plan-row__chev" aria-hidden="true"></span></summary><div class="plan-row__body">' +
+        '<div class="stop-social" data-item="' + item.id + '"></div>' +
         detail +
         benchMeta +
         daypartHtml +
@@ -7485,6 +7578,40 @@ export class App {
     return stampsFor(trail, dates[0], todayIso());
   }
 
+  /** What this device can report for the trip-proof drill. Anything it cannot read stays unknown. */
+  private async gatherTripProof(trip: Trip): Promise<ProofInput> {
+    const days = await this.repo.listDays(trip.id);
+    const items = await this.allTripItems(trip.id);
+    const pack = await this.repo.offlinePacks().openPack(trip.id);
+    const cities = cityReadiness(days, items, pack ? pack.places.map((p) => p.city) : null);
+    const live = items.filter((i) => i.kind === 'booking' && i.status === 'planned');
+    let forecast: number | null = null;
+    try {
+      const all = JSON.parse(localStorage.getItem(LAST_GOOD_KEY) ?? '{}') as Record<string, { fetchedAtMs?: number }>;
+      const times = Object.values(all).map((v) => v.fetchedAtMs ?? 0).filter((n) => n > 0);
+      forecast = times.length ? Math.max(...times) : null;
+    } catch {
+      forecast = null;
+    }
+    let copy: string | null | undefined = undefined;
+    try {
+      const fs = await nativeSafetyFs();
+      if (fs) copy = (await findSafetyCopy(fs))?.createdISO ?? null;
+    } catch {
+      copy = undefined;
+    }
+    const sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? !!navigator.serviceWorker.controller : null;
+    return {
+      offlineShell: Capacitor.isNativePlatform() ? true : sw,
+      cities,
+      bookingsWithoutReference: live.filter((i) => !(i.booking?.reference ?? '').trim()).map((i) => i.title),
+      bookingsTotal: live.length,
+      safetyCopyISO: copy,
+      forecastFetchedAtMs: forecast,
+      nowMs: Date.now(),
+    };
+  }
+
   /** Offline readiness city by city, shown only when the trip moves between places. */
   private async mountCityReadiness(trip: Trip): Promise<void> {
     const el = this.root.querySelector('#hub-cities') as HTMLElement | null;
@@ -7791,7 +7918,8 @@ export class App {
       const jetPlanFindings = jetPlan ? jetPlan.entries.map((e) => ({ kind: 'jet-lag-plan' as const, severity: 'note' as const, itemIds: [] as string[], text: e.suggestion })) : [];
       const card = headsUpCard([...lintDay(day, dayItems, { todayISO: todayIso(), previousDayItems }), ...guard, ...(jet ? [jet] : []), ...jetPlanFindings, ...mealFindings(dayItems, day.date === todayIso() ? nowMin : undefined)].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'warn' ? -1 : 1)));
       const ask = whatIfCard(dayItems);
-      const kids = [card, ask].filter((x): x is HTMLElement => x !== null);
+      const seat = day.date === todayIso() ? windowSeatFor(dayItems, nowMin) : null;
+      const kids = [seat ? windowSeatCard(seat) : null, card, ask].filter((x): x is HTMLElement => x !== null);
       if (kids.length) host.replaceChildren(...kids);
     } catch {
       // Decoration only.
@@ -8286,7 +8414,7 @@ export class App {
       dateLabel(day.date) +
       ' <span id="today-forecast"></span></h1>' +
       (getPrefs().showGreeting ? '<p class="today-greeting">' + esc(greetingFor(now, cityForDay(day, items)?.city ?? null)) + '</p>' + ((): string => { const n = seasonNote(cityForDay(day, items)?.city ?? null, day.date); return n ? '<p class="today-season">' + esc(n) + '</p>' : ''; })() + ((): string => { const ph = phraseOfDay(cityForDay(day, items)?.city ?? null, day.date); return ph ? '<p class="today-season today-phrase">' + esc(phraseLine(ph)) + '</p>' : ''; })() : '') +
-      '<div id="today-moment"></div></header>' +
+      '</header>' +
       // The Today quickbar: a compact segmented control at caption
       // scale with icons (iteration 4, item 8). It carries Simple
       // view (the Keep it simple toggle for this page), the peek
@@ -8388,6 +8516,11 @@ export class App {
       // forms below it. Mounted below, after the next stop and its
       // travel time are known.
       (previewDate === null && this.arrivals().active(trip.id) ? (this.arrivalBuzz(trip.id), '') + arrivalBannerHtml(this.arrivals().active(trip.id) as Arrival) : '') +
+      // The moment card (a new stamp, the day's wrap, day one) lives in the page body, not the
+      // header: with the map sheet on, the header is hidden, and a celebration nobody can see is
+      // not a celebration.
+      (getPrefs().showGreeting ? citySkylineHtml(cityForDay(day, items)?.city ?? null, { sky: previewDate === null ? this.skyOver(day, items, cityForDay(day, items)?.city ?? null) : null, rise: this.skylineRises(trip.id, cityForDay(day, items)?.city ?? null, previewDate === null && !!this.arrivals().active(trip.id)) }) : '') +
+      '<div id="today-moment"></div>' +
       '<div id="today-header"></div>' +
       // The answer comes first; the offer to adjust and the Energy meter sit right under it.
       adjustSection +
@@ -8417,9 +8550,12 @@ export class App {
       // on an untimed carried item is exactly that case), and
       // showDetail has nowhere to render without the host.
       '<div id="today-next-detail"></div>' +
+      (this.todayModeFor(previewDate === null, now, next, visible), this.todayModeChipHtml()) +
+      this.wholeDayToggleHtml(previewDate === null, !!next, visible.length) +
+      '<div class="today-whole-day"' + this.wholeDayAttrs(previewDate === null, !!next) + '>' +
       '<h3>' +
       s.journeyTitle +
-      '</h3><div id="today-scrub"></div><div id="today-journey"></div>' +
+      '</h3><div id="today-scrub"></div><div id="today-journey"></div></div>' +
       '<h3>' +
       s.decksTitle +
       '</h3><div id="today-decks"></div>' +
@@ -8440,6 +8576,7 @@ export class App {
       '><summary>' +
       s.tonightAndTomorrow +
       '</summary>' +
+      '<div id="today-film"></div>' +
       '<div id="today-recap"></div>' +
       '<div id="today-pack"></div>' +
       '<div id="today-tonight"></div>' +
@@ -8539,6 +8676,19 @@ export class App {
     // Time of day tint (UI phase 3, pass 2): the shell wears the
     // band for the traveler's current hour, and the stylesheet lays
     // its atmospheric wash over the shell.
+    this.root.querySelector('[data-action="today-mode-change"]')?.addEventListener('click', () => {
+      this.todayModeOverride = nextMode(this.todayModeChoice.mode);
+      this.wholeDayOpen = null;
+      void this.render();
+    });
+    const wholeToggle = this.root.querySelector<HTMLButtonElement>('.today-whole-toggle');
+    const wholeBody = this.root.querySelector<HTMLElement>('#today-whole-day');
+    wholeToggle?.addEventListener('click', () => {
+      const open = wholeToggle.getAttribute('aria-expanded') !== 'true';
+      this.wholeDayOpen = open;
+      wholeToggle.setAttribute('aria-expanded', String(open));
+      if (wholeBody) wholeBody.hidden = !open;
+    });
     const shellEl = this.root.querySelector('.today-shell');
     if (shellEl) {
       // A non finite clock reading yields no band: the shell then
@@ -8891,6 +9041,7 @@ export class App {
         headerTravelMin = await travelFromHere(headerTarget);
         if (seq !== this.renderSeq) return;
       }
+      this.mountPresence(todayPosition, visible, previewDate === null, headerTarget ?? null, now);
       const headerFacts: TodayHeaderFacts = buildTodayHeader({
         ...headerInput,
         travelMin: headerTravelMin,
@@ -10754,6 +10905,11 @@ export class App {
         }
       })();
     };
+    const filmHost = this.root.querySelector('#today-film');
+    if (filmHost && !isTripPlaceholder && now >= 12 * 60) {
+      const film = filmRollCard(filmRollFor(items.filter((i) => i.dayId === day.id)), { dateLabel: dateLabel(day.date), city: cityForDay(day, items)?.city ?? null });
+      if (film) filmHost.replaceChildren(film);
+    }
     const recapEl = this.root.querySelector('#today-recap');
     if (recapEl && !isTripPlaceholder) {
       const tripItems = await this.repo.listTripItems(tripId);
@@ -11312,6 +11468,17 @@ export class App {
 
   // ---------- Wrapped view ----------
 
+  private async renderPassportBook(): Promise<void> {
+    const trips = await this.repo.listTrips();
+    const inputs = await Promise.all(
+      trips.map(async (t) => ({ days: await this.repo.listDays(t.id), items: await this.repo.listTripItems(t.id) })),
+    );
+    const collection = collectPassport(inputs, todayIso());
+    this.root.innerHTML =
+      '<header><a href="#/">Back to trips</a><h1>Your passport</h1></header><main><div id="passport-mount"></div></main>';
+    this.root.querySelector('#passport-mount')?.appendChild(passportCollectionView(collection));
+  }
+
   private async renderWrapped(tripId: string): Promise<void> {
     const trip = await this.repo.getTrip(tripId);
     if (!trip) {
@@ -11492,6 +11659,7 @@ export class App {
         nowMin,
         includePrivateNotes: this.bookPrivateNotes,
         nowMs,
+        formatTemp,
       });
     }
     const book = buildTripBook(trip, days, items, { includePrivateNotes: this.bookPrivateNotes, ctxPerDay });
@@ -11526,7 +11694,10 @@ export class App {
       (book.awards.length
         ? '<section class="trip-book__page"><h3>Awards</h3><ul class="plain">' + book.awards.map((a) => '<li><b>' + esc(a.title) + '</b> <span class="muted">' + esc(a.detail) + '</span></li>').join('') + '</ul></section>'
         : '') +
-      '<div id="zine-mount"></div>' +
+      '<section class="trip-book__zine"><h2>Or print it as a zine</h2>' +
+      '<div class="trip-book__zine-tools"><p class="muted trip-book__zine-help">One sheet, both sides. In the print window choose landscape, double-sided, flip on the short edge. Cut across the middle, fold each half at the tick marks, and nest them.</p>' +
+      '<button type="button" class="btn-secondary" id="zine-print">Print as a zine</button></div>' +
+      '<div id="zine-mount"></div></section>' +
       '</main>' +
       this.tabBar(trip.id, 'trip');
 
@@ -11566,6 +11737,14 @@ export class App {
     }
 
     this.root.querySelector('#book-print')?.addEventListener('click', () => window.print());
+    this.root.querySelector('#zine-print')?.addEventListener('click', () => {
+      const bookEl = this.root.querySelector<HTMLElement>('.trip-book');
+      if (!bookEl) return;
+      bookEl.dataset.print = 'zine';
+      this.root.dataset.print = 'zine';
+      window.addEventListener('afterprint', () => { delete bookEl.dataset.print; delete this.root.dataset.print; }, { once: true });
+      window.print();
+    });
     this.root.querySelector('#book-private')?.addEventListener('change', (ev) => {
       this.bookPrivateNotes = (ev.target as HTMLInputElement).checked;
       void this.renderTripBook(tripId);
@@ -14042,8 +14221,108 @@ export class App {
     head.appendChild(a);
   }
 
+  /** B7: the Today answer comes first; the whole day is one tap away while it is under way. */
+  private wholeDayOpen: boolean | null = null;
+  private todayModeOverride: TodayMode | null = null;
+  private todayModeChoice: ModeChoice = { mode: 'planning', why: '' };
+  private wholeDayFolded(isToday: boolean, hasNext: boolean): boolean {
+    if (this.wholeDayOpen !== null) return !this.wholeDayOpen;
+    void hasNext;
+    return isToday && modeFoldsDay(this.todayModeChoice.mode);
+  }
+  /** D5: read the situation, honour the traveler's override, and say why. */
+  private todayModeFor(isToday: boolean, nowMin: number, next: Item | null | undefined, under: readonly Item[]): TodayMode {
+    const nextStart = next?.startMin ?? null;
+    const choice = chooseMode({
+      isToday,
+      nowMin,
+      nextInMin: nextStart !== null && nextStart > nowMin ? nextStart - nowMin : null,
+      inStop: under.some((i) => i.status !== 'dropped' && i.startMin !== null && i.startMin <= nowMin && nowMin < (i.endMin ?? i.startMin + (i.durationMin ?? 0))),
+    });
+    this.todayModeChoice = this.todayModeOverride
+      ? { mode: this.todayModeOverride, why: 'You chose this view.' }
+      : choice;
+    return this.todayModeChoice.mode;
+  }
+  private todayModeChipHtml(): string {
+    const c = this.todayModeChoice;
+    return (
+      '<p class="today-mode" data-mode="' + c.mode + '"><span class="today-mode__label">' + esc(MODE_LABEL[c.mode]) +
+      '</span> <span class="today-mode__why">' + esc(c.why) + '</span> ' +
+      '<button type="button" class="today-mode__change" data-action="today-mode-change">Change</button></p>'
+    );
+  }
+  private wholeDayToggleHtml(isToday: boolean, hasNext: boolean, count: number): string {
+    const folded = this.wholeDayFolded(isToday, hasNext);
+    return (
+      '<button type="button" class="today-whole-toggle" aria-expanded="' + (folded ? 'false' : 'true') +
+      '" aria-controls="today-whole-day">' + esc(wholeDayLabel(count)) + '</button>'
+    );
+  }
+  private wholeDayAttrs(isToday: boolean, hasNext: boolean): string {
+    return ' id="today-whole-day"' + (this.wholeDayFolded(isToday, hasNext) ? ' hidden' : '');
+  }
+
+  /** B3: the skyline rises once per arrival in a city; the seen list is device local. */
+  private skylineRises(tripId: string, city: string | null, arrivalActive: boolean): boolean {
+    if (!city) return false;
+    const key = arrivalKey(tripId, city);
+    let seen: string[] = [];
+    try { seen = JSON.parse(localStorage.getItem('arrival-ceremony-seen') ?? '[]') as string[]; } catch { /* no storage */ }
+    if (!shouldRise({ arrivalActive, key, seen })) return false;
+    try { localStorage.setItem('arrival-ceremony-seen', JSON.stringify(markSeen(seen, key))); } catch { /* no storage */ }
+    return true;
+  }
+
+  /** C3: the sky over the day's destination, lit by its own sun. Null without coordinates. */
+  private skyOver(day: Day, items: readonly Item[], city: string | null): SkyLook | null {
+    for (const it of items) {
+      if (it.dayId !== day.id && it.dayId !== undefined && it.dayId !== null) continue;
+      const c = itemCoords(it);
+      if (c) return skyLook(sunPosition(c.lat, c.lng, Date.now()));
+    }
+    const mid = cityCenter(city);
+    return mid ? skyLook(sunPosition(mid.lat, mid.lng, Date.now())) : null;
+  }
+
+  /** C6: recent fixes while the app is open, kept in memory only, never saved. */
+  private recentFixes: Fix[] = [];
+  private mountPresence(pos: { lat: number; lng: number } | null, items: readonly Item[], isToday: boolean, next: Item | null, nowMin: number): void {
+    if (!isToday || !pos) return;
+    const t = Date.now();
+    this.recentFixes = [...this.recentFixes, { lat: pos.lat, lng: pos.lng, atMs: t }].filter((f) => t - f.atMs <= 40 * 60000).slice(-40);
+    const stops: StopPoint[] = [];
+    for (const it of items) {
+      if (it.status === 'dropped' || it.status === 'done') continue;
+      const c = itemCoords(it);
+      if (c) stops.push({ id: it.id, title: it.title, coords: c, endMin: it.endMin });
+    }
+    const presence = presenceFor(this.recentFixes, stops);
+    const line = presenceLine(presence, stops);
+    const nextCoords = next ? itemCoords(next) : null;
+    const lateLine = leaveNowLine(leaveNowFrom(pos, nextCoords, nowMin, next?.startMin ?? null));
+    const host = this.root.querySelector('.today-mode');
+    if (!host || (!line && !lateLine)) return;
+    const el = document.createElement('p');
+    el.className = 'today-presence';
+    el.setAttribute('role', 'status');
+    el.textContent = [line, lateLine].filter(Boolean).join(' ');
+    if (presence.kind === 'dwelled') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'today-presence__done';
+      b.dataset.action = 'item-done';
+      b.dataset.item = presence.stopId;
+      b.textContent = 'Mark done';
+      b.addEventListener('click', () => void this.handleAction({ ...b.dataset } as DOMStringMap, b));
+      el.append(' ', b);
+    }
+    host.after(el);
+  }
+
   private bindCommon(): void {
     this.addSettingsGear();
+    dryTheInk(this.root);
     if (typeof this.root.querySelectorAll === 'function') {
       wireSegmentedGroups(this.root);
       // The expense form shows only the share box its split needs.
@@ -15389,7 +15668,7 @@ export class App {
       if (out) {
         out.innerHTML = serverFailed
           ? '<p>Could not create the share link. Check your connection and try again.</p>'
-          : '<p>Share link: <a href="#/share/' + token + '">#/share/' + token + '</a></p>' +
+          : '<p class="share-made">' + waxSealHtml() + 'Share link: <a href="#/share/' + token + '">#/share/' + token + '</a></p>' +
             (stored ? '' : '<p class="muted share-honesty">' + SHARE_LOCAL_ONLY_LINE + '</p>');
       }
       return;
@@ -15781,6 +16060,18 @@ export class App {
         }
         await this.render();
       }
+      return;
+    }
+    if (action === 'choice-open') {
+      const tpl = el.parentElement?.querySelector('.choice-row__tpl') as HTMLTemplateElement | null;
+      if (!tpl || document.querySelector('.choice-sheet')) return;
+      const sheet = openFormSheet({ title: data.title ?? 'Choose', bodyHtml: '<div class="choice-sheet">' + tpl.innerHTML + '</div>', className: 'choice-sheet-host', opener: el });
+      sheet.panel.addEventListener('click', (ev) => {
+        const b = (ev.target as HTMLElement).closest('button[data-action]') as HTMLElement | null;
+        if (!b) return;
+        sheet.close();
+        void this.handleAction({ ...b.dataset } as DOMStringMap, b);
+      });
       return;
     }
     if (action === 'daypart-set' && data.item && data.daypart) {
@@ -16772,16 +17063,31 @@ export class App {
       await this.render();
       return;
     }
-    if (action === 'item-edit' && data.item) {
-      // The pencil on a stop: its name, times and notes turn into a form in
-      // place. Save keeps them (one undo), Cancel or Escape leaves it as it was.
-      const host = el.closest('.plan-row__actions') as HTMLElement | null;
+    if (action === 'item-marks' && data.item) {
       const item = await this.repo.getItem(data.item);
-      if (!host || !item || host.querySelector('form')) return;
+      if (!item) return;
+      openMarksSheet({
+        tripId: item.tripId,
+        subjectKind: 'item',
+        subjectId: item.id,
+        title: item.title,
+        by: AUTHOR,
+        opener: el,
+        list: () => this.repo.listAnnotations(item.tripId),
+        save: (m) => this.repo.saveAnnotation(m),
+        remove: (id) => this.repo.removeAnnotation(id),
+      });
+      return;
+    }
+    if (action === 'item-edit' && data.item) {
+      // The pencil on a stop: its name, times and notes open in a bottom sheet over the list, which
+      // stays where it was. Save keeps them (one undo); Cancel, Escape, the scrim and back leave it as it was.
+      const item = await this.repo.getItem(data.item);
+      if (!item || document.querySelector('.stop-sheet')) return;
       const timeVal = (m: number | null): string =>
         m === null ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
       const timed = item.startMin !== null;
-      host.innerHTML =
+      const formHtml =
         '<form class="stop-edit" novalidate>' +
         '<label>Name <input class="stop-edit__title" name="title" type="text" maxlength="120" autocomplete="off" value="' + esc(item.title) + '" /></label>' +
         '<span class="stop-edit__times"><label>' + (timed ? 'Starts' : 'Start time (optional)') + ' <input name="start" type="time" autocomplete="off" value="' + timeVal(item.startMin) + '" /></label>' +
@@ -16804,10 +17110,11 @@ export class App {
         })() +
         '<p class="stop-edit__err muted" role="alert" hidden></p>' +
         '<span class="stop-edit__buttons"><button type="submit" class="btn-primary">Save</button><button type="button" class="btn-tertiary" data-stop-cancel>Cancel</button></span></form>';
-      const form = host.querySelector('form') as HTMLFormElement;
+      const sheet = openFormSheet({ title: item.kind === 'booking' ? 'Edit booking' : 'Edit stop', bodyHtml: formHtml, className: 'stop-sheet', opener: el });
+      const form = sheet.panel.querySelector('form') as HTMLFormElement;
       const titleInput = form.elements.namedItem('title') as HTMLInputElement;
       titleInput.focus();
-      const cancel = (): void => void this.render();
+      const cancel = (): void => sheet.close();
       form.querySelector('[data-stop-cancel]')?.addEventListener('click', cancel);
       form.addEventListener('keydown', (ev) => {
         if ((ev as KeyboardEvent).key === 'Escape') cancel();
@@ -16885,6 +17192,7 @@ export class App {
             await this.repo.saveItemUndoable({ ...item, title, notes, startMin, endMin, booking }, 'Stop edited');
             void playHaptic('done');
           }
+          sheet.close();
           await this.render();
         })();
       });
@@ -16967,7 +17275,9 @@ export class App {
         )
         .join('') +
       '</span>';
-    return (
+    return this.choiceRowHtml(
+      'How it counts',
+      TIME_FLEX_LABEL[timeFlexOf(item)] + ', ' + IMPORTANCE_LABEL[importanceOf(item, date)],
       '<span class="plan-row__counts">' +
       group(
         'item-flex',
@@ -16983,7 +17293,18 @@ export class App {
         importanceOf(item, date),
         [['must', IMPORTANCE_LABEL.must], ['want', IMPORTANCE_LABEL.want], ['nice', IMPORTANCE_LABEL.nice]],
       ) +
-      '</span>'
+      '</span>',
+    );
+  }
+
+  /** A choice set that lives behind one quiet row: the row names the current answer, a tap opens the
+   *  options in a bottom sheet. The options stay in the row as a template, so the same buttons run the
+   *  same actions whether they are pressed in the sheet or (for tests and no-script reading) found in it. */
+  private choiceRowHtml(title: string, summary: string, optionsHtml: string): string {
+    return (
+      '<span class="choice-row"><button type="button" class="choice-row__btn" data-action="choice-open" data-title="' + esc(title) + '">' +
+      '<span class="choice-row__label">' + esc(title) + '</span><span class="choice-row__value">' + esc(summary) + '</span></button>' +
+      '<template class="choice-row__tpl">' + optionsHtml + '</template></span>'
     );
   }
 
@@ -17231,6 +17552,8 @@ export class App {
       draw();
     };
     let announcerState = initialAnnouncerState();
+    let hapticState = initialTurnHapticState();
+    let turnBuzz = getPrefs().turnHaptics;
     const speaker = typeof window !== 'undefined' && window.speechSynthesis ? window.speechSynthesis : null;
     let voiceOn = false;
     const speakText = (text: string): void => {
@@ -17259,6 +17582,11 @@ export class App {
           const voiceResult = announce(state, steps, offRoute, announcerState);
           announcerState = voiceResult.state;
           if (voiceResult.utterance) speakText(voiceResult.utterance);
+          if (turnBuzz) {
+            const hv = turnHaptic(state, steps, offRoute, hapticState);
+            hapticState = hv.state;
+            if (hv.name) void playHaptic(hv.name);
+          }
           draw();
           };
           // Voice toggle: shown only when speech synthesis exists on this platform.
@@ -17275,6 +17603,23 @@ export class App {
             });
             const followBtn = this.root.querySelector('#nav-follow');
             if (followBtn?.parentElement) followBtn.parentElement.insertBefore(voiceBtn, followBtn.nextSibling);
+          }
+          {
+            const buzzBtn = document.createElement('button');
+            buzzBtn.type = 'button';
+            buzzBtn.className = 'btn-secondary';
+            buzzBtn.id = 'nav-buzz';
+            buzzBtn.setAttribute('aria-pressed', String(turnBuzz));
+            buzzBtn.textContent = turnBuzz ? 'Turn buzzes: on' : 'Turn buzzes: off';
+            buzzBtn.addEventListener('click', () => {
+              turnBuzz = !turnBuzz;
+              setPrefs({ turnHaptics: turnBuzz });
+              buzzBtn.setAttribute('aria-pressed', String(turnBuzz));
+              buzzBtn.textContent = turnBuzz ? 'Turn buzzes: on' : 'Turn buzzes: off';
+              if (turnBuzz) void playHaptic('turnLeft');
+            });
+            const followBtn = this.root.querySelector('#nav-follow');
+            if (followBtn?.parentElement) followBtn.parentElement.insertBefore(buzzBtn, followBtn.nextSibling);
           }
           this.root.querySelector('#nav-follow')?.addEventListener('click', () => {
       if (timer) return;
@@ -17339,6 +17684,43 @@ export class App {
       },
       true,
     );
+    // The day column: the day in view wears aria-current, one tab stop, arrows move between days.
+    const rail = this.root.querySelector<HTMLElement>('#plan-rail-pane');
+    const railDays = (): HTMLElement[] => Array.from(rail?.querySelectorAll<HTMLElement>('.plan-rail-pane__day') ?? []);
+    const markRailDay = (dayId: string): void => {
+      for (const b of railDays()) {
+        const on = b.dataset.day === dayId;
+        b.classList.toggle('plan-rail-pane__day--current', on);
+        if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+        b.tabIndex = on ? 0 : -1;
+      }
+    };
+    rail?.addEventListener('keydown', (ev) => {
+      if (!isPlannerKey(ev.key)) return;
+      const btns = railDays();
+      const from = (document.activeElement as HTMLElement | null)?.dataset.day ?? null;
+      const to = stepId(btns.map((b) => b.dataset.day ?? ''), from, ev.key);
+      if (!to) { ev.preventDefault(); return; }
+      ev.preventDefault();
+      const btn = btns.find((b) => b.dataset.day === to);
+      btn?.focus();
+      btn?.click();
+    });
+    // Arrows between the stop rows of the list, so the middle column is keyboard first too.
+    this.root.querySelector<HTMLElement>('.plan-days')?.addEventListener('keydown', (ev) => {
+      const t = ev.target;
+      if (!(t instanceof HTMLElement) || !t.matches('details[data-item] > summary') || !isPlannerKey(ev.key)) return;
+      const rows = Array.from(this.root.querySelectorAll<HTMLElement>('.plan-days details[data-item] > summary'));
+      const ids = rows.map((r) => r.parentElement?.dataset.item ?? '');
+      const to = stepId(ids, t.parentElement?.dataset.item ?? null, ev.key);
+      ev.preventDefault();
+      if (to) rows[ids.indexOf(to)]?.focus();
+    });
+    // Escape in the place pane hands focus back to the stop it is reading.
+    this.root.querySelector<HTMLElement>('#plan-detail-host')?.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || !this.planDetailSel) return;
+      this.root.querySelector<HTMLElement>('details[data-item="' + this.planDetailSel + '"] > summary')?.focus();
+    });
     let handle: DayMapHandle | null = null;
     let current = '';
     let selected: string | null = null;
@@ -17347,6 +17729,7 @@ export class App {
       const day = days.find((d) => d.id === dayId);
       if (!day) return;
       current = dayId;
+      markRailDay(dayId);
       title.textContent = dateLabel(day.date) + (day.title ? ' \u00b7 ' + day.title : '');
       const city = cityForDay(day, allItems)?.city ?? null;
       const stops = buildDayStops(

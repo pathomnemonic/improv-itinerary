@@ -19,6 +19,7 @@ import {
   passMedia,
   walletItemIds,
   walletNowFrom,
+  passUnderway,
   type WalletNow,
   type WalletPass,
 } from '../core/wallet';
@@ -30,6 +31,9 @@ import {
 } from '../services/capabilities';
 import type { VaultService } from '../services/vault';
 import { isVaultLockedError } from '../services/vault-lock';
+import { attachTiltSheen } from './tilt-sheen';
+import { askPermission } from './permission-ask';
+import { getPermissionsPort } from '../services/permissions';
 import { mountWindowSeat, type WindowSeatFlight } from './window-seat';
 
 export const WALLET_DECK_STRINGS = {
@@ -64,6 +68,8 @@ export const WALLET_DECK_STRINGS = {
 } as const;
 
 const S = WALLET_DECK_STRINGS;
+
+const tornShown = new Set<string>();
 
 export interface WalletDeckOptions {
   tripId: string;
@@ -223,6 +229,7 @@ export function mount(container: HTMLElement, options: WalletDeckOptions): Walle
   } else {
     const list = make('ul', 'wallet__stack plain');
     list.setAttribute('aria-label', S.stackLabel);
+    const nowForPasses = walletNowFrom(new Date());
     options.passes.forEach((pass, index) => {
       const li = make('li', 'wallet__slot');
       // The stack paints later cards over earlier ones; the z order is a
@@ -232,6 +239,14 @@ export function mount(container: HTMLElement, options: WalletDeckOptions): Walle
       card.setAttribute('href', walletHref(options.tripId, pass.item.id));
       card.dataset.kind = pass.item.booking?.subtype ?? 'other';
       card.dataset.itemId = pass.item.id;
+      if (passUnderway(pass.item, pass.day, nowForPasses)) {
+        card.classList.add('wallet-pass--torn');
+        // The stub drops away once per pass per session; after that it simply stays torn.
+        if (!tornShown.has(pass.item.id)) {
+          tornShown.add(pass.item.id);
+          card.dataset.tearing = 'true';
+        }
+      }
       card.style.setProperty('--wallet-delay', String(Math.min(index, 6) * 60) + 'ms');
 
       const top = make('span', 'wallet-pass__top');
@@ -251,6 +266,15 @@ export function mount(container: HTMLElement, options: WalletDeckOptions): Walle
       list.appendChild(li);
     });
     root.appendChild(list);
+    cleanups.push(attachTiltSheen(root, '.wallet-pass'));
+    // Phones that gate motion behind a permission (iPhone): offer it here, in context, never on open.
+    void getPermissionsPort().state('motion').then((st) => {
+      if (st !== 'prompt' || !root.isConnected) return;
+      const shine = make('button', 'wallet__shine', 'Let passes shine as you tilt');
+      shine.setAttribute('type', 'button');
+      shine.addEventListener('click', () => void askPermission('motion').then(() => shine.remove()));
+      root.insertBefore(shine, list);
+    });
   }
 
   // ---- The full screen pass ----

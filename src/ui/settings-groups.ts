@@ -15,7 +15,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { key: 'you', title: 'You', summary: 'Name, passport, your traveler' },
   { key: 'look', title: 'Look and feel', summary: 'Colors, calm mode, hand' },
   { key: 'planning', title: 'Planning', summary: 'Home, pacing, location, tuning' },
-  { key: 'account', title: 'Account and alerts', summary: 'Sync, Pro, calendar, notifications' },
+  { key: 'account', title: 'Account and alerts', summary: 'Sync, Pro, calendar, what the app can use' },
   { key: 'data', title: 'Your data', summary: 'Backup, help, privacy' },
 ];
 
@@ -27,7 +27,7 @@ export function isSettingsGroup(v: string | undefined): v is SettingsGroupKey {
 export function groupOfCard(className: string): SettingsGroupKey | null {
   const has = (...names: string[]): boolean => names.some((n) => className.split(/\s+/).includes(n));
   if (has('settings-card--profile', 'settings-card--traveler')) return 'you';
-  if (has('settings-card--appearance', 'settings-card--calm', 'settings-card--hand')) return 'look';
+  if (has('settings-card--appearance', 'settings-card--access', 'settings-card--calm', 'settings-card--hand')) return 'look';
   if (
     has(
       'settings-card--location',
@@ -47,6 +47,7 @@ export function groupOfCard(className: string): SettingsGroupKey | null {
       'settings-card--account',
       'settings-card--calendar-sync',
       'settings-card--notifications',
+      'settings-card--perms',
       'settings-card--cloud-parse',
       'settings-card--email-forwarding',
       'settings-card--bundled-model',
