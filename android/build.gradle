@@ -12,6 +12,12 @@ buildscript {
         // Kotlin for the app local OnDeviceAI plugin (ML Kit GenAI is a
         // Kotlin first API). Matches the Kotlin version Capacitor 8 uses.
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.0'
+        // The Wear OS module (android/wear/build.gradle) applies the
+        // serialization and Compose compiler plugins by id; both are
+        // separate artifacts from kotlin-gradle-plugin, so each needs
+        // its own classpath line at the same Kotlin version.
+        classpath 'org.jetbrains.kotlin:kotlin-serialization:2.2.0'
+        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.2.0'
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
