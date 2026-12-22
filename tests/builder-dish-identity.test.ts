@@ -1,12 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/ui/app';
-import { Repo } from '../src/services/repo';
-import { MemoryStore } from '../src/services/store';
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
 import { DISH_SEEDS } from '../src/data/places';
 import { DISH_RECORDS } from '../src/data/dishes';
-import type { ParseService } from '../src/services/parse';
-import type { LocateService, NotifyService } from '../src/services/capabilities';
-import type { VaultService } from '../src/services/vault';
+import { mountApp, type MountedApp } from './helpers/app-harness';
 
 // Regression tests for fix/builder-dish-identity (code pass 02,
 // slice 39, GPT 10, the headline finding).
@@ -28,16 +24,15 @@ import type { VaultService } from '../src/services/vault';
 // checkbox carries entry.index. These tests render the builder and
 // pin that every dish checkbox value is a valid index into an
 // independently rebuilt universe, pointing at the entry it labels.
-
-class StubRoot {
-  innerHTML = '';
-  querySelector(): null {
-    return null;
-  }
-  querySelectorAll(): unknown[] {
-    return [];
-  }
-}
+//
+// Since S75-3 the suite runs on the jsdom app harness
+// (tests/helpers/app-harness.ts, per CLAUDE.md): the App renders
+// into a real DOM, and the checkboxes are read back out of that DOM
+// (the city's fieldset, its input[name="dish"] elements, and each
+// input's label text), so the pin covers the rendered document, not
+// only the HTML string the App emitted. It replaces a StubRoot
+// whose querySelector always answered null and whose innerHTML the
+// suite regex parsed.
 
 // The universe as its own construction rule states it (app.ts: the
 // curated seeds plus the merged panel records, one entry per
@@ -55,57 +50,41 @@ function buildUniverse(): { country: string; city: string; dish: string }[] {
 }
 
 // The dish checkboxes of one city's pick section, as
-// { value, name } pairs in render order.
-function dishBoxes(html: string, city: string): { value: number; name: string }[] {
-  const marker = 'data-city-picks="' + city + '"';
-  const start = html.indexOf(marker);
-  expect(start, 'pick section for ' + city).toBeGreaterThanOrEqual(0);
-  const rest = html.slice(start);
-  const end = rest.indexOf('</fieldset>');
-  const section = end >= 0 ? rest.slice(0, end) : rest;
+// { value, name } pairs in render order, read from the real DOM:
+// the name is the label's own text beside the input (the muted
+// span after it carries the venue archetype, not the name).
+function dishBoxes(rootEl: HTMLElement, city: string): { value: number; name: string }[] {
+  const section = rootEl.querySelector('fieldset[data-city-picks="' + city + '"]');
+  expect(section, 'pick section for ' + city).not.toBeNull();
   const boxes: { value: number; name: string }[] = [];
-  const re = /name="dish" value="(-?\d+)" \/> ([^<]+)/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(section)) !== null) {
-    boxes.push({ value: Number(m[1]), name: m[2].trim() });
+  for (const input of section!.querySelectorAll('input[name="dish"]')) {
+    const label = input.closest('label');
+    let name = '';
+    for (const node of label!.childNodes) {
+      if (node.nodeType === 3) name += node.textContent ?? '';
+    }
+    boxes.push({ value: Number((input as HTMLInputElement).value), name: name.trim() });
   }
   return boxes;
 }
 
-let root: StubRoot;
+let mounted: MountedApp;
+let root: HTMLElement;
 
 beforeEach(async () => {
-  (globalThis as { location?: unknown }).location = { hash: '#/build' };
-  (globalThis as { window?: unknown }).window = {
-    scrollTo: () => undefined,
-    addEventListener: () => undefined,
-  };
-  const store = new MemoryStore();
-  await store.init();
-  root = new StubRoot();
-  const app = new App(
-    root as unknown as HTMLElement,
-    new Repo(store),
-    {} as unknown as ParseService,
-    {} as unknown as LocateService,
-    { notify: async () => undefined } as unknown as NotifyService,
-    {} as unknown as VaultService,
-  );
-  await app.render();
-});
-
-afterEach(() => {
-  delete (globalThis as { location?: unknown }).location;
-  delete (globalThis as { window?: unknown }).window;
+  mounted = await mountApp();
+  await mounted.go('#/build');
+  expect(mounted.errors).toEqual([]);
+  root = mounted.root;
 });
 
 describe('builder dish identity', () => {
   it('renders dish checkboxes whose values are all valid universe indices', () => {
     const universe = buildUniverse();
-    const all = /name="dish" value="(-?\d+)"/g;
-    const values = [...root.innerHTML.matchAll(all)].map((m) => Number(m[1]));
-    expect(values.length).toBeGreaterThan(0);
-    for (const v of values) {
+    const inputs = root.querySelectorAll('input[name="dish"]');
+    expect(inputs.length).toBeGreaterThan(0);
+    for (const input of inputs) {
+      const v = Number((input as HTMLInputElement).value);
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThan(universe.length);
     }
@@ -115,8 +94,13 @@ describe('builder dish identity', () => {
     const universe = buildUniverse();
     const cities = new Set([...DISH_SEEDS, ...DISH_RECORDS].map((d) => d.city));
     for (const city of cities) {
-      if (!root.innerHTML.includes('data-city-picks="' + city + '"')) continue;
-      for (const box of dishBoxes(root.innerHTML, city)) {
+      if (!root.querySelector('fieldset[data-city-picks="' + city + '"]')) continue;
+      const boxes = dishBoxes(root, city);
+      // A rendered pick section with no dish inputs in the real DOM
+      // is a failure, not a pass: the loop below must not run zero
+      // times for a city the builder rendered.
+      expect(boxes.length, 'dish boxes for ' + city).toBeGreaterThan(0);
+      for (const box of boxes) {
         const entry = universe[box.value];
         expect(entry, city + ' / ' + box.name).toBeDefined();
         expect(entry.city).toBe(city);
@@ -134,7 +118,7 @@ describe('builder dish identity', () => {
       { city: 'Rome', dish: 'Gelato' },
     ];
     for (const c of cases) {
-      const box = dishBoxes(root.innerHTML, c.city).find((b) => b.name === c.dish);
+      const box = dishBoxes(root, c.city).find((b) => b.name === c.dish);
       expect(box, c.city + ' / ' + c.dish + ' is rendered').toBeDefined();
       // The submit path selects dishUniverse entries by the chosen
       // checkbox indices; the picked value must land on the
