@@ -10,9 +10,9 @@
 5. Content fact check of the Essentials, money and entry rules (each is a source, not a verification).
 
 ## Status against main
-- Everything of mine is landed. Landings in order: `911195a` (branch up to `2d2449d`), `b0a33584` (L6, L8, M10), `cabca796` (this verdict), `175fbb04` (per item specs), `a9129040` (design settlements, merged with the audit spot fixes), `e15992a1` (jet lag westbound 23:00, offline route scroll settle, status line) and `865d75ae` (past trips rows and carry days strip after the rendered check).
+- Everything of mine is landed. Landings in order: `911195a` (branch up to `2d2449d`), `b0a33584` (L6, L8, M10), `cabca796` (this verdict), `175fbb04` (per item specs), `a9129040` (design settlements, merged with the audit spot fixes), `e15992a1` (jet lag westbound 23:00, offline route scroll settle, status line) and `865d75ae` (past trips rows and carry days strip after the rendered check), `b75af413` (this status line) and `36ea3309` (past trips rows at 200% text).
 - Orion's gates on the last landing: tsc and production build clean, 8,410 of 8,411 tests (the one failure is the known timing flake, green on its own), pages looked right at phone, tablet and desktop, privacy scan clean.
-- Rendered checks owed and done: offline route (390), Discover collections, Past trips, carry days (390 and 820, synthetic touch). Not viewed: other palettes and 200% text on the new archive rows; carry days on a real finger.
+- Rendered checks owed and done: offline route (390), Discover collections, Past trips, carry days (390 and 820, synthetic touch). Past trips rows were also viewed at 200% text and in the midnight palette (390). Not viewed: the remaining palettes, tablet and desktop at 200% text, and carry days on a real finger.
 
 ## Verdict
 The web layer is ready for the Dec 27 trip as far as headless browser checks and unit tests can show. It is not signed off: nothing below has been run on a real device, a real purchase or a store build.
