@@ -2865,10 +2865,10 @@ export class App {
           listEl.className = 'plain archive__list';
           for (const t of pastTrips) {
             const li = document.createElement('li');
-            li.className = 'trip-row';
+            li.className = 'archive__row';
             const link = document.createElement('a');
             link.href = '#/trip/' + t.id + '/today';
-            link.className = 'trip-row__link';
+            link.className = 'archive__link';
             link.textContent = t.title + ' · ' + t.startDate + ' to ' + t.endDate;
             li.appendChild(link);
 

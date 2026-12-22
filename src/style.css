@@ -21515,3 +21515,20 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 #app {
   --accent: var(--trip-accent, var(--leaf-strong));
 }
+
+/* Past trips: a plain list row, not the home screen's hero tile. */
+.archive__list { display: grid; gap: var(--space-2); }
+.archive__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); }
+.archive__link { flex: 1 1 auto; min-width: 0; min-height: var(--tap-min); display: flex; align-items: center; color: var(--ink); text-decoration: none; font-weight: 600; overflow-wrap: anywhere; }
+.archive__row .archive__duplicate { flex: 0 0 auto; margin-inline-start: 0; }
+#past-trips-section { padding-block-end: var(--space-4); }
+
+/* The carry strip clears the side rail on a tablet or desktop and stays a comfortable width. */
+@media (min-width: 768px) {
+  .carry-days {
+    left: calc(var(--rail-w, 96px) + var(--space-4));
+    right: auto;
+    inline-size: min(40rem, calc(100vw - var(--rail-w, 96px) - 2 * var(--space-4)));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-5));
+  }
+}
