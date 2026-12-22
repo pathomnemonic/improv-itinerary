@@ -42,6 +42,7 @@ export function isDeviceOnlySetting(id: string): boolean {
     id === 'fog-kept' ||
     id.startsWith('recording-background:') ||
     id.startsWith('calfeed-') ||
+    id.startsWith('calsync-proposal-') ||
     id.startsWith('sync-journal:') ||
     id === 'account-sync'
   );

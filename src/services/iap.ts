@@ -8,6 +8,7 @@
 // scope for this package (native first).
 
 import { Capacitor } from '@capacitor/core';
+import { getErrorLog } from './error-log';
 
 /** How long a purchase may sit with no answer from the store before the product is no longer treated as busy. */
 const PENDING_GIVE_UP_MS = 120_000;
@@ -189,6 +190,12 @@ export function createIap(deps: IapDeps): Iap {
     receipt(id) {
       try {
         const prod = self.product(id);
+        if (prod && plugin && typeof plugin.store.findInLocalReceipts !== 'function') {
+          // The plugin cannot read local receipts at all: a purchase delay
+          // from here is diagnosable only if the absence is recorded, not
+          // folded into the same silent null as an empty receipt.
+          getErrorLog().record('error', new Error('The store plugin has no findInLocalReceipts; no local receipt can be read for ' + id), 'iap receipt');
+        }
         const tr = prod && plugin?.store.findInLocalReceipts ? plugin.store.findInLocalReceipts(prod) : null;
         if (!tr) return null;
         const tok = deps.platform === 'android' ? (tr.nativePurchase && tr.nativePurchase.purchaseToken) : tr.transactionId;

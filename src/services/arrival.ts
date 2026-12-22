@@ -69,11 +69,11 @@ export class ArrivalService {
   }
 
   private async fire(s: State, a: Arrival): Promise<Arrival> {
+    const m = arrivalNotification(a.city);
+    await this.notify.notify({ ...m, route: '#/trip/' + a.tripId + '/arrive' });
     s.shown.push(a.key);
     s.active = a;
     this.save(s);
-    const m = arrivalNotification(a.city);
-    await this.notify.notify({ ...m, route: '#/trip/' + a.tripId + '/arrive' });
     return a;
   }
 

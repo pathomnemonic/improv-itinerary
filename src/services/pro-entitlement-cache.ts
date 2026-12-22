@@ -91,6 +91,16 @@ export function clearEntitlementCache(): void {
   } catch {
     // Not fatal.
   }
+  // Storage availability can flip between the write and this clear: the
+  // probe inside storage() then selects the memory fallback, and the
+  // removal above lands there while the localStorage entry survives for
+  // the next cold start to trust. Attempt the removal on localStorage
+  // directly as well, so the clear tries both stores unconditionally.
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Not fatal.
+  }
   // Also clear the memory store entry in case the memory fallback was used.
   delete memoryStore[STORAGE_KEY];
 }

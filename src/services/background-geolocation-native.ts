@@ -154,7 +154,7 @@ export function createProductionBridges(opts?: {
         return (result.fixes || []).map((f) => ({
           lat: f.latitude,
           lng: f.longitude,
-          accuracyM: f.accuracy === null || f.accuracy === undefined ? undefined as unknown as number : f.accuracy,
+          accuracyM: f.accuracy ?? undefined,
           t: f.time,
         }));
       } catch {
