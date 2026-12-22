@@ -21738,3 +21738,14 @@ html[data-motion="calm"] .wseat__clouds ellipse { animation: none; }
 .three-pane__item-title { box-shadow: none; }
 .three-pane .three-pane__cover:has(.three-pane__cover-img) .three-pane__trip-dates { position: absolute; inset-inline: var(--space-4); bottom: var(--space-3); padding: 0; z-index: 1; color: rgb(255 248 241); }
 .three-pane .three-pane__cover:has(.three-pane__cover-img) .three-pane__trip-title { bottom: calc(var(--space-6) + var(--space-2)); }
+
+/* The open Choice card sits on the --teal-panel gradient, which is a light surface in the default
+   and sand palettes and a dark one in midnight, forest and dusk. Its words used the fixed cream
+   colour, which vanished on the light ones (the header and Choice details were near white on pale
+   blue). --ink is dark on light surfaces and light on dark ones, so it reads in every palette. */
+.pivot-card--open,
+.pivot-card--open .pivot-card__header,
+.pivot-card--open .pivot-card__details,
+.pivot-card--open .pivot-card__details summary {
+  color: var(--ink);
+}
