@@ -126,15 +126,15 @@ workflows:
         script: npm ci
       - name: Run test suite
         script: npm test
-      - name: Run the Wear OS unit tests
-        script: |
-          cd android && ./gradlew :wear:test
       - name: Production web build
         script: npm run build
       - name: Capacitor sync (Android)
         script: |
           test -d android || { echo "android/ missing: run 'npx cap add android' locally and commit it"; exit 1; }
           npx cap sync android
+      - name: Run the Wear OS unit tests
+        script: |
+          cd android && ./gradlew :wear:test
       - name: Set the version code
         script: |
           perl -pi -e "s/versionCode [0-9]*/versionCode $BUILD_NUMBER/" android/app/build.gradle
