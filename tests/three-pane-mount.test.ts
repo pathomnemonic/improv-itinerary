@@ -29,11 +29,11 @@ const items = [
   { id: 'i2', tripId: 't1', dayId: 'd2', kind: 'activity', title: 'Castle visit', notes: '', place: 'Lisbon', startMin: 600, endMin: null, durationMin: 90, status: 'planned' },
 ] as unknown as Item[];
 
-function mount(forecast: ForecastProvider) {
+function mount(forecast: ForecastProvider, summaryRows?: { label: string; value: string }[]) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const handle = mountThreePane(host, {
-    trip, days, allItems: items, forecast,
+    trip, days, allItems: items, forecast, summaryRows,
     resolveCoords: (i) => ({ lat: 38.7 + (i.id === 'i2' ? 0.01 : 0), lng: -9.1 }),
     loadRoute: async () => null, onEdit: () => {}, onSelect: () => {},
   });
@@ -85,5 +85,15 @@ describe('three-pane mount', () => {
     expect(ids()).toEqual(['i1']);
     (host.querySelector('.three-pane__week-day[data-day="d2"]') as HTMLButtonElement).click();
     expect(ids()).toEqual(['i2']);
+  });
+
+  it('draws the extra summary rows it is given, and none when it is given none', () => {
+    const none = mount({ id: 'none', forecastFor: async () => null }).host;
+    expect(none.querySelectorAll('.three-pane__summary-row').length).toBe(2);
+    const some = mount({ id: 'none', forecastFor: async () => null }, [{ label: 'Planned costs', value: '120.00 EUR' }]).host;
+    const rows = Array.from(some.querySelectorAll('.three-pane__summary-row')).map((r) => r.textContent);
+    expect(rows.length).toBe(3);
+    expect(rows[2]).toContain('Planned costs');
+    expect(rows[2]).toContain('120.00 EUR');
   });
 });
