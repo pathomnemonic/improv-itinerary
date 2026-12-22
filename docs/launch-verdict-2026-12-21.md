@@ -10,9 +10,10 @@
 5. Content fact check of the Essentials, money and entry rules (each is a source, not a verification).
 
 ## Status against main
-- Main is `911195a`: the predeparture branch up to `2d2449d` has landed (confirmed by Orion).
-- One piece is still being landed: `3f15ed9` (L6 watcher stop/start race, L8 envelope-only sync fallback, M10 settled with a pinning test). Verified on the branch by Orion; landing in hand on their side.
-- Gate on the branch tip: tsc clean, 760 files, 8,219 tests, route smoke, clutter ratchet and privacy scan clean; real-touch gesture smoke clean at 390 and 820 widths (pull down, time slider, swipes, ink drawing and the rest).
+- Main head is `cabca796` plus the specs landing `175fbb04` (the per item spec files and index from `23339f0`, documentation only, byte for byte; Orion's gates: tsc clean, 8,374 of 8,374, privacy scan clean).
+- Earlier landings: `911195a` (branch up to `2d2449d`), `b0a33584` (`3f15ed9`, L6/L8/M10) and `cabca796` (this verdict).
+- `a5d1d6a` (design settlements) landed as `a9129040`, merged three ways with main's audit spot fixes. The offline map route was then viewed at 390 and showed a bug (the scroll ran before the page finished filling in); fixed and viewed again, to land. The token surfaces (discover, archive, carry days) are still not viewed in a browser.
+- Gate on my branch tip: tsc clean, 772 files, 8,382 tests, route smoke, clutter ratchet and privacy scan clean; real-touch gesture smoke clean at 390 and 820 widths.
 
 ## Verdict
 The web layer is ready for the Dec 27 trip as far as headless browser checks and unit tests can show. It is not signed off: nothing below has been run on a real device, a real purchase or a store build.

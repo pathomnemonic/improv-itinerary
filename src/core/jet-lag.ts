@@ -88,7 +88,12 @@ function buildPlanEntries(hours: number, dayNumber: number, arrHour: number): Je
       entries.push({
         suggestion: 'Avoid bright morning light before ' + minutesToLabel(9 * 60) + ' if you can. It would push your clock the wrong way.',
       });
-      const sleepHour = abs >= 6 ? 23 : 23;
+      // Westbound: stay up to a normal local bedtime, 23:00, for every size of
+      // shift. The cited review gives light timing, not a clock hour, and
+      // nothing in it supports a later stay-awake target for big westward
+      // shifts; staying up past 23:00 after a long trip is not advised here.
+      // (Eastbound differs on purpose: an earlier aim helps the clock advance.)
+      const sleepHour = 23;
       entries.push({
         suggestion: 'Try to stay awake until at least ' + minutesToLabel(sleepHour * 60) + ' local time, even if you feel tired early.',
       });
