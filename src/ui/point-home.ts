@@ -94,8 +94,15 @@ export function mountPointHome(host: HTMLElement, stay: { name: string; coords: 
         here = { lat: p.coords.latitude, lng: p.coords.longitude };
         draw();
       },
-      () => {
-        out.textContent = 'Location is off for this app, so it cannot say which way. You can still open the address in Maps.';
+      (err) => {
+        // PERMISSION_DENIED (code 1) is the only case where the
+        // permission is off; a timeout or an unavailable position
+        // says nothing about it, so the line names only what the
+        // error actually shows.
+        out.textContent =
+          err.code === 1
+            ? 'Location is off for this app, so it cannot say which way. You can still open the address in Maps.'
+            : 'Your location could not be found right now, so it cannot say which way. You can still open the address in Maps.';
         stop();
       },
       { enableHighAccuracy: true, maximumAge: 5000 },

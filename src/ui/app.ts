@@ -547,6 +547,7 @@ import { habitsSummary, recordKept, recordSkips } from '../core/skip-habits';
 import { applyTheme, isThemeChoice, readTheme, setTheme, themePickerHtml } from './theme-settings';
 import {
   NOTIFICATION_TOGGLE_GROUPS,
+  clearSafetyStateForTrip,
   readSafetyState,
   recordSafetyCheckIn,
   writeSafetyConfig,
@@ -727,6 +728,7 @@ import {
   presenceHtml,
 } from './collab-panel';
 import {
+  clearModeOverridesForTrip,
   isKeepItSimpleEnabled,
   isLowPowerEnabled,
   mount as mountNowScreen,
@@ -15569,6 +15571,13 @@ export class App {
           // so the commit removes that entry here too, on the same
           // commit only terms as the budget key.
           removeDiscoverSelection(tripId);
+          // The trip's Now mode overrides and its safety check in
+          // state live in their own localStorage records, keyed by
+          // trip, outside the store deleteTrip clears, so the
+          // commit removes those entries here too, on the same
+          // commit only terms.
+          clearModeOverridesForTrip(tripId);
+          clearSafetyStateForTrip(tripId);
           if (this.pendingTripDelete === tripId) this.pendingTripDelete = null;
         },
       });
