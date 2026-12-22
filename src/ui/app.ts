@@ -2082,7 +2082,10 @@ export class App {
     } else if (parts[0] === 'trip' && parts[1] && parts[2] === 'offline') {
       // The arrival card's "Save an offline map" lands on the Offline pack section itself.
       await this.renderTrip(parts[1]);
-      this.root.querySelector<HTMLElement>('.offline-pack')?.scrollIntoView?.({ behavior: preferredScrollBehavior(), block: 'start' });
+      // The page keeps filling in after the first render (map, cards), so settle on the section a few times.
+      const toPack = () => this.root.querySelector<HTMLElement>('.offline-pack')?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+      toPack();
+      for (const ms of [250, 700, 1500]) setTimeout(() => { if (location.hash.endsWith('/offline')) toPack(); }, ms);
     } else if (parts[0] === 'trip' && parts[1]) {
       await this.renderTrip(parts[1]);
     } else {
