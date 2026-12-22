@@ -738,7 +738,7 @@ import { benchItemForCandidate, primaryCity, startupFlowActive, startupNeeded, t
 import { dayItemForCandidate, similarPlaces } from '../core/discover';
 import { hasEnrichmentContent } from '../core/place-enrichment';
 import { PlaceEnrichmentService } from '../services/place-enrichment';
-import { mount as mountDiscover } from './discover';
+import { mount as mountDiscover, removeDiscoverSelection } from './discover';
 import {
   addStartupManualBooking,
   applyStartupPaste,
@@ -15564,6 +15564,11 @@ export class App {
           // during the undo window, so undoing the delete keeps
           // the budget with the trip.
           saveTripBudget(tripId, null);
+          // The trip's Discover selection lives in the same
+          // localStorage map, outside the store deleteTrip clears,
+          // so the commit removes that entry here too, on the same
+          // commit only terms as the budget key.
+          removeDiscoverSelection(tripId);
           if (this.pendingTripDelete === tripId) this.pendingTripDelete = null;
         },
       });
