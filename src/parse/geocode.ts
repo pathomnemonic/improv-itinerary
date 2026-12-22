@@ -5,6 +5,7 @@
 // already geocoded are untouched.
 
 import type { Repo } from '../services/repo';
+import { getErrorLog } from '../services/error-log';
 
 export interface GeocodeOptions {
   /** Override for testing: a function that geocodes a place string.
@@ -82,8 +83,11 @@ export async function geocodeImportItems(
       try {
         const result = await geocoder(place);
         cache.set(cacheKey, result);
-      } catch {
-        // Geocoding failure: cache as null, skip this place.
+      } catch (err) {
+        // Geocoding failure: cache as null, skip this place, and
+        // leave the reason in the error log, so a thrown failure can
+        // be told from a place that simply has no match.
+        getErrorLog().record('error', err, 'geocode lookup');
         cache.set(cacheKey, null);
       }
     }

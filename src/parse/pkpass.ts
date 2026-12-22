@@ -8,6 +8,7 @@
 
 import type { ParsedBooking, ParsedEvent, ParsedFlight } from './tier1';
 import { CARRIER_NAMES } from './tier1';
+import { getErrorLog } from '../services/error-log';
 
 interface PassField {
   key?: string;
@@ -161,7 +162,11 @@ export async function readPkpass(bytes: Uint8Array): Promise<ParsedBooking[]> {
     const raw = await unzipEntry(bytes, 'pass.json');
     if (!raw) return [];
     return passToBookings(JSON.parse(new TextDecoder().decode(raw)) as PassJson);
-  } catch {
+  } catch (err) {
+    // A pass that cannot be read still returns nothing, but the
+    // failure leaves its reason in the error log, so a corrupt file
+    // can be told from a readable pass with nothing in it.
+    getErrorLog().record('error', err, 'pkpass readPkpass');
     return [];
   }
 }
