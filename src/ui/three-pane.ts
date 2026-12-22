@@ -182,6 +182,7 @@ export function mountThreePane(
   let selectedDayId = days[0]?.id ?? '';
   let mapHandle: DayMapHandle | null = null;
   let mapSeq = 0;
+  let mappedDayId = '';
   let detail: PlanDetailPane | null = null;
 
   const root = document.createElement('div');
@@ -549,7 +550,7 @@ export function mountThreePane(
       // Sub note: gloss or duration
       const sub = item.gloss
         ?? (item.durationMin != null ? durationWords(item.durationMin) : null);
-      if (sub) {
+      if (sub && sub !== time.textContent) {
         const subEl = document.createElement('p');
         subEl.className = 'three-pane__item-sub muted';
         subEl.textContent = sub;
@@ -575,21 +576,18 @@ export function mountThreePane(
     const day = days.find((d) => d.id === selectedDayId);
     if (!day) return;
 
-    // Build stops for ALL days for the full route map
-    const allDayStops: DayStop[] = [];
-    for (const d of days) {
-      const dItems = allItems.filter(
-        (i) => i.dayId === d.id && i.status !== 'dropped',
-      );
-      const dStops = buildDayStops(dItems, options.resolveCoords);
-      allDayStops.push(...dStops);
-    }
+    // The map follows the selected day: its stops are numbered 1..n and routed in order, so the day
+    // you are reading is the only one drawn (numbers never repeat, and no route hops between days).
+    const dayItems = allItems.filter(
+      (i) => i.dayId === day.id && i.status !== 'dropped',
+    );
+    const allDayStops: DayStop[] = buildDayStops(dayItems, options.resolveCoords);
 
     if (allDayStops.length === 0) {
       mapHost.replaceChildren();
       const note = document.createElement('p');
       note.className = 'muted';
-      note.textContent = 'No stops carry a known place yet.';
+      note.textContent = 'No stop on this day carries a known place yet.';
       mapHost.appendChild(note);
       return;
     }
@@ -610,8 +608,18 @@ export function mountThreePane(
       },
     };
 
+    // A new day is a new set of places, often a different city: mount a fresh map so it frames the
+    // day's stops from scratch (an update on the old view left the pins out of sight), and tell it there
+    // is no bottom sheet to leave room for.
+    if (mapHandle && mappedDayId !== day.id) {
+      mapHandle.destroy();
+      mapHandle = null;
+      mapHost.replaceChildren();
+    }
+    mappedDayId = day.id;
     if (!mapHandle) {
       mapHandle = mountDayMap(mapHost, mapOptions, defaultDayMapAdapterFactory);
+      mapHandle.setBottomInset(0);
     } else {
       mapHandle.update(mapOptions);
     }

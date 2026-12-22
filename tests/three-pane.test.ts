@@ -129,20 +129,7 @@ describe('routeStopsFor', () => {
   });
 });
 
-// ---- Weather strip absence --------------------------------------------------
-// Negative control: the weather strip did not exist at the pre-build head.
-
-describe('weather strip', () => {
-  it('is hidden when no forecasts arrive', () => {
-    // The mount starts with weatherStrip.hidden = true.
-    // With a provider that returns null for every day, renderWeather
-    // never unhides it. This test verifies the logic in routeStopsFor
-    // which is the only testable pure part; the DOM mount is integration.
-    // The strip stays hidden when all cells are null.
-    const allNull = [null, null, null].filter((c) => c !== null);
-    expect(allNull.length).toBe(0);
-  });
-});
+// Weather strip and day selection are pinned at mount level in three-pane-mount.test.ts.
 
 // ---- Flight card presence/absence -------------------------------------------
 // Negative control: firstFlightItem did not exist at the pre-build head.
