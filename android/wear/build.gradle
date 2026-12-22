@@ -6,6 +6,14 @@ apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 android {
     namespace = "com.improvitinerary.wear"
     compileSdk = rootProject.ext.compileSdkVersion
+    // JVM targets (landing repair): the phone module gets these from
+    // its capacitor.build.gradle; without them this module's Java
+    // tasks default to 1.8 while its Kotlin tasks default to 21, and
+    // the build fails on the mismatch (Codemagic build 27).
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
     defaultConfig {
         applicationId "com.improvitinerary.app"
         minSdkVersion 30   // Wear OS 3 (Galaxy Watch 4 and later)
