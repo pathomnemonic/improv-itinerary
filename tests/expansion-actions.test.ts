@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Item } from '../src/core/types';
 import { EXPANSION_STRINGS, mount } from '../src/ui/expansion';
-import { FakeElement, findAll } from './fake-dom';
+import { FakeElement, findAll, installFakeDocument } from './fake-dom';
 
 // Mount tests for the detail card's closing Done and Drop pair
 // (parity round 2, Nov 29, 2026): the mockup's expanded card closes
@@ -11,12 +11,7 @@ import { FakeElement, findAll } from './fake-dom';
 // is the one that reaches the host's status path.
 
 function installFakeDom(): void {
-  const doc = {
-    createElement: (tag: string) => new FakeElement(tag),
-    createElementNS: (_ns: string, tag: string) => new FakeElement(tag),
-    activeElement: null,
-  };
-  (globalThis as { document?: unknown }).document = doc;
+  installFakeDocument();
   const g = globalThis as { HTMLButtonElement?: unknown; HTMLAnchorElement?: unknown };
   g.HTMLButtonElement = FakeElement;
   g.HTMLAnchorElement = FakeElement;

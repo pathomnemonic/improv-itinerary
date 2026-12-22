@@ -8,7 +8,7 @@ import {
   mount,
   type FallbackArtKey,
 } from '../src/ui/expansion';
-import { FakeElement, findAll } from './fake-dom';
+import { FakeElement, findAll, installFakeDocument } from './fake-dom';
 
 // The duotone motif system (UI-SPEC.md, "Fallback art"): every motif
 // renders in exactly two tones derived from the item's kind accent,
@@ -16,12 +16,7 @@ import { FakeElement, findAll } from './fake-dom';
 // the art appears only where no photo of any kind exists.
 
 function installFakeDom(): void {
-  const doc = {
-    createElement: (tag: string) => new FakeElement(tag),
-    createElementNS: (_ns: string, tag: string) => new FakeElement(tag),
-    activeElement: null,
-  };
-  (globalThis as { document?: unknown }).document = doc;
+  installFakeDocument();
   const g = globalThis as { HTMLButtonElement?: unknown; HTMLAnchorElement?: unknown };
   g.HTMLButtonElement = FakeElement;
   g.HTMLAnchorElement = FakeElement;

@@ -1,19 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Item } from '../src/core/types';
 import { EXPANSION_STRINGS, mount } from '../src/ui/expansion';
-import { FakeElement, findAll } from './fake-dom';
+import { FakeElement, findAll, installFakeDocument } from './fake-dom';
 
 // Mount tests for the traveler's own photos in an item expansion: they
 // render first, ahead of the place photo, and the attach action offers
 // a file input whose pick reaches the handler.
 
 function installFakeDom(): void {
-  const doc = {
-    createElement: (tag: string) => new FakeElement(tag),
-    createElementNS: (_ns: string, tag: string) => new FakeElement(tag),
-    activeElement: null,
-  };
-  (globalThis as { document?: unknown }).document = doc;
+  installFakeDocument();
   const g = globalThis as { HTMLButtonElement?: unknown; HTMLAnchorElement?: unknown };
   g.HTMLButtonElement = FakeElement;
   g.HTMLAnchorElement = FakeElement;

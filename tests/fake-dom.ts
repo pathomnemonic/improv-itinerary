@@ -171,15 +171,23 @@ export class FakeElement {
 
   // Minimal selector support, enough for the view modules' delegated
   // handlers and focus restore: a tag, a [data-x] or [data-x="y"]
-  // attribute, or both ("button[data-action]").
+  // attribute, or both ("button[data-action]"). A selector outside
+  // that grammar (a combinator, a second class, a pseudo class, an id,
+  // a non data attribute) throws instead of matching nothing, so a
+  // test or handler that passes one fails loudly at the query rather
+  // than silently reading an empty result as a pass.
   private matchesSelector(selector: string): boolean {
     const match = /^([a-zA-Z]+)?(?:\.([a-zA-Z0-9_-]+))?(?:\[([a-zA-Z-]+)(?:="([^"]*)")?\])?$/.exec(selector.trim());
-    if (!match) return false;
+    if (!match) {
+      throw new Error('fake-dom: selector outside the supported grammar: ' + JSON.stringify(selector));
+    }
     const [, tag, cls, attr, value] = match;
     if (tag && this.tagName !== tag.toUpperCase()) return false;
     if (cls && !this.className.split(/\s+/).includes(cls)) return false;
     if (attr) {
-      if (!attr.startsWith('data-')) return false;
+      if (!attr.startsWith('data-')) {
+        throw new Error('fake-dom: selector outside the supported grammar (only data- attributes): ' + JSON.stringify(selector));
+      }
       const key = attr.slice(5).replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase());
       const actual = this.dataset[key];
       if (actual === undefined) return false;

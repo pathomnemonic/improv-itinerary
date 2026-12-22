@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { dayLoad, levelFor, warnBeforeAdding } from '../src/core/energy';
 import { proposeAdjustment } from '../src/core/adjust-day';
 import type { Day, Item } from '../src/core/types';
@@ -15,6 +15,13 @@ function it_(over: Partial<Item>): Item {
 }
 // Roughly 2 km apart along a line, so each hop adds walking.
 const at = (k: number) => ({ lat: 38.7 + k * 0.018, lng: -9.2 });
+
+// The factory counter resets before every test, so a fixture's id,
+// title and sortOrder never depend on how many items the tests or
+// describe blocks above it happened to mint.
+beforeEach(() => {
+  n = 0;
+});
 
 describe('dayLoad', () => {
   it('an empty or one stop day is light', () => {
