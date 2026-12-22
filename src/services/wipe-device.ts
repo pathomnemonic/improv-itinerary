@@ -5,8 +5,9 @@
 // the account service (services/auth.ts, deleteMyAppData).
 //
 // The storage steps reach localStorage, IndexedDB and the cache storage.
-// The vault's document files, the glance file and the wallpaper cache live
-// in the native filesystem instead (the Filesystem Data directory), so the
+// The vault's document files, the glance file, the wallpaper cache and
+// the background geolocation plugin's undrained fix queue live in the
+// native filesystem instead (the Filesystem Data directory), so the
 // wipe carries a filesystem step for them too, behind the same injected
 // environment; on the web there is no such directory and the step is
 // absent. The step also clears the motion plugin's SharedPreferences
@@ -35,6 +36,10 @@ export const GLANCE_FILE = 'glance.json';
  *  Data directory on Android (WallpaperWorker.SVG_CACHE_FILE and the
  *  dimensions file WallpaperPlugin writes beside it). */
 export const WALLPAPER_CACHE_FILES = ['lifeline-wallpaper-cache.svg', 'lifeline-wallpaper-dims.txt'];
+/** The background geolocation plugin's undrained fix queue in the
+ *  app's files directory (LocationQueue.java, QUEUE_FILE): precise
+ *  coordinates and timestamps that otherwise survive the erase. */
+export const BACKGROUND_QUEUE_FILE = 'background-geolocation-queue.jsonl';
 /** The motion plugin's SharedPreferences store on Android
  *  (MotionBridgePlugin.kt, PREFS_NAME): the step baseline and its
  *  day stamp. */
@@ -147,6 +152,12 @@ export async function wipeDevice(env: WipeEnv): Promise<WipeResult> {
       } catch (e) {
         noteFailure('wallpaper cache', e);
       }
+    }
+    try {
+      await fs.deleteFile(BACKGROUND_QUEUE_FILE);
+      result.filesDeleted.push(BACKGROUND_QUEUE_FILE);
+    } catch (e) {
+      noteFailure('background queue file', e);
     }
     if (fs.clearSharedPreferences) {
       try {

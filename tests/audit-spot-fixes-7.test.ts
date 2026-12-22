@@ -69,12 +69,18 @@ describe('S62-3: the erase clears the motion preferences store too', () => {
     const res = await wipeDevice(envWith(fs));
     expect(prefsCalls).toEqual(['improv-motion']);
     expect(dirCalls).toEqual(['vault']);
-    expect(fileCalls).toEqual(['glance.json', 'lifeline-wallpaper-cache.svg', 'lifeline-wallpaper-dims.txt']);
+    expect(fileCalls).toEqual([
+      'glance.json',
+      'lifeline-wallpaper-cache.svg',
+      'lifeline-wallpaper-dims.txt',
+      'background-geolocation-queue.jsonl',
+    ]);
     expect(res.filesDeleted).toEqual([
       'vault',
       'glance.json',
       'lifeline-wallpaper-cache.svg',
       'lifeline-wallpaper-dims.txt',
+      'background-geolocation-queue.jsonl',
     ]);
     expect(contexts).toEqual([]);
   });
@@ -89,6 +95,7 @@ describe('S62-3: the erase clears the motion preferences store too', () => {
       'glance.json',
       'lifeline-wallpaper-cache.svg',
       'lifeline-wallpaper-dims.txt',
+      'background-geolocation-queue.jsonl',
     ]);
   });
 
@@ -101,6 +108,7 @@ describe('S62-3: the erase clears the motion preferences store too', () => {
       'glance.json',
       'lifeline-wallpaper-cache.svg',
       'lifeline-wallpaper-dims.txt',
+      'background-geolocation-queue.jsonl',
     ]);
     expect(contexts).toEqual([]);
   });

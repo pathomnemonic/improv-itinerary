@@ -252,17 +252,33 @@ describe('S61-4: the erase deletes the native files too', () => {
     expect(calls).toContainEqual({ op: 'file', path: 'glance.json' });
     expect(calls).toContainEqual({ op: 'file', path: 'lifeline-wallpaper-cache.svg' });
     expect(calls).toContainEqual({ op: 'file', path: 'lifeline-wallpaper-dims.txt' });
+    // Extended by audit spot fixes 8 (S63-4): the erase also names
+    // the background geolocation queue file.
+    expect(calls).toContainEqual({ op: 'file', path: 'background-geolocation-queue.jsonl' });
     expect(res.filesDeleted).toEqual(
-      expect.arrayContaining(['vault', 'glance.json', 'lifeline-wallpaper-cache.svg', 'lifeline-wallpaper-dims.txt']),
+      expect.arrayContaining([
+        'vault',
+        'glance.json',
+        'lifeline-wallpaper-cache.svg',
+        'lifeline-wallpaper-dims.txt',
+        'background-geolocation-queue.jsonl',
+      ]),
     );
   });
 
   it('a failed deletion is recorded and the rest of the erase still runs', async () => {
     const { fs, calls } = fakeFilesystem(['glance.json']);
     const res = await wipeDevice(envWith(fs));
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(5);
     expect(res.filesDeleted).not.toContain('glance.json');
-    expect(res.filesDeleted).toEqual(expect.arrayContaining(['vault', 'lifeline-wallpaper-cache.svg', 'lifeline-wallpaper-dims.txt']));
+    expect(res.filesDeleted).toEqual(
+      expect.arrayContaining([
+        'vault',
+        'lifeline-wallpaper-cache.svg',
+        'lifeline-wallpaper-dims.txt',
+        'background-geolocation-queue.jsonl',
+      ]),
+    );
     expect(contexts.some((c) => c.startsWith('wipe '))).toBe(true);
   });
 
