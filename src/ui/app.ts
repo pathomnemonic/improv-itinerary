@@ -3469,13 +3469,27 @@ export class App {
   // turned location on in Settings; an explicit tap (auto false) may ask.
   private async measuredPosition(auto: boolean): Promise<{ lat: number; lng: number; accuracyM?: number } | null> {
     if (auto && !locationEnabled()) return null;
-    const positionFn = (this.locate as { currentPosition?: unknown }).currentPosition;
-    if (typeof positionFn !== 'function') return null;
-    try {
-      return await (positionFn as () => Promise<{ lat: number; lng: number; accuracyM?: number } | null>).call(this.locate);
-    } catch {
-      return null;
-    }
+    const read = async (): Promise<{ lat: number; lng: number; accuracyM?: number } | null> => {
+      const positionFn = (this.locate as { currentPosition?: unknown }).currentPosition;
+      if (typeof positionFn !== 'function') return null;
+      try {
+        return await (positionFn as () => Promise<{ lat: number; lng: number; accuracyM?: number } | null>).call(this.locate);
+      } catch {
+        return null;
+      }
+    };
+    return auto ? read() : this.positionInContext(read);
+  }
+
+  // An explicit tap that needs the phone's position: say what location is for first, and only then let
+  // the system ask. A no (or a system block) is not an error: the caller gets no fix and carries on.
+  private async positionInContext<T>(read: () => Promise<T | null>): Promise<T | null> {
+    let got: T | null = null;
+    await askThenRun('location', async () => {
+      got = await read();
+      return got !== null;
+    });
+    return got;
   }
 
   private async learnedSuggestions(): Promise<PrefSuggestion[]> {
@@ -12878,19 +12892,20 @@ export class App {
       this.mounts.push(
         mountWhereAmI(whereEl as HTMLElement, {
           anchor: whereAmIAnchorForItem(nowView.nextAnchor?.item ?? null),
-          getFix: async (): Promise<GeoPoint | null> => {
-            const positionFn = (
-              this.locate as { currentPosition?: unknown }
-            ).currentPosition;
-            if (typeof positionFn !== 'function') return null;
-            try {
-              return await (
-                positionFn as () => Promise<GeoPoint | null>
-              ).call(this.locate);
-            } catch {
-              return null;
-            }
-          },
+          getFix: (): Promise<GeoPoint | null> =>
+            this.positionInContext(async (): Promise<GeoPoint | null> => {
+              const positionFn = (
+                this.locate as { currentPosition?: unknown }
+              ).currentPosition;
+              if (typeof positionFn !== 'function') return null;
+              try {
+                return await (
+                  positionFn as () => Promise<GeoPoint | null>
+                ).call(this.locate);
+              } catch {
+                return null;
+              }
+            }),
         }),
       );
     }
