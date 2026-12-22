@@ -291,3 +291,29 @@ export function checksForFamily(
       ruleIds.has(c.sourceRef),
   );
 }
+
+/**
+ * Countries the trip enters, away from home, that have no readiness list yet (ruling R66-1). The
+ * Trip Readiness card names them instead of staying silent, so a traveler is not left thinking
+ * "nothing listed" means "nothing to check".
+ */
+export function countriesWithoutReadiness(
+  days: readonly Day[],
+  items: readonly Item[],
+  rules: readonly ReadinessRule[] = READINESS_RULES,
+): string[] {
+  const covered = new Set(rules.map((r) => r.country));
+  const out: string[] = [];
+  for (const e of entryEvents(days, items)) {
+    if (isHomePlace(e.country) || covered.has(e.country) || out.includes(e.country)) continue;
+    out.push(e.country);
+  }
+  return out;
+}
+
+/** The plain line for those countries, or '' when there are none. */
+export function readinessGapLine(countries: readonly string[]): string {
+  if (countries.length === 0) return '';
+  const list = countries.length === 1 ? countries[0] : countries.slice(0, -1).join(', ') + ' and ' + countries[countries.length - 1];
+  return 'No vaccination, eSIM, cash, insurance or packing list for ' + list + ' yet. Check official sources before you go.';
+}

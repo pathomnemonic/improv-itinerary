@@ -51,6 +51,7 @@ import type { Branch, Check, Day, Item, Trip } from './types';
 import { isPlaceholderTrip, PLACEHOLDER_LINE } from './placeholder';
 import { sortChecks } from './checks';
 import { deadlineLocalDate } from './tomorrow-pack';
+import { calendarTomorrow, firstDayWhenBeforeTrip } from './tomorrow-day';
 import { timedItems, visibleUnderBranch } from './derive';
 import { minutesToLabel } from './time';
 
@@ -207,13 +208,11 @@ export function buildReadinessNext(input: ReadinessNextInput): ReadinessNext {
   // When now falls before the trip, the first upcoming day is the
   // day to prepare for; when it falls on or after the last day, there
   // is no tomorrow and the trip ends.
-  let tomorrow: Day | null = null;
-  if (today) {
-    const todayIndex = days.indexOf(today);
-    tomorrow = todayIndex >= 0 && todayIndex + 1 < days.length ? days[todayIndex + 1] : null;
-  } else {
-    tomorrow = days.find((d) => d.date > todayDate) ?? null;
-  }
+  // One meaning of tomorrow, shared with the offline contract (core/tomorrow-day): the next calendar
+  // day. Before the trip begins the first day is the one to prepare for.
+  const tomorrow: Day | null = today
+    ? calendarTomorrow(days, today, todayDate)
+    : firstDayWhenBeforeTrip(days, todayDate) ?? calendarTomorrow(days, null, todayDate);
 
   // Placeholder detection (Defect 13): the auto-created startup trip
   // with no user content must not inherit live trip copy. Suppress

@@ -14,6 +14,9 @@ export type SafetyCheckinFlowState =
   | { kind: 'alert-sent'; channel: string }
   | { kind: 'unavailable' };
 
+/** What a surface shows for the 'unavailable' state. */
+export const SAFETY_UNAVAILABLE_LINE = 'Could not check just now';
+
 // ---------------------------------------------------------------------------
 // Flow contract
 // ---------------------------------------------------------------------------
@@ -50,7 +53,14 @@ export function registerSafetyCheckinFlowMounter(mounter: SafetyCheckinFlowMount
 export function createSafetyCheckinFlow(service: SafetyCheckinService): SafetyCheckinFlowContract {
   const contract: SafetyCheckinFlowContract = {
     async getState(tripId: string): Promise<SafetyCheckinFlowState> {
-      const expectation = await service.status(tripId);
+      let expectation: SafetyCheckinExpectation | null;
+      try {
+        expectation = await service.status(tripId);
+      } catch {
+        // A status read that fails is not "not armed": saying so would hide a live check in. The
+        // flow shows SAFETY_UNAVAILABLE_LINE instead (R60-2).
+        return { kind: 'unavailable' };
+      }
       if (!expectation) return { kind: 'not-armed' };
       if (expectation.checkedInAt) return { kind: 'checked-in' };
       if (expectation.alertSentAt) return { kind: 'alert-sent', channel: expectation.alertChannel ?? 'unknown' };

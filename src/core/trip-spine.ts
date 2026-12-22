@@ -15,7 +15,8 @@ export function spineFor(trip: Pick<Trip, 'startDate' | 'endDate' | 'destination
   const info = tripPhaseInfo(trip, nowISO, zoneOffsetMin);
   const total = Math.max(1, Math.round((Date.parse(trip.endDate + 'T00:00:00Z') - Date.parse(trip.startDate + 'T00:00:00Z')) / DAY) + 1);
   if (info.phase === 'during' && info.dayNumber) {
-    return { fraction: Math.min(1, info.dayNumber / total), label: 'Day ' + info.dayNumber + ' of ' + total };
+    // Mid trip the bar sits at the middle of today's day (R55-1): day one is not empty and the last day is not full until the trip ends.
+    return { fraction: Math.min(1, (info.dayNumber - 0.5) / total), label: 'Day ' + info.dayNumber + ' of ' + total };
   }
   if (info.phase === 'after') return { fraction: 1, label: 'Trip finished' };
   const d = info.daysUntilStart;

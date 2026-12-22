@@ -49,8 +49,8 @@ export const LODGING_AREAS: LodgingArea[] = [
   { city: 'Reykjavik', country: 'Iceland', areaName: 'Downtown and the Old Town', why: 'The whole capital is walkable from here, and day tour buses leave from nearby stops.', near: 'Laugavegur, the main shopping street, the old harbor, and Hallgrímskirkja church.' },
   // ---- Singapore, Singapore ----
   { city: 'Singapore', country: 'Singapore', areaName: 'Bugis', why: 'A central crossroads of two MRT lines, lively at night and easier on the wallet than the marina.', near: 'Bugis MRT interchange, Kampong Glam, and Haji Lane.' },
-  // ---- Hong Kong, China ----
-  { city: 'Hong Kong', country: 'China', areaName: 'Tsim Sha Tsui', why: 'Harbor views and the ferry to the island, with the MTR under your feet.', near: 'The Star Ferry pier, the Avenue of Stars, and Tsim Sha Tsui station.' },
+  // ---- Hong Kong ----
+  { city: 'Hong Kong', country: 'Hong Kong', areaName: 'Tsim Sha Tsui', why: 'Harbor views and the ferry to the island, with the MTR under your feet.', near: 'The Star Ferry pier, the Avenue of Stars, and Tsim Sha Tsui station.' },
   // ---- Seoul, South Korea ----
   { city: 'Seoul', country: 'South Korea', areaName: 'Myeongdong', why: 'In the middle of the map, with the palaces to the north and airport buses at the door.', near: 'Myeongdong Cathedral, Seoul Station, and Gyeongbokgung Palace a short ride away.' },
   // ---- Mumbai, India ----
