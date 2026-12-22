@@ -81,7 +81,18 @@ export function scrubLabel(text: string): string {
     .replace(POSSESSIVE_RE, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
-  return out.slice(0, 60);
+  const sliced = out.slice(0, 60);
+  // A cut that falls inside a word backs off to the last space, so a
+  // replaced name ("someone") is never sliced in half.
+  if (
+    sliced.length < out.length &&
+    sliced.charAt(sliced.length - 1) !== ' ' &&
+    out.charAt(sliced.length) !== ' '
+  ) {
+    const cut = sliced.lastIndexOf(' ');
+    if (cut > 0) return sliced.slice(0, cut).trim();
+  }
+  return sliced;
 }
 
 const BOOKING_LABEL = 'Booked item';

@@ -77,6 +77,11 @@ import kotlinx.coroutines.delay
  *
  * BUILD NOTE: this file has NOT been compiled. The Gradle build in
  * CI is the proof.
+ *
+ * Compile fix (build 28 point 3): binds to FaceState's real fields
+ * (ringProgress, countdownLabel, placeholderMessage, helpPlace as
+ * nullable with safe calls) instead of the nonexistent progress,
+ * countdownText, and message fields.
  */
 class WearMainActivity : ComponentActivity(), DataClient.OnDataChangedListener {
 
@@ -230,8 +235,9 @@ private fun FaceContent(
 @Composable
 private fun RingContent(face: FaceState, reduceMotion: Boolean) {
     val springInterpolator = remember { PathInterpolator(0.34f, 1.56f, 0.64f, 1f) }
+    // Compile fix: face.progress -> face.ringProgress (FaceState's real field)
     val ringProgress by animateFloatAsState(
-        targetValue = face.progress,
+        targetValue = face.ringProgress,
         animationSpec = if (reduceMotion) {
             tween(0)
         } else {
@@ -281,9 +287,10 @@ private fun RingContent(face: FaceState, reduceMotion: Boolean) {
                     textAlign = TextAlign.Center
                 )
             }
-            if (face.countdownText.isNotEmpty()) {
+            // Compile fix: face.countdownText -> face.countdownLabel (FaceState's real field)
+            if (face.countdownLabel.isNotEmpty()) {
                 Text(
-                    text = face.countdownText,
+                    text = face.countdownLabel,
                     color = Color(FaceColors.INK),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
@@ -381,9 +388,13 @@ private fun HelpContent(
                 textAlign = TextAlign.Center
             )
         }
-        if (face.helpPlace.isNotEmpty()) {
+        // Compile fix: face.helpPlace is String?; use safe call ?.isNotEmpty()
+        // with elvis defaulting to false, never a bare dereference.
+        if (face.helpPlace?.isNotEmpty() == true) {
             Text(
-                text = face.helpPlace,
+                // Compile fix: face.helpPlace is String?; the elvis
+                // guarantees a String where the Text parameter expects one.
+                text = face.helpPlace ?: "",
                 color = Color(FaceColors.MUTED),
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center
@@ -422,8 +433,9 @@ private fun PlaceholderContent(face: FaceState) {
                 textAlign = TextAlign.Center
             )
         }
+        // Compile fix: face.message -> face.placeholderMessage (FaceState's real field)
         Text(
-            text = face.message,
+            text = face.placeholderMessage,
             color = Color(FaceColors.MUTED),
             fontSize = 13.sp,
             textAlign = TextAlign.Center

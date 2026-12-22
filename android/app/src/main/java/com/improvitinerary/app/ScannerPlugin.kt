@@ -1,20 +1,20 @@
 package com.improvitinerary.app
 
 import android.app.Activity
-import android.content.Intent
 import android.graphics.BitmapFactory
 import android.util.Base64
-import androidx.activity.result.ActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
-import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
-import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanner
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
@@ -22,12 +22,11 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import java.io.ByteArrayOutputStream
 
 /**
  * Scanner: the native half of the web layer's ScannerPort and LiveTextPort.
  * Document scanning uses ML Kit Document Scanner, barcode scanning uses
- * ML Kit Barcode Scanning, and text recognition uses ML Kit Text Recognition.
+ * the Google Code Scanner, and text recognition uses ML Kit Text Recognition.
  * Everything runs on the device; no image leaves.
  *
  * BUILD NOTE: this file has NOT been compiled. This environment has no Java
@@ -38,6 +37,57 @@ import java.io.ByteArrayOutputStream
  */
 @CapacitorPlugin(name = "Scanner")
 class ScannerPlugin : Plugin() {
+
+    // The document scanner launches an IntentSender, which does not fit
+    // Capacitor 8's startActivityForResult overloads (they take Intent,
+    // not IntentSenderRequest). An ActivityResultLauncher registered in
+    // load() carries it instead; the PluginCall is saved through the
+    // bridge's saved call mechanism and retrieved in the launcher callback.
+    private lateinit var documentScanLauncher: ActivityResultLauncher<IntentSenderRequest>
+    private var savedDocumentScanCallId: String? = null
+
+    override fun load() {
+        super.load()
+        documentScanLauncher = activity.registerForActivityResult(
+            ActivityResultContracts.StartIntentSenderForResult()
+        ) { result ->
+            val callId = savedDocumentScanCallId ?: return@registerForActivityResult
+            savedDocumentScanCallId = null
+            val call = bridge.getSavedCall(callId) ?: return@registerForActivityResult
+            bridge.releaseCall(call)
+
+            if (result.resultCode != Activity.RESULT_OK || result.data == null) {
+                call.resolve(JSObject())  // cancelled
+                return@registerForActivityResult
+            }
+            val scanResult = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
+            val pages = scanResult?.pages
+            if (pages.isNullOrEmpty()) {
+                call.resolve(JSObject())
+                return@registerForActivityResult
+            }
+            val page = pages[0]
+            try {
+                val uri = page.imageUri
+                val stream = context.contentResolver.openInputStream(uri) ?: run {
+                    call.resolve(JSObject())
+                    return@registerForActivityResult
+                }
+                val bytes = stream.use { it.readBytes() }
+                val out = JSObject()
+                out.put("base64", Base64.encodeToString(bytes, Base64.NO_WRAP))
+                out.put("mimeType", "image/jpeg")
+                // The declared document scanner artifact (play-services-mlkit-
+                // document-scanner:16.0.0-beta1) exposes no corners member on
+                // its Page type. Android resolves base64 and mimeType only,
+                // matching iOS (no corners) and the web fallback (corners
+                // undefined). The TypeScript contract makes corners optional.
+                call.resolve(out)
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Could not read the scanned page")
+            }
+        }
+    }
 
     // -----------------------------------------------------------------------
     // scanDocument: ML Kit GmsDocumentScanner
@@ -53,72 +103,27 @@ class ScannerPlugin : Plugin() {
             .build()
         val scanner: GmsDocumentScanner = GmsDocumentScanning.getClient(options)
         scanner.getStartScanIntent(activity).addOnSuccessListener { intentSender ->
+            bridge.saveCall(call)
+            savedDocumentScanCallId = call.callbackId
             val request = IntentSenderRequest.Builder(intentSender).build()
-            startActivityForResult(call, request, "onScanDocumentResult")
+            documentScanLauncher.launch(request)
         }.addOnFailureListener {
             // Scanner not available on this device.
             call.resolve(JSObject())  // null to the bridge
         }
     }
 
-    @ActivityCallback
-    private fun onScanDocumentResult(call: PluginCall?, result: ActivityResult) {
-        if (call == null) return
-        if (result.resultCode != Activity.RESULT_OK || result.data == null) {
-            call.resolve(JSObject())  // cancelled
-            return
-        }
-        val scanResult = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
-        val pages = scanResult?.pages
-        if (pages.isNullOrEmpty()) {
-            call.resolve(JSObject())
-            return
-        }
-        val page = pages[0]
-        try {
-            val uri = page.imageUri
-            val stream = context.contentResolver.openInputStream(uri) ?: run {
-                call.resolve(JSObject())
-                return
-            }
-            val bytes = stream.use { it.readBytes() }
-            val out = JSObject()
-            out.put("base64", Base64.encodeToString(bytes, Base64.NO_WRAP))
-            out.put("mimeType", "image/jpeg")
-            // ML Kit Document Scanner exposes corners per page.
-            val corners = page.corners
-            if (corners != null && corners.size == 4) {
-                val arr = JSArray()
-                for (pt in corners) {
-                    arr.put(pt.x)
-                    arr.put(pt.y)
-                }
-                out.put("corners", arr)
-            }
-            call.resolve(out)
-        } catch (e: Exception) {
-            call.reject(e.message ?: "Could not read the scanned page")
-        }
-    }
-
     // -----------------------------------------------------------------------
-    // scanCode: ML Kit Barcode Scanning via a camera intent
+    // scanCode: Google Code Scanner
     // -----------------------------------------------------------------------
 
     @PluginMethod
     fun scanCode(call: PluginCall) {
-        // ML Kit Barcode Scanning requires either a CameraX integration or
-        // a custom camera activity. For now, use the simpler approach of
-        // capturing an image via the system camera and scanning it.
-        // However, the commission says no stub that pretends to scan.
-        // A proper live barcode scanner needs a camera preview activity.
-        // This implementation uses Google code scanner (GmsBarcodeScannerOptions)
-        // which provides its own UI.
         try {
-            val scannerOptions = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
+            val scannerOptions = GmsBarcodeScannerOptions.Builder()
                 .enableAutoZoom()
                 .build()
-            val scanner = com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context, scannerOptions)
+            val scanner = GmsBarcodeScanning.getClient(context, scannerOptions)
             scanner.startScan()
                 .addOnSuccessListener { barcode ->
                     val out = JSObject()

@@ -6,9 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.support.wearable.complications.ComplicationData
 import android.support.wearable.complications.ComplicationText
-import android.support.wearable.complications.TimeDependentText
-import android.support.wearable.complications.TimeDifferenceBuilder
-import android.support.wearable.complications.TimeDifferenceStyle
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
@@ -18,10 +15,19 @@ import java.util.concurrent.TimeUnit
 // BUILD NOTE: uncompiled. Written against the Wearable Support Library
 // complications API. The compile proof is the Codemagic workflow.
 //
-// Complications use TimeDifference with the frame's targetUtc as the
-// reference instant, so they tick live on the watch face with no app
-// running, on every Wear OS 3+ device. The complication timeline
-// carries one entry per frame boundary, like the tile's.
+// Complications use ComplicationText.TimeDifferenceBuilder with the
+// frame's targetUtc as the reference instant, so they tick live on
+// the watch face with no app running, on every Wear OS 3+ device.
+// The complication timeline carries one entry per frame boundary,
+// like the tile's.
+//
+// Compile fix (build 28 point 1): the original code imported
+// TimeDifferenceBuilder and TimeDifferenceStyle as top-level classes
+// in android.support.wearable.complications. They do not exist at
+// that path. In com.google.android.support:wearable:2.9.0 the
+// builder is ComplicationText.TimeDifferenceBuilder (a nested class
+// of ComplicationText) and the style constants are int constants on
+// ComplicationText itself (e.g. DIFFERENCE_STYLE_SHORT_SINGLE_UNIT).
 // ---------------------------------------------------------------------------
 
 object ComplicationDataFactory {
@@ -58,9 +64,9 @@ object ComplicationDataFactory {
                 val targetMs = frame.targetUtc?.let { parseMs(it) }
                 if (targetMs != null) {
                     // Use TimeDifference so the complication ticks live
-                    val timeDiffText = TimeDifferenceBuilder()
+                    val timeDiffText = ComplicationText.TimeDifferenceBuilder()
                         .setReferencePeriodEnd(targetMs)
-                        .setStyle(TimeDifferenceStyle.SHORT_SINGLE_UNIT)
+                        .setStyle(ComplicationText.DIFFERENCE_STYLE_SHORT_SINGLE_UNIT)
                         .setSurroundingText("^1")
                         .build()
                     builder.setShortText(timeDiffText)
@@ -103,9 +109,9 @@ object ComplicationDataFactory {
                 val block = frame.current
                 val targetMs = frame.targetUtc?.let { parseMs(it) }
                 if (block != null && targetMs != null) {
-                    val timeDiffText = TimeDifferenceBuilder()
+                    val timeDiffText = ComplicationText.TimeDifferenceBuilder()
                         .setReferencePeriodEnd(targetMs)
-                        .setStyle(TimeDifferenceStyle.SHORT_SINGLE_UNIT)
+                        .setStyle(ComplicationText.DIFFERENCE_STYLE_SHORT_SINGLE_UNIT)
                         .setSurroundingText("${block.title} \u00B7 ${block.timeLabel} \u00B7 ^1 left")
                         .build()
                     builder.setLongText(timeDiffText)
@@ -118,9 +124,9 @@ object ComplicationDataFactory {
                 val block = frame.next
                 val targetMs = frame.targetUtc?.let { parseMs(it) }
                 if (block != null && targetMs != null) {
-                    val timeDiffText = TimeDifferenceBuilder()
+                    val timeDiffText = ComplicationText.TimeDifferenceBuilder()
                         .setReferencePeriodEnd(targetMs)
-                        .setStyle(TimeDifferenceStyle.SHORT_SINGLE_UNIT)
+                        .setStyle(ComplicationText.DIFFERENCE_STYLE_SHORT_SINGLE_UNIT)
                         .setSurroundingText("${block.title} \u00B7 ${block.timeLabel} \u00B7 in ^1")
                         .build()
                     builder.setLongText(timeDiffText)
@@ -168,9 +174,9 @@ object ComplicationDataFactory {
             else -> {
                 val targetMs = frame.targetUtc?.let { parseMs(it) }
                 if (targetMs != null) {
-                    val timeDiffText = TimeDifferenceBuilder()
+                    val timeDiffText = ComplicationText.TimeDifferenceBuilder()
                         .setReferencePeriodEnd(targetMs)
-                        .setStyle(TimeDifferenceStyle.SHORT_SINGLE_UNIT)
+                        .setStyle(ComplicationText.DIFFERENCE_STYLE_SHORT_SINGLE_UNIT)
                         .setSurroundingText("^1")
                         .build()
                     builder.setShortText(timeDiffText)

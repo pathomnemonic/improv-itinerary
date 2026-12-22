@@ -356,8 +356,8 @@ export function assembleRecovery(input: {
     affected = affectedFromDerive(booking, dayItems);
   }
 
-  const reference = details.reference.trim();
-  const address = details.address.trim();
+  const reference = (details.reference ?? '').trim();
+  const address = (details.address ?? '').trim();
 
   return {
     bookingId: booking.id,

@@ -49,6 +49,14 @@ dependencies {
     implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3"
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
     implementation 'androidx.activity:activity-compose:1.9.3'
+    // Compile fix (build 28 point 2): ImprovTileService calls
+    // Futures.immediateFuture, which lives in the Guava
+    // ListenableFuture artifact. The tiles 1.4.1 API declares
+    // ListenableFuture as a return type but does not transitively
+    // expose the Futures helper class. This line provides
+    // com.google.common.util.concurrent.Futures and
+    // com.google.common.util.concurrent.ListenableFuture.
+    implementation 'com.google.guava:guava:33.0.0-android'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20231013'
 }
