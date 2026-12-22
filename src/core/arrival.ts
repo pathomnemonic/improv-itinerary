@@ -49,6 +49,14 @@ function dayStartMs(day: Day, items: readonly Item[], city: string): number {
   const timed = items.filter((i) => i.dayId === day.id && i.status !== 'dropped' && i.startMin !== null);
   const startMin = timed.length ? Math.min(...timed.map((i) => i.startMin as number)) : 9 * 60;
   const [y, m, d] = day.date.split('-').map(Number);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
+    // A corrupt day.date cannot be placed in its zone. Fall back to the
+    // date's UTC day start when the string parses at all; when it does
+    // not, the arrival never comes due rather than poisoning the
+    // schedule with NaN.
+    const parsed = Date.parse(day.date);
+    return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
+  }
   const noonUtc = Date.UTC(y, m - 1, d, 12, 0);
   const offsetMin = zone ? (utcToLocalInZone(zone, noonUtc)?.offsetMin ?? 0) : 0;
   return Date.UTC(y, m - 1, d, 0, 0) + startMin * 60_000 - offsetMin * 60_000;

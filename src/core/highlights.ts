@@ -272,7 +272,7 @@ export function promoteHighlight(
   if (!item || item.tripId !== targetDay.tripId) return null;
   const atISO = options.atISO ?? new Date().toISOString();
   const makeId = options.makeId ?? newId;
-  const event = (patched: Item): ItemEvent => ({
+  const event = (): ItemEvent => ({
     id: makeId('evt'),
     tripId: item.tripId,
     itemId: item.id,
@@ -285,7 +285,7 @@ export function promoteHighlight(
   if (item.kind === 'booking') {
     if (item.status !== 'dropped' || item.dayId !== targetDay.id) return null;
     const patched: Item = { ...item, status: 'planned' };
-    return { item: patched, event: event(patched) };
+    return { item: patched, event: event() };
   }
 
   const alreadyCandidate =
@@ -317,5 +317,5 @@ export function promoteHighlight(
     branchOptionId: null,
     sortOrder: nextSort,
   };
-  return { item: patched, event: event(patched) };
+  return { item: patched, event: event() };
 }
