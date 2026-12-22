@@ -689,6 +689,8 @@ import { editChange } from '../core/edit-undo';
 import {
   buildSharedBestOrderProposal,
   classifyDayItems,
+  activePlanProposals,
+  activeTodayProposals,
   registerPlanProposal,
   registerTodayProposal,
   consumeProposal,
@@ -3909,6 +3911,8 @@ export class App {
           this.pivotStates.clear();
           this.pivotSnapshots.clear();
           this.pivotFlagged.clear();
+          activePlanProposals.clear();
+          activeTodayProposals.clear();
           if (this.arrivalWatch !== null) {
             clearInterval(this.arrivalWatch);
             this.arrivalWatch = null;

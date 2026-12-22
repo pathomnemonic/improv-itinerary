@@ -14,6 +14,7 @@
 // consensus advice from that review and from the American Academy of
 // Sleep Medicine practice parameters.
 
+import { minutesToLabel } from './time';
 import { offsetMinutesAt, utcToLocal } from './tz';
 import type { Item } from './types';
 
@@ -50,13 +51,6 @@ function dayDiff(a: string, b: string): number {
   return Math.round((Date.UTC(pb[0], pb[1] - 1, pb[2]) - Date.UTC(pa[0], pa[1] - 1, pa[2])) / 86400000);
 }
 
-function clockLabel(hour: number): string {
-  const h = ((hour % 24) + 24) % 24;
-  const suffix = h < 12 ? 'AM' : 'PM';
-  const display = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return display + ':00 ' + suffix;
-}
-
 function arrivalHour(item: Item): number | null {
   const bk = item.booking;
   if (!bk || !bk.toCode || !bk.arrivalUtc) return null;
@@ -76,27 +70,27 @@ function buildPlanEntries(hours: number, dayNumber: number, arrHour: number): Je
       const lightStart = Math.max(7, arrHour);
       const lightEnd = lightStart + 2;
       entries.push({
-        suggestion: 'Get bright light in the morning, around ' + clockLabel(lightStart) + ' to ' + clockLabel(lightEnd) + ' local time. This helps your body clock move forward.',
+        suggestion: 'Get bright light in the morning, around ' + minutesToLabel(lightStart * 60) + ' to ' + minutesToLabel(lightEnd * 60) + ' local time. This helps your body clock move forward.',
       });
       entries.push({
-        suggestion: 'Avoid bright light in the late evening. Wear sunglasses if you are outside after ' + clockLabel(20) + '.',
+        suggestion: 'Avoid bright light in the late evening. Wear sunglasses if you are outside after ' + minutesToLabel(20 * 60) + '.',
       });
       // Sleep aim: try to sleep at a reasonable local time
       const sleepHour = abs >= 6 ? 22 : 23;
       entries.push({
-        suggestion: 'Aim to sleep by about ' + clockLabel(sleepHour) + ' local time, even if you do not feel tired yet.',
+        suggestion: 'Aim to sleep by about ' + minutesToLabel(sleepHour * 60) + ' local time, even if you do not feel tired yet.',
       });
     } else {
       // West: evening light helps move the clock back
       entries.push({
-        suggestion: 'Get bright light in the late afternoon and evening, around ' + clockLabel(16) + ' to ' + clockLabel(18) + ' local time. This helps your body clock move back.',
+        suggestion: 'Get bright light in the late afternoon and evening, around ' + minutesToLabel(16 * 60) + ' to ' + minutesToLabel(18 * 60) + ' local time. This helps your body clock move back.',
       });
       entries.push({
-        suggestion: 'Avoid bright morning light before ' + clockLabel(9) + ' if you can. It would push your clock the wrong way.',
+        suggestion: 'Avoid bright morning light before ' + minutesToLabel(9 * 60) + ' if you can. It would push your clock the wrong way.',
       });
       const sleepHour = abs >= 6 ? 23 : 23;
       entries.push({
-        suggestion: 'Try to stay awake until at least ' + clockLabel(sleepHour) + ' local time, even if you feel tired early.',
+        suggestion: 'Try to stay awake until at least ' + minutesToLabel(sleepHour * 60) + ' local time, even if you feel tired early.',
       });
     }
     entries.push({
@@ -105,14 +99,14 @@ function buildPlanEntries(hours: number, dayNumber: number, arrHour: number): Je
   } else if (dayNumber === 2) {
     if (east) {
       entries.push({
-        suggestion: 'Morning light again today, around ' + clockLabel(8) + ' to ' + clockLabel(10) + '. Your clock is shifting.',
+        suggestion: 'Morning light again today, around ' + minutesToLabel(8 * 60) + ' to ' + minutesToLabel(10 * 60) + '. Your clock is shifting.',
       });
       entries.push({
         suggestion: 'An earlier night is fine if you feel tired. Your body is still catching up.',
       });
     } else {
       entries.push({
-        suggestion: 'Evening light again today, around ' + clockLabel(16) + ' to ' + clockLabel(18) + '. Your clock is shifting.',
+        suggestion: 'Evening light again today, around ' + minutesToLabel(16 * 60) + ' to ' + minutesToLabel(18 * 60) + '. Your clock is shifting.',
       });
       entries.push({
         suggestion: 'A later start is fine if you slept late. Your body is still catching up.',

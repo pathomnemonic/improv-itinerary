@@ -61,9 +61,10 @@ export function suggestPrefs(items: readonly Item[], prefs: Pick<Prefs, 'wakeMin
   }
   const lasts = days.map((d) => Math.max(...d.map(endOf)));
   if (lasts.length >= MIN_SAMPLES) {
-    const m = roundTo(median(lasts) + 30, 30);
+    let m = roundTo(median(lasts) + 30, 30);
+    m = Math.min(m, 1439);
     if (m >= 19 * 60 && m <= 25 * 60 && Math.abs(m - prefs.windDownMin) >= 60) {
-      out.push({ id: 'windDown', patch: { windDownMin: m }, text: 'Your days usually finish around ' + minutesToLabel(m % 1440) + ' (you wind down by ' + minutesToLabel(prefs.windDownMin % 1440) + ').' });
+      out.push({ id: 'windDown', patch: { windDownMin: m }, text: 'Your days usually finish around ' + minutesToLabel(m) + ' (you wind down by ' + minutesToLabel(prefs.windDownMin % 1440) + ').' });
     }
   }
   return out;

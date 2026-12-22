@@ -121,7 +121,7 @@ export function defaultBookingNeedsCheck(booking: Item): BookingNeedsCheck[] {
         });
       }
     }
-    if (!b.cutoffs.some((c) => /^check[\s-]?in/i.test(c.label))) {
+    if (!(b.cutoffs ?? []).some((c) => /^check[\s-]?in/i.test(c.label))) {
       out.push({
         kind: 'missing-check-in-cutoff',
         field: 'check in cutoff',
