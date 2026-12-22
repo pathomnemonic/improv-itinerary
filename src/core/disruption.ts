@@ -308,7 +308,7 @@ export function planDisruption(
   // guessing it. Both lateOnBufferAlone and the leave by in the line
   // (start minus leaveBy.bufferMin) use the pacing scaled buffer, so
   // they agree with every other pacing threaded surface.
-  const nowUtcMs = options.atISO ? Date.parse(options.atISO) || 0 : 0;
+  const nowUtcMs = options.atISO ? Date.parse(options.atISO) || Date.now() : Date.now();
   const targetStart = target.startMin ?? Number.NEGATIVE_INFINITY;
   const laterAnchors = result.items
     .filter(

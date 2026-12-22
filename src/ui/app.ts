@@ -985,8 +985,10 @@ export class App {
         cityExtra: (city) => this.cityPoints(days, items, city),
       });
       if (fired && this.route()[2] === 'today') await this.render();
-    } catch {
-      // Arrival mode never breaks the screen it runs behind.
+    } catch (err) {
+      // Arrival mode never breaks the screen it runs behind; the reason
+      // is kept in the on device error log instead of being swallowed.
+      getErrorLog().record('error', err, 'checkArrival');
     }
   }
 
@@ -3687,8 +3689,8 @@ export class App {
     wireTuningSettings(this.root, () => { void playHaptic('done'); void this.renderSettings(); }, tuneSuggestions);
     // Email forwarding settings: load state and render into the mount.
     void (async () => {
-      const { getEmailForwardingState, emailForwardingSectionHtml, wireEmailForwardingSettings } = await import('./email-forwarding-settings');
       try {
+        const { getEmailForwardingState, emailForwardingSectionHtml, wireEmailForwardingSettings } = await import('./email-forwarding-settings');
         const efState = await getEmailForwardingState(proState);
         const mount = this.root.querySelector('#email-forwarding-mount');
         if (mount) {
@@ -3891,6 +3893,20 @@ export class App {
           await clearWatchPlan();
           await clearFollow();
           await endLiveActivity();
+          // Session scoped working state goes with the session: a later
+          // sign in on this tab must not meet the earlier session's share
+          // links, battery readings, or pivot and branch state, and the
+          // arrival watch stops instead of firing on a signed out tab.
+          this.dayShareLinks.clear();
+          this.batteryTypedLevels.clear();
+          this.branchResolutionUndo.clear();
+          this.pivotStates.clear();
+          this.pivotSnapshots.clear();
+          this.pivotFlagged.clear();
+          if (this.arrivalWatch !== null) {
+            clearInterval(this.arrivalWatch);
+            this.arrivalWatch = null;
+          }
         } catch (e) {
           this.settingsMessage = e instanceof Error ? e.message : 'Sign out failed.';
         }
@@ -7896,8 +7912,10 @@ export class App {
       const city = cityForDay(day, dayItems)?.city ?? null;
       const stops = buildDayStops(dayItems, (it) => catalogCoordsForItem(it, city));
       for (let i = 1; i < stops.length; i++) await this.walkRoute.routeForStops([stops[i - 1], stops[i]]);
-    } catch {
-      // Warming a cache is never worth an error.
+    } catch (err) {
+      // Warming a cache is never worth an error; the reason is kept in
+      // the on device error log instead of being swallowed.
+      getErrorLog().record('error', err, 'prefetchDayLegs');
     }
   }
 
