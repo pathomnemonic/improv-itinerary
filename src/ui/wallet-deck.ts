@@ -189,9 +189,6 @@ export function mount(container: HTMLElement, options: WalletDeckOptions): Walle
   container.appendChild(root);
 
   // ---- The stack ----
-  const intro = make('p', 'wallet__lead muted', S.lead);
-  root.appendChild(intro);
-
   if (options.locked) {
     const locked = options.locked;
     // The same lock screen as the documents vault: a lock mark, a short
@@ -227,6 +224,11 @@ export function mount(container: HTMLElement, options: WalletDeckOptions): Walle
     empty.appendChild(link);
     root.appendChild(empty);
   } else {
+    // The lead's ordering claim ("soonest on top") is true only
+    // here, where passes are shown: it renders with the stack,
+    // not above the locked and empty states, where no pass is
+    // on top of anything.
+    root.appendChild(make('p', 'wallet__lead muted', S.lead));
     const list = make('ul', 'wallet__stack plain');
     list.setAttribute('aria-label', S.stackLabel);
     const nowForPasses = walletNowFrom(new Date());

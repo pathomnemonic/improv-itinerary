@@ -289,10 +289,6 @@ function timingFor(item: Item, day: Day, zone: string | null = null): EventTimin
     local: localStart,
     transparent: false,
   };
-
-  // Untimed bookings are still commitments. Stays span their nights, others
-  // sit on their day. Untimed anchors are not scheduled and export nothing.
-  // (This branch is reached for untimed bookings; timed items return above.)
 }
 
 // Summaries, locations, and descriptions.

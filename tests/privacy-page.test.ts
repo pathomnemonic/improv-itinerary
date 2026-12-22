@@ -23,6 +23,15 @@ describe('the privacy page covers the newer features', () => {
     expect(privacy).toContain('Never your name or a booking reference');
   });
 
+  it('names the transit timetable downloads and the hosted bucket', () => {
+    // S65-2: the services list omitted the transit feeds entirely,
+    // including the two cities served from the project's own bucket.
+    expect(flat).toContain('Transit timetables');
+    expect(flat).toContain('New York City, Boston, Chicago and Helsinki');
+    expect(flat).toContain("the project's own hosted bucket on Supabase for Amsterdam and Oslo");
+    expect(flat).toContain('Nothing about you is sent beyond the request itself');
+  });
+
   it('names the photo library scan and that it stays on device', () => {
     expect(flat).toContain('Photo library scan');
     expect(flat).toContain('once for a trip');

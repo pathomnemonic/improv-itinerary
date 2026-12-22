@@ -54,7 +54,8 @@ export function emailForwardingSectionHtml(state: EmailForwardingState): string 
   if (!state.token) {
     return (
       head +
-      '<p><button type="button" class="btn-primary" data-action="email-enable">Enable email forwarding</button></p>'
+      '<p><button type="button" class="btn-primary" data-action="email-enable">Enable email forwarding</button></p>' +
+      '<p id="email-settings-status" class="muted" role="status"></p>'
     );
   }
 
@@ -62,7 +63,8 @@ export function emailForwardingSectionHtml(state: EmailForwardingState): string 
     return (
       head +
       '<p class="muted">Email forwarding is turned off. Your address is no longer receiving mail.</p>' +
-      '<p><button type="button" class="btn-primary" data-action="email-enable">Turn it back on</button></p>'
+      '<p><button type="button" class="btn-primary" data-action="email-enable">Turn it back on</button></p>' +
+      '<p id="email-settings-status" class="muted" role="status"></p>'
     );
   }
 
@@ -113,7 +115,14 @@ export async function wireEmailForwardingSettings(root: HTMLElement, renderSetti
   const status = root.querySelector('#email-settings-status') as HTMLElement | null;
   const setStatus = (msg: string): void => { if (status) status.textContent = msg; };
 
+  // One in flight guard across the four RPC handlers: a second tap
+  // while a call is running is ignored, so it cannot fire a second
+  // call or a second re render.
+  let inFlight = false;
+
   root.querySelector('[data-action="email-enable"]')?.addEventListener('click', () => {
+    if (inFlight) return;
+    inFlight = true;
     void (async () => {
       try {
         const { data, error } = await client.rpc('improv_email_enable');
@@ -121,6 +130,8 @@ export async function wireEmailForwardingSettings(root: HTMLElement, renderSetti
         renderSettings();
       } catch (e) {
         setStatus('Could not enable forwarding. Try again.');
+      } finally {
+        inFlight = false;
       }
     })();
   });
@@ -136,7 +147,9 @@ export async function wireEmailForwardingSettings(root: HTMLElement, renderSetti
   });
 
   root.querySelector('[data-action="email-rotate"]')?.addEventListener('click', () => {
+    if (inFlight) return;
     if (!confirm('Get a new forwarding address? The old one stops working right away. Emails already waiting are not affected.')) return;
+    inFlight = true;
     void (async () => {
       try {
         const { data, error } = await client.rpc('improv_email_rotate');
@@ -144,11 +157,15 @@ export async function wireEmailForwardingSettings(root: HTMLElement, renderSetti
         renderSettings();
       } catch {
         setStatus('Could not create a new address. Try again.');
+      } finally {
+        inFlight = false;
       }
     })();
   });
 
   root.querySelector('[data-action="email-disable"]')?.addEventListener('click', () => {
+    if (inFlight) return;
+    inFlight = true;
     void (async () => {
       try {
         const { error } = await client.rpc('improv_email_disable', { p_delete_waiting: false });
@@ -156,12 +173,16 @@ export async function wireEmailForwardingSettings(root: HTMLElement, renderSetti
         renderSettings();
       } catch {
         setStatus('Could not disable forwarding. Try again.');
+      } finally {
+        inFlight = false;
       }
     })();
   });
 
   root.querySelector('[data-action="email-disable-delete"]')?.addEventListener('click', () => {
+    if (inFlight) return;
     if (!confirm('Disable forwarding and delete all waiting emails? This cannot be undone.')) return;
+    inFlight = true;
     void (async () => {
       try {
         const { error } = await client.rpc('improv_email_disable', { p_delete_waiting: true });
@@ -169,6 +190,8 @@ export async function wireEmailForwardingSettings(root: HTMLElement, renderSetti
         renderSettings();
       } catch {
         setStatus('Could not disable forwarding. Try again.');
+      } finally {
+        inFlight = false;
       }
     })();
   });
@@ -201,7 +224,8 @@ export async function getEmailForwardingState(pro: ProState | null): Promise<Ema
     const { count } = await client
       .from('improv_email_inbox')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userData.user.id);
+      .eq('user_id', userData.user.id)
+      .gt('expires_at', new Date().toISOString());
     waitingCount = count ?? 0;
   }
 

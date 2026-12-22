@@ -7,6 +7,7 @@ import { getPrefs } from '../core/prefs';
 // trip's offline pack with no signal. Any failure (no WebGL, blocked import, no
 // style yet) resolves to null and the caller falls back to Leaflet.
 
+import { getErrorLog } from '../services/error-log';
 import { loadStyle, makeProtocol } from '../services/ofm';
 import { offlineTileBytes, usingOfflineTiles } from './offline-tiles';
 import {
@@ -241,7 +242,14 @@ export const maplibreAdapterFactory: DayMapAdapterFactory = async (canvas, model
       pending = null;
     });
     // A map that never gets a style or tiles (no signal, no pack) must not hang the page.
-    map.on('error', (e) => console.debug('[map]', (e as { error?: Error }).error?.message));
+    // The error also goes to the on device error log, so a map that
+    // renders blank or partial leaves a trace in the diagnostics
+    // export instead of only in a console nobody on the trip sees.
+    map.on('error', (e) => {
+      const err = (e as { error?: Error }).error;
+      console.debug('[map]', err?.message);
+      getErrorLog().record('error', err ?? new Error('The map reported an error.'), 'day map (MapLibre)');
+    });
     const onNet = (): void => map.triggerRepaint();
     window.addEventListener('online', onNet);
     window.addEventListener('offline', onNet);

@@ -1,6 +1,7 @@
-// Press and hold (or right-click) an optional card on Today to hide it. The
-// "Things you've hidden" list in Settings brings each back. Hidden cards are
-// marked with a class so nothing is removed from the page.
+// Press and hold, right-click, or focus inside the card and press H, to hide
+// an optional card on Today. The "Things you've hidden" list in Settings
+// brings each back. Hidden cards are marked with a class so nothing is
+// removed from the page.
 import { HIDEABLE, cardOrder, hasCustomOrder, hiddenCards, hideCard, moveCard, resetCardOrder, showAllCards, showCard } from '../core/hidden-cards';
 
 const HOLD_MS = 600;
@@ -84,17 +85,35 @@ export function attachCardMute(root: HTMLElement, rerender: () => void): () => v
     e.preventDefault();
     ask(host);
   };
+  const keys = (e: KeyboardEvent): void => {
+    // The keyboard equivalent of the hold and the right click, so
+    // every gesture that hides a card has a keyboard path: with
+    // focus anywhere inside a hideable card, H opens the same hide
+    // confirmation, and hideCard is still reached only through its
+    // Hide it button. Typing in a field inside a card is text
+    // entry, not a gesture, and a modified H keeps the browser's
+    // and the system's own shortcut meaning.
+    if (e.key !== 'h' && e.key !== 'H') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target as HTMLElement | null;
+    if (!target || target.closest('input,textarea,select') || target.isContentEditable) return;
+    const host = hostOf(target);
+    if (!host) return;
+    ask(host);
+  };
   root.addEventListener('pointerdown', down as EventListener);
   root.addEventListener('pointermove', move as EventListener);
   root.addEventListener('pointerup', stop);
   root.addEventListener('pointercancel', stop);
   root.addEventListener('contextmenu', menu);
+  root.addEventListener('keydown', keys as EventListener);
   return () => {
     root.removeEventListener('pointerdown', down as EventListener);
     root.removeEventListener('pointermove', move as EventListener);
     root.removeEventListener('pointerup', stop);
     root.removeEventListener('pointercancel', stop);
     root.removeEventListener('contextmenu', menu);
+    root.removeEventListener('keydown', keys as EventListener);
   };
 }
 

@@ -44,7 +44,7 @@ export function buildShareContext(input: {
   const timed = input.items
     .filter((i) => i.startMin !== null && i.status !== 'done' && i.status !== 'dropped')
     .sort((a, b) => (a.startMin as number) - (b.startMin as number));
-  const current = timed.find((i) => (i.startMin as number) <= input.nowMin && input.nowMin < (i.endMin ?? (i.startMin as number) + 60));
+  const current = timed.find((i) => (i.startMin as number) <= input.nowMin && input.nowMin < (i.endMin ?? (i.durationMin != null ? (i.startMin as number) + i.durationMin : (i.startMin as number) + 60)));
   const next = timed.find((i) => (i.startMin as number) > input.nowMin) ?? null;
   const target = next ?? current ?? null;
   const dest = target?.coords ? { lat: target.coords.lat, lng: target.coords.lng } : null;

@@ -837,6 +837,7 @@ export function layoutTrack(input: {
     if (daypart === null) continue;
     const win = daypartWindow(daypart);
     const need = Math.max(
+      LOOSE_MIN_FREE_MIN,
       ...unit.memberIndexes.map((i) => stops[i].durationMin ?? DEFAULT_BENCH_DURATION_MIN),
     );
     const span = freeSubSpans(win.startMin, win.endMin, occupied).find(

@@ -24,6 +24,7 @@
 // occurs twice in a fall-back overlap resolves to the earlier instant.
 
 import { isoDate, labelToMinutes, minutesToLabel } from './time';
+import { getErrorLog } from '../services/error-log';
 
 // Every airport code the parser knows, mapped to its IANA zone.
 export const AIRPORT_ZONES: Record<string, string> = {
@@ -430,7 +431,10 @@ export function localToUtcInZone(
     const result = new Date(t);
     if (!Number.isFinite(result.getTime())) return null;
     return result.toISOString();
-  } catch {
+  } catch (err) {
+    // No conversion is invented for a zone the runtime cannot read,
+    // but the failure still leaves its reason in the error log.
+    getErrorLog().record('error', err, 'tz localToUtcInZone');
     return null;
   }
 }
@@ -504,8 +508,10 @@ export function utcToLocalInZone(
   let p: WallParts;
   try {
     p = wallParts(zone, epoch);
-  } catch {
-    // Not an IANA zone the runtime knows: no conversion is invented.
+  } catch (err) {
+    // Not an IANA zone the runtime knows: no conversion is invented,
+    // but the failure still leaves its reason in the error log.
+    getErrorLog().record('error', err, 'tz utcToLocalInZone');
     return null;
   }
   const minutes = p.hour * 60 + p.minute;

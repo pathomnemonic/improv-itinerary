@@ -192,7 +192,7 @@ export interface NativeQueueBridge {
    *  Each fix carries its own timestamp (never the drain time).
    *  Returns them in timestamp order. After drain, the native
    *  queue is empty. A second drain returns []. */
-  drain(): Promise<Array<{ lat: number; lng: number; accuracyM: number; t: number }>>;
+  drain(): Promise<Array<{ lat: number; lng: number; accuracyM?: number; t: number }>>;
 }
 
 export interface DisclosureSheetBridge {

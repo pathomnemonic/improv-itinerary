@@ -116,11 +116,15 @@ public class BackgroundGeolocation: CAPPlugin,
             self.watchers.append(watcher)
             if call.getBool("requestPermissions") != false {
                 let status = CLLocationManager.authorizationStatus()
-                if [
-                    .notDetermined,
-                    .denied,
-                    .restricted,
-                ].contains(status) {
+                if status == .denied || status == .restricted {
+                    // Already determined: asking again shows no dialog
+                    // and fires no delegate callback, so the watcher
+                    // would never start and the call would never
+                    // answer. Reject now, in the shape didFailWithError
+                    // uses for a denial.
+                    return call.reject("Permission denied.", "NOT_AUTHORIZED")
+                }
+                if status == .notDetermined {
                     return (
                         background
                         ? manager.requestAlwaysAuthorization()

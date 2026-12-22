@@ -350,7 +350,7 @@ import { citySkylineHtml } from './city-skyline';
 import { filmRollFor } from '../core/film-roll';
 import { windowSeatFor } from '../core/sky-view';
 import { whatIfCard } from './what-if-card';
-import { budgetForecastCard } from './budget-forecast';
+import { budgetForecastCard, saveTripBudget } from './budget-forecast';
 import { moneyCustomsCard } from './money-customs';
 import { moneyCustomsFor } from '../data/money-customs';
 import { passportCard } from './passport-card';
@@ -547,6 +547,7 @@ import { habitsSummary, recordKept, recordSkips } from '../core/skip-habits';
 import { applyTheme, isThemeChoice, readTheme, setTheme, themePickerHtml } from './theme-settings';
 import {
   NOTIFICATION_TOGGLE_GROUPS,
+  clearSafetyStateForTrip,
   readSafetyState,
   recordSafetyCheckIn,
   writeSafetyConfig,
@@ -727,6 +728,7 @@ import {
   presenceHtml,
 } from './collab-panel';
 import {
+  clearModeOverridesForTrip,
   isKeepItSimpleEnabled,
   isLowPowerEnabled,
   mount as mountNowScreen,
@@ -738,7 +740,7 @@ import { benchItemForCandidate, primaryCity, startupFlowActive, startupNeeded, t
 import { dayItemForCandidate, similarPlaces } from '../core/discover';
 import { hasEnrichmentContent } from '../core/place-enrichment';
 import { PlaceEnrichmentService } from '../services/place-enrichment';
-import { mount as mountDiscover } from './discover';
+import { mount as mountDiscover, removeDiscoverSelection } from './discover';
 import {
   addStartupManualBooking,
   applyStartupPaste,
@@ -2169,6 +2171,13 @@ export class App {
       note.textContent = kind === 'booking' ? CAPTURE_STRINGS.bookingNote : CAPTURE_STRINGS.searchNote;
     });
     wireCaptureExtras(sheet, text, note);
+    // The photo control follows the extras pattern: it is rendered
+    // hidden and revealed only when this device can read text from
+    // a photo, so a device that cannot is never offered the button.
+    // The availability check on selection below stays, as does its
+    // plain note, for any path that still reaches it.
+    const photoControl = sheet.querySelector('.capture-sheet__photo') as HTMLElement | null;
+    if (photoControl && new BrowserPhotoTextReader().available()) photoControl.hidden = false;
     sheet.querySelector('.capture-sheet__photo-input')?.addEventListener('change', (ev) => {
       const file = (ev.target as HTMLInputElement).files?.[0];
       if (!file) return;
@@ -5691,7 +5700,7 @@ export class App {
         }
       }
     })();
-    this.mountPlanMap(days, allItems);
+    this.mountPlanMap(days, allItems, trip);
     // Transit legs per day, filled in the background: only for a
     // registry city with an openly published GTFS feed. Consecutive
     // timed stops on the day that both resolve to catalog places get
@@ -12707,7 +12716,7 @@ export class App {
     const airportHtml = airportList.length && !picked
       ? '<section class="essentials-airports"><h2>Your airports</h2>' +
         airportList.map((a) => '<article class="airport-card"><h3>' + esc(a.name) + ' <span class="muted">' + esc(a.iata) + '</span></h3><ul>' + a.into.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul><p class="muted">' + esc(a.tip) + '</p></article>').join('') +
-        '<p class="muted">Written from general knowledge, with times that are only about right. Check the operator before you rely on a service.</p></section>'
+        '<p class="muted">Written from general knowledge, with times that are only about right. Check the operator before you rely on a service. Written ' + esc(airportList[0].writtenAt) + '.</p></section>'
       : '';
     const uncovered = uncoveredForTrip(trip);
     const noGuideHtml = uncovered.length
@@ -15551,6 +15560,24 @@ export class App {
             );
           }
           await this.repo.deleteTrip(this.vault, tripId);
+          // The trip's budget key lives in localStorage, outside
+          // the store deleteTrip clears, so the commit removes it
+          // here. This runs only when the deletion commits, never
+          // during the undo window, so undoing the delete keeps
+          // the budget with the trip.
+          saveTripBudget(tripId, null);
+          // The trip's Discover selection lives in the same
+          // localStorage map, outside the store deleteTrip clears,
+          // so the commit removes that entry here too, on the same
+          // commit only terms as the budget key.
+          removeDiscoverSelection(tripId);
+          // The trip's Now mode overrides and its safety check in
+          // state live in their own localStorage records, keyed by
+          // trip, outside the store deleteTrip clears, so the
+          // commit removes those entries here too, on the same
+          // commit only terms.
+          clearModeOverridesForTrip(tripId);
+          clearSafetyStateForTrip(tripId);
           if (this.pendingTripDelete === tripId) this.pendingTripDelete = null;
         },
       });
@@ -17690,13 +17717,52 @@ export class App {
   // Desktop planner: on a wide screen the Itinerary is a list of days with a
   // sticky map of the day being read beside it. The map follows the day in
   // view (or the day picked in the rail); a pin opens its stop in the list.
-  private mountPlanMap(days: Day[], allItems: Item[]): void {
+  // At the same width the three pane planner (launch list A5) takes the
+  // split over when the full planner is on screen (the rail is present):
+  // trip card left, day timeline middle, route map right. The simple view
+  // keeps the map beside the list, as does any failure to load the module.
+  private mountPlanMap(days: Day[], allItems: Item[], trip: Trip): void {
     const pane = this.root.querySelector<HTMLElement>('#plan-map-pane');
     const host = this.root.querySelector<HTMLElement>('#plan-map-host');
     const title = this.root.querySelector<HTMLElement>('#plan-map-title');
     if (!pane || !host || !title || days.length === 0) return;
     if (typeof window === 'undefined' || !window.matchMedia || !window.matchMedia('(min-width: 1100px)').matches) return;
     pane.hidden = false;
+    const split = this.root.querySelector<HTMLElement>('.plan-split');
+    if (split && split.querySelector('.plan-rail-pane')) {
+      void import('./three-pane')
+        .then(({ mountThreePane }) => {
+          if (!split.isConnected) return;
+          const handle = mountThreePane(split, {
+            trip,
+            days,
+            allItems,
+            forecast: this.forecast,
+            resolveCoords: (item) => {
+              const c = cityForDay(days.find((d) => d.id === item.dayId) ?? days[0], allItems)?.city ?? null;
+              return catalogCoordsForItem(item, c);
+            },
+            loadRoute: (stops) => this.dayRoute.routeForStops(stops),
+            onEdit: (id) =>
+              this.root
+                .querySelector<HTMLElement>('[data-action="item-edit"][data-item="' + id + '"]')
+                ?.click(),
+            onSelect: (item) => {
+              this.planDetailSel = item.id;
+            },
+          });
+          split.classList.add('plan-split--three-pane');
+          this.root.querySelector<HTMLElement>('[data-action="plan-expand-all"]')?.setAttribute('hidden', '');
+          this.mounts.push({
+            destroy: () => {
+              handle.destroy();
+              split.classList.remove('plan-split--three-pane');
+            },
+          });
+        })
+        .catch(() => undefined);
+      return;
+    }
     const detailHost = this.root.querySelector<HTMLElement>('#plan-detail-host');
     const detail = detailHost
       ? mountPlanDetail(detailHost, (id) => this.root.querySelector<HTMLElement>('[data-action="item-edit"][data-item="' + id + '"]')?.click())

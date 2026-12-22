@@ -8,6 +8,7 @@
 
 import { checkFromChore, itemIsChore } from '../core/chores';
 import type { Repo } from '../services/repo';
+import { getErrorLog } from '../services/error-log';
 import type { VaultService } from '../services/vault';
 import { snapshotTrip, undoImport } from '../services/import-undo';
 import type { Branch, BookingDetails, Check, Day, GuideNote, Item, Trip } from '../core/types';
@@ -121,9 +122,42 @@ const NO_VAULT = {
   delete: async () => undefined,
 } as unknown as VaultService;
 
+// Imports into one trip are serialized, the way booking applies
+// already are (apply.ts): the apply reads the trip's stored records
+// once and dedupes against that snapshot, so two applies for the
+// same trip running at the same time would each see the pre import
+// state and both write everything. Chaining each existing trip's
+// applies on the previous one's promise makes the second apply's
+// snapshot include the first apply's writes. A new trip has no
+// shared id to race on, so its applies are not chained. Applies for
+// different trips still run in parallel.
+const importChainByTrip = new Map<string, Promise<unknown>>();
+
+export function applyImportPlan(
+  repo: Repo,
+  plan: ImportPlan,
+  createdBy: string,
+  existing?: Trip,
+): Promise<PlanImportResult> {
+  if (!existing) return applyImportPlanSerial(repo, plan, createdBy, existing);
+  const prior = importChainByTrip.get(existing.id) ?? Promise.resolve();
+  const run = prior.then(() => applyImportPlanSerial(repo, plan, createdBy, existing));
+  // The chain itself must never reject, or one failed apply would
+  // poison every later apply for the trip; the caller still gets the
+  // real outcome through `run`.
+  importChainByTrip.set(
+    existing.id,
+    run.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+  return run;
+}
+
 /** All or nothing: a failure part way removes a half built new trip, or
  *  puts an existing trip back as it was, then rethrows the original error. */
-export async function applyImportPlan(
+async function applyImportPlanSerial(
   repo: Repo,
   plan: ImportPlan,
   createdBy: string,
@@ -138,8 +172,10 @@ export async function applyImportPlan(
     try {
       if (snap) await undoImport(repo.rawStore(), snap);
       else if (ctx.tripId && canRollBack) await repo.deleteTrip(NO_VAULT, ctx.tripId);
-    } catch {
-      /* the original error is the one to report */
+    } catch (rbErr) {
+      /* the original error is the one to report; the rollback's own
+         failure still leaves its reason in the error log */
+      getErrorLog().record('error', rbErr, 'applyImportPlan rollback');
     }
     throw err;
   }

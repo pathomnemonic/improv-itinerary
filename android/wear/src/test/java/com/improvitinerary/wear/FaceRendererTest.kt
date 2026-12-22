@@ -12,6 +12,11 @@ import org.junit.Test
 // Negative control for G2, G3, G4: the FaceRenderer does not exist at
 // the head this slice starts from (cabca796), so these tests cannot
 // pass before this slice.
+//
+// Slice 2: both this file and WatchFaceEngineTest now exercise the
+// single surviving watchFaceAt in FaceRenderer, through the direct
+// call here and through WatchFaceEngine's delegation in
+// WatchFaceEngineTest.
 // ---------------------------------------------------------------------------
 
 class FaceRendererTest {
@@ -513,6 +518,10 @@ class FaceRendererTest {
 
     // ===================================================================
     // Reduce Motion helper
+    // ===================================================================
+
+    // (isReduceMotionOn requires a Context, tested on device via DC)
+
     // ===================================================================
 
     @Test

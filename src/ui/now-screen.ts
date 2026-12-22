@@ -240,6 +240,20 @@ export function setModeOverride(
   writeNowSettings({ ...current, modeOverrides });
 }
 
+/** Drop every mode override stored for a trip. Called by the trip
+ *  deletion commit in app.ts: the overrides live in this record,
+ *  outside the store the deletion clears, so without this they
+ *  would outlive the trip they describe. */
+export function clearModeOverridesForTrip(tripId: string): void {
+  const current = readNowSettings();
+  const prefix = tripId + ':';
+  const modeOverrides: Record<string, NowMode> = {};
+  for (const [key, value] of Object.entries(current.modeOverrides)) {
+    if (!key.startsWith(prefix)) modeOverrides[key] = value;
+  }
+  writeNowSettings({ ...current, modeOverrides });
+}
+
 // --- Driver card identity ---------------------------------------------------
 // The identity of a driver card for overlay revalidation: the anchor
 // item id plus the driver card's name. When update() delivers a new

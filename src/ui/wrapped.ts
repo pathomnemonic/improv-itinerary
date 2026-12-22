@@ -190,8 +190,17 @@ export function mount(container: HTMLElement, options: WrappedOptions): WrappedH
     const paint = (): void => dotEls.forEach((d, i) => { d.className = 'wrapped__story-dot' + (i === index() ? ' is-on' : ''); });
     const go = (i: number): void => {
       const n = Math.max(0, Math.min(cards.length - 1, i));
-      if (typeof track.scrollTo === 'function') track.scrollTo({ left: n * width(), behavior: 'smooth' });
-      else track.scrollLeft = n * width();
+      // An explicit 'smooth' behavior argument is not a stylesheet
+      // value, so the stylesheet's reduced motion rules for this
+      // track cannot dispose of it: the deck reads the traveler's
+      // preference itself, the way window-seat.ts does, and passes
+      // 'auto' when it matches.
+      const reducedMotion =
+        typeof matchMedia === 'function' &&
+        matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (typeof track.scrollTo === 'function') {
+        track.scrollTo({ left: n * width(), behavior: reducedMotion ? 'auto' : 'smooth' });
+      } else track.scrollLeft = n * width();
     };
     prev.addEventListener('click', () => go(index() - 1));
     next.addEventListener('click', () => go(index() + 1));
@@ -293,14 +302,24 @@ export function mount(container: HTMLElement, options: WrappedOptions): WrappedH
     numbers.appendChild(statTile(S.longestDay, S.duration(stats.longestDayMinutes)));
     body.appendChild(numbers);
 
-    body.appendChild(el('h3', 'wrapped__section', S.bookingsHeading));
-    const bookings = el('ul', 'wrapped__stats wrapped__bookings');
-    for (const subtype of BOOKING_SUBTYPES) {
-      bookings.appendChild(
-        statTile(S.bookingSubtype(subtype), String(stats.bookingsBySubtype[subtype])),
-      );
+    // The bookings tiles follow the same omission rule as the
+    // dishes and checks tiles above: a subtype with no bookings
+    // gets no tile, and a trip with no bookings at all gets no
+    // Bookings section, so the poster never shows tiles of zeros
+    // for bookings that were never made.
+    const bookedTotal = BOOKING_SUBTYPES.reduce((n, t) => n + stats.bookingsBySubtype[t], 0);
+    if (bookedTotal > 0) {
+      body.appendChild(el('h3', 'wrapped__section', S.bookingsHeading));
+      const bookings = el('ul', 'wrapped__stats wrapped__bookings');
+      for (const subtype of BOOKING_SUBTYPES) {
+        if (stats.bookingsBySubtype[subtype] > 0) {
+          bookings.appendChild(
+            statTile(S.bookingSubtype(subtype), String(stats.bookingsBySubtype[subtype])),
+          );
+        }
+      }
+      body.appendChild(bookings);
     }
-    body.appendChild(bookings);
   }
 
   render();

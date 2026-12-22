@@ -819,6 +819,7 @@ export function parseItineraryJson(raw: string): ParseJsonResult {
       const item = readItem(e, where, warnings);
       if (item && looksLikeTask(item)) {
         movedTasks.push({ title: item.title, deadline: date, date, notes: item.notes });
+        warnings.push(where + ': "' + item.title + '" reads as a to-do, so it was put on the checklist instead of the day.');
         continue;
       }
       if (item) entries.push({ item });
@@ -1370,7 +1371,21 @@ export function mergeImportPlans(first: ImportPlan, next: ImportPlan): ImportPla
       return true;
     });
   };
-  const json = (x: unknown): string => JSON.stringify(x);
+  // The dedupe key sorts object keys recursively before
+  // stringifying, so two records with equal fields built in a
+  // different key order still read as the same record. Arrays keep
+  // their order; only object keys are sorted.
+  const stable = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.map(stable);
+    if (x !== null && typeof x === 'object') {
+      const src = x as Record<string, unknown>;
+      const out: Record<string, unknown> = {};
+      for (const k of Object.keys(src).sort()) out[k] = stable(src[k]);
+      return out;
+    }
+    return x;
+  };
+  const json = (x: unknown): string => JSON.stringify(stable(x));
   return {
     title: first.title,
     startDate: first.startDate < next.startDate ? first.startDate : next.startDate,

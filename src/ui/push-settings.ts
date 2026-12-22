@@ -135,3 +135,15 @@ export function recordSafetyCheckIn(tripId: string, atISO: string): void {
   trips[tripId] = { ...trips[tripId], lastCheckInISO: atISO };
   writeStore({ trips });
 }
+
+/** Drop a trip's safety check in state whole. Called by the trip
+ *  deletion commit in app.ts: the state lives in this record,
+ *  outside the store the deletion clears, so without this the
+ *  deleted trip's buddy and check in schedule would outlive it. */
+export function clearSafetyStateForTrip(tripId: string): void {
+  const shape = readStore();
+  if (!shape.trips || !(tripId in shape.trips)) return;
+  const trips = { ...shape.trips };
+  delete trips[tripId];
+  writeStore({ trips });
+}

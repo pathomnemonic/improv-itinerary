@@ -409,15 +409,23 @@ function moneySpans(text: string): { start: number; end: number }[] {
     for (let j = i - 1; j >= 0 && isRow[j] && !touches; j--) touches = hasCurrency[j];
     for (let j = i + 1; j < lines.length && isRow[j] && !touches; j++) touches = hasCurrency[j];
     // The run's neighbours: the line just before the run and just
-    // after it (the header or totals line itself).
+    // after it (the header or totals line itself). Blank lines
+    // sitting immediately beside the run are stepped over first:
+    // a fare table separated from its totals line by a blank line
+    // is still that line's table. A non blank line that is not
+    // part of the run is never crossed.
     if (!touches) {
       let first = i;
       while (first > 0 && isRow[first - 1]) first--;
       let last = i;
       while (last + 1 < lines.length && isRow[last + 1]) last++;
+      let above = first - 1;
+      while (above >= 0 && lines[above].trim() === '') above--;
+      let below = last + 1;
+      while (below < lines.length && lines[below].trim() === '') below++;
       touches =
-        (first > 0 && hasCurrency[first - 1]) ||
-        (last + 1 < lines.length && hasCurrency[last + 1]);
+        (above >= 0 && hasCurrency[above]) ||
+        (below < lines.length && hasCurrency[below]);
     }
     inTable[i] = touches;
   }
@@ -4804,7 +4812,7 @@ function parseFerryLegs(text: string, reference: string): ParsedTransport[] {
     const sectionLines = lines.slice(from, to);
     const section = sectionLines.join('\n');
     const service = section.match(/\b([A-Z]{2}\d{3})\b/)?.[1] ?? '';
-    const dates = findDates(section);
+    const dates = findDates(section, numericDateOrderFor(text));
     if (dates.length === 0) continue;
     const dateIso = dates[0];
     const route = section.match(/^\s*(.+?)\s*(?:→|->)\s*(.+?)\s*$/m);
@@ -4942,9 +4950,9 @@ function parseCoachLeg(text: string, reference: string): ParsedTransport | null 
   const depLine = lines.find((l) => /^\s*Departure\s*:/i.test(l));
   const arrLine = lines.find((l) => /^\s*Arrival\s*:/i.test(l));
   if (!depLine || !arrLine) return null;
-  const depDates = findDates(depLine);
+  const depDates = findDates(depLine, numericDateOrderFor(text));
   const depTimes = findTimes(depLine);
-  const arrDates = findDates(arrLine);
+  const arrDates = findDates(arrLine, numericDateOrderFor(text));
   const arrTimes = findTimes(arrLine);
   if (depDates.length === 0 || depTimes.length === 0 || arrTimes.length === 0) return null;
   const fromName = coachCity(fromM[1]);
@@ -5001,7 +5009,7 @@ function parseDispatchLegs(text: string, reference: string): ParsedTransport[] {
   const legs: ParsedTransport[] = [];
   const buildLeg = (sectionLines: string[], mode: 'taxi' | 'transfer'): void => {
     const section = sectionLines.join('\n');
-    const dates = findDates(section);
+    const dates = findDates(section, numericDateOrderFor(text));
     const times = findTimes(section);
     if (dates.length === 0 || times.length === 0) return;
     let fromName = '';
@@ -5062,7 +5070,7 @@ function parseDispatchLegs(text: string, reference: string): ParsedTransport[] {
   const pickupM = text.match(/\bScheduled pickup\s*:\s*(\d{1,2}:\d{2})/i);
   const destIdx = lines.findIndex((l) => /^\s*Destination\s*:\s*$/.test(l));
   if (!dateM || !pickupM || destIdx < 0) return [];
-  const dates = findDates(dateM[1]);
+  const dates = findDates(dateM[1], numericDateOrderFor(text));
   const departMin = labelToMinutes(pickupM[1]);
   if (dates.length === 0 || departMin === null) return [];
   let toName = '';
@@ -5105,7 +5113,7 @@ function parseHire(text: string, reference: string): ParsedTransport | null {
     const idx = lines.findIndex((l) => label.test(l));
     if (idx < 0) return null;
     for (let j = idx; j < Math.min(lines.length, idx + 5); j++) {
-      const dates = findDates(lines[j]);
+      const dates = findDates(lines[j], numericDateOrderFor(text));
       const times = findTimes(lines[j]);
       if (dates.length === 0 || times.length === 0) continue;
       let place = '';
@@ -5456,7 +5464,8 @@ export function parseRailLegs(text: string, reference: string): ParsedTrain[] {
   });
   if (headers.length === 0) return [];
   const travel = text.match(/^\s*travel date\s*:\s*(.+)$/im);
-  const travelDates = travel ? findDates(travel[1]) : findDates(text);
+  const docOrder = numericDateOrderFor(text);
+  const travelDates = travel ? findDates(travel[1], docOrder) : findDates(text, docOrder);
   if (travelDates.length === 0) return [];
   const dateIso = travelDates[0];
   const legs: ParsedTrain[] = [];

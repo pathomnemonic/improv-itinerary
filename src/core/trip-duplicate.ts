@@ -139,7 +139,7 @@ export async function duplicateTrip(
       dayId: dayIdMap.get(b.dayId) ?? b.dayId,
       options,
       selectedOptionId: b.selectedOptionId ? (optionIdMap.get(b.selectedOptionId) ?? null) : null,
-      createdBy: options.length ? b.createdBy : b.createdBy,
+      createdBy: b.createdBy,
     };
   });
 

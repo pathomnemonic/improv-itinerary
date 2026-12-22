@@ -50,7 +50,7 @@ export function captureSheetHtml(): string {
     S.placeholder +
     '"></textarea><p class="capture-sheet__note muted" aria-live="polite"></p>' +
     EXTRAS_HTML +
-    '<p class="capture-sheet__photo"><label class="btn-secondary capture-sheet__photo-btn">Photo of a paper itinerary<input type="file" accept="image/*" capture="environment" class="capture-sheet__photo-input" hidden /></label></p>' +
+    '<p class="capture-sheet__photo" hidden><label class="btn-secondary capture-sheet__photo-btn">Photo of a paper itinerary<input type="file" accept="image/*" capture="environment" class="capture-sheet__photo-input" hidden /></label></p>' +
     '<p class="capture-sheet__actions"><button type="button" class="btn-primary capture-sheet__go" disabled>' +
     S.searchGo +
     '</button> <button type="button" class="btn-tertiary capture-sheet__close">' +

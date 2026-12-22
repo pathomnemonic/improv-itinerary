@@ -18,7 +18,14 @@ export function glanceStripFor(src: { dateISO: string; items: Item[]; zone: stri
     const t = sunTimes(lat, lng, src.dateISO);
     const r = t ? utcToLocalInZone(src.zone, t.riseMs) : null;
     const s = t ? utcToLocalInZone(src.zone, t.setMs) : null;
-    if (r && s && s.minutes > r.minutes) sun = { riseMin: r.minutes, setMin: s.minutes };
+    if (r && s) {
+      // A sunset after local midnight reads as a small minute count,
+      // but its own date says it belongs to the next day: count it
+      // past 1440 and let the strip clamp the drawn window to the
+      // day, instead of dropping the arc.
+      const setMin = s.dateIso > r.dateIso ? s.minutes + 1440 : s.minutes;
+      if (setMin > r.minutes) sun = { riseMin: r.minutes, setMin };
+    }
   }
   const strip = dayStripFor({ stops, nowMin, sun });
   return strip ? '<div class="gstrip">' + dayStripHtml(strip) + '</div>' : '';

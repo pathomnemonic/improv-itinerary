@@ -20,7 +20,13 @@
 // reference are written to src/data/place-hours.ts. A place with no
 // accepted element, or an accepted element with no opening_hours
 // tag, gets nothing: hours are never invented, and no hours are
-// recorded without their OSM source reference beside them.
+// recorded without their OSM source reference beside them. A
+// bare state only tag value ("closed", "off", "open": a value
+// with no time range in it) is not a schedule either: it never
+// ages out of the dataset the way a dated closure would, so it
+// is skipped the same way and the place gets no record, rather
+// than rendering as closed on every day with the same
+// confidence as an evaluated schedule.
 //
 // Data © OpenStreetMap contributors, ODbL 1.0. Nominatim usage
 // policy: at most one request per second, a real user agent; this
@@ -41,6 +47,14 @@ const cachePath = join(root, 'tools/.place-hours-cache.json');
 const MAX_MATCH_DISTANCE_M = 1500;
 const REQUEST_GAP_MS = 1100;
 const USER_AGENT = 'ImprovItineraryCatalogEnrichment/1.0 (offline data build)';
+
+const BARE_STATE_ONLY = new Set(['closed', 'off', 'open']);
+
+// A bare state only opening_hours value carries no time range:
+// it is not usable as a schedule, so it never becomes a record.
+function isBareStateOnly(value) {
+  return BARE_STATE_ONLY.has(value.trim().toLowerCase());
+}
 
 function parseCandidates() {
   const text = readFileSync(placesPath, 'utf8');
@@ -131,13 +145,25 @@ async function main() {
     await sleep(REQUEST_GAP_MS);
   }
 
-  const withHours = candidates.filter((c) => cache[c.id]?.openingHours);
+  for (const c of candidates) {
+    const v = cache[c.id]?.openingHours;
+    if (v != null && isBareStateOnly(v)) {
+      console.log(
+        `skip ${c.id}: bare state only opening_hours ${JSON.stringify(v)} is not a schedule`,
+      );
+    }
+  }
+  const withHours = candidates.filter((c) => {
+    const v = cache[c.id]?.openingHours;
+    return v != null && !isBareStateOnly(v);
+  });
+  const withHoursIds = new Set(withHours.map((c) => c.id));
   const matchedNoHours = candidates.filter(
-    (c) => cache[c.id]?.matched && !cache[c.id]?.openingHours,
+    (c) => cache[c.id]?.matched && !withHoursIds.has(c.id),
   );
   const unmatched = candidates.filter((c) => !cache[c.id]?.matched);
   console.log(
-    `total ${candidates.length}; with hours ${withHours.length}; matched, no hours tag ${matchedNoHours.length}; no confident match ${unmatched.length}`,
+    `total ${candidates.length}; with hours ${withHours.length}; matched, no usable hours ${matchedNoHours.length}; no confident match ${unmatched.length}`,
   );
 
   const lines = [

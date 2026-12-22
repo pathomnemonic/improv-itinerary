@@ -101,6 +101,25 @@ function writeDiscoverSelection(tripId: string, selection: DiscoverSelection): v
     // A device that refuses storage just opens unfiltered next time.
   }
 }
+export function removeDiscoverSelection(tripId: string): void {
+  try {
+    const store = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!store) return;
+    let all: Record<string, DiscoverSelection> = {};
+    try {
+      const parsed: unknown = JSON.parse(store.getItem(DISCOVER_SELECTION_KEY) ?? '{}');
+      if (parsed && typeof parsed === 'object') all = parsed as Record<string, DiscoverSelection>;
+    } catch {
+      return;
+    }
+    if (!(tripId in all)) return;
+    delete all[tripId];
+    store.setItem(DISCOVER_SELECTION_KEY, JSON.stringify(all));
+  } catch {
+    // A device that refuses storage keeps the stale entry, which the
+    // 30 entry prune in writeDiscoverSelection ages out on its own.
+  }
+}
 
 export function mount(container: HTMLElement, options: DiscoverOptions): DiscoverHandle {
   let state = options;

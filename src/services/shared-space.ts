@@ -117,7 +117,8 @@ export class DefaultSharedSpaceService implements SharedSpaceService {
       query = query.eq('day_id', target.dayId).is('item_id', null);
     }
 
-    const { data: existing } = await (query as any).maybeSingle();
+    const { data: existing, error } = await query.maybeSingle();
+    if (error) throw error;
 
     if (existing && typeof (existing as { id?: unknown }).id === 'string') {
       // Remove.

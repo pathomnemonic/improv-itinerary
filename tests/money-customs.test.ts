@@ -12,6 +12,14 @@ describe('money customs', () => {
       expect(v.pay.length, k).toBeGreaterThan(20);
     }
   });
+  it('Argentina answers whether cards work, and keeps the rates caution', () => {
+    // S65-4: Argentina's pay was the one entry that answered neither
+    // half of the file's stated question ("will my card work"); it
+    // now states the card position and keeps its caution on rates.
+    const pay = MONEY_CUSTOMS['Argentina'].pay;
+    expect(pay).toContain('Cards are widely accepted in cities');
+    expect(pay).toContain('check current guidance on rates before you travel');
+  });
   it('finds a country from a city, an airport, or the country itself', () => {
     expect(moneyCustomsFor('Kyoto')?.country).toBe('Japan');
     expect(moneyCustomsFor('LIS')?.country).toBe('Portugal');

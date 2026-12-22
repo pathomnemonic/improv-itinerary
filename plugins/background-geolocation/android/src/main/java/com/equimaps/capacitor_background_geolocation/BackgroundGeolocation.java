@@ -72,11 +72,19 @@ public class BackgroundGeolocation extends Plugin {
                         public void onSuccess(Location location) {
                             if (location != null) {
                                 call.resolve(formatLocation(location));
+                            } else {
+                                // No cached fix: answer with an empty
+                                // result, so a stale request always
+                                // receives an answer instead of waiting
+                                // on a resolve that never comes.
+                                call.resolve(new JSObject());
                             }
                         }
                     }
             );
-        } catch (SecurityException ignore) {}
+        } catch (SecurityException e) {
+            Logger.error("Could not fetch stale location", e);
+        }
     }
 
     @PluginMethod(returnType = PluginMethod.RETURN_CALLBACK)

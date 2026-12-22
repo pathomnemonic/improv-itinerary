@@ -186,6 +186,7 @@ export function attachOverlayBehavior(
 
 interface WakeLockSentinelLike {
   release: () => Promise<void>;
+  addEventListener?: (type: 'release', listener: () => void) => void;
 }
 
 interface NavigatorWithWakeLock {
@@ -194,27 +195,60 @@ interface NavigatorWithWakeLock {
   };
 }
 
+interface DocumentWithVisibility {
+  visibilityState?: string;
+  addEventListener?: (type: 'visibilitychange', listener: () => void) => void;
+  removeEventListener?: (type: 'visibilitychange', listener: () => void) => void;
+}
+
 /** Hold a screen wake lock until the returned release is called.
  *  Returns a no-op release where the API is unavailable or the
  *  request is refused (a locked or backgrounded phone refuses;
- *  the card still works, the screen just may dim). */
+ *  the card still works, the screen just may dim). The platform
+ *  drops the lock whenever the page hides, so while the hold
+ *  lasts the lock is taken back when the page returns to visible,
+ *  the same shape as WakeLockScreenAwakeService's onVisible in
+ *  services/capabilities.ts. */
 export function holdWakeLock(): () => void {
   const nav = (globalThis as { navigator?: NavigatorWithWakeLock }).navigator;
   if (!nav?.wakeLock) return () => {};
+  const wakeLock = nav.wakeLock;
   let sentinel: WakeLockSentinelLike | null = null;
   let released = false;
-  nav.wakeLock
-    .request('screen')
-    .then((lock) => {
-      if (released) {
-        void lock.release().catch(() => {});
-        return;
-      }
-      sentinel = lock;
-    })
-    .catch(() => {});
+  let requesting = false;
+  const acquire = (): void => {
+    if (released || sentinel || requesting) return;
+    requesting = true;
+    wakeLock
+      .request('screen')
+      .then((lock) => {
+        requesting = false;
+        if (released) {
+          void lock.release().catch(() => {});
+          return;
+        }
+        sentinel = lock;
+        lock.addEventListener?.('release', () => {
+          if (sentinel === lock) sentinel = null;
+        });
+      })
+      .catch(() => {
+        requesting = false;
+      });
+  };
+  acquire();
+  const doc = (globalThis as { document?: DocumentWithVisibility }).document;
+  const onVisible = (): void => {
+    if (!released && doc?.visibilityState === 'visible') acquire();
+  };
+  if (doc && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('visibilitychange', onVisible);
+  }
   return () => {
     released = true;
+    if (doc && typeof doc.removeEventListener === 'function') {
+      doc.removeEventListener('visibilitychange', onVisible);
+    }
     if (sentinel) {
       void sentinel.release().catch(() => {});
       sentinel = null;

@@ -23,8 +23,12 @@
 //      tag) hid.
 //
 // A place that still has no confident, hours carrying match gets
-// nothing: hours are never invented. Every accepted record keeps the
-// OSM element reference beside the hours, exactly as round 1 did.
+// nothing: hours are never invented. A bare state only tag value
+// ("closed", "off", "open": a value with no time range in it) does
+// not count as hours carrying, exactly as in round 1: it is not a
+// schedule, so such a result is passed over. Every accepted record
+// keeps the OSM element reference beside the hours, exactly as
+// round 1 did.
 //
 // Data © OpenStreetMap contributors, ODbL 1.0. Nominatim policy: at
 // most one request per second; this script waits 1100 ms between
@@ -50,6 +54,14 @@ const OVERPASS_HOSTS = [
   'https://overpass.kumi.systems/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
 ];
+
+const BARE_STATE_ONLY = new Set(['closed', 'off', 'open']);
+
+// A bare state only opening_hours value carries no time range:
+// it is not usable as a schedule, so it never becomes a record.
+function isBareStateOnly(value) {
+  return BARE_STATE_ONLY.has(value.trim().toLowerCase());
+}
 
 function parseCandidates() {
   const text = readFileSync(placesPath, 'utf8');
@@ -145,7 +157,7 @@ async function tryNominatim(candidate) {
     await sleep(REQUEST_GAP_MS);
     for (const r of results) {
       const hours = r.extratags?.opening_hours;
-      if (!hours) continue;
+      if (!hours || isBareStateOnly(hours)) continue;
       const d = distanceM(candidate.lat, candidate.lng, Number(r.lat), Number(r.lon));
       if (d > MAX_NOMINATIM_DISTANCE_M) continue;
       const names = [r.name, ...Object.values(r.namedetails ?? {})];
@@ -175,7 +187,7 @@ async function tryOverpass(candidate) {
   let best = null;
   for (const el of elements) {
     const hours = el.tags?.opening_hours;
-    if (!hours) continue;
+    if (!hours || isBareStateOnly(hours)) continue;
     const lat = el.lat ?? el.center?.lat;
     const lon = el.lon ?? el.center?.lon;
     if (lat == null || lon == null) continue;

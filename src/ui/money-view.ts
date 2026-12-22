@@ -388,10 +388,13 @@ export function moneyFxSectionHtml(
 }
 
 /** The display name for a companion id: You for the owner, the saved
- *  name for a companion, a plain fallback for one that was removed. */
+ *  name for a companion, a fallback for one that was removed. The
+ *  fallback carries a short suffix from the id, so two removed
+ *  companions still render as two distinguishable parties on the
+ *  expense list, the balances and the settle up payments. */
 export function companionDisplayName(companions: Companion[], companionId: string): string {
   if (companionId === OWNER_COMPANION_ID) return 'You';
-  return companions.find((c) => c.id === companionId)?.name ?? 'A companion';
+  return companions.find((c) => c.id === companionId)?.name ?? 'A companion (' + companionId.slice(-4) + ')';
 }
 
 // The shared expense ledger section of the Money view (money

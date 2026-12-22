@@ -63,6 +63,8 @@ export interface ForecastProvider {
   readonly id: string;
   /** The forecast for a place on an ISO date, or null when none can be shown. */
   forecastFor(place: string, dateISO: string): Promise<DailyForecast | null>;
+  /** The last forecast that did arrive for a place on a date, or null. */
+  lastGoodFor?(place: string, dateISO: string): StoredForecast | null;
 }
 
 /** The slice of fetch the provider uses; injected so tests fake it. */

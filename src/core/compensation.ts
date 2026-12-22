@@ -365,7 +365,7 @@ export function compensationEligibility(
   if (dist === null) return null;
 
   const carrierHome = carrierCountry(carrierCode);
-  const airlineLink = checkinLinkFor(carrierCode);
+  const airlineLink = checkinLinkFor(carrierCode)?.url ?? null;
 
   // US domestic
   if (isUS(fromCountry) && isUS(toCountry)) {

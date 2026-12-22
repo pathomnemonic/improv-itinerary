@@ -5,6 +5,7 @@
 // forecast we cannot read gives none, so nothing is ever invented.
 
 import type { DailyForecast } from './forecast';
+import { formatTemp } from './prefs';
 
 export type Sky = 'clear' | 'partly' | 'cloud' | 'fog' | 'drizzle' | 'rain' | 'storm' | 'snow';
 export type Heat = 'cold' | 'cool' | 'mild' | 'warm' | 'hot';
@@ -67,7 +68,7 @@ export function weatherMood(f: DailyForecast | null): WeatherMood | null {
     .map((g) => (g === 'umbrella' ? 'an umbrella' : 'a jacket'));
   const words =
     SKY_WORDS[sky] +
-    ', about ' + Math.round(f.highC) + '°.' +
+    ', about ' + formatTemp(f.highC) + '.' +
     (bring.length ? ' Take ' + bring.join(' and ') + '.' : '') +
     (gear.includes('sweat') ? ' It will be hot: water and shade.' : '');
   return { sky, heat, gear, heavy, words };

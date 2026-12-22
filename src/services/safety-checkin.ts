@@ -3,6 +3,7 @@
 // src/services/email-inbox.ts.
 
 import { createSupabaseClient } from './supabase-client';
+import { getErrorLog } from './error-log';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // ---------------------------------------------------------------------------
@@ -147,7 +148,8 @@ export class DefaultSafetyCheckinService implements SafetyCheckinService {
   async status(tripId: string): Promise<SafetyCheckinExpectation | null> {
     try {
       return await this.port.status(tripId);
-    } catch {
+    } catch (err) {
+      getErrorLog().record('error', err, 'safety checkin status');
       return null;
     }
   }

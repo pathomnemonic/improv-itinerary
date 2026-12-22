@@ -13,9 +13,16 @@ import java.time.Instant
 // workflow.
 //
 // Provides SHORT_TEXT, LONG_TEXT, and RANGED_VALUE complications.
-// The complication timeline carries one entry per frame boundary,
-// like the tile's. TimeDifference with the frame's targetUtc makes
-// complications tick live on any Wear OS 3+ watch face.
+// The legacy ComplicationProviderService API (com.google.android.support:
+// wearable:2.9.0) does not support timeline entries: each complication
+// type carries a single ComplicationData, updated only when the system
+// calls onComplicationUpdate or when PlanDataService requests an update
+// via ProviderUpdateRequester.requestUpdateAll. The SHORT_TEXT and
+// LONG_TEXT types use TimeDifference with the frame's targetUtc so their
+// countdown text ticks live on any Wear OS 3+ watch face without app
+// code running. The RANGED_VALUE ring is a static float between pushes
+// (Finding 17, accepted in this build; the migration to the newer
+// data source API that supports timeline entries is deferred to D124-4).
 // ---------------------------------------------------------------------------
 
 class ImprovComplicationService : ComplicationProviderService() {
@@ -27,6 +34,7 @@ class ImprovComplicationService : ComplicationProviderService() {
     ) {
         val plan = loadPlan()
         val nowMs = System.currentTimeMillis()
+        // Slice 2: repointed to the surviving FaceRenderer.watchFaceAt.
         val frame = if (plan != null) watchFaceAt(plan, nowMs) else null
 
         val data: ComplicationData? = when (type) {

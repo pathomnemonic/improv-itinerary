@@ -33,6 +33,7 @@ export const EVENING_RECAP_STRINGS = {
   photoLabel: "Today's photo",
   photoPick: (name: string) => 'Pick ' + name + ' as today\u2019s photo',
   photoPicked: (name: string) => name + ' is today\u2019s photo.',
+  photoUnavailable: 'That photo is no longer available.',
   readinessHeading: 'Ready for tomorrow',
   readinessNotSaved: 'Not saved',
   readinessDueTomorrow: 'Due tomorrow',
@@ -268,7 +269,15 @@ export function mount(container: HTMLElement, options: EveningRecapOptions): Eve
     const picked = recap.recapPhotoId
       ? photos.find((p) => p.id === recap.recapPhotoId) ?? null
       : null;
-    if (recap.recapPhotoId !== null) {
+    if (recap.recapPhotoId !== null && (!picked || !picked.url)) {
+      // The picked photo is gone from the caller's list, or carries
+      // no url: say so plainly instead of rendering a bare figure
+      // whose only content is a caption naming nothing.
+      const note = document.createElement('p');
+      note.className = 'evening-recap__photo-unavailable muted';
+      note.textContent = S.photoUnavailable;
+      parent.appendChild(note);
+    } else if (recap.recapPhotoId !== null) {
       const figure = document.createElement('figure');
       figure.className = 'evening-recap__photo';
       if (picked && picked.url) {

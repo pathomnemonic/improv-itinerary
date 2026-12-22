@@ -80,13 +80,16 @@ function proUpgradeBody(controller: ProController): string {
   // Only the iOS app sells Pro for now (see getIap); Android shows the same
   // plain note as the web instead of a plan list that never loads.
   const isNative = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
+  const isAndroidNative = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
   if (!isNative) {
     return (
       '<section class="pro-upgrade"><h2>Improv Pro</h2>' +
       '<p>Unlock cloud reading: when neither the built-in rules nor an on-device model ' +
       'can read a pasted confirmation, cloud reading sends just that text to a cloud model to try again.</p>' +
-      '<p class="muted">Subscriptions are available on the iOS app.</p>' +
+      (isAndroidNative
+        ? '<p class="muted">Subscriptions are not yet available on Android.</p>'
+        : '<p class="muted">Subscriptions are available on the iOS app.</p>') +
       '<p><button class="pro-restore-btn" data-action="pro-restore">Restore purchases</button></p></section>'
     );
   }

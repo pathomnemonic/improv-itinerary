@@ -16,8 +16,16 @@ import org.junit.Test
  * validUntilUtc) answers null. These are expressed as fixture
  * instants with null expected values and as explicit tests below.
  *
- * Negative control: none of these can be expressed at head
- * cabca796, there being no Kotlin engine.
+ * Slice 2: WatchFaceEngine.faceAt now delegates to the surviving
+ * FaceRenderer.watchFaceAt, so these tests exercise the single
+ * implementation through the delegation. The fixture assertions
+ * are unchanged.
+ *
+ * Negative control: at the pre-consolidation head, the engine had
+ * its own SimpleDateFormat parser; after slice 2, the delegation
+ * means these tests exercise java.time.Instant.parse through
+ * FaceRenderer.watchFaceAt. A test calling the deleted
+ * SimpleDateFormat parser directly would fail.
  *
  * BUILD NOTE: this file has NOT been compiled.
  */

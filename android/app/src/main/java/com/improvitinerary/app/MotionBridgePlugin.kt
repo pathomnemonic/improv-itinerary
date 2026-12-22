@@ -95,6 +95,16 @@ class MotionBridgePlugin : Plugin() {
         manager.registerListener(listener, stepSensor, SensorManager.SENSOR_DELAY_FASTEST)
     }
 
+    // The device erase (src/services/wipe-device.ts) clears the stored
+    // baseline through here: the prefs file is this plugin's own, in a
+    // directory no other layer can reach, so without this method the
+    // baseline and its day stamp would survive the erase.
+    @PluginMethod
+    fun clearStepBaseline(call: PluginCall) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+        call.resolve()
+    }
+
     // The step counter sensor counts from the last reboot, not from
     // midnight, so a stored baseline stands in for the start of the
     // day (settlement repair: as delivered, the plugin returned the

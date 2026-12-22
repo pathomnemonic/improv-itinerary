@@ -54,7 +54,7 @@ export function tripProof(i: ProofInput): ProofResult {
     i.cities.length === 0
       ? { id: 'guides', label: 'Safety guide and phrases for each city', status: 'unknown', detail: 'No cities to check yet.' }
       : noGuide.length === 0
-        ? { id: 'guides', label: 'Safety guide and phrases for each city', status: 'ok', detail: 'Every city has its guide on this device.' }
+        ? { id: 'guides', label: 'Safety guide and phrases for each city', status: 'ok', detail: 'Every city has its safety guide and phrases on this device.' }
         : { id: 'guides', label: 'Safety guide and phrases for each city', status: 'gap', detail: 'Missing for ' + list(noGuide.map((c) => c.city)) + '.', fixRoute: 'wallet' },
   );
 

@@ -2,7 +2,9 @@ package com.improvitinerary.wear
 
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.os.BatteryManager
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
 import androidx.wear.protolayout.DimensionBuilders.dp
@@ -42,8 +44,19 @@ import com.google.common.util.concurrent.ListenableFuture
 // width stale between boundaries. The tile never claims a live
 // ticking countdown.
 //
+// Slice 8: frames longer than 30 minutes are subdivided into 15
+// minute entries, each computing its face state at its own boundary.
+//
 // Help is a small "Help" text region at the top (a platform forced
 // change: long press on a Tile belongs to the system).
+//
+// Slice 11: the Help tap target now launches HelpTapActivity, a
+// no display trampoline that writes a SharedPreferences flag so
+// the help layout renders tile locally on the next tile request,
+// without opening the Activity. The Activity route stays as
+// fallback. (Settlement correction: an earlier draft of this
+// comment said LoadAction; a tile LoadAction runs no app code
+// and cannot write the flag, so the trampoline carries it.)
 //
 // Compile fix (build 28 point 2): Futures.immediateFuture requires
 // com.google.guava:guava, now declared in build.gradle.
@@ -54,6 +67,13 @@ private const val CALL_CLICKABLE_ID = "call_tap"
 private const val GOT_IT_CLICKABLE_ID = "got_it_tap"
 private const val OPEN_ACTIVITY_CLICKABLE_ID = "open_activity_tap"
 
+// Slice 11: SharedPreferences key and timeout for the tile local help flag.
+private const val HELP_FLAG_KEY = "tile_help_requested"
+private const val HELP_FLAG_TIMEOUT_MS = 60_000L
+
+// Slice 9: threshold in milliseconds for Got It mis-tap recovery.
+private const val GOT_IT_RECOVERY_MS = 5 * 60 * 1000L
+
 class ImprovTileService : TileService() {
 
     override fun onTileRequest(
@@ -61,12 +81,19 @@ class ImprovTileService : TileService() {
     ): ListenableFuture<TileBuilders.Tile> {
         val plan = loadPlan()
 
+        // Slice 10: read battery level from sticky broadcast.
+        val batteryPct = readBatteryPercent()
+        val showLowBattery = batteryPct < 15
+
+        // Slice 11: check and consume the help flag.
+        val helpRequested = consumeHelpFlag()
+
         // Build a timeline with one entry per frame boundary.
         val timelineBuilder = TimelineBuilders.Timeline.Builder()
 
         if (plan == null || plan.frames.isEmpty()) {
             // Single placeholder entry, no time bound.
-            val layout = buildPlaceholderLayout(plan)
+            val layout = buildPlaceholderLayout(plan, showLowBattery)
             timelineBuilder.addTimelineEntry(
                 TimelineBuilders.TimelineEntry.Builder()
                     .setLayout(
@@ -77,28 +104,96 @@ class ImprovTileService : TileService() {
                     .build()
             )
         } else {
-            for (frame in plan.frames) {
-                val fromMs = parseUtcMs(frame.fromUtc) ?: continue
-                val untilMs = parseUtcMs(frame.untilUtc) ?: continue
-
-                val faceState = computeFaceStateForTile(plan, frame)
-                val layout = buildFaceLayout(faceState, plan, frame)
-
+            // Slice 11: if help was requested and the plan has valid help,
+            // render the help face for this single load.
+            if (helpRequested && hasValidHelp(plan)) {
+                val helpFace = computeFaceState(plan, System.currentTimeMillis(), showHelp = true)
+                val helpLayout = buildHelpLayout(helpFace, showLowBattery)
                 timelineBuilder.addTimelineEntry(
                     TimelineBuilders.TimelineEntry.Builder()
-                        .setValidity(
-                            TimelineBuilders.TimeInterval.Builder()
-                                .setStartMillis(fromMs)
-                                .setEndMillis(untilMs)
-                                .build()
-                        )
                         .setLayout(
                             LayoutElementBuilders.Layout.Builder()
-                                .setRoot(layout)
+                                .setRoot(helpLayout)
                                 .build()
                         )
                         .build()
                 )
+            } else {
+                for (frame in plan.frames) {
+                    val fromMs = parseUtcMs(frame.fromUtc) ?: continue
+                    val untilMs = parseUtcMs(frame.untilUtc) ?: continue
+                    val durationMs = untilMs - fromMs
+
+                    // Slice 8: subdivide frames longer than 30 minutes into
+                    // 15 minute entries, each computing its face state at its
+                    // own boundary through computeFaceStateForTile.
+                    if (durationMs > 30 * 60 * 1000L) {
+                        var subFrom = fromMs
+                        while (subFrom < untilMs) {
+                            val subUntil = minOf(subFrom + 15 * 60 * 1000L, untilMs)
+                            val subFace = computeFaceStateForTileAt(plan, frame, subFrom)
+                            val subLayout = buildFaceLayout(subFace, plan, frame, showLowBattery)
+
+                            timelineBuilder.addTimelineEntry(
+                                TimelineBuilders.TimelineEntry.Builder()
+                                    .setValidity(
+                                        TimelineBuilders.TimeInterval.Builder()
+                                            .setStartMillis(subFrom)
+                                            .setEndMillis(subUntil)
+                                            .build()
+                                    )
+                                    .setLayout(
+                                        LayoutElementBuilders.Layout.Builder()
+                                            .setRoot(subLayout)
+                                            .build()
+                                    )
+                                    .build()
+                            )
+                            subFrom = subUntil
+                        }
+                    } else {
+                        val faceState = computeFaceStateForTile(plan, frame)
+                        val layout = buildFaceLayout(faceState, plan, frame, showLowBattery)
+
+                        timelineBuilder.addTimelineEntry(
+                            TimelineBuilders.TimelineEntry.Builder()
+                                .setValidity(
+                                    TimelineBuilders.TimeInterval.Builder()
+                                        .setStartMillis(fromMs)
+                                        .setEndMillis(untilMs)
+                                        .build()
+                                )
+                                .setLayout(
+                                    LayoutElementBuilders.Layout.Builder()
+                                        .setRoot(layout)
+                                        .build()
+                                )
+                                .build()
+                        )
+                    }
+                }
+
+                // Slice 3: trailing placeholder entry after the plan window.
+                val validUntilMs = parseUtcMs(plan.validUntilUtc)
+                if (validUntilMs != null) {
+                    val farFuture = validUntilMs + 365L * 24 * 60 * 60 * 1000L
+                    val placeholderLayout = buildPlaceholderLayout(plan, showLowBattery)
+                    timelineBuilder.addTimelineEntry(
+                        TimelineBuilders.TimelineEntry.Builder()
+                            .setValidity(
+                                TimelineBuilders.TimeInterval.Builder()
+                                    .setStartMillis(validUntilMs)
+                                    .setEndMillis(farFuture)
+                                    .build()
+                            )
+                            .setLayout(
+                                LayoutElementBuilders.Layout.Builder()
+                                    .setRoot(placeholderLayout)
+                                    .build()
+                            )
+                            .build()
+                    )
+                }
             }
         }
 
@@ -143,6 +238,39 @@ class ImprovTileService : TileService() {
         }
     }
 
+    // Slice 10: read battery percentage from sticky broadcast.
+    private fun readBatteryPercent(): Int {
+        return try {
+            val batteryStatus: Intent? = applicationContext.registerReceiver(
+                null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+            )
+            if (batteryStatus != null) {
+                val level = batteryStatus.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val scale = batteryStatus.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                if (level >= 0 && scale > 0) (level * 100) / scale else 100
+            } else {
+                100
+            }
+        } catch (_: Exception) {
+            100
+        }
+    }
+
+    // Slice 11: consume the help flag from SharedPreferences.
+    // Returns true if the flag was set and is still within the 60 second
+    // timeout window; clears the flag after reading.
+    private fun consumeHelpFlag(): Boolean {
+        val prefs = applicationContext.getSharedPreferences(
+            "improv_wear_prefs", Context.MODE_PRIVATE
+        )
+        val flagTime = prefs.getLong(HELP_FLAG_KEY, 0L)
+        if (flagTime == 0L) return false
+        // Clear the flag immediately.
+        prefs.edit().remove(HELP_FLAG_KEY).apply()
+        val elapsed = System.currentTimeMillis() - flagTime
+        return elapsed in 0..HELP_FLAG_TIMEOUT_MS
+    }
+
     /**
      * Compute the face state at a frame boundary for the Tile.
      * The count is computed from targetUtc minus the frame's window
@@ -152,16 +280,55 @@ class ImprovTileService : TileService() {
         // Use the frame's window start as "now" for the tile, so the
         // count is correct at each boundary.
         val boundaryMs = parseUtcMs(frame.fromUtc) ?: System.currentTimeMillis()
-        val dismissed = GotItStore.isDismissed(applicationContext, frame.fromUtc)
+        // Slice 9: Got It mis-tap recovery. If the dismissal is active
+        // but more than 5 minutes remain to the target, clear it for
+        // this render so the button and warning return.
+        val dismissed = resolveGotItDismissal(frame, boundaryMs)
         return computeFaceState(plan, boundaryMs, gotItDismissed = dismissed)
+    }
+
+    /**
+     * Slice 8: compute the face state at an arbitrary boundary within
+     * a frame, for subdivided long frames.
+     */
+    private fun computeFaceStateForTileAt(plan: WatchPlan, frame: WatchFrame, atMs: Long): FaceState {
+        val dismissed = resolveGotItDismissal(frame, atMs)
+        return computeFaceState(plan, atMs, gotItDismissed = dismissed)
+    }
+
+    /**
+     * Slice 9: resolve the Got It dismissal with mis-tap recovery.
+     * If the frame has an active dismissal but more than 5 minutes
+     * remain to the target, the dismissal is cleared for this render.
+     */
+    private fun resolveGotItDismissal(frame: WatchFrame, nowMs: Long): Boolean {
+        val rawDismissed = GotItStore.isDismissed(applicationContext, frame.fromUtc)
+        if (!rawDismissed) return false
+        // If this is a leave frame with more than 5 minutes remaining,
+        // clear the dismissal so the button returns.
+        if (frame.phase == "leave") {
+            val targetMs = frame.targetUtc?.let { parseUtcMs(it) }
+            if (targetMs != null && (targetMs - nowMs) > GOT_IT_RECOVERY_MS) {
+                // Clear the stored dismissal so it does not persist.
+                GotItStore.clearDismissal(applicationContext, frame.fromUtc)
+                return false
+            }
+        }
+        return true
     }
 
     // -- Layout builders ----------------------------------------------------
 
-    private fun buildPlaceholderLayout(plan: WatchPlan?): LayoutElementBuilders.LayoutElement {
+    private fun buildPlaceholderLayout(
+        plan: WatchPlan?,
+        showLowBattery: Boolean,
+    ): LayoutElementBuilders.LayoutElement {
         val col = Column.Builder()
             .setWidth(expand())
-            .setHeight(expand())
+            // Compile fix (build 32): Column.Builder in protolayout 1.2.1
+            // does not carry setVerticalAlignment. The Column wraps its
+            // content height; the outer Box centers it vertically.
+            .setHeight(wrap())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
 
         // Help tap region at top (if plan has valid help)
@@ -203,9 +370,30 @@ class ImprovTileService : TileService() {
                 .build()
         )
 
+        // Slice 10: low battery line
+        if (showLowBattery) {
+            col.addContent(Spacer.Builder().setHeight(dp(8f)).build())
+            col.addContent(
+                Text.Builder()
+                    .setText("Low battery")
+                    .setFontStyle(
+                        FontStyle.Builder()
+                            .setSize(sp(12f))
+                            .setColor(argb(FaceColors.MUTED))
+                            .build()
+                    )
+                    .build()
+            )
+        }
+
         return Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
+            // Compile fix (build 32): vertical centering moved from
+            // Column (which lacks the member in protolayout 1.2.1) to
+            // this Box wrapper. Box.Builder.setVerticalAlignment exists
+            // since protolayout 1.0.0.
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
@@ -223,14 +411,15 @@ class ImprovTileService : TileService() {
         face: FaceState,
         plan: WatchPlan?,
         frame: WatchFrame? = null,
+        showLowBattery: Boolean,
     ): LayoutElementBuilders.LayoutElement {
         return when (face.kind) {
-            FaceKind.HELP -> buildHelpLayout(face)
-            FaceKind.LEAVE -> buildLeaveLayout(face, plan, frame)
-            FaceKind.DONE -> buildDoneLayout(face, plan)
-            FaceKind.NOW -> buildRingLayout(face, plan)
-            FaceKind.NEXT -> buildRingLayout(face, plan)
-            FaceKind.PLACEHOLDER -> buildPlaceholderLayout(plan)
+            FaceKind.HELP -> buildHelpLayout(face, showLowBattery)
+            FaceKind.LEAVE -> buildLeaveLayout(face, plan, frame, showLowBattery)
+            FaceKind.DONE -> buildDoneLayout(face, plan, showLowBattery)
+            FaceKind.NOW -> buildRingLayout(face, plan, showLowBattery)
+            FaceKind.NEXT -> buildRingLayout(face, plan, showLowBattery)
+            FaceKind.PLACEHOLDER -> buildPlaceholderLayout(plan, showLowBattery)
         }
     }
 
@@ -241,10 +430,14 @@ class ImprovTileService : TileService() {
     private fun buildRingLayout(
         face: FaceState,
         plan: WatchPlan?,
+        showLowBattery: Boolean,
     ): LayoutElementBuilders.LayoutElement {
         val col = Column.Builder()
             .setWidth(expand())
-            .setHeight(expand())
+            // Compile fix (build 32): Column.Builder in protolayout 1.2.1
+            // does not carry setVerticalAlignment. The Column wraps its
+            // content height; the outer Box centers it vertically.
+            .setHeight(wrap())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
 
         // Top bar: Help tap + day label
@@ -268,12 +461,14 @@ class ImprovTileService : TileService() {
         )
         col.addContent(topRow.build())
 
+        // Slice 5: ring Box from dp(92f) to dp(100f), countdown number
+        // from sp(30f) to sp(40f), qualifier from sp(12f) to sp(10f).
         // Arc with countdown inside
         val sweepDegrees = face.ringProgress * 360f
         col.addContent(
             Box.Builder()
-                .setWidth(dp(92f))
-                .setHeight(dp(92f))
+                .setWidth(dp(100f))
+                .setHeight(dp(100f))
                 .addContent(
                     Arc.Builder()
                         .setAnchorAngle(degrees(0f))
@@ -308,7 +503,7 @@ class ImprovTileService : TileService() {
                                 .setText("${face.countdownMinutes ?: 0}")
                                 .setFontStyle(
                                     FontStyle.Builder()
-                                        .setSize(sp(30f))
+                                        .setSize(sp(40f))
                                         .setColor(argb(face.textArgb))
                                         .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
                                         .build()
@@ -322,7 +517,7 @@ class ImprovTileService : TileService() {
                                 )
                                 .setFontStyle(
                                     FontStyle.Builder()
-                                        .setSize(sp(12f))
+                                        .setSize(sp(10f))
                                         .setColor(argb(FaceColors.MUTED))
                                         .build()
                                 )
@@ -382,9 +577,30 @@ class ImprovTileService : TileService() {
             )
         }
 
+        // Slice 10: low battery line
+        if (showLowBattery) {
+            col.addContent(Spacer.Builder().setHeight(dp(4f)).build())
+            col.addContent(
+                Text.Builder()
+                    .setText("Low battery")
+                    .setFontStyle(
+                        FontStyle.Builder()
+                            .setSize(sp(12f))
+                            .setColor(argb(FaceColors.MUTED))
+                            .build()
+                    )
+                    .build()
+            )
+        }
+
         return Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
+            // Compile fix (build 32): vertical centering moved from
+            // Column (which lacks the member in protolayout 1.2.1) to
+            // this Box wrapper. Box.Builder.setVerticalAlignment exists
+            // since protolayout 1.0.0.
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
@@ -406,10 +622,14 @@ class ImprovTileService : TileService() {
         face: FaceState,
         plan: WatchPlan?,
         frame: WatchFrame?,
+        showLowBattery: Boolean,
     ): LayoutElementBuilders.LayoutElement {
         val col = Column.Builder()
             .setWidth(expand())
-            .setHeight(expand())
+            // Compile fix (build 32): Column.Builder in protolayout 1.2.1
+            // does not carry setVerticalAlignment. The Column wraps its
+            // content height; the outer Box centers it vertically.
+            .setHeight(wrap())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
 
         // Top bar
@@ -491,6 +711,7 @@ class ImprovTileService : TileService() {
         // tile update (settlement wiring of the delivery's (c) item 4:
         // a tile LoadAction runs no app code, so the SharedPreferences
         // write the spec names has to happen in an activity).
+        // Slice 4: vertical padding increased from dp(8f) to dp(12f).
         if (face.showGotItButton && frame != null) {
             col.addContent(
                 Text.Builder()
@@ -518,8 +739,9 @@ class ImprovTileService : TileService() {
                                 ModifiersBuilders.Padding.Builder()
                                     .setStart(dp(18f))
                                     .setEnd(dp(18f))
-                                    .setTop(dp(8f))
-                                    .setBottom(dp(8f))
+                                    // Slice 4: vertical padding from dp(8f) to dp(12f)
+                                    .setTop(dp(12f))
+                                    .setBottom(dp(12f))
                                     .build()
                             )
                             .setClickable(
@@ -551,9 +773,30 @@ class ImprovTileService : TileService() {
             )
         }
 
+        // Slice 10: low battery line
+        if (showLowBattery) {
+            col.addContent(Spacer.Builder().setHeight(dp(8f)).build())
+            col.addContent(
+                Text.Builder()
+                    .setText("Low battery")
+                    .setFontStyle(
+                        FontStyle.Builder()
+                            .setSize(sp(12f))
+                            .setColor(argb(0xFF4A3512.toInt()))
+                            .build()
+                    )
+                    .build()
+            )
+        }
+
         return Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
+            // Compile fix (build 32): vertical centering moved from
+            // Column (which lacks the member in protolayout 1.2.1) to
+            // this Box wrapper. Box.Builder.setVerticalAlignment exists
+            // since protolayout 1.0.0.
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
@@ -573,10 +816,14 @@ class ImprovTileService : TileService() {
     private fun buildDoneLayout(
         face: FaceState,
         plan: WatchPlan?,
+        showLowBattery: Boolean,
     ): LayoutElementBuilders.LayoutElement {
         val col = Column.Builder()
             .setWidth(expand())
-            .setHeight(expand())
+            // Compile fix (build 32): Column.Builder in protolayout 1.2.1
+            // does not carry setVerticalAlignment. The Column wraps its
+            // content height; the outer Box centers it vertically.
+            .setHeight(wrap())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
 
         // Top bar
@@ -649,9 +896,30 @@ class ImprovTileService : TileService() {
                 .build()
         )
 
+        // Slice 10: low battery line
+        if (showLowBattery) {
+            col.addContent(Spacer.Builder().setHeight(dp(8f)).build())
+            col.addContent(
+                Text.Builder()
+                    .setText("Low battery")
+                    .setFontStyle(
+                        FontStyle.Builder()
+                            .setSize(sp(12f))
+                            .setColor(argb(FaceColors.MUTED))
+                            .build()
+                    )
+                    .build()
+            )
+        }
+
         return Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
+            // Compile fix (build 32): vertical centering moved from
+            // Column (which lacks the member in protolayout 1.2.1) to
+            // this Box wrapper. Box.Builder.setVerticalAlignment exists
+            // since protolayout 1.0.0.
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
@@ -669,7 +937,10 @@ class ImprovTileService : TileService() {
      * Help face: the number at large size, the place, and a "Call"
      * button firing ACTION_DIAL.
      */
-    private fun buildHelpLayout(face: FaceState): LayoutElementBuilders.LayoutElement {
+    private fun buildHelpLayout(
+        face: FaceState,
+        showLowBattery: Boolean,
+    ): LayoutElementBuilders.LayoutElement {
         val col = Column.Builder()
             .setWidth(expand())
             .setHeight(expand())
@@ -794,6 +1065,22 @@ class ImprovTileService : TileService() {
             )
         }
 
+        // Slice 10: low battery line
+        if (showLowBattery) {
+            col.addContent(Spacer.Builder().setHeight(dp(8f)).build())
+            col.addContent(
+                Text.Builder()
+                    .setText("Low battery")
+                    .setFontStyle(
+                        FontStyle.Builder()
+                            .setSize(sp(12f))
+                            .setColor(argb(FaceColors.MUTED))
+                            .build()
+                    )
+                    .build()
+            )
+        }
+
         return Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
@@ -812,7 +1099,10 @@ class ImprovTileService : TileService() {
 
     /**
      * The small "Help" text region at the top of every face, as a tap
-     * target. When tapped, the tile reloads in help mode.
+     * target. When tapped, it launches HelpTapActivity, which writes
+     * a SharedPreferences flag the tile reads on its next request to
+     * render help mode tile locally (slice 11). The Activity route
+     * stays as fallback through the show_help intent extra.
      */
     private fun buildHelpTapRegion(
         overAmber: Boolean = false,
@@ -830,26 +1120,27 @@ class ImprovTileService : TileService() {
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setPadding(
+                        // Slice 4: padding from dp(4f) to dp(12f) on all sides.
                         ModifiersBuilders.Padding.Builder()
-                            .setAll(dp(4f))
+                            .setAll(dp(12f))
                             .build()
                     )
                     .setClickable(
                         ModifiersBuilders.Clickable.Builder()
                             .setId(HELP_CLICKABLE_ID)
+                            // Slice 11: switched from a LaunchAction to
+                            // WearMainActivity to a LaunchAction to
+                            // HelpTapActivity. The HelpTapActivity writes
+                            // the SharedPreferences flag and requests a
+                            // tile update; the tile's onTileRequest reads
+                            // and consumes the flag.
                             .setOnClick(
                                 ActionBuilders.LaunchAction.Builder()
                                     .setAndroidActivity(
                                         ActionBuilders.AndroidActivity.Builder()
                                             .setPackageName("com.improvitinerary.wear")
                                             .setClassName(
-                                                "com.improvitinerary.wear.WearMainActivity"
-                                            )
-                                            .addKeyToExtraMapping(
-                                                "show_help",
-                                                ActionBuilders.AndroidBooleanExtra.Builder()
-                                                    .setValue(true)
-                                                    .build()
+                                                "com.improvitinerary.wear.HelpTapActivity"
                                             )
                                             .build()
                                     )
