@@ -1593,6 +1593,7 @@ export class App {
     if (typeof root.addEventListener === 'function') {
       this.journeyMenuDetach = attachLongPressMenu(root, {
         rowSelector: 'article.journey__stop[data-item-id], li.day-list__row[data-item-id]',
+        affordanceSelector: '[data-stop-more]',
         actionsFor: (row) => {
           const id = row.dataset.itemId ?? '';
           if (!id) return [];

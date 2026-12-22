@@ -86,7 +86,7 @@ export function infoTiles(item: Item, opts: TileOptions): { tiles: InfoTile[]; r
 
   // A flight's address is its departure airport: not somewhere to navigate to.
   const isFlight = item.booking?.subtype === 'flight';
-  const address = isFlight ? '' : item.booking?.address?.trim() || whereLine(item.notes ?? '') || (item as unknown as Record<string, unknown>).place as string || '';
+  const address = isFlight ? '' : item.booking?.address?.trim() || whereLine(item.notes ?? '') || '';
   if (!isFlight && (address || mapUrl || itemCoords(item))) {
     tiles.push({
       kind: 'address',

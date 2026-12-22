@@ -835,7 +835,7 @@ describe('day list mount and the List / Journey toggle', () => {
       (el) => !el.className.includes('--ideas'),
     )!;
     const rows = findAll(list, 'li');
-    const buttons = findAll(list, 'button');
+    const buttons = findAll(list, 'button').filter((b) => !String(b.className).includes('row-more'));
     const stopRows = rows.filter((r) => r.className.includes('day-list__row--stop'));
     const branchRows = rows.filter((r) => r.className.includes('day-list__row--branch'));
     const gapRows = rows.filter((r) => r.className.includes('day-list__row--gap'));
@@ -845,14 +845,14 @@ describe('day list mount and the List / Journey toggle', () => {
       expect(findAll(row, 'button')).toEqual([]);
     }
     for (const row of stopRows) {
-      const btns = findAll(row, 'button');
+      const btns = findAll(row, 'button').filter((b) => !String(b.className).includes('row-more'));
       expect(btns.length).toBe(1);
-      expect(btns[0].textContent).toBe(row.textContent);
+      expect(btns[0].textContent).toBe(String(row.textContent).replace('\u22EF', ''));
     }
     // Each branch member is openable from the list: one member
     // button per member, carrying the member's item id.
     expect(branchRows.length).toBe(1);
-    const memberBtns = findAll(branchRows[0], 'button');
+    const memberBtns = findAll(branchRows[0], 'button').filter((b) => !String(b.className).includes('row-more'));
     const memberItems = items.filter((i) => i.branchId === branch.id);
     expect(memberBtns.length).toBe(memberItems.length);
     expect(buttons.length).toBe(stopRows.length + memberBtns.length);
@@ -1284,7 +1284,7 @@ describe('day list rebuild (iteration 6, leg C)', () => {
     // own elements (the named member inside its option line, and
     // the lone member's line itself); gap rows are not.
     for (const li of allItems) {
-      const buttons = findAll(li, 'button');
+      const buttons = findAll(li, 'button').filter((b) => !String(b.className).includes('row-more'));
       if (li.className.includes('--stop')) expect(buttons).toHaveLength(1);
       else if (li.className.includes('--branch')) expect(buttons).toHaveLength(2);
       else expect(buttons).toHaveLength(0);

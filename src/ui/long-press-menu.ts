@@ -20,6 +20,18 @@ export interface LongPressMenuOptions {
   affordanceSelector?: string;
 }
 
+/** The visible "More" button a row carries so the menu does not depend on a long press or a context menu key. */
+export function moreActionsButton(forTitle: string, dataAttr: string): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'row-more';
+  b.setAttribute(dataAttr, '');
+  b.setAttribute('aria-haspopup', 'menu');
+  b.setAttribute('aria-label', 'More actions for ' + (forTitle.trim() || 'this stop'));
+  b.textContent = '\u22EF';
+  return b;
+}
+
 export function attachLongPressMenu(
   root: HTMLElement,
   options: LongPressMenuOptions,
@@ -117,6 +129,25 @@ export function attachLongPressMenu(
     if (e.key === 'Escape' && card) {
       e.preventDefault();
       close();
+      return;
+    }
+    // Keyboard route to the same menu: the ContextMenu key or Shift+F10 on a focused row.
+    if (!card && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
+      const row = rowOf(e.target);
+      if (!row) return;
+      e.preventDefault();
+      const r = row.getBoundingClientRect();
+      open(row, r.left + r.width / 2, r.top + 8, false);
+      return;
+    }
+    // Arrow keys move within an open menu.
+    if (card && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      const items = Array.from(card.querySelectorAll<HTMLElement>('.stop-peek__action'));
+      if (!items.length) return;
+      e.preventDefault();
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const next = e.key === 'ArrowDown' ? (at + 1) % items.length : (at <= 0 ? items.length - 1 : at - 1);
+      items[next].focus();
     }
   };
 

@@ -1,5 +1,5 @@
 // Pins for audit spot fixes batch 14 (slice 69: S69-2 to S69-7).
-// S69-1 is NOT landed in this batch: its removal of the .place
+// S69-1 landed later (ruling R69-3): the .place segment is gone and the Defect 31 fixture carries its place as a Where line. It was NOT in this batch: its removal of the .place
 // segment from info-tiles.ts's address chain breaks the
 // deliberate Defect 31 gate at tests/item-detail-rendering.test.ts
 // (b), which pins the place text as the Directions tile value
