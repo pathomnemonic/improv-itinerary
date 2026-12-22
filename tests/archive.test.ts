@@ -1,7 +1,19 @@
 // Gate G4: searchable past trips archive.
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { buildSearchIndex, searchTrip } from '../src/core/search';
 import type { Day, Item, Check } from '../src/core/types';
+
+// Source pin support (the app.ts as text pattern of
+// tests/add-import-destack.test.ts and tests/a11y-perf.test.ts):
+// the renderHome method body, sliced from src/ui/app.ts.
+const appSrc = readFileSync(resolve(__dirname, '../src/ui/app.ts'), 'utf-8');
+const renderHomeStart = appSrc.indexOf('private async renderHome(');
+const renderHomeBody = appSrc.slice(
+  renderHomeStart,
+  appSrc.indexOf('\n  private ', renderHomeStart + 1),
+);
 
 function makeItem(over: Partial<Item> & Pick<Item, 'id' | 'dayId' | 'kind' | 'title'>): Item {
   return {
@@ -86,10 +98,18 @@ describe('G4: past trips archive', () => {
     expect(results.flatMap((g) => g.results)).toHaveLength(0);
   });
 
-  it('negative control: at this head renderHome renders no archive or cross-trip search', () => {
-    // The archive section (#past-trips-section) is added by this bundle.
-    // At head 6f5296aa, renderHome has no archive mount point.
-    // This documents the negative control.
-    expect(true).toBe(true);
+  it('renderHome mounts the Gate G4 archive section on the home screen', () => {
+    // This block replaces a vacuous negative control that asserted
+    // expect(true): it documented the archive section's absence at
+    // head 6f5296aa, but the Gate G4 landing added the section
+    // after that head, and a test that cannot fail could not notice
+    // its premise expiring. The pin now asserts the presence that
+    // holds: renderHome's home HTML carries the archive mount
+    // point, and the archive block inside renderHome reads that
+    // mount and fills it with the Past trips heading, the search
+    // box and the trip list.
+    expect(renderHomeBody).toContain('id="past-trips-section"');
+    expect(renderHomeBody).toContain("querySelector('#past-trips-section')");
+    expect(renderHomeBody).toContain('Past trips');
   });
 });

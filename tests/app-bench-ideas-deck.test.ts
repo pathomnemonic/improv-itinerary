@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
 /**
  * Tests for fix/bench-ideas-deck-placement: the bench ideas deck is
